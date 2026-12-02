@@ -1,6 +1,6 @@
 /** postOperation and reverseOperation (guide Step 7): one database transaction per user action, in READ COMMITTED. */
 import { createHash } from 'node:crypto';
-import { and, auditLog, db, desc, eq, inventoryMovements, isNull, journalEntries, journalLines, sql, transactions } from '@bookone/db';
+import { accounts, and, auditLog, db, desc, eq, inArray, inventoryMovements, isNull, journalEntries, journalLines, sql, transactions } from '@bookone/db';
 import { GuardError, OperationKeyRequiredError, UnbalancedError, ValidationError, toLedgerError } from './errors';
 import { requestHash } from './hash';
 import { fromCents, toCents, toQuantity } from './money';
@@ -19,6 +19,8 @@ export interface PostOperationInput {
   /** The document being posted. It can have one live posting. */
   source?: { kind: string; id: string };
   date: string;
+  /** Customer, supplier or staff member: goes on every line of an account that must name one (G10), unless the line has its own. */
+  partyId?: string;
   transaction: {
     accountingType: string; direction: string; party: string; description: string; paymentMethod: string; paymentAccountId: string;
     transferSourceAccountId?: string; brandId?: string; locationId?: string; bookDomain?: string; notes?: string; receiptRef?: string;
@@ -38,6 +40,9 @@ export interface PostOperationInput {
 }
 
 export type PostResult = { transactionId: string; journalId: string; replayed: boolean };
+/** Accounts whose lines must name the party (guard G10). */
+export const PARTY_CONTROL_ROLES = ['ar', 'ap', 'customer_advance', 'supplier_advance', 'staff_advance'];
+
 type Stored = { transactionId: string; journalId: string };
 type Tx = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
 
@@ -141,9 +146,16 @@ export async function postOperation(input: PostOperationInput): Promise<PostResu
       })
       .returning({ id: journalEntries.id });
     const journalId = journal!.id;
+    const control = input.partyId
+      ? await tx.select({ id: accounts.id }).from(accounts).where(
+          and(eq(accounts.tenantId, tenantId), inArray(accounts.id, lines.map((l) => l.accountId)), inArray(accounts.controlRole, PARTY_CONTROL_ROLES)),
+        )
+      : [];
+    const named = new Set(control.map((a) => a.id));
     await tx.insert(journalLines).values(
       lines.map((l) => ({
-        tenantId, journalEntryId: journalId, accountId: l.accountId, side: l.side, amount: fromCents(l.cents), partyId: l.partyId,
+        tenantId, journalEntryId: journalId, accountId: l.accountId, side: l.side, amount: fromCents(l.cents),
+        partyId: l.partyId ?? (named.has(l.accountId) ? input.partyId : undefined),
         memo: l.memo, brandId: l.brandId, locationId: l.locationId,
       })),
     );

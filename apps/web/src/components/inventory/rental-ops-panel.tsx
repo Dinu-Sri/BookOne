@@ -19,6 +19,7 @@ import {
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { StatusBadge } from '@/components/module/list-page';
 import { Button, Card } from '@/components/ui/bookone-ui';
+import { useOperationKey } from '@/lib/use-operation-key';
 import { INVOICE_TIMING_LABELS, MAX_RETURN_PHOTOS, type InvoiceTiming } from '@/lib/rental-core';
 
 function outstanding(row: RentalJobLine) {
@@ -41,6 +42,7 @@ export function RentalOpsPanel({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [operationKey, renewOperationKey] = useOperationKey();
   const [openId, setOpenId] = useState<string | null>(null);
   const [goodQty, setGoodQty] = useState('0');
   const [dirtyQty, setDirtyQty] = useState('0');
@@ -153,12 +155,14 @@ export function RentalOpsPanel({
         documentId,
         amount,
         paymentAccountCode,
+        operationKey,
       });
       if (!res.ok) {
         pushStatusToast({ kind: 'error', message: res.error ?? 'Deposit failed' });
         return;
       }
       pushStatusToast({ kind: 'success', message: 'Deposit collected to 2400' });
+      renewOperationKey();
       setDepositAmt('');
       router.refresh();
     });
@@ -171,12 +175,14 @@ export function RentalOpsPanel({
         documentId,
         amount,
         paymentAccountCode,
+        operationKey,
       });
       if (!res.ok) {
         pushStatusToast({ kind: 'error', message: res.error ?? 'Refund failed' });
         return;
       }
       pushStatusToast({ kind: 'success', message: 'Deposit refunded' });
+      renewOperationKey();
       setRefundAmt('');
       router.refresh();
     });
@@ -200,12 +206,14 @@ export function RentalOpsPanel({
         lateFee: fee,
         extraHire: extra,
         applyDeposit,
+        operationKey,
       });
       if (!inv.ok) {
         pushStatusToast({ kind: 'error', message: inv.error ?? 'Could not invoice hire charges' });
         return;
       }
       pushStatusToast({ kind: 'success', message: 'Hire charges invoiced' });
+      renewOperationKey();
       setDamageCharge('0');
       setLateFee('0');
       setExtraHire('');

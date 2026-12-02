@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7d: hire money on the posting service (v2.40.3)
+
+Moved hire deposits, refunds and charges to ledger-core; applied deposit read under the lock.
+
 ## 2026-12-02 — CoreGuard 7c: Simple Entry and reversals on the posting service (v2.40.2)
 
 Moved recordEntry and reversals to ledger-core with one key per form; bank lines have a stable key.

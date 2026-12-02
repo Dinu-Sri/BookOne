@@ -14,6 +14,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7a | 2.40.0 | `packages/ledger-core` (`postOperation`, `reverseOperation`), migration 064, `inventory_movements.source_line_id`, `useOperationKey()`, snapshot of all writers. No writer uses the service yet. |
 | 7b | 2.40.1 | Advances and opening balances. `post-balanced-journal.ts` is gone; `ledger-lines.ts` only resolves accounts. |
 | 7c | 2.40.2 | Simple Entry and reversals, with their callers in the cashbook, bank import and bank reconciliation. |
+| 7d | 2.40.3 | Hire deposits, refunds and charges. `postOperation` can put the party on the lines that must name one. |
 
 ## Decisions and differences from the guide
 
@@ -35,6 +36,8 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7c | The reversal of a personal or business entry did not keep that side, so it was missing from totals of one side only. | It keeps the side of the original. These are the only two changed snapshot lines; the trial balance is the same. Old reversals are not corrected. |
 | 7c | In the cashbook, an edit that failed after its reversal could not be tried again. | The retry continues after the reversal. |
 | 7c | A bank line entered twice at the same moment, or again after a lost reply, gave two entries. | One entry, until that entry is reversed (`bank-line-key.ts`). |
+| 7d | Hire charges read the open deposit before locking it, so two people could use the same deposit. A second click collected a deposit twice. | Read under the lock; one key per form. |
+| 7d | Hire deposit lines did not name the customer. | The receivable line of an applied deposit does. |
 
 ## Found on the way, not changed
 

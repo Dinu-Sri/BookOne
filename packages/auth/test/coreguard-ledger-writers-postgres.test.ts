@@ -300,6 +300,10 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     const posted = await twice('Simple Entry', (operationKey) => recordEntry!({ ...entry, operationKey } as never));
     expect((await recordEntry!(entry as never)).error).toContain('Reload the page');
 
+    const [hire] = await sql`SELECT document_id AS id FROM rental_events WHERE tenant_id = ${who.tenantId}`;
+    const { collectRentalDeposit } = await actions('rental-money');
+    await twice('hire deposit', (operationKey) => collectRentalDeposit!({ documentId: hire!.id, amount: 30, operationKey } as never));
+
     // A bank line keeps its key until the entry made from it is reversed.
     const { bankLineKey } = await import('../../../apps/web/src/lib/bank-line-key');
     const line = randomUUID();

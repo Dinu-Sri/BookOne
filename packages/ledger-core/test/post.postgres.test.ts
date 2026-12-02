@@ -68,6 +68,23 @@ describe.skipIf(!runPg)('postOperation and reverseOperation', () => {
     }
   });
 
+  it('puts the party on customer, supplier and advance accounts only', async () => {
+    const rows = await sql`SELECT id, code FROM accounts WHERE tenant_id = ${tenantId} AND code IN ('1300', '2100')`;
+    const id = (code: string) => String(rows.find((r) => r.code === code)!.id);
+    const [party] = await sql`INSERT INTO parties (tenant_id, name, kind) VALUES (${tenantId}, 'Party line', 'customer') RETURNING id`;
+    const [other] = await sql`INSERT INTO parties (tenant_id, name, kind) VALUES (${tenantId}, 'Other line', 'vendor') RETURNING id`;
+    const result = await post({
+      partyId: party!.id,
+      lines: [
+        { accountId: id('1300'), side: 'debit', amount: '10.00' },
+        { accountId: id('2100'), side: 'debit', amount: '5.00', partyId: other!.id },
+        { accountId: account.income!, side: 'credit', amount: '15.00' },
+      ],
+    });
+    const lines = await sql`SELECT amount, party_id FROM journal_lines WHERE journal_entry_id = ${result.journalId} ORDER BY amount`;
+    expect(lines.map((l) => l.party_id)).toEqual([other!.id, party!.id, null]);
+  });
+
   it('writes the transaction, the entry, every line and the audit row', async () => {
     const before = await counts();
     const result = await post({ source: { kind: 'test_doc', id: randomUUID() } });

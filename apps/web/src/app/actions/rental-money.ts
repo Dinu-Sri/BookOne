@@ -2,34 +2,36 @@
 
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
-import { isLiquidTenderCode } from '@bookone/accounting';
+import { centsToString, isLiquidTenderCode, toCents } from '@bookone/accounting';
+import { childKey, postOperation } from '@bookone/ledger-core';
 import { requireTenantContext } from '@bookone/auth';
 import {
   accounts,
   and,
-  auditLog,
   businessDocumentLines,
   businessDocuments,
   db,
   eq,
   isNull,
-  journalEntries,
-  journalLines,
   parties,
-  periodLocks,
   pgClient,
   rentalEvents,
   sql,
-  transactions,
   withTenantContext,
 } from '@bookone/db';
 import { getRentalSettings } from '@/app/actions/rental-settings';
 import { assertPermission } from '@/lib/access';
 import { assertModuleWrite } from '@/lib/module-access';
+import { oncePerForm } from '@/lib/operation';
 import { suggestedEventDeposit } from '@/lib/rental-core';
 
 function money(n: number) {
   return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+/** What the person asked for, without the key. */
+function form<T extends { operationKey: string }>({ operationKey: _key, ...rest }: T) {
+  return rest;
 }
 
 function depositOpen(row: { depositHeld: string | number; depositApplied: string | number; depositRefunded: string | number }) {
@@ -90,68 +92,38 @@ async function postBalanced(params: {
   categoryName: string;
   direction: 'money_in' | 'money_out';
   invoiceRef?: string;
-}): Promise<string> {
-  const amount = money(params.amount).toFixed(2);
-  const [txRow] = await db()
-    .insert(transactions)
-    .values({
-      tenantId: params.tenantId,
-      userId: params.userId,
+  partyId: string | null;
+  operationKey: string;
+}): Promise<void> {
+  const amount = centsToString(toCents(params.amount));
+  const line = { amount, memo: params.description };
+  await postOperation({
+    tenantId: params.tenantId,
+    userId: params.userId,
+    operationKey: params.operationKey,
+    kind: 'rental',
+    date: params.date,
+    partyId: params.partyId ?? undefined,
+    transaction: {
       accountingType: 'payment',
       direction: params.direction,
       party: params.party,
       description: params.description,
-      amount,
-      currency: 'LKR',
       paymentMethod: 'Bank',
       paymentAccountId: params.paymentAccountId,
-      date: params.date,
       categoryCode: params.categoryCode,
       categoryName: params.categoryName,
       categoryConfidence: '1.00',
       categorySource: 'rental',
-      invoiceRef: params.invoiceRef ?? null,
-      isAlreadySettled: '1',
-    })
-    .returning({ id: transactions.id });
-  const [journal] = await db()
-    .insert(journalEntries)
-    .values({
-      tenantId: params.tenantId,
-      userId: params.userId,
-      transactionId: txRow.id,
-      memo: params.description,
-      entryDate: params.date,
-      isBalanced: '1',
-    })
-    .returning({ id: journalEntries.id });
-  await db().insert(journalLines).values([
-    {
-      tenantId: params.tenantId,
-      journalEntryId: journal.id,
-      accountId: params.debitAccountId,
-      side: 'debit',
-      amount,
-      memo: params.description,
+      invoiceRef: params.invoiceRef,
     },
-    {
-      tenantId: params.tenantId,
-      journalEntryId: journal.id,
-      accountId: params.creditAccountId,
-      side: 'credit',
-      amount,
-      memo: params.description,
-    },
-  ]);
-  await db().insert(auditLog).values({
-    tenantId: params.tenantId,
-    userId: params.userId,
-    action: 'CREATE',
-    tableName: 'transactions',
-    recordId: txRow.id,
-    notes: params.description,
+    memo: params.description,
+    lines: [
+      { ...line, accountId: params.debitAccountId, side: 'debit' },
+      { ...line, accountId: params.creditAccountId, side: 'credit' },
+    ],
+    audit: { tableName: 'transactions', notes: params.description },
   });
-  return txRow.id;
 }
 
 export type RentalMoneyState = {
@@ -279,6 +251,7 @@ export async function collectRentalDeposit(input: {
   documentId: string;
   amount: number;
   paymentAccountCode?: string;
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const amount = money(input.amount);
@@ -288,12 +261,13 @@ export async function collectRentalDeposit(input: {
     const user = await requireTenantContext();
     const today = new Date().toISOString().slice(0, 10);
     await withTenantContext(user.tenantId, async () => {
-      await db().transaction(async () => {
+      await oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_deposit', request: form(input) }, async () => {
         const [doc] = await db()
           .select({
             id: businessDocuments.id,
             documentNumber: businessDocuments.documentNumber,
             partyName: parties.name,
+            partyId: businessDocuments.partyId,
           })
           .from(businessDocuments)
           .leftJoin(parties, eq(parties.id, businessDocuments.partyId))
@@ -336,6 +310,8 @@ export async function collectRentalDeposit(input: {
           categoryName: liability.name,
           direction: 'money_in',
           invoiceRef: doc.documentNumber,
+          partyId: doc.partyId,
+          operationKey: childKey(input.operationKey, 'entry'),
         });
         await db()
           .update(rentalEvents)
@@ -344,6 +320,7 @@ export async function collectRentalDeposit(input: {
             updatedAt: new Date(),
           })
           .where(eq(rentalEvents.id, event.id));
+        return { ok: true };
       });
     });
     revalidateMoney(input.documentId);
@@ -357,6 +334,7 @@ export async function refundRentalDeposit(input: {
   documentId: string;
   amount: number;
   paymentAccountCode?: string;
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const amount = money(input.amount);
@@ -366,12 +344,13 @@ export async function refundRentalDeposit(input: {
     const user = await requireTenantContext();
     const today = new Date().toISOString().slice(0, 10);
     await withTenantContext(user.tenantId, async () => {
-      await db().transaction(async () => {
+      await oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_deposit_refund', request: form(input) }, async () => {
         const [doc] = await db()
           .select({
             id: businessDocuments.id,
             documentNumber: businessDocuments.documentNumber,
             partyName: parties.name,
+            partyId: businessDocuments.partyId,
           })
           .from(businessDocuments)
           .leftJoin(parties, eq(parties.id, businessDocuments.partyId))
@@ -415,6 +394,8 @@ export async function refundRentalDeposit(input: {
           categoryName: liability.name,
           direction: 'money_out',
           invoiceRef: doc.documentNumber,
+          partyId: doc.partyId,
+          operationKey: childKey(input.operationKey, 'entry'),
         });
         await db()
           .update(rentalEvents)
@@ -423,6 +404,7 @@ export async function refundRentalDeposit(input: {
             updatedAt: new Date(),
           })
           .where(eq(rentalEvents.id, event.id));
+        return { ok: true };
       });
     });
     revalidateMoney(input.documentId);
@@ -438,6 +420,7 @@ export async function invoiceHireCharges(input: {
   lateFee?: number;
   extraHire?: number;
   applyDeposit?: boolean;
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string; invoiceId?: string }> {
   try {
     const damageCharge = money(input.damageCharge ?? 0);
@@ -458,6 +441,7 @@ export async function invoiceHireCharges(input: {
           id: businessDocuments.id,
           documentNumber: businessDocuments.documentNumber,
           partyName: parties.name,
+          partyId: businessDocuments.partyId,
         })
         .from(businessDocuments)
         .leftJoin(parties, eq(parties.id, businessDocuments.partyId))
@@ -506,8 +490,8 @@ export async function invoiceHireCharges(input: {
 
     // One DB transaction for the whole action (CoreGuard §4.2): the charges invoice and the deposit applied to it
     // commit together or not at all.
-    const invoiceId = await withTenantContext(user.tenantId, () =>
-      db().transaction(async () => {
+    const { invoiceId } = await withTenantContext(user.tenantId, () =>
+      oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_charges', request: form(input) }, async () => {
         const created = await createCommercialDocument({
           documentType: 'sales_invoice',
           partyName: ctx.doc.partyName ?? 'Customer',
@@ -526,63 +510,63 @@ export async function invoiceHireCharges(input: {
         const invoiceId = created.id;
 
         if (input.applyDeposit && ctx.event) {
-          const apply = Math.min(depositOpen(ctx.event), money(damageCharge + lateFee + extraHire));
+          // Read again under the lock, so two people cannot use the same deposit.
+          await lockRentalEvent(user.tenantId, ctx.event.id);
+          const [event] = await db().select().from(rentalEvents).where(eq(rentalEvents.id, ctx.event.id)).limit(1);
+          const apply = Math.min(depositOpen(event!), money(damageCharge + lateFee + extraHire));
           if (apply > 0) {
-            await withTenantContext(user.tenantId, async () => {
-                      await db().transaction(async () => {
-                await lockRentalEvent(user.tenantId, ctx.event!.id);
-                const [chargeDoc] = await db()
-                  .select({
-                    id: businessDocuments.id,
-                    documentNumber: businessDocuments.documentNumber,
-                    paidAmount: businessDocuments.paidAmount,
-                    total: businessDocuments.total,
-                  })
-                  .from(businessDocuments)
-                  .where(eq(businessDocuments.id, invoiceId))
-                  .limit(1);
-                const liability = await accountByCode(user.tenantId, '2400');
-                const ar = await accountByCode(user.tenantId, '1300');
-                await postBalanced({
-                  tenantId: user.tenantId,
-                  userId: user.id,
-                  party: ctx.doc.partyName ?? 'Customer',
-                  description: `Apply hire deposit to ${chargeDoc?.documentNumber ?? 'charges'}`,
-                  amount: apply,
-                  date: today,
-                  paymentAccountId: liability.id,
-                  debitAccountId: liability.id,
-                  creditAccountId: ar.id,
-                  categoryCode: '2400',
-                  categoryName: liability.name,
-                  direction: 'money_out',
-                  invoiceRef: chargeDoc?.documentNumber,
-                });
-                if (chargeDoc) {
-                  const newPaid = Number(chargeDoc.paidAmount) + apply;
-                  const newBalance = Math.max(0, Number(chargeDoc.total) - newPaid);
-                  await db()
-                    .update(businessDocuments)
-                    .set({
-                      paidAmount: newPaid.toFixed(2),
-                      balanceDue: newBalance.toFixed(2),
-                      status: newBalance <= 0.005 ? 'paid' : 'partial',
-                      updatedAt: new Date(),
-                    })
-                    .where(eq(businessDocuments.id, chargeDoc.id));
-                }
-                await db()
-                  .update(rentalEvents)
-                  .set({
-                    depositApplied: (Number(ctx.event!.depositApplied) + apply).toFixed(2),
-                    updatedAt: new Date(),
-                  })
-                  .where(eq(rentalEvents.id, ctx.event!.id));
-              });
+            const [chargeDoc] = await db()
+              .select({
+                id: businessDocuments.id,
+                documentNumber: businessDocuments.documentNumber,
+                paidAmount: businessDocuments.paidAmount,
+                total: businessDocuments.total,
+              })
+              .from(businessDocuments)
+              .where(eq(businessDocuments.id, invoiceId))
+              .limit(1);
+            const liability = await accountByCode(user.tenantId, '2400');
+            const ar = await accountByCode(user.tenantId, '1300');
+            await postBalanced({
+              tenantId: user.tenantId,
+              userId: user.id,
+              party: ctx.doc.partyName ?? 'Customer',
+              description: `Apply hire deposit to ${chargeDoc?.documentNumber ?? 'charges'}`,
+              amount: apply,
+              date: today,
+              paymentAccountId: liability.id,
+              debitAccountId: liability.id,
+              creditAccountId: ar.id,
+              categoryCode: '2400',
+              categoryName: liability.name,
+              direction: 'money_out',
+              invoiceRef: chargeDoc?.documentNumber,
+              partyId: ctx.doc.partyId,
+              operationKey: childKey(input.operationKey, 'deposit'),
             });
+            if (chargeDoc) {
+              const newPaid = Number(chargeDoc.paidAmount) + apply;
+              const newBalance = Math.max(0, Number(chargeDoc.total) - newPaid);
+              await db()
+                .update(businessDocuments)
+                .set({
+                  paidAmount: newPaid.toFixed(2),
+                  balanceDue: newBalance.toFixed(2),
+                  status: newBalance <= 0.005 ? 'paid' : 'partial',
+                  updatedAt: new Date(),
+                })
+                .where(eq(businessDocuments.id, chargeDoc.id));
+            }
+            await db()
+              .update(rentalEvents)
+              .set({
+                depositApplied: (Number(event!.depositApplied) + apply).toFixed(2),
+                updatedAt: new Date(),
+              })
+              .where(eq(rentalEvents.id, event!.id));
           }
         }
-        return invoiceId;
+        return { ok: true, invoiceId };
       }),
     );
 

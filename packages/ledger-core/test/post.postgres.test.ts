@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTenantContext } from '@bookone/db';
 import {
   GuardError, IdempotencyConflictError, OperationKeyRequiredError, PeriodLockedError, UnbalancedError, ValidationError,
-  postOperation, reverseOperation, type PostOperationInput,
+  childKey, postOperation, reverseOperation, runOperation, type PostOperationInput,
 } from '../src/index';
 
 /** The flows C2, C3 and C4 against the posting service, on the real schema with the real guards. Run by pnpm coreguard:pilot. */
@@ -109,6 +109,26 @@ describe.skipIf(!runPg)('postOperation and reverseOperation', () => {
     await expect(post({ lines: [] })).rejects.toBeInstanceOf(ValidationError);
     await expect(post({ date: '2026-02-30' })).rejects.toBeInstanceOf(ValidationError);
     expect(await counts()).toEqual(before);
+  });
+
+  it('a whole action runs once per key, and a failed action keeps nothing', async () => {
+    const operationKey = key();
+    const before = await counts();
+    const action = (request: object, fail = false) =>
+      run(() =>
+        runOperation({ tenantId, operationKey, kind: 'advance', request }, async () => {
+          const posted = await postOperation(input({ operationKey: childKey(operationKey, 'a') }));
+          await postOperation(input({ operationKey: childKey(operationKey, 'b') }));
+          if (fail) throw new Error('document refused');
+          return { ok: true, id: posted.transactionId };
+        }),
+      );
+    await expect(action({ a: 1 }, true)).rejects.toThrow('document refused');
+    expect(await counts()).toEqual(before);
+    const first = await action({ a: 1 });
+    expect(await action({ a: 1 })).toEqual({ result: first.result, replayed: true });
+    await expect(action({ a: 2 })).rejects.toBeInstanceOf(IdempotencyConflictError);
+    expect((await counts()).tx).toBe(before.tx + 2);
   });
 
   it('C4 a document has one live posting: post, reverse, repost', async () => {

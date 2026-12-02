@@ -1,6 +1,7 @@
 'use server';
 
 import { userMessageForError } from '@/lib/coreguard-errors';
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import {
   TAXABLE_ADVANCE_REFUSAL,
@@ -21,13 +22,11 @@ import {
 import { requireTenantContext } from '@bookone/auth';
 import {
   accounts,
-  auditLog,
   businessDocuments,
   db,
   parties,
   partyAdvanceAllocations,
   partyAdvances,
-  settlementAllocations,
   withTenantContext,
   and,
   eq,
@@ -37,7 +36,9 @@ import {
   inArray,
 } from '@bookone/db';
 import { assertPermission } from '@/lib/access';
-import { postBalancedJournal, resolveAccountByCode } from '@/lib/post-balanced-journal';
+import { childKey, postOperation, recordAllocation } from '@bookone/ledger-core';
+import { ledgerLines, resolveAccountByCode } from '@/lib/ledger-lines';
+import { oncePerForm } from '@/lib/operation';
 
 export type AdvanceActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -218,15 +219,9 @@ export async function issuePartyAdvance(input: {
     const user = await requireTenantContext();
     const amount = moneyAmount(input.amount);
     if (amount <= 0) return { ok: false, error: 'Amount must be greater than zero.' };
-    return withTenantContext(user.tenantId, async () => {
-      const [existing] = await db()
-        .select({ id: partyAdvances.id, issuedAmount: partyAdvances.issuedAmount })
-        .from(partyAdvances)
-        .where(and(eq(partyAdvances.tenantId, user.tenantId), eq(partyAdvances.idempotencyKey, input.idempotencyKey)))
-        .limit(1);
-      if (existing) {
-        return { ok: true, data: { id: existing.id, remaining: Number(existing.issuedAmount) } };
-      }
+    const { idempotencyKey: operationKey, ...request } = input;
+    return await withTenantContext(user.tenantId, () =>
+      oncePerForm<AdvanceActionResult<{ id: string; remaining: number }>>({ tenantId: user.tenantId, operationKey, kind: 'advance', request }, async () => {
       const party = await loadParty(user.tenantId, input.partyId, input.kind);
       const cashCode = input.cashCode || '1000';
       const cash = await resolveAccountByCode(user.tenantId, cashCode);
@@ -242,23 +237,33 @@ export async function issuePartyAdvance(input: {
             : staffAdvanceIssueLines(amount, cashCode);
       // One DB transaction for the whole action (CoreGuard §4.2): journal, advance row and audit link commit together.
       const row = await db().transaction(async () => {
-        const posted = await postBalancedJournal({
+        const description = `${input.kind} advance ${amount.toFixed(2)}`;
+        const advanceId = randomUUID();
+        const posted = await postOperation({
           tenantId: user.tenantId,
           userId: user.id,
+          operationKey: childKey(operationKey, 'entry'),
+          kind: 'advance',
+          source: { kind: 'party_advance', id: advanceId },
           date: input.date,
-          party: party.name,
-          description: `${input.kind} advance ${amount.toFixed(2)}`,
-          accountingType: input.kind === 'staff' ? 'expense' : 'transfer',
-          direction: input.kind === 'customer' ? 'in' : 'out',
-          paymentMethod: 'Bank',
-          paymentAccountId: cash.id,
-          lines,
-          notes: input.notes ?? null,
-          auditTable: 'party_advances',
+          transaction: {
+            accountingType: input.kind === 'staff' ? 'expense' : 'transfer',
+            direction: input.kind === 'customer' ? 'in' : 'out',
+            party: party.name,
+            description,
+            paymentMethod: 'Bank',
+            paymentAccountId: cash.id,
+            notes: input.notes,
+          },
+          memo: description,
+          entryNotes: input.notes,
+          lines: await ledgerLines(user.tenantId, lines),
+          audit: { tableName: 'party_advances', recordId: advanceId, newValues: { description, amount: amount.toFixed(2), lines } },
         });
         const [inserted] = await db()
           .insert(partyAdvances)
           .values({
+            id: advanceId,
             tenantId: user.tenantId,
             partyId: party.id,
             kind: input.kind,
@@ -268,23 +273,19 @@ export async function issuePartyAdvance(input: {
             issuedAmount: amount.toFixed(2),
             issuedOn: input.date,
             notes: input.notes ?? null,
-            idempotencyKey: input.idempotencyKey,
+            idempotencyKey: operationKey,
             sourceTransactionId: posted.transactionId,
             sourceJournalId: posted.journalId,
             createdBy: user.id,
           })
           .returning({ id: partyAdvances.id });
         if (!inserted) throw new Error('Could not record the advance.');
-        await db()
-          .update(auditLog)
-          .set({ recordId: inserted.id })
-          .where(and(eq(auditLog.tenantId, user.tenantId), eq(auditLog.recordId, posted.transactionId), eq(auditLog.tableName, 'party_advances')));
         return inserted;
       });
       revalidatePath('/advances');
       revalidatePath('/accounts');
       return { ok: true, data: { id: row.id, remaining: amount } };
-    });
+    }));
   } catch (e) {
     return { ok: false, error: userMessageForError(e, 'Could not issue the advance.') };
   }
@@ -297,10 +298,13 @@ export async function applyPartyAdvance(input: {
   expenseCode?: string;
   kind: 'apply' | 'refund' | 'expense_settle' | 'return_cash';
   expectedVersion: number;
+  operationKey: string;
 }): Promise<AdvanceActionResult<{ remaining: number }>> {
   try {
     const user = await requireTenantContext();
-    return withTenantContext(user.tenantId, async () => {
+    const { operationKey, ...request } = input;
+    return await withTenantContext(user.tenantId, () =>
+      oncePerForm<AdvanceActionResult<{ remaining: number }>>({ tenantId: user.tenantId, operationKey, kind: 'advance_settlement', request }, async () => {
       const [advance] = await db()
         .select()
         .from(partyAdvances)
@@ -390,18 +394,24 @@ export async function applyPartyAdvance(input: {
       // One DB transaction for the whole action (CoreGuard §4.2): journal, allocation, advance, document and
       // settlement allocation commit together or not at all.
       await db().transaction(async () => {
-        const posted = await postBalancedJournal({
+        const description = `${advance.kind} advance ${input.kind} ${amount.toFixed(2)}`;
+        const posted = await postOperation({
           tenantId: user.tenantId,
           userId: user.id,
+          operationKey: childKey(operationKey, 'entry'),
+          kind: 'advance_settlement',
           date: advance.issuedOn,
-          party: party?.name || 'Advance',
-          description: `${advance.kind} advance ${input.kind} ${amount.toFixed(2)}`,
-          accountingType: 'transfer',
-          direction: input.kind === 'refund' || input.kind === 'return_cash' ? 'in' : 'out',
-          paymentMethod: 'Bank',
-          paymentAccountId: advance.cashAccountId,
-          lines,
-          auditTable: 'party_advance_allocations',
+          transaction: {
+            accountingType: 'transfer',
+            direction: input.kind === 'refund' || input.kind === 'return_cash' ? 'in' : 'out',
+            party: party?.name || 'Advance',
+            description,
+            paymentMethod: 'Bank',
+            paymentAccountId: advance.cashAccountId,
+          },
+          memo: description,
+          lines: await ledgerLines(user.tenantId, lines),
+          audit: { tableName: 'party_advance_allocations', newValues: { description, amount: amount.toFixed(2), lines } },
         });
         await db().insert(partyAdvanceAllocations).values({
           tenantId: user.tenantId,
@@ -444,7 +454,7 @@ export async function applyPartyAdvance(input: {
             })
             .where(eq(businessDocuments.id, document.id));
           if (document.transactionId) {
-            await db().insert(settlementAllocations).values({
+            await recordAllocation({
               tenantId: user.tenantId,
               paymentTransactionId: posted.transactionId,
               invoiceTransactionId: document.transactionId,
@@ -456,7 +466,7 @@ export async function applyPartyAdvance(input: {
       revalidatePath('/advances');
       revalidatePath('/accounts');
       return { ok: true, data: { remaining } };
-    });
+    }));
   } catch (e) {
     return { ok: false, error: userMessageForError(e, 'Could not apply the advance.') };
   }

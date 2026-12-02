@@ -8,6 +8,7 @@ import { FormFooter, FormShell } from '@/components/ui/form-shell';
 import { SelectField } from '@/components/ui/select-field';
 import { AmountField } from '@/components/ui/text-field';
 import { withFormPending } from '@/components/ui/form-busy';
+import { useOperationKey } from '@/lib/use-operation-key';
 import { postOpeningBalances, previewOpening } from '@/app/actions/opening-balances';
 
 type Line = { id: string; accountCode: string; debit: string; credit: string };
@@ -35,6 +36,7 @@ export function CoaOpening({
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [operationKey] = useOperationKey();
   const [pending, start] = useTransition();
 
   const accountOptions = posting.map((account) => ({
@@ -109,7 +111,7 @@ export function CoaOpening({
           setError(preview.error);
           return;
         }
-        const result = await postOpeningBalances({ effectiveDate: date, lines: parsed() });
+        const result = await postOpeningBalances({ effectiveDate: date, lines: parsed(), operationKey });
         if (!result.ok) {
           setError(result.error);
           return;

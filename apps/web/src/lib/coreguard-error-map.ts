@@ -7,6 +7,10 @@
 export const COREGUARD_GENERIC_MESSAGE =
   'Nothing was saved because the books would have become inconsistent. The error has been logged.';
 
+export const OPERATION_KEY_MESSAGE = 'This form is out of date, so nothing was saved. Reload the page and try again.';
+export const OPERATION_REUSED_MESSAGE =
+  'This form was already saved with other details. Reload the page and check the saved entry before you try again.';
+
 export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G01: "This entry doesn't balance, so nothing was saved.",
   G02: 'An amount, date or side in this entry is not valid, so nothing was saved.',
@@ -56,6 +60,10 @@ export function coreguardErrorInfo(error: unknown): CoreGuardErrorInfo | null {
     if (guard) {
       const code = guard[1]!;
       return { code, userMessage: COREGUARD_USER_MESSAGES[code] ?? COREGUARD_GENERIC_MESSAGE, original: message };
+    }
+    if (/operation key/i.test(message)) {
+      const reused = /reused with different contents/.test(message);
+      return { code: reused ? 'KEY-REUSED' : 'KEY', userMessage: reused ? OPERATION_REUSED_MESSAGE : OPERATION_KEY_MESSAGE, original: message };
     }
     if (/\bCOREGUARD\b/.test(message)) {
       return { code: 'COREGUARD', userMessage: COREGUARD_GENERIC_MESSAGE, original: message };

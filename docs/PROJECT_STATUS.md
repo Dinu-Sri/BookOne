@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7b: advances and opening balances on the posting service (v2.40.1)
+
+Step 7b done locally.
+
 ## 2026-12-02 — CoreGuard Step 7a: the posting service (v2.40.0)
 
 Next: move the writers one by one (7b-7h), then the party guard (7i) and Step 8. See [CHG-20261202-coreguard-step-7](changes/CHG-20261202-coreguard-step-7.md).

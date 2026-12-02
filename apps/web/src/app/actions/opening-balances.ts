@@ -16,7 +16,9 @@ import {
   isNull,
 } from '@bookone/db';
 import { assertPermission } from '@/lib/access';
-import { postBalancedJournal } from '@/lib/post-balanced-journal';
+import { childKey, postOperation } from '@bookone/ledger-core';
+import { ledgerLines } from '@/lib/ledger-lines';
+import { oncePerForm } from '@/lib/operation';
 
 export type OpeningResult<T = unknown> =
   | { ok: true; data: T }
@@ -47,6 +49,7 @@ export async function postOpeningBalances(input: {
   effectiveDate: string;
   lines: OpeningLineInput[];
   notes?: string;
+  operationKey: string;
 }): Promise<OpeningResult<{ runId: string; journalId: string }>> {
   try {
     await assertPermission('accounting.accounts.write', 'write');
@@ -55,7 +58,9 @@ export async function postOpeningBalances(input: {
     if (!preview.balanced || preview.issues.length) {
       return { ok: false, error: preview.issues[0] ?? 'Opening entries do not balance.', issues: preview.issues };
     }
-    return withTenantContext(user.tenantId, async () => {
+    const { operationKey, ...request } = input;
+    return await withTenantContext(user.tenantId, () =>
+      oncePerForm<OpeningResult<{ runId: string; journalId: string }>>({ tenantId: user.tenantId, operationKey, kind: 'opening_balance', request }, async () => {
       const [dup] = await db()
         .select({ id: openingBalanceRuns.id })
         .from(openingBalanceRuns)
@@ -89,19 +94,29 @@ export async function postOpeningBalances(input: {
       if (!equity) return { ok: false, error: 'Chart of accounts is empty.' };
       // One DB transaction for the whole action (CoreGuard §4.2): journal, run, run lines and audit commit together.
       const { run, posted } = await db().transaction(async () => {
-        const posted = await postBalancedJournal({
+        const description = `Opening balances ${input.effectiveDate}`;
+        const posted = await postOperation({
           tenantId: user.tenantId,
           userId: user.id,
+          operationKey: childKey(operationKey, 'entry'),
+          kind: 'opening_balance',
           date: input.effectiveDate,
-          party: 'Opening balances',
-          description: `Opening balances ${input.effectiveDate}`,
-          accountingType: 'transfer',
-          direction: 'in',
-          paymentMethod: 'Bank',
-          paymentAccountId: equity.id,
-          lines: journalLines,
-          notes: input.notes ?? null,
-          auditTable: 'opening_balance_runs',
+          transaction: {
+            accountingType: 'transfer',
+            direction: 'in',
+            party: 'Opening balances',
+            description,
+            paymentMethod: 'Bank',
+            paymentAccountId: equity.id,
+            notes: input.notes,
+          },
+          memo: description,
+          entryNotes: input.notes,
+          lines: await ledgerLines(user.tenantId, journalLines),
+          audit: {
+            tableName: 'opening_balance_runs',
+            newValues: { description, amount: preview.debitTotal.toFixed(2), lines: journalLines },
+          },
         });
         const [run] = await db()
           .insert(openingBalanceRuns)
@@ -147,7 +162,7 @@ export async function postOpeningBalances(input: {
       revalidatePath('/accounts');
       revalidatePath('/accounts/opening');
       return { ok: true, data: { runId: run.id, journalId: posted.journalId } };
-    });
+    }));
   } catch (e) {
     return { ok: false, error: userMessageForError(e, 'Could not post opening balances.') };
   }

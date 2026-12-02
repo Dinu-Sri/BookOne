@@ -10,6 +10,7 @@ import { AmountField } from '@/components/ui/text-field';
 import { withFormPending } from '@/components/ui/form-busy';
 import { applyPartyAdvance, issuePartyAdvance } from '@/app/actions/advances';
 import { applyKindLabel, kindLabel } from '@/lib/coa-labels';
+import { useOperationKey } from '@/lib/use-operation-key';
 import type { AdvanceKind } from '@bookone/accounting';
 
 type AdvanceRow = {
@@ -59,6 +60,8 @@ export function AdvancesPanel({
   const [documentId, setDocumentId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [issueKey, renewIssueKey] = useOperationKey();
+  const [applyKey, renewApplyKey] = useOperationKey();
   const [pending, start] = useTransition();
 
   const filteredParties = useMemo(
@@ -123,13 +126,14 @@ export function AdvancesPanel({
           date,
           cashCode,
           taxable: false,
-          idempotencyKey: `adv-${kind}-${partyId}-${date}-${amount}`,
+          idempotencyKey: issueKey,
         });
         if (!result.ok) {
           setError(result.error);
           return;
         }
         setMessage(`${kindLabel(kind)} recorded. Remaining ${result.data.remaining.toFixed(2)}.`);
+        renewIssueKey();
         setAmount('');
         router.refresh();
       });
@@ -148,12 +152,14 @@ export function AdvancesPanel({
           kind: applyKind,
           documentId: applyKind === 'apply' ? documentId || undefined : undefined,
           expectedVersion: current?.version ?? 1,
+          operationKey: applyKey,
         });
         if (!result.ok) {
           setError(result.error);
           return;
         }
         setMessage(`${applyKindLabel(applyKind)} posted. Remaining ${result.data.remaining.toFixed(2)}.`);
+        renewApplyKey();
         setApplyAmount('');
         router.refresh();
       });

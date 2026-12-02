@@ -12,6 +12,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | Part | Version | Content |
 | --- | --- | --- |
 | 7a | 2.40.0 | `packages/ledger-core` (`postOperation`, `reverseOperation`), migration 064, `inventory_movements.source_line_id`, `useOperationKey()`, snapshot of all writers. No writer uses the service yet. |
+| 7b | 2.40.1 | Advances and opening balances. `post-balanced-journal.ts` is gone; `ledger-lines.ts` only resolves accounts. |
 
 ## Decisions and differences from the guide
 
@@ -20,6 +21,16 @@ Status: in progress, see the PR table. Pushed directly to master.
 - A reversal copies the original line by line and keeps the brand, location and personal/business side of the original.
 - Operation keys are kept as they are; nothing deletes old ones.
 - The pilot clean-up now also removes operation keys, month locks, advances, hire events and settings rows.
+
+- An action that posts and also writes its own record runs inside `runOperation` (web: `oncePerForm`), so the whole action happens once per form. Each posting inside it has a key derived from the form's key.
+
+## Behaviour changes
+
+| Part | Before | After |
+| --- | --- | --- |
+| 7b | The advances screen made its key from type, party, date and amount. A second equal advance on the same day was silently treated as a repeat and not saved. | One key per opened form. Both advances are saved. |
+| 7b | An error in an advance or opening balance escaped the action's `catch`, so the person saw a general failure. | The plain message is shown. |
+| 7b | No message for a missing or reused form key. | "Reload the page" and "already saved" messages. |
 
 ## Found on the way, not changed
 
@@ -35,12 +46,12 @@ Status: in progress, see the PR table. Pushed directly to master.
 
 ## UI/UX impact and existing-design compatibility
 
-None. `IdempotencyField` uses the new hook and still sends the same field.
+No layout, text or control changed on any screen. `IdempotencyField` uses the new hook and still sends the same field. The advances and opening balance screens keep one key per opened form. New error messages appear in the existing error places. External QA rules and cases: none touched; none run. Not checked in a browser: the advances and opening balance screens.
 
 ## CoreGuard impact (required when the diff touches the financial surface)
 
-- Financial surface files touched: `packages/ledger-core/**`, `packages/coreguard/**`, `packages/db/migrations/064_coreguard_operations.sql`, `packages/db/src/schema/inventory.ts`, `scripts/coreguard/**`.
-- Behaviour before → after: a document that names its source can have one live posting; a document line can move stock once. No writer names its source yet, so nothing changes for users.
+- Financial surface files touched: `packages/ledger-core/**`, `packages/coreguard/**`, `packages/db/migrations/064_coreguard_operations.sql`, `packages/db/src/schema/inventory.ts`, `scripts/coreguard/**`, and every file named in the parts table.
+- Behaviour before → after: a document that names its source can have one live posting; a document line can move stock once. Advances name their source since 7b.
 - Guards/checks that cover this: G01–G07, G09 and CG-P01 (expects the new function and indexes).
 - Guards/checks added or changed: `coreguard.claim_operation`, `cg_post_once_live`, `cg_movement_once`.
 - Golden events, properties, tolerances, waivers: none.

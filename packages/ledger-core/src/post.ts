@@ -1,4 +1,5 @@
 /** postOperation and reverseOperation (guide Step 7): one database transaction per user action, in READ COMMITTED. */
+import { createHash } from 'node:crypto';
 import { and, auditLog, db, desc, eq, inventoryMovements, isNull, journalEntries, journalLines, sql, transactions } from '@bookone/db';
 import { GuardError, OperationKeyRequiredError, UnbalancedError, ValidationError, toLedgerError } from './errors';
 import { requestHash } from './hash';
@@ -41,36 +42,62 @@ type Stored = { transactionId: string; journalId: string };
 type Tx = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
 
 function assertBasics(input: { operationKey: string; date: string }): void {
-  if (typeof input.operationKey !== 'string' || input.operationKey.length < 16 || input.operationKey.length > 80) {
-    throw new OperationKeyRequiredError('An operation key of 16 to 80 characters is required.');
-  }
+  assertKey(input.operationKey);
   const at = /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? Date.parse(`${input.date}T00:00:00Z`) : NaN;
   if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== input.date) throw new ValidationError(`Date "${input.date}" is not valid.`);
 }
 
-/** Runs `write` once per operation key. An identical retry returns the first result; a changed one is refused. */
-async function once(
-  input: { tenantId: string; operationKey: string }, kind: string, hash: string, write: (tx: Tx) => Promise<Stored>,
-): Promise<PostResult> {
+/**
+ * Runs `write` once per operation key, in one database transaction. An identical retry returns the first result; the same
+ * key with another request is refused. A failed `write` keeps nothing, not even the key.
+ */
+async function claimAndRun<T extends object>(
+  input: { tenantId: string; operationKey: string }, kind: string, hash: string, write: (tx: Tx) => Promise<T>,
+): Promise<{ result: T; replayed: boolean }> {
   try {
     return await db().transaction(async (tx) => {
       const rows = (await tx.execute(
         sql`SELECT coreguard.claim_operation(${input.tenantId}::uuid, ${input.operationKey}, ${hash}, ${kind}) AS result`,
-      )) as unknown as Array<{ result: Stored | string | null }>;
+      )) as unknown as Array<{ result: T | string | null }>;
       const seen = rows[0]?.result;
-      if (seen) return { ...(typeof seen === 'string' ? (JSON.parse(seen) as Stored) : seen), replayed: true };
+      if (seen) return { result: typeof seen === 'string' ? (JSON.parse(seen) as T) : seen, replayed: true };
       const result = await write(tx);
       const saved = (await tx.execute(
         sql`UPDATE ledger_operations SET result = ${JSON.stringify(result)}::text::jsonb
              WHERE tenant_id = ${input.tenantId}::uuid AND operation_key = ${input.operationKey} RETURNING 1 AS ok`,
       )) as unknown as unknown[];
       if (saved.length !== 1) throw new GuardError('The operation key could not be saved, so nothing was posted.');
-      return { ...result, replayed: false };
+      return { result, replayed: false };
     });
   } catch (error) {
     throw toLedgerError(error);
   }
 }
+
+const once = async (
+  input: { tenantId: string; operationKey: string }, kind: string, hash: string, write: (tx: Tx) => Promise<Stored>,
+): Promise<PostResult> => {
+  const { result, replayed } = await claimAndRun(input, kind, hash, write);
+  return { ...result, replayed };
+};
+
+const assertKey = (key: unknown): void => {
+  if (typeof key !== 'string' || key.length < 16 || key.length > 80) {
+    throw new OperationKeyRequiredError('An operation key of 16 to 80 characters is required.');
+  }
+};
+
+/** A user action that posts more than one thing, or also writes a document: everything in `write` happens once per key. */
+export async function runOperation<T extends object>(
+  input: { tenantId: string; operationKey: string; kind: string; request: unknown }, write: () => Promise<T>,
+): Promise<{ result: T; replayed: boolean }> {
+  assertKey(input.operationKey);
+  return claimAndRun(input, input.kind, requestHash(input.request), write);
+}
+
+/** Key of one posting inside an action that has its own key. */
+export const childKey = (key: string, part: string): string =>
+  createHash('sha256').update(`${key}\u0000${part}`).digest('hex');
 
 export async function postOperation(input: PostOperationInput): Promise<PostResult> {
   assertBasics(input);

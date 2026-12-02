@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7b: advances and opening balances on the posting service (v2.40.1)
+
+Moved advances and opening balances to ledger-core; one key per opened form; equal advances on one day are both saved.
+
 ## 2026-12-02 — CoreGuard Step 7a: the posting service (v2.40.0)
 
 `packages/ledger-core`, migration 064 (operation keys, one live posting per document), and a snapshot of what every writer posts. No writer moved yet. Record: CHG-20261202-coreguard-step-7.

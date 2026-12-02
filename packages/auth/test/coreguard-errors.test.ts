@@ -42,10 +42,15 @@ describe('CoreGuard error messages', () => {
 
   it('uses the generic message for unknown CoreGuard codes and CoreGuard unique indexes', () => {
     expect(coreguardErrorInfo(new Error('COREGUARD G99: something new'))?.userMessage).toBe(COREGUARD_GENERIC_MESSAGE);
-    expect(coreguardErrorInfo(new Error('COREGUARD: operation key required'))?.userMessage).toBe(COREGUARD_GENERIC_MESSAGE);
+    expect(coreguardErrorInfo(new Error('COREGUARD: something else'))?.userMessage).toBe(COREGUARD_GENERIC_MESSAGE);
     expect(
       coreguardErrorInfo(new Error('duplicate key value violates unique constraint "cg_one_live_entry_per_tx"'))?.code,
     ).toBe('INDEX');
+  });
+
+  it('says what to do about a missing or reused form key', () => {
+    expect(coreguardErrorInfo(new Error('COREGUARD: operation key required (16-80 characters)'))?.userMessage).toContain('Reload the page');
+    expect(coreguardErrorInfo(new Error('COREGUARD: operation key abc reused with different contents'))?.userMessage).toContain('already saved');
   });
 
   it('leaves other errors alone', () => {

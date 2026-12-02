@@ -31,10 +31,10 @@
     "G07",
     "G09"
   ],
-  "ledgerWriterFiles": 11,
+  "ledgerWriterFiles": 9,
   "goldenScenarios": [],
   "properties": [],
   "propertyRunsCi": 0,
   "mutationScore": null,
-  "financialSurfaceEntries": 52
+  "financialSurfaceEntries": 53
 }

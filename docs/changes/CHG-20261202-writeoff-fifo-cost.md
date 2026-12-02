@@ -1,6 +1,6 @@
 # CHG-20261202-writeoff-fifo-cost — stock write-offs post at FIFO lot cost
 
-Status: implemented; CI result to be added. Version: 2.37.2. Committed directly to master (owner decision 2026-12-02).
+Status: done; CI passed on `2d67114` (Production Check run 46859583191, Docker web image run 46859583174). Staging needs a manual re-pull (no webhook secret). Version: 2.37.2. Committed directly to master (owner decision 2026-12-02).
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02.
 - Product version and base: 2.37.1 → **2.37.2** (patch); base `0eda1e8`.
@@ -27,7 +27,7 @@ All companies: if the inventory settings cannot be read, the adjustment or trans
 - Red on the old code: the FIFO case of `coreguard-stock-documents-postgres.test.ts` got 780.00 instead of 770.00; the new `document-posting.test.ts` case got 770.01 instead of 770.00. The "other costing methods" case passed before and after (regression guard).
 - Green: the pilot's `@bookone/auth` files 21/21; all of `@bookone/auth` with the database 265/265, none skipped; `@bookone/accounting` 319/319; `@bookone/coreguard` 137/137. The FIFO case also checks that ledger inventory minus lot value is unchanged and that the Sentinel has 0 findings.
 - Web `tsc`: only the 7 known errors in `.next/types` from an earlier local build, none in source.
-- Not run locally: lint, web build, Playwright lane (CI runs them); staging retest.
+- Not run locally: lint, web build, Playwright lane (CI ran them); staging retest.
 
 ## CoreGuard impact (required when the diff touches the financial surface)
 - Financial surface files touched: `apps/web/src/app/actions/inventory.ts`, `packages/accounting/src/engine/document-posting.ts`.

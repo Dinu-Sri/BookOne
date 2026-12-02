@@ -10941,6 +10941,11 @@ a.bih-card:hover {
     border: 0;
   }
 }
+.opening-account {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
 .opening-action {
   display: flex;
   align-items: flex-start;

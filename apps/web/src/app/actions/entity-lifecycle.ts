@@ -4,7 +4,8 @@ import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { centsToString, chartOfAccountsForEntity, classifiedSeedValues, toCents } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
-import { childKey, postOperation } from '@bookone/ledger-core';
+import { childKey, PARTY_CONTROL_ROLES, postOperation } from '@bookone/ledger-core';
+import { partyForEntry } from '@/lib/entry-party';
 import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
 import {
   accounts,
@@ -18,9 +19,11 @@ import {
   journalEntries,
   journalLines,
   locations,
+  parties,
   sql,
   tenantMemberships,
   tenants,
+  transactions,
   users,
   withTenantContext,
 } from '@bookone/db';
@@ -305,6 +308,8 @@ type AccountBalance = {
   normalSide: string;
   /** Positive = balance on normal side */
   balance: number;
+  /** Whose balance it is, on accounts that must name a customer, supplier or staff member. */
+  party?: string;
 };
 
 /**
@@ -318,12 +323,16 @@ async function businessDomainBalances(tenantId: string): Promise<AccountBalance[
         name: accounts.name,
         type: accounts.type,
         normalSide: accounts.normalSide,
+        controlRole: accounts.controlRole,
+        party: sql<string>`coalesce(${parties.name}, ${transactions.party})`,
         side: journalLines.side,
         amount: journalLines.amount,
       })
       .from(journalLines)
       .innerJoin(journalEntries, eq(journalEntries.id, journalLines.journalEntryId))
       .innerJoin(accounts, eq(accounts.id, journalLines.accountId))
+      .innerJoin(transactions, eq(transactions.id, journalEntries.transactionId))
+      .leftJoin(parties, eq(parties.id, journalLines.partyId))
       .where(
         and(
           eq(journalEntries.tenantId, tenantId),
@@ -335,7 +344,9 @@ async function businessDomainBalances(tenantId: string): Promise<AccountBalance[
 
     const map = new Map<string, AccountBalance & { debit: number; credit: number }>();
     for (const r of rows) {
-      let cur = map.get(r.code);
+      const party = PARTY_CONTROL_ROLES.includes(r.controlRole ?? '') ? r.party.trim() || 'Not named' : undefined;
+      const key = party === undefined ? r.code : `${r.code}|${party.toLowerCase()}`;
+      let cur = map.get(key);
       if (!cur) {
         cur = {
           code: r.code,
@@ -343,10 +354,11 @@ async function businessDomainBalances(tenantId: string): Promise<AccountBalance[
           type: r.type,
           normalSide: r.normalSide,
           balance: 0,
+          party,
           debit: 0,
           credit: 0,
         };
-        map.set(r.code, cur);
+        map.set(key, cur);
       }
       const amt = Number(r.amount);
       if (r.side === 'debit') cur.debit += amt;
@@ -365,6 +377,7 @@ async function businessDomainBalances(tenantId: string): Promise<AccountBalance[
         type: cur.type,
         normalSide: cur.normalSide,
         balance: Math.round(balance * 100) / 100,
+        party: cur.party,
       });
     }
     return out;
@@ -502,7 +515,7 @@ export async function incorporateSoleToCompany(input: {
 
         // Opening balance lines from sole business domain (matching company CoA codes)
         // Amounts in exact integer cents (CoreGuard D3): the equity plug makes debits === credits, no tolerance.
-        const openLines: { accountId: string; side: 'debit' | 'credit'; cents: bigint; memo: string }[] = [];
+        const openLines: { accountId: string; side: 'debit' | 'credit'; cents: bigint; memo: string; partyId?: string }[] = [];
 
         for (const b of balances) {
           const acc = byCode.get(b.code);
@@ -511,12 +524,16 @@ export async function incorporateSoleToCompany(input: {
           if (b.code === '3000' || b.code === '3100') continue;
 
           const balanceCents = toCents(b.balance);
+          const partyId = b.party
+            ? await partyForEntry(newTenantId, b.party, [acc.id], { actor: { ...user, tenantId: newTenantId } })
+            : undefined;
           if (balanceCents > 0n) {
             openLines.push({
               accountId: acc.id,
               side: acc.normalSide as 'debit' | 'credit',
               cents: balanceCents,
               memo: `Opening from sole business (${b.code})`,
+              partyId,
             });
           } else if (balanceCents < 0n) {
             openLines.push({
@@ -524,6 +541,7 @@ export async function incorporateSoleToCompany(input: {
               side: acc.normalSide === 'debit' ? 'credit' : 'debit',
               cents: -balanceCents,
               memo: `Opening from sole business (${b.code})`,
+              partyId,
             });
           }
         }
@@ -581,6 +599,7 @@ export async function incorporateSoleToCompany(input: {
               side: line.side,
               amount: centsToString(line.cents),
               memo: line.memo,
+              partyId: line.partyId,
             })),
             audit: { tableName: 'transactions', notes: 'Opening balances (incorporation from sole prop)' },
           });
@@ -596,7 +615,7 @@ export async function incorporateSoleToCompany(input: {
             fromEntity: 'sole_prop',
             toEntity: 'company',
             openingLineCount: openLines.length,
-            balanceAccounts: balances.map((b) => b.code),
+            balanceAccounts: [...new Set(balances.map((b) => b.code))],
           },
           'Lifecycle: sole prop incorporated to new company tenant',
         );

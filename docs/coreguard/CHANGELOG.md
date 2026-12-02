@@ -2,6 +2,12 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.3.0
+
+- Guard G10 (migration `065_coreguard_party_guard.sql`): lines on customer, supplier and advance control accounts name the party. Difference from Appendix A: the reversal of an entry from before the guard may mirror it without a party (Step 7i, product 2.40.8).
+- `parties.merged_into_id`: whose the posted lines of a merged duplicate are now.
+- New checks at revision 1, each with a detector: CG-A08, CG-A11, CG-I06. CG-A10 follows in Step 8, because it reads a column of Step 8.
+
 ## 2.2.0
 
 - Migration `064_coreguard_operations.sql`: `coreguard.claim_operation()` (operation keys bound to the request), `cg_post_once_live` (a document has one live posting) and `cg_movement_once` (Step 7a, product 2.40.0). CG-P01 also expects these. No check changed.

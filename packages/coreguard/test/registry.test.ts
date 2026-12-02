@@ -21,7 +21,7 @@ function filesUnder(dir: string): string[] {
 }
 
 /** Step 3 checks and severities, typed in from the guide's §6.2 table. */
-const GUIDE_STEP_3: Record<string, string> = {
+const GUIDE: Record<string, string> = {
   'CG-L01': 'critical',
   'CG-L02': 'critical',
   'CG-L03': 'critical',
@@ -36,6 +36,9 @@ const GUIDE_STEP_3: Record<string, string> = {
   'CG-A01': 'critical',
   'CG-A02': 'critical',
   'CG-A03': 'high',
+  'CG-A08': 'critical',
+  'CG-A11': 'critical',
+  'CG-I06': 'critical',
   'CG-I01': 'critical',
   'CG-I02': 'critical',
   'CG-P01': 'critical',
@@ -51,8 +54,8 @@ describe('check registry', () => {
     expect(validateRegistry(REGISTRY, detectorIds)).toEqual([]);
   });
 
-  it('has exactly the Step 3 checks with the severities of the guide', () => {
-    expect(Object.fromEntries(REGISTRY.map((c) => [c.id, c.severity]))).toEqual(GUIDE_STEP_3);
+  it('has exactly the checks of Steps 3 and 7 with the severities of the guide', () => {
+    expect(Object.fromEntries(REGISTRY.map((c) => [c.id, c.severity]))).toEqual(GUIDE);
   });
 
   it('reports a duplicate id, a missing detector, a tenant check without $1 and SQL that writes', () => {
@@ -97,9 +100,9 @@ describe('version, lock and ratchet', () => {
       .filter((file) => /\.tsx?$/.test(file) && !/\.(test|spec)\.ts$/.test(file) && !allowed.test(file) && inserts.test(read(file)));
     expect(ratchet, `ledger writers:\n${writers.join('\n')}`).toEqual({
       checks: REGISTRY.length,
-      severities: GUIDE_STEP_3,
+      severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G09'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G09', 'G10'],
       ledgerWriterFiles: writers.length,
       goldenScenarios: [],
       properties: [],

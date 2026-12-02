@@ -63,6 +63,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G06: 'Invalid dates and amounts',
   G07: 'Transactions without a journal',
   G09: 'Lines added after an entry was posted',
+  G10: 'Customer, supplier or advance lines that name nobody',
 };
 
 /** Record ids in a message, cut to 8 characters. The full ids are under Records and technical details. */

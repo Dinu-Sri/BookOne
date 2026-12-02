@@ -11,7 +11,7 @@ import { withFormPending } from '@/components/ui/form-busy';
 import { useOperationKey } from '@/lib/use-operation-key';
 import { postOpeningBalances, previewOpening } from '@/app/actions/opening-balances';
 
-type Line = { id: string; accountCode: string; debit: string; credit: string };
+type Line = { id: string; accountCode: string; partyId: string; debit: string; credit: string };
 
 function newId() {
   return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `line-${Date.now()}-${Math.random()}`;
@@ -26,13 +26,16 @@ function parseAmount(raw: string): number | null {
 
 export function CoaOpening({
   accounts,
+  parties,
 }: {
-  accounts: Array<{ code: string; name: string; isGroup?: string | null }>;
+  accounts: Array<{ code: string; name: string; isGroup?: string | null; needsParty: boolean }>;
+  parties: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const posting = accounts.filter((row) => row.isGroup !== '1');
+  const needsParty = new Set(posting.filter((row) => row.needsParty).map((row) => row.code));
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [lines, setLines] = useState<Line[]>([{ id: newId(), accountCode: posting[0]?.code ?? '', debit: '', credit: '' }]);
+  const [lines, setLines] = useState<Line[]>([{ id: newId(), accountCode: posting[0]?.code ?? '', partyId: '', debit: '', credit: '' }]);
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,12 +48,13 @@ export function CoaOpening({
   }));
 
   function payloadKey() {
-    return JSON.stringify({ date, lines: lines.map((line) => ({ accountCode: line.accountCode, debit: line.debit, credit: line.credit })) });
+    return JSON.stringify({ date, lines: lines.map((line) => ({ accountCode: line.accountCode, partyId: line.partyId, debit: line.debit, credit: line.credit })) });
   }
 
   function parsed() {
     return lines.map((line) => ({
       accountCode: line.accountCode,
+      ...(needsParty.has(line.accountCode) && line.partyId ? { partyId: line.partyId } : {}),
       debit: parseAmount(line.debit) ?? Number.NaN,
       credit: parseAmount(line.credit) ?? Number.NaN,
     }));
@@ -182,14 +186,28 @@ export function CoaOpening({
           </div>
           {lines.map((line, index) => (
             <div key={line.id} className="opening-line-grid" data-line={index + 1}>
-              <SelectField
-                id={`open-code-${line.id}`}
-                label={`Account, line ${index + 1}`}
-                value={line.accountCode}
-                onChange={(accountCode) => setLines((cur) => cur.map((row) => (row.id === line.id ? { ...row, accountCode } : row)))}
-                options={accountOptions}
-                emptyReason="No posting accounts are available."
-              />
+              <div className="opening-account">
+                <SelectField
+                  id={`open-code-${line.id}`}
+                  label={`Account, line ${index + 1}`}
+                  value={line.accountCode}
+                  onChange={(accountCode) => setLines((cur) => cur.map((row) => (row.id === line.id ? { ...row, accountCode } : row)))}
+                  options={accountOptions}
+                  emptyReason="No posting accounts are available."
+                />
+                {needsParty.has(line.accountCode) ? (
+                  <SelectField
+                    id={`open-party-${line.id}`}
+                    label={`Customer, supplier or staff member, line ${index + 1}`}
+                    placeholder="Choose whose balance this is…"
+                    value={line.partyId}
+                    onChange={(partyId) => setLines((cur) => cur.map((row) => (row.id === line.id ? { ...row, partyId } : row)))}
+                    options={parties.map((party) => ({ value: party.id, label: party.name }))}
+                    emptyReason="Add the customer, supplier or staff member first."
+                    searchable
+                  />
+                ) : null}
+              </div>
               <AmountField
                 id={`open-dr-${line.id}`}
                 label={`Debit, line ${index + 1}`}
@@ -231,7 +249,7 @@ export function CoaOpening({
             <Button
               type="button"
               onClick={() =>
-                setLines((cur) => [...cur, { id: newId(), accountCode: posting[0]?.code ?? '', debit: '', credit: '' }])
+                setLines((cur) => [...cur, { id: newId(), accountCode: posting[0]?.code ?? '', partyId: '', debit: '', credit: '' }])
               }
             >
               Add line

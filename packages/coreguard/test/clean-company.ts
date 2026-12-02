@@ -19,6 +19,8 @@ export type Company = {
   tenant: string;
   user: string;
   accounts: Record<string, string>;
+  customer: string;
+  supplier: string;
   capital: Posting;
   invoice: Posting;
   receipt: Posting;
@@ -42,20 +44,21 @@ export const corrupt = (h: Harness, body: string) =>
   must(h, 'maint', `BEGIN; SET LOCAL bookone.ledger_maintenance = 'coreguard_corruption'; ${body} COMMIT;`);
 
 export function postingSql(
-  c: Pick<Company, 'tenant' | 'user' | 'accounts'>,
+  c: Pick<Company, 'tenant' | 'user' | 'accounts' | 'customer' | 'supplier'>,
   date: string,
   lines: Line[],
   opts: { reverses?: string; createdAt?: string } = {},
 ): { sql: string; posting: Posting } {
   const posting: Posting = { tx: randomUUID(), entry: randomUUID(), lines: lines.map(() => randomUUID()) };
+  const party = (code: string) => (code === '1300' || code === '2400' ? `'${c.customer}'` : code === '2100' ? `'${c.supplier}'` : 'NULL');
   const at = opts.createdAt ? `'${opts.createdAt}'` : 'now()';
   const sql = `
     INSERT INTO transactions(id,tenant_id,user_id,amount,payment_account_id,date,reverses_transaction_id,created_at)
       VALUES ('${posting.tx}','${c.tenant}','${c.user}',100,'${c.accounts['1100']}','${date}',${opts.reverses ? `'${opts.reverses}'` : 'NULL'},${at});
     INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date,created_at)
       VALUES ('${posting.entry}','${c.tenant}','${c.user}','${posting.tx}','${date}',${at});
-    INSERT INTO journal_lines(id,tenant_id,journal_entry_id,account_id,side,amount,created_at) VALUES ${lines
-      .map(([code, side, amount], i) => `('${posting.lines[i]}','${c.tenant}','${posting.entry}','${c.accounts[code]}','${side}',${amount},${at})`)
+    INSERT INTO journal_lines(id,tenant_id,journal_entry_id,account_id,side,amount,party_id,created_at) VALUES ${lines
+      .map(([code, side, amount], i) => `('${posting.lines[i]}','${c.tenant}','${posting.entry}','${c.accounts[code]}','${side}',${amount},${party(code)},${at})`)
       .join(',')};`;
   return { sql, posting };
 }
@@ -65,6 +68,7 @@ const CHART: Array<[code: string, type: string, side: string, role: string | nul
   ['1300', 'asset', 'debit', 'ar'],
   ['2100', 'liability', 'credit', 'ap'],
   ['2200', 'liability', 'credit', 'vat_output'],
+  ['2400', 'liability', 'credit', 'customer_advance'],
   ['3000', 'equity', 'credit', 'equity'],
   ['4000', 'revenue', 'credit', 'sales'],
   ['5100', 'asset', 'debit', 'inventory'],
@@ -74,7 +78,7 @@ export async function seedCleanCompany(h: Harness): Promise<Company> {
   const id = randomUUID;
   const accounts: Record<string, string> = {};
   for (const [code] of CHART) accounts[code] = id();
-  const base = { tenant: id(), user: id(), accounts };
+  const base = { tenant: id(), user: id(), accounts, customer: id(), supplier: id() };
   const capital = postingSql(base, '2026-01-05', [['1100', 'debit', '5000'], ['3000', 'credit', '5000']]);
   const invoice = postingSql(base, '2026-02-03', [['1300', 'debit', '1180'], ['4000', 'credit', '1000'], ['2200', 'credit', '180']]);
   const receipt = postingSql(base, '2026-02-10', [['1100', 'debit', '400'], ['1300', 'credit', '400']]);
@@ -101,6 +105,7 @@ export async function seedCleanCompany(h: Harness): Promise<Company> {
     'admin',
     `INSERT INTO users VALUES ('${c.user}');
      INSERT INTO tenants(id,name,modules) VALUES ('${t}','Clean company','{"inventory":true}');
+     INSERT INTO parties(id,tenant_id,name) VALUES ('${c.customer}','${t}','Customer'),('${c.supplier}','${t}','Supplier');
      INSERT INTO accounts(id,tenant_id,code,name,type,normal_side,control_role) VALUES ${CHART.map(
        ([code, type, side, role]) => `('${accounts[code]}','${t}','${code}','${code}','${type}','${side}',${role ? `'${role}'` : 'NULL'})`,
      ).join(',')};
@@ -115,9 +120,9 @@ export async function seedCleanCompany(h: Harness): Promise<Company> {
 
   type Amounts = { subtotal: number; discount?: number; tax?: number; freight?: number; total: number; paid?: number; due: number };
   const doc = (docId: string, tx: string, type: string, number: string, a: Amounts) =>
-    `INSERT INTO business_documents(id,tenant_id,transaction_id,document_type,document_number,status,posted_at,subtotal,discount_total,tax_total,
+    `INSERT INTO business_documents(id,tenant_id,party_id,transaction_id,document_type,document_number,status,posted_at,subtotal,discount_total,tax_total,
        freight_amount,duty_amount,other_charges,total,paid_amount,balance_due)
-     VALUES ('${docId}','${t}','${tx}','${type}','${number}','open',now(),${a.subtotal},${a.discount ?? 0},${a.tax ?? 0},
+     VALUES ('${docId}','${t}','${type === 'import_purchase' ? c.supplier : c.customer}','${tx}','${type}','${number}','open',now(),${a.subtotal},${a.discount ?? 0},${a.tax ?? 0},
        ${a.freight ?? 0},0,0,${a.total},${a.paid ?? 0},${a.due});`;
   const docLine = (lineId: string, docId: string, total: number) =>
     `INSERT INTO business_document_lines(id,tenant_id,document_id,line_total) VALUES ('${lineId}','${t}','${docId}',${total});`;

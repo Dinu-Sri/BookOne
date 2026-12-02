@@ -22,6 +22,7 @@ import {
 import { entrySchema, type EntryInput } from '@/lib/entry-schema';
 import { resolveDimensions } from '@/lib/dimensions';
 import { assertDimensionScope, currentDimensionScope } from '@/lib/dimension-scope';
+import { partyForEntry } from '@/lib/entry-party';
 import { parseEntityKind, resolveBookDomain } from '@/lib/entity-kind';
 import { tenantAccountName } from '@/lib/tenant-account-name';
 
@@ -187,12 +188,13 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
     const brandId = dimensions.brandId ?? undefined;
     const locationId = dimensions.locationId ?? undefined;
     const result = await withTenantContext(user.tenantId, () =>
-      postOperation({
+      db().transaction(async () => postOperation({
         tenantId: user.tenantId,
         userId: user.id,
         operationKey,
         kind: 'simple_entry',
         date: transaction.date,
+        partyId: await partyForEntry(user.tenantId, transaction.party, [...accountIdMap.values()]),
         transaction: {
           accountingType: transaction.accountingType,
           direction: transaction.direction,
@@ -238,7 +240,7 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
           },
           notes: `Engine inference: confidence=${transaction.category?.confidence ?? 'N/A'}, source=${transaction.category?.source ?? 'N/A'}`,
         },
-      }),
+      })),
     );
 
     revalidatePath('/');

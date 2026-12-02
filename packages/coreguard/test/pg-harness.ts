@@ -2,7 +2,7 @@
  * Scratch-database harness for the CoreGuard guard and flow suites (guide Step 2, Appendix B).
  *
  * Mirrors coreguard-implementation-pack/test/run_*.sh: each suite gets its own empty database, loads
- * fixtures/base_real.sql (BookOne's real column names) and then the migrations 060–063 from
+ * fixtures/base_real.sql (BookOne's real column names) and then the migrations listed below from
  * packages/db/migrations twice (they must be safe to re-run). Cases run on a fresh connection each, like `psql -c`.
  *
  * The CI database user is a superuser, and superusers count as members of every role, so the app and
@@ -22,6 +22,7 @@ export const STEP2_MIGRATIONS = [
   '062_coreguard_guards.sql',
   '063_coreguard_functions.sql',
   '064_coreguard_operations.sql',
+  '065_coreguard_party_guard.sql',
   '068_coreguard_housekeeping.sql',
 ];
 

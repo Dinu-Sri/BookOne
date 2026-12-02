@@ -246,6 +246,7 @@ export async function issuePartyAdvance(input: {
           kind: 'advance',
           source: { kind: 'party_advance', id: advanceId },
           date: input.date,
+          partyId: party.id,
           transaction: {
             accountingType: input.kind === 'staff' ? 'expense' : 'transfer',
             direction: input.kind === 'customer' ? 'in' : 'out',
@@ -401,6 +402,7 @@ export async function applyPartyAdvance(input: {
           operationKey: childKey(operationKey, 'entry'),
           kind: 'advance_settlement',
           date: advance.issuedOn,
+          partyId: advance.partyId,
           transaction: {
             accountingType: 'transfer',
             direction: input.kind === 'refund' || input.kind === 'return_cash' ? 'in' : 'out',

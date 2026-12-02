@@ -246,7 +246,7 @@ describe.skipIf(!runPostgres)('CoreGuard worker', () => {
       await billDue(50, 450);
       await sweep(withMail);
       expect(mail).toHaveBeenCalledTimes(1);
-      expect(String(mail.mock.calls[0]![1]!.body)).toContain('Clean company: 1 critical');
+      expect(String(mail.mock.calls[0]![1]!.body)).toContain('Clean company: 2 critical');
       await sweep(withMail);
       expect(mail).toHaveBeenCalledTimes(1);
       await admin.unsafe(`TRUNCATE coreguard.findings`);

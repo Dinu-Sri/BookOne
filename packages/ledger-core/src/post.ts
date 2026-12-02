@@ -1,6 +1,6 @@
 /** postOperation and reverseOperation (guide Step 7): one database transaction per user action, in READ COMMITTED. */
 import { createHash } from 'node:crypto';
-import { accounts, and, auditLog, db, desc, eq, inArray, inventoryMovements, isNull, journalEntries, journalLines, sql, transactions } from '@bookone/db';
+import { accounts, and, auditLog, db, desc, eq, inArray, inventoryMovements, isNull, journalEntries, journalLines, parties, sql, transactions } from '@bookone/db';
 import { GuardError, OperationKeyRequiredError, UnbalancedError, ValidationError, toLedgerError } from './errors';
 import { requestHash } from './hash';
 import { fromCents, toCents, toQuantity } from './money';
@@ -224,9 +224,15 @@ export async function reverseOperation(input: {
       })
       .returning({ id: journalEntries.id });
     const journalId = journal!.id;
+    // The party of a merged duplicate is archived; its lines are reversed on the party it was merged into.
+    const partyIds = [...new Set(originalLines.flatMap((l) => l.partyId ?? []))];
+    const merged = partyIds.length
+      ? await tx.select({ id: parties.id, into: parties.mergedIntoId }).from(parties).where(and(eq(parties.tenantId, tenantId), inArray(parties.id, partyIds)))
+      : [];
+    const now = new Map(merged.map((p) => [p.id, p.into ?? p.id]));
     await tx.insert(journalLines).values(
       originalLines.map((l) => ({
-        tenantId, journalEntryId: journalId, accountId: l.accountId, brandId: l.brandId, locationId: l.locationId, partyId: l.partyId,
+        tenantId, journalEntryId: journalId, accountId: l.accountId, brandId: l.brandId, locationId: l.locationId, partyId: l.partyId && (now.get(l.partyId) ?? l.partyId),
         side: l.side === 'debit' ? 'credit' : 'debit', amount: l.amount, memo: l.memo ? `Reverse: ${l.memo}`.slice(0, 500) : 'Reversal line',
       })),
     );

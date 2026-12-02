@@ -6,6 +6,8 @@ export const parties = pgTable('parties', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
   /** Legal / primary name (invoice name). */
   name: varchar('name', { length: 255 }).notNull(),
+  /** Set on a duplicate that was merged into another party: its posted lines belong to that party. */
+  mergedIntoId: uuid('merged_into_id'),
   /** Legacy single-role field kept in sync with is_customer / is_vendor. */
   kind: varchar('kind', { length: 20 }).notNull().default('customer'),
   code: varchar('code', { length: 40 }),

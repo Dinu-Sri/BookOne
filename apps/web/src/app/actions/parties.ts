@@ -19,6 +19,7 @@ import {
   and,
   isNull,
   or,
+  journalLines,
   inArray,
   asc,
   desc,
@@ -353,6 +354,14 @@ async function assertPartyDeletable(tenantId: string, partyId: string, partyName
   if (Number(txAgg?.total ?? 0) > 0) {
     reasons.push(`Referenced on ${txAgg.total} simple-entry / journal transaction(s) by name.`);
   }
+
+  // Lines name the party by id since guard G10, so a renamed party is still found.
+  const [named] = await db()
+    .select({ id: journalLines.id })
+    .from(journalLines)
+    .where(and(eq(journalLines.tenantId, tenantId), eq(journalLines.partyId, partyId)))
+    .limit(1);
+  if (named && !reasons.length) reasons.push('Named on posted entries.');
 
   return { ok: reasons.length === 0, reasons };
 }
@@ -1229,8 +1238,8 @@ export async function mergeDuplicatePartyFromForm(formData: FormData): Promise<v
         .where(eq(parties.id, pair!.keepId));
       await tx
         .update(parties)
-        .set({ voidedAt: new Date(), status: 'inactive', updatedAt: new Date() })
-        .where(eq(parties.id, pair!.duplicateId));
+        .set({ voidedAt: new Date(), status: 'inactive', mergedIntoId: pair!.keepId, updatedAt: new Date() })
+        .where(or(eq(parties.id, pair!.duplicateId), and(eq(parties.tenantId, user.tenantId), eq(parties.mergedIntoId, pair!.duplicateId))));
       await tx.insert(auditLog).values({
         tenantId: user.tenantId,
         userId: user.id,

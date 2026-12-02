@@ -1,7 +1,7 @@
 /**
- * CoreGuard flows — Appendix B Part 2: C1, C2, C3, C4 and the five A5 cases (14 cases),
+ * CoreGuard flows — Appendix B Part 2: C1, C2, C3, C4, G10 and the five A5 cases,
  * ported from coreguard-implementation-pack/test/run_flows.sh.
- * G10 with 065 (PR 7i), G11 with 066 (Step 8), the hash chain with 067 (Step 11).
+ * G11 with 066 (Step 8), the hash chain with 067 (Step 11).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, runPostgres, type Harness } from './pg-harness';
@@ -10,6 +10,9 @@ const T = '11111111-1111-1111-1111-111111111111';
 const U = '33333333-3333-3333-3333-333333333333';
 const BANK = 'a0000000-0000-0000-0000-000000001100';
 const SALES = 'a0000000-0000-0000-0000-000000004000';
+const AR = 'a0000000-0000-0000-0000-000000001300';
+const P1 = 'd0000000-0000-0000-0000-000000000001';
+const b = 'b0000000-0000-0000-0000-0000000001';
 const R1 = 'a5000000-0000-0000-0000-000000000001';
 const R2 = 'a5000000-0000-0000-0000-000000000002';
 const R3 = 'a5000000-0000-0000-0000-000000000003';
@@ -21,7 +24,7 @@ const post = (n: string, date: string, amount: number, doc?: string) =>
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe.skipIf(!runPostgres)('CoreGuard flows on 060–064 (C1–C4 + A5, 14 cases)', () => {
+describe.skipIf(!runPostgres)('CoreGuard flows on 060–065 (C1–C4, G10, A5)', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -30,8 +33,10 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–064 (C1–C4 + A5, 14 ca
       'admin',
       `INSERT INTO users VALUES ('${U}');
        INSERT INTO tenants(id,name) VALUES ('${T}','T1');
+       INSERT INTO parties(id,tenant_id,name) VALUES ('${P1}','${T}','P1');
        INSERT INTO accounts(id,tenant_id,code,name,type,normal_side,control_role,is_group,is_active) VALUES
         ('${BANK}','${T}','1100','Bank','asset','debit','bank','0','1'),
+        ('${AR}','${T}','1300','AR','asset','debit','ar','0','1'),
         ('${SALES}','${T}','4000','Sales','income','credit',NULL,'0','1');
        INSERT INTO coreguard.runs(id,kind,trigger,product_version,product_sha,coreguard_version,ruleset_hash)
          SELECT x,'sentinel_full','schedule','t','t','2.0.0','h' FROM unnest(array['${R1}','${R2}','${R3}']::uuid[]) x;`,
@@ -135,7 +140,6 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–064 (C1–C4 + A5, 14 ca
       expect(await h.exec('app', tx('11', '2026-05-05'))).toContain('cg_post_once_live');
     });
     it('reverse (reversal row + link, one transaction)', async () => {
-      const b = 'b0000000-0000-0000-0000-0000000001';
       const c = 'c0000000-0000-0000-0000-000000000112';
       expect(
         await h.exec(
@@ -153,6 +157,40 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–064 (C1–C4 + A5, 14 ca
     });
     it('second live repost refused', async () => {
       expect(await h.exec('app', tx('14', '2026-05-07'))).toContain('cg_post_once_live');
+    });
+  });
+
+  describe('G10 party on control lines', () => {
+    const post = (n: string, date: string, sides: [string, string], party: string, extra = '') =>
+      h.exec(
+        'app',
+        `BEGIN; INSERT INTO transactions(id,tenant_id,user_id,amount,payment_account_id,date,reverses_transaction_id)
+           VALUES ('${b}${n}','${T}','${U}',5,'${BANK}','${date}',${extra || 'NULL'});
+         INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date) VALUES ('c0000000-0000-0000-0000-0000000001${n}','${T}','${U}','${b}${n}','${date}');
+         INSERT INTO journal_lines(tenant_id,journal_entry_id,account_id,side,amount,party_id) VALUES
+           ('${T}','c0000000-0000-0000-0000-0000000001${n}','${AR}','${sides[0]}',5,${party}),
+           ('${T}','c0000000-0000-0000-0000-0000000001${n}','${SALES}','${sides[1]}',5,NULL); COMMIT;`,
+      );
+    it('AR line without party refused', async () => {
+      expect(await post('20', '2026-05-08', ['debit', 'credit'], 'NULL')).toContain('COREGUARD G10');
+    });
+    it('AR line with party ok', async () => {
+      expect(await post('21', '2026-05-08', ['debit', 'credit'], `'${P1}'`)).toBeNull();
+      expect(await post('22', '2026-05-08', ['credit', 'debit'], 'NULL', `'${b}21'`), 'its reversal must name it too').toContain('COREGUARD G10');
+    });
+    it('an entry from before the guard can still be reversed as it is', async () => {
+      const entry = 'c0000000-0000-0000-0000-000000000123';
+      expect(
+        await h.exec(
+          'maint',
+          `BEGIN; SET LOCAL bookone.ledger_maintenance = 'coreguard_corruption';
+           INSERT INTO transactions(id,tenant_id,user_id,amount,payment_account_id,date) VALUES ('${b}23','${T}','${U}',5,'${BANK}','2026-05-08');
+           INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date) VALUES ('${entry}','${T}','${U}','${b}23','2026-05-08');
+           INSERT INTO journal_lines(tenant_id,journal_entry_id,account_id,side,amount) VALUES ('${T}','${entry}','${AR}','debit',5),('${T}','${entry}','${SALES}','credit',5); COMMIT;`,
+        ),
+      ).toBeNull();
+      expect(await post('24', '2026-05-09', ['debit', 'credit'], 'NULL', `'${b}23'`), 'same side is not a reversal').toContain('COREGUARD G10');
+      expect(await post('25', '2026-05-09', ['credit', 'debit'], 'NULL', `'${b}23'`)).toBeNull();
     });
   });
 

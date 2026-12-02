@@ -10,13 +10,15 @@ import {
   db,
   openingBalanceLines,
   openingBalanceRuns,
+  parties,
   withTenantContext,
   and,
   eq,
+  inArray,
   isNull,
 } from '@bookone/db';
 import { assertPermission } from '@/lib/access';
-import { childKey, postOperation } from '@bookone/ledger-core';
+import { childKey, PARTY_CONTROL_ROLES, postOperation } from '@bookone/ledger-core';
 import { ledgerLines } from '@/lib/ledger-lines';
 import { oncePerForm } from '@/lib/operation';
 
@@ -24,13 +26,33 @@ export type OpeningResult<T = unknown> =
   | { ok: true; data: T }
   | { ok: false; error: string; issues?: string[]; data?: T };
 
+/** Plain messages for lines that must name a customer, supplier or staff member of this company (guard G10). */
+async function partyIssues(tenantId: string, lines: OpeningLineInput[]): Promise<string[]> {
+  const control = await db()
+    .select({ code: accounts.code })
+    .from(accounts)
+    .where(and(eq(accounts.tenantId, tenantId), isNull(accounts.voidedAt), inArray(accounts.controlRole, PARTY_CONTROL_ROLES)));
+  const codes = new Set(control.map((row) => row.code));
+  const named = lines.flatMap((line) => (line.partyId ? [line.partyId] : []));
+  const known = named.length
+    ? await db().select({ id: parties.id }).from(parties).where(and(eq(parties.tenantId, tenantId), isNull(parties.voidedAt), inArray(parties.id, named)))
+    : [];
+  const ids = new Set(known.map((row) => row.id));
+  return lines
+    .filter((line) => (Number(line.debit) || 0) + (Number(line.credit) || 0) !== 0)
+    .filter((line) => (line.partyId ? !ids.has(line.partyId) : codes.has(line.accountCode)))
+    .map((line) => `${line.accountCode}: choose the customer, supplier or staff member. Use one line for each.`);
+}
+
 export async function previewOpening(input: {
   effectiveDate: string;
   lines: OpeningLineInput[];
 }): Promise<OpeningResult<ReturnType<typeof previewOpeningBalances>>> {
   try {
     await assertPermission('accounting.accounts.write', 'write');
+    const user = await requireTenantContext();
     const preview = previewOpeningBalances(input.lines);
+    preview.issues.push(...(await withTenantContext(user.tenantId, () => partyIssues(user.tenantId, input.lines))));
     if (!preview.balanced || preview.issues.length) {
       return {
         ok: false,
@@ -55,6 +77,7 @@ export async function postOpeningBalances(input: {
     await assertPermission('accounting.accounts.write', 'write');
     const user = await requireTenantContext();
     const preview = previewOpeningBalances(input.lines);
+    preview.issues.push(...(await withTenantContext(user.tenantId, () => partyIssues(user.tenantId, input.lines))));
     if (!preview.balanced || preview.issues.length) {
       return { ok: false, error: preview.issues[0] ?? 'Opening entries do not balance.', issues: preview.issues };
     }
@@ -80,6 +103,7 @@ export async function postOpeningBalances(input: {
         .where(and(eq(accounts.tenantId, user.tenantId), isNull(accounts.voidedAt)));
       const byCode = new Map(chart.map((row) => [row.code, row]));
       const journalLines: JournalLineDraft[] = [];
+      const partyIds: Array<string | undefined> = [];
       for (const line of input.lines) {
         const debit = Number(line.debit) || 0;
         const credit = Number(line.credit) || 0;
@@ -87,6 +111,7 @@ export async function postOpeningBalances(input: {
         const account = byCode.get(line.accountCode);
         if (!account) return { ok: false, error: `Account ${line.accountCode} was not found.` };
         if (account.isGroup === '1') return { ok: false, error: `Cannot post opening balances to group ${line.accountCode}.` };
+        partyIds.push(line.partyId);
         if (debit > 0) journalLines.push({ accountCode: line.accountCode, side: 'debit' as const, amount: debit, memo: 'Opening balance' });
         if (credit > 0) journalLines.push({ accountCode: line.accountCode, side: 'credit' as const, amount: credit, memo: 'Opening balance' });
       }
@@ -112,7 +137,7 @@ export async function postOpeningBalances(input: {
           },
           memo: description,
           entryNotes: input.notes,
-          lines: await ledgerLines(user.tenantId, journalLines),
+          lines: (await ledgerLines(user.tenantId, journalLines)).map((line, i) => ({ ...line, partyId: partyIds[i] })),
           audit: {
             tableName: 'opening_balance_runs',
             newValues: { description, amount: preview.debitTotal.toFixed(2), lines: journalLines },

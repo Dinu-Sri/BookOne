@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7i - every customer and supplier line names the party (v2.40.8)
+
+Guard G10, checks CG-A08, A11 and I06; Simple Entry, opening balances, advances and incorporation name the party.
+
 ## 2026-12-02 — CoreGuard 7h - sales and purchase documents on ledger-core (v2.40.7)
 
 Sales, purchases, POS, returns, goods receipts, conversions and bill approval post through ledger-core; one key per form.

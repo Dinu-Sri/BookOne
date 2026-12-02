@@ -27,15 +27,17 @@ vi.mock('@/app/actions/purchase-settings', () => ({
   getPurchaseSettings: async () => (await import('../../../apps/web/src/lib/tenant-settings')).loadPurchaseSettings(who.tenantId),
 }));
 vi.mock('@/app/actions/parties', () => ({
-  ensureParty: async ({ name, kind }: { name: string; kind: string }) => {
+  ensureParty: async (input: { name: string; kind?: string; isVendor?: boolean }, actor?: { tenantId: string }) => {
     const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const tenantId = actor?.tenantId ?? who.tenantId;
+    const { name, kind = input.isVendor ? 'vendor' : 'customer' } = input;
     try {
-      await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
-      const [found] = await sql`SELECT id, name FROM parties WHERE tenant_id = ${who.tenantId} AND name = ${name}`;
+      await sql`SELECT set_config('app.current_tenant_id', ${tenantId}, false)`;
+      const [found] = await sql`SELECT id, name FROM parties WHERE tenant_id = ${tenantId} AND name = ${name}`;
       if (found) return found;
       const [row] = await sql`
         INSERT INTO parties (tenant_id, name, kind, is_customer, is_vendor)
-        VALUES (${who.tenantId}, ${name}, ${kind}, ${kind === 'customer' ? '1' : '0'}, ${kind === 'vendor' ? '1' : '0'}) RETURNING id, name`;
+        VALUES (${tenantId}, ${name}, ${kind}, ${kind === 'customer' ? '1' : '0'}, ${kind === 'vendor' ? '1' : '0'}) RETURNING id, name`;
       return row;
     } finally {
       await sql.end({ timeout: 5 });
@@ -299,11 +301,35 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     who.tenantId = String(made!.id);
     seed.extraTenantIds = [who.tenantId];
     await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
+    // The customer balance moved to a customer of the new company (guard G10).
+    expect((await sql`
+      SELECT p.name, p.tenant_id = l.tenant_id AS own FROM journal_lines l JOIN accounts a ON a.id = l.account_id
+        JOIN parties p ON p.id = l.party_id WHERE l.tenant_id = ${who.tenantId} AND a.code = '1300'`).map((r) => ({ ...r }))).toEqual([{ name: 'Client', own: true }]);
     const rows = await written();
     delete rows.audit;
     expect(rows).toMatchSnapshot();
     Object.assign(who, alpha);
     await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
+  }, 60_000);
+
+  it('opening balances of customers, one line for each, and a merged customer', async () => {
+    const { postOpeningBalances } = await actions('opening-balances');
+    const [one, two] = [await party('Opening One', 'customer'), await party('Opening Two', 'customer')];
+    const input = (lines: object[]) => ({ effectiveDate: '2026-04-02', operationKey: key(), lines: [...lines, { accountCode: '3000', debit: 0, credit: 70 }] });
+    const unnamed = await postOpeningBalances!(input([{ accountCode: '1300', debit: 70, credit: 0 }]) as never);
+    expect(unnamed.error).toContain('choose the customer');
+    const run = await ok(postOpeningBalances!(input([
+      { accountCode: '1300', partyId: one, debit: 40, credit: 0 }, { accountCode: '1300', partyId: two, debit: 30, credit: 0 },
+    ]) as never));
+    const lines = (tx: string) => sql`
+      SELECT l.party_id, l.side, l.amount FROM journal_lines l JOIN journal_entries e ON e.id = l.journal_entry_id
+       WHERE e.transaction_id = ${tx} AND l.party_id IS NOT NULL ORDER BY l.amount`;
+    const [entry] = await sql`SELECT transaction_id AS tx FROM journal_entries WHERE id = ${run.data.journalId}`;
+    expect((await lines(entry!.tx)).map((l) => l.party_id)).toEqual([two, one]);
+    // "Two" was a duplicate of "One": the reversal goes to the customer that is left.
+    await sql`UPDATE parties SET merged_into_id = ${one}, voided_at = now() WHERE id = ${two}`;
+    const back = await ok((await actions('record-entry')).reverseTransactionById!(entry!.tx as never, key() as never));
+    expect((await lines(back.reversalTransactionId)).map((l) => [l.party_id, l.side, l.amount])).toEqual([[one, 'credit', '30.00'], [one, 'credit', '40.00']]);
   }, 60_000);
 
   it('the same form sent twice posts once', async () => {

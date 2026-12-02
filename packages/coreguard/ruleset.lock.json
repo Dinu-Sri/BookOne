@@ -1,7 +1,7 @@
 {
-  "coreguardVersion": "2.2.0",
-  "rulesetHash": "5c18ce69900d5308b5bc1c9af31fe48ef0a25d611bc7fe9c8a535d78a7beb836",
-  "sourceHash": "873640c480fbfd987ee57f30897d495f9c148da4d694590abb466796650a5463",
+  "coreguardVersion": "2.3.0",
+  "rulesetHash": "7d19dea181a0bc3c3bc84c46a90d8903c1a9e5629f21e51515b456c006aecd9f",
+  "sourceHash": "c5e71f7f719fcdbc5dc101ed53c1fbcc6086e7a4ba43ebc9e07dedba72c2da51",
   "checks": {
     "CG-A01": {
       "revision": 1,
@@ -18,6 +18,16 @@
       "severity": "high",
       "hash": "88042ddfc7b614e9637b5a8ff82523531903f31dbcb4e3cb0b53f20928f18aaa"
     },
+    "CG-A08": {
+      "revision": 1,
+      "severity": "critical",
+      "hash": "ec64cf7fbe8a16e57b6ccc283380777fd788feb410a7302b2b8bc8c824dbf197"
+    },
+    "CG-A11": {
+      "revision": 1,
+      "severity": "critical",
+      "hash": "c4eff5e1f6be33942ae08f633d0338c01cb8b549aba470f0f8a7f235007fb3b5"
+    },
     "CG-I01": {
       "revision": 1,
       "severity": "critical",
@@ -27,6 +37,11 @@
       "revision": 1,
       "severity": "critical",
       "hash": "1ab6a0b66ef9b12714bb0e9f96e6167d4ced133909cbc4f325669728553508d3"
+    },
+    "CG-I06": {
+      "revision": 1,
+      "severity": "critical",
+      "hash": "df0b84c0ed8d80d2c9e7a366c4bd1181e98747a60838d80aeaed10cf4d8207e3"
     },
     "CG-L01": {
       "revision": 1,
@@ -76,7 +91,7 @@
     "CG-P01": {
       "revision": 1,
       "severity": "critical",
-      "hash": "dc2fd411b2b1ed0f0bdaa3478db5877f03210060a3427e000546d7e25061592f"
+      "hash": "8a6a1104e74db9889a6ecacb463ebfd26f9eef3c2c1f7a4f9cf9e1c774ce6b4b"
     },
     "CG-P02": {
       "revision": 1,
@@ -100,6 +115,7 @@
     "062_coreguard_guards.sql": "9776342d4278d130ac29ff15cf74160410b020ef1fbc34239594b9e4999147ec",
     "063_coreguard_functions.sql": "b64aed3cf919ee430e98f015859424f0462eb848e974e68b6e2e98021d8d0005",
     "064_coreguard_operations.sql": "842a8e22cf5dd29c94285f6eab65a5e70a380182d339691ca7bce677dc33048d",
+    "065_coreguard_party_guard.sql": "0e07bf4fb0d9d95e4e746b4c194e0101759f4732031c4221fc0b905a9e85a173",
     "068_coreguard_housekeeping.sql": "a4cfa4f7663400ad8c4365ce8ce8c9f27b946b975dcde40d9de19d9b7ff1f5a1"
   }
 }

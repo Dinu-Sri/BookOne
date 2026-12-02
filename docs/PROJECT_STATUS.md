@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7i - every customer and supplier line names the party (v2.40.8)
+
+Step 7 done in code. Next: Step 8, allocations and third-party payments.
+
 ## 2026-12-02 — CoreGuard 7h - sales and purchase documents on ledger-core (v2.40.7)
 
 No file outside ledger-core writes to the ledger. Next: 7i, the party on control lines.

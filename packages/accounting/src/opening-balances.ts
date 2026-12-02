@@ -5,6 +5,8 @@ export type OpeningLineInput = {
   debit: number;
   credit: number;
   isGroup?: boolean;
+  /** Customer, supplier or staff member, on accounts that must name one. One line for each. */
+  partyId?: string;
 };
 
 export type OpeningPreview = {
@@ -20,6 +22,8 @@ export type OpeningPreview = {
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+const keyOf = (line: OpeningLineInput) => (line.partyId ? `${line.accountCode}@${line.partyId}` : line.accountCode);
 
 export function previewOpeningBalances(lines: OpeningLineInput[], equityCode = '3000'): OpeningPreview {
   const issues: string[] = [];
@@ -44,11 +48,12 @@ export function previewOpeningBalances(lines: OpeningLineInput[], equityCode = '
       issues.push(`${line.accountCode}: group headings cannot receive opening balances.`);
       continue;
     }
-    if (seen.has(line.accountCode)) {
+    const key = keyOf(line);
+    if (seen.has(key)) {
       issues.push(`${line.accountCode}: duplicate opening line.`);
       continue;
     }
-    seen.add(line.accountCode);
+    seen.add(key);
     debitCents += toCents(debit);
     creditCents += toCents(credit);
     lineCount += 1;
@@ -65,9 +70,9 @@ export function previewOpeningBalances(lines: OpeningLineInput[], equityCode = '
   }
   const fingerprint = [...seen]
     .sort()
-    .map((code) => {
-      const line = lines.find((row) => row.accountCode === code)!;
-      return `${code}:${roundMoney(line.debit || 0)}/${roundMoney(line.credit || 0)}`;
+    .map((key) => {
+      const line = lines.find((row) => keyOf(row) === key)!;
+      return `${key}:${roundMoney(line.debit || 0)}/${roundMoney(line.credit || 0)}`;
     })
     .join('|');
   return {

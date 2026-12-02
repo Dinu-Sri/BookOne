@@ -19,6 +19,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7f | 2.40.5 | Opening stock, adjustments, transfers, unassigned stock, hire dispatch, return and bay release, cost lots, sample catalog. |
 | 7g | 2.40.6 | Customer invoices and vendor bills from Documents, receipts and supplier payments. |
 | 7h | 2.40.7 | Sales, purchases, POS, returns, goods receipts, conversions and bill approval. No file outside `packages/ledger-core` writes to the ledger (`ledgerWriterFiles` 1 → 0). |
+| 7i | 2.40.8 | Every customer, supplier and advance line names the party. Migration 065 (guard G10), checks CG-A08, A11 and I06. |
 
 ## Decisions and differences from the guide
 
@@ -50,6 +51,19 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7h | The same key with other contents returned the first document as if the change was saved. | Refused: "already saved". |
 | 7h | The audit row of an approved bill held the entry id in its new values. | It does not (one changed snapshot line); the document holds it. |
 | 7h | Receivable and payable lines of these documents named no party. | They do. |
+| 7i | Simple Entry on a customer or supplier account named nobody. | The typed name becomes the party. An unknown customer or supplier is added, as invoices and bills already do. An unknown staff member is refused. This also applies to bank lines entered that way. |
+| 7i | Opening balances took one line for all customers together. | One line for each customer, supplier or staff member, chosen from a list. |
+| 7i | Advances named nobody on their control line. | They do. |
+| 7i | Incorporation moved customers and suppliers as one sum, and did not create them in the new company. | One line for each, and the customers and suppliers are created by name. Their open documents are still not moved. |
+| 7i | A merged duplicate kept its posted lines without a link to the party that is left. | `parties.merged_into_id` links them. A reversal uses the party that is left. |
+| 7i | A renamed party with posted entries but no documents could be deleted. | Refused. |
+
+## 7i — decisions
+
+- **Old entries are not changed.** CG-A08 reads their party from the document, payment or advance they belong to. What has none (an old Simple Entry) is left to the control totals, CG-A01 and CG-A02.
+- **Difference from Appendix A.065:** the reversal of an entry from before the guard may mirror it without a party. Without this, old entries could never be corrected. Tested: the mirror must have the same account, the same amount and the opposite side.
+- CG-A10 needs the operation key on allocations, so it comes with Step 8.
+- A wrong bill or invoice balance is now two findings: the company total and the party.
 
 ## Found on the way, not changed
 
@@ -65,9 +79,15 @@ Status: in progress, see the PR table. Pushed directly to master.
 - `@bookone/ledger-core` 17/17 on the real schema, with the same flows against `postOperation` and `reverseOperation`. The service was written before these tests, so they have no red run.
 - Snapshot test 6/6, three runs with the same result.
 
+7i, same machine: ledger-core 19/19, accounting 320/320, db 5/5, agent-bridge 167/167, auth 292/292, coreguard-worker and coreguard all passed after two expectations were updated (the extra CG-A08 finding). No snapshot line changed in 7i: amounts and accounts are the same.
+
 ## UI/UX impact and existing-design compatibility
 
-No layout, text or control changed on any screen. `IdempotencyField` uses the new hook and still sends the same field. The advances and opening balance screens keep one key per opened form. New error messages appear in the existing error places. External QA rules and cases: none touched; none run. Not checked in a browser: the advances and opening balance screens.
+Up to 7h, no layout, text or control changed on any screen. `IdempotencyField` uses the new hook and still sends the same field. The advances and opening balance screens keep one key per opened form. New error messages appear in the existing error places. External QA rules and cases: none touched; none run. Not checked in a browser: the advances and opening balance screens.
+
+7i changes **Opening balances** only: when the chosen account must name somebody, a second list (`SelectField`) appears under the account in the same line. The rest of the line, the Preview rule and the test ids are as before; new ids are `open-party-*`. One new class, `.opening-account`. It was not checked in a browser or with assistive technology.
+
+Rule book checklist for that line: registry control, plain words, shown only when it applies, empty list says what to do, sentence case in the new text. The old upper-case column heads of this screen are unchanged.
 
 ## CoreGuard impact (required when the diff touches the financial surface)
 
@@ -76,4 +96,5 @@ No layout, text or control changed on any screen. `IdempotencyField` uses the ne
 - Guards/checks that cover this: G01–G07, G09 and CG-P01 (expects the new function and indexes).
 - Guards/checks added or changed: `coreguard.claim_operation`, `cg_post_once_live`, `cg_movement_once`.
 - Golden events, properties, tolerances, waivers: none.
-- CoreGuard version: 2.1.0 → 2.2.0.
+- 7i adds guard G10 and checks CG-A08, CG-A11 and CG-I06. Red evidence: 8 of 22 cases failed before the migration and checks existed, then 22/22 passed.
+- CoreGuard version: 2.1.0 → 2.2.0 (7a) → 2.3.0 (7i).

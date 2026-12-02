@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7c: Simple Entry and reversals on the posting service (v2.40.2)
+
+Moved recordEntry and reversals to ledger-core with one key per form; bank lines have a stable key.
+
 ## 2026-12-02 — CoreGuard 7b: advances and opening balances on the posting service (v2.40.1)
 
 Moved advances and opening balances to ledger-core; one key per opened form; equal advances on one day are both saved.

@@ -30,6 +30,7 @@ import { listLiquidAccounts, type LiquidAccount } from '@/app/actions/cashbook-b
 import { CashbookShell } from '@/components/cashbook/cashbook-shell';
 import { PeriodSelector } from '@/components/layout/period-selector';
 import { DateField } from '@/components/ui/date-field';
+import { useOperationKey } from '@/lib/use-operation-key';
 import { withFormPending } from '@/components/ui/form-busy';
 import { gloss, readSiGlossPreference } from '@/lib/si-gloss';
 import { readBookDomainPref, writeBookDomainPref, type BookDomainPref } from '@/lib/book-domain';
@@ -189,6 +190,7 @@ export function CashbookHomeClient({
   const [error, setError] = useState('');
   const [savedFlash, setSavedFlash] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [operationKey, renewOperationKey] = useOperationKey();
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -275,6 +277,7 @@ export function CashbookHomeClient({
   }
 
   function openMode(m: Mode) {
+    renewOperationKey();
     setMode(m);
     setEditingId(null);
     setError('');
@@ -324,6 +327,7 @@ export function CashbookHomeClient({
     else if (r.direction === 'invoice_bill' && r.accountingType === 'PurchaseCredit') m = 'bill';
     if (!m) return;
 
+    renewOperationKey();
     setEditingId(r.id);
     setMode(m);
     setError('');
@@ -378,7 +382,7 @@ export function CashbookHomeClient({
       await withFormPending(async () => {
       // Edit = reverse original then re-post (keeps double-entry integrity)
       if (editingId) {
-        const rev = await reverseTransactionById(editingId);
+        const rev = await reverseTransactionById(editingId, `${operationKey}:reverse`);
         if (!rev.success) {
           setError(rev.error || 'Could not reverse original entry for edit.');
           return;
@@ -407,6 +411,7 @@ export function CashbookHomeClient({
         sheetDirection = 'invoice_bill';
         accountingType = 'SaleCredit';
         result = await recordEntry({
+          operationKey,
           direction: 'invoice_bill',
           invoiceType: 'customer_invoice',
           party: party.trim() || 'Customer',
@@ -423,6 +428,7 @@ export function CashbookHomeClient({
         sheetDirection = 'invoice_bill';
         accountingType = 'PurchaseCredit';
         result = await recordEntry({
+          operationKey,
           direction: 'invoice_bill',
           invoiceType: 'vendor_bill',
           party: party.trim() || 'Vendor',
@@ -440,6 +446,7 @@ export function CashbookHomeClient({
         if (loanKind === 'loan_took') {
           sheetDirection = 'money_in';
           result = await recordEntry({
+            operationKey,
             direction: 'money_in',
             moneyInType: 'loan_received',
             party: party.trim() || 'Lender',
@@ -454,6 +461,7 @@ export function CashbookHomeClient({
         } else {
           sheetDirection = 'money_out';
           result = await recordEntry({
+            operationKey,
             direction: 'money_out',
             party: party.trim() || 'Lender',
             description: desc,
@@ -470,6 +478,7 @@ export function CashbookHomeClient({
         sheetDirection = 'money_in';
         if (incomeCode === '3000') {
           result = await recordEntry({
+            operationKey,
             direction: 'money_in',
             moneyInType: 'owner_contribution',
             party: party.trim() || 'Owner',
@@ -483,6 +492,7 @@ export function CashbookHomeClient({
           });
         } else {
           result = await recordEntry({
+            operationKey,
             direction: 'money_in',
             moneyInType: 'new_sale',
             party: party.trim() || 'Customer',
@@ -499,6 +509,7 @@ export function CashbookHomeClient({
       } else if (mode === 'money_out') {
         sheetDirection = 'money_out';
         result = await recordEntry({
+          operationKey,
           direction: 'money_out',
           party: party.trim() || 'Payee',
           description: desc,
@@ -515,6 +526,7 @@ export function CashbookHomeClient({
         const fromName = liquid.find((a) => a.code === fromCode)?.shortName ?? fromCode;
         const toName = liquid.find((a) => a.code === toCode)?.shortName ?? toCode;
         result = await recordEntry({
+          operationKey,
           direction: 'move_money',
           party: party.trim() || 'Transfer',
           description: desc || `${fromName} → ${toName}`,

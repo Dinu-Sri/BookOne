@@ -1,5 +1,7 @@
 'use server';
 
+import { childKey } from '@bookone/ledger-core';
+import { bankLineKey } from '@/lib/bank-line-key';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { writeDeniedMessage } from '@/lib/access';
@@ -1946,8 +1948,10 @@ export async function confirmStatementCreates(input: {
       const lineCat = categoryByLineId[line.id]?.slice(0, 20);
       const catCode = lineCat || (isIn ? incomeCode : expenseCode);
 
+      const operationKey = await bankLineKey(user.tenantId, line.id, 'entry');
       const entryResult = isIn
         ? await recordEntry({
+            operationKey,
             direction: 'money_in',
             moneyInType: 'new_sale',
             party,
@@ -1963,6 +1967,7 @@ export async function confirmStatementCreates(input: {
             receiptRef: `stmt:${line.fingerprint?.slice(0, 16) ?? line.id.slice(0, 8)}`,
           })
         : await recordEntry({
+            operationKey,
             direction: 'money_out',
             party,
             description: desc,
@@ -2148,7 +2153,7 @@ export async function undoStatementCreates(input: {
     for (const line of lines) {
       if (!line.createdTransactionId) continue;
       // reverse outside nested tenant context (it sets its own)
-      const rev = await reverseTransactionById(line.createdTransactionId);
+      const rev = await reverseTransactionById(line.createdTransactionId, childKey(line.createdTransactionId, 'undo-import'));
       if (!rev.success) {
         errors.push(rev.error ?? `Could not reverse ${line.createdTransactionId}`);
         continue;

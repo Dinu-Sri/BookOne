@@ -13,6 +13,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | --- | --- | --- |
 | 7a | 2.40.0 | `packages/ledger-core` (`postOperation`, `reverseOperation`), migration 064, `inventory_movements.source_line_id`, `useOperationKey()`, snapshot of all writers. No writer uses the service yet. |
 | 7b | 2.40.1 | Advances and opening balances. `post-balanced-journal.ts` is gone; `ledger-lines.ts` only resolves accounts. |
+| 7c | 2.40.2 | Simple Entry and reversals, with their callers in the cashbook, bank import and bank reconciliation. |
 
 ## Decisions and differences from the guide
 
@@ -31,6 +32,9 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7b | The advances screen made its key from type, party, date and amount. A second equal advance on the same day was silently treated as a repeat and not saved. | One key per opened form. Both advances are saved. |
 | 7b | An error in an advance or opening balance escaped the action's `catch`, so the person saw a general failure. | The plain message is shown. |
 | 7b | No message for a missing or reused form key. | "Reload the page" and "already saved" messages. |
+| 7c | The reversal of a personal or business entry did not keep that side, so it was missing from totals of one side only. | It keeps the side of the original. These are the only two changed snapshot lines; the trial balance is the same. Old reversals are not corrected. |
+| 7c | In the cashbook, an edit that failed after its reversal could not be tried again. | The retry continues after the reversal. |
+| 7c | A bank line entered twice at the same moment, or again after a lost reply, gave two entries. | One entry, until that entry is reversed (`bank-line-key.ts`). |
 
 ## Found on the way, not changed
 

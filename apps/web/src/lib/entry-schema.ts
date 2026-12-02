@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
 
 const accountRefSchema = z.object({
   kind: z.enum(['code', 'subType']),
@@ -6,6 +7,8 @@ const accountRefSchema = z.object({
 });
 
 export const baseEntrySchema = z.object({
+  /** Made when the form opens (useOperationKey); the same entry is saved once. */
+  operationKey: z.string({ error: OPERATION_KEY_MESSAGE }).min(16, OPERATION_KEY_MESSAGE).max(80),
   party: z.string().min(1, 'Party name is required').max(255),
   description: z.string().min(1, 'Description is required').max(1000),
   amount: z.number().positive('Amount must be positive'),

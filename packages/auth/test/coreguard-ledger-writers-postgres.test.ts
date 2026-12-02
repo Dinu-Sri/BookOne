@@ -279,4 +279,39 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     expect(await written()).toMatchSnapshot();
     expect(await trialBalance()).toMatchSnapshot();
   }, 60_000);
+
+  it('the same form sent twice posts once', async () => {
+    const before = await trialBalance();
+    /** Sends the request, then again with the same key: the same answer and nothing more in the books. */
+    const twice = async (name: string, send: (k: string) => Promise<any>) => {
+      const k = key();
+      const first = await ok(send(k));
+      const after = await trialBalance();
+      expect(after, name).not.toEqual(before);
+      expect(await ok(send(k)), name).toEqual(first);
+      expect(await trialBalance(), name).toEqual(after);
+      return first;
+    };
+    const { recordEntry, reverseTransactionById } = await actions('record-entry');
+    const entry = {
+      direction: 'money_out', party: 'Once', description: 'Once', amount: 77.77, currency: 'LKR', paymentMethod: 'Bank',
+      paymentAccount: { kind: 'code', value: '1100' }, date: DAY,
+    };
+    const posted = await twice('Simple Entry', (operationKey) => recordEntry!({ ...entry, operationKey } as never));
+    expect((await recordEntry!(entry as never)).error).toContain('Reload the page');
+
+    // A bank line keeps its key until the entry made from it is reversed.
+    const { bankLineKey } = await import('../../../apps/web/src/lib/bank-line-key');
+    const line = randomUUID();
+    const lineKey = await bankLineKey(who.tenantId, line, 'entry');
+    const made = await ok(recordEntry!({ ...entry, description: 'Bank line', operationKey: lineKey } as never));
+    expect(await bankLineKey(who.tenantId, line, 'entry')).toBe(lineKey);
+    await ok(reverseTransactionById!(made.transactionId as never, key() as never));
+    expect(await bankLineKey(who.tenantId, line, 'entry')).not.toBe(lineKey);
+
+    const k = key();
+    const undone = await ok(reverseTransactionById!(posted.transactionId as never, k as never));
+    expect(await ok(reverseTransactionById!(posted.transactionId as never, k as never))).toEqual(undone);
+    expect((await reverseTransactionById!(posted.transactionId as never, key() as never)).error).toBe('This transaction already has a reversing entry.');
+  }, 60_000);
 });

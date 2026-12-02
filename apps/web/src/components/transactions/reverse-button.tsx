@@ -8,6 +8,7 @@ import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button } from '@/components/ui/bookone-ui';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { withFormPending } from '@/components/ui/form-busy';
+import { useOperationKey } from '@/lib/use-operation-key';
 
 /**
  * Reverse asks first and says exactly what will happen, and how to undo it, before any
@@ -30,6 +31,7 @@ export function ReverseButton({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [operationKey] = useOperationKey();
   const [busy, setBusy] = useState(false);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -37,6 +39,7 @@ export function ReverseButton({
     setBusy(true);
     const fd = new FormData();
     fd.set('transactionId', transactionId);
+    fd.set('idempotencyKey', operationKey);
     try {
       await withFormPending(() => reverseTransactionFromForm(fd));
       setOpen(false);

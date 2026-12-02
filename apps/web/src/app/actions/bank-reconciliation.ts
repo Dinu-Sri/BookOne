@@ -6,6 +6,7 @@
  * Staging remains bank_statement_*; this module is recon state.
  */
 
+import { bankLineKey } from '@/lib/bank-line-key';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { writeDeniedMessage } from '@/lib/access';
@@ -2358,8 +2359,10 @@ export async function createCaseEntry(input: {
         : undefined;
 
     const { recordEntry } = await import('@/app/actions/record-entry');
+    const operationKey = await bankLineKey(user.tenantId, prepared.bankJoin.bankLineId, 'entry');
     const entryResult = isIn
       ? await recordEntry({
+          operationKey,
           direction: 'money_in',
           moneyInType: 'new_sale',
           party,
@@ -2375,6 +2378,7 @@ export async function createCaseEntry(input: {
           receiptRef: `recon:${prepared.bankJoin.fingerprint?.slice(0, 16) ?? prepared.bankJoin.bankLineId.slice(0, 8)}`,
         })
       : await recordEntry({
+          operationKey,
           direction: 'money_out',
           party,
           description: desc,
@@ -2702,6 +2706,7 @@ export async function confirmTransferCase(input: {
 
     if (transferAmt >= 0.005) {
       const entryResult = await recordEntry({
+        operationKey: await bankLineKey(user.tenantId, prepared.bankJoin.bankLineId, 'transfer'),
         direction: 'move_money',
         party: 'Transfer',
         description: (prepared.bankJoin.description || 'Bank transfer').slice(0, 1000),
@@ -2726,6 +2731,7 @@ export async function confirmTransferCase(input: {
       // Prefer 6100 bank charges; fall back to 6000 if chart missing
       let feeCat = feeCode;
       const feeEntry = await recordEntry({
+        operationKey: await bankLineKey(user.tenantId, prepared.bankJoin.bankLineId, 'fee'),
         direction: 'money_out',
         party: 'Bank fee',
         description: `Transfer fee · ${(prepared.bankJoin.description || 'Bank').slice(0, 80)}`,
@@ -2743,6 +2749,7 @@ export async function confirmTransferCase(input: {
         // Retry with generic expense
         if (feeCat !== '6000') {
           const retry = await recordEntry({
+            operationKey: await bankLineKey(user.tenantId, prepared.bankJoin.bankLineId, 'fee-general'),
             direction: 'money_out',
             party: 'Bank fee',
             description: `Transfer fee · ${(prepared.bankJoin.description || 'Bank').slice(0, 80)}`,

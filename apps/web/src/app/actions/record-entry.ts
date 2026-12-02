@@ -4,23 +4,19 @@ import { userMessageForError } from '@/lib/coreguard-errors';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { categoryWithAccountName, generateJournal, inferTransaction } from '@bookone/accounting';
+import { categoryWithAccountName, centsToString, generateJournal, inferTransaction, toCents } from '@bookone/accounting';
+import { postOperation, reverseOperation } from '@bookone/ledger-core';
 import { requireTenantContext } from '@bookone/auth';
 import {
   db,
   transactions,
-  journalEntries,
-  journalLines,
-  auditLog,
   accounts,
-  periodLocks,
   businessDocuments,
   parties,
   withTenantContext,
   eq,
   and,
   isNull,
-  desc,
   sql,
 } from '@bookone/db';
 import { entrySchema, type EntryInput } from '@/lib/entry-schema';
@@ -44,6 +40,8 @@ export interface ReversalResult {
   reversalJournalId?: string;
   error?: string;
 }
+
+const exact = (amount: number) => centsToString(toCents(amount));
 
 function isUniqueViolation(error: unknown): boolean {
   let current: unknown = error;
@@ -78,7 +76,6 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
     const user = await requireTenantContext();
     const { assertPermission } = await import('@/lib/access');
     await assertPermission('accounting.simple_entry.write', 'write');
-    const entryPeriod = parsed.date.slice(0, 7);
     // Personal / lite: skip brand-location hard requirements
     const { tenants } = await import('@bookone/db');
     const tenantRow = await withTenantContext(user.tenantId, async () => {
@@ -178,7 +175,7 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
       transaction.paymentAccount.code,
       user.tenantId,
     );
-    let transferSourceAccountId: string | null = null;
+    let transferSourceAccountId: string | undefined;
     if (transaction.transferSourceAccount) {
       transferSourceAccountId = await resolveAccountId(
         transaction.transferSourceAccount.code,
@@ -186,76 +183,48 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
       );
     }
 
-    // Execute everything in one DB transaction
-    const result = await withTenantContext(user.tenantId, async () => {
-      return db().transaction(async (tx) => {
-        const [insertedTransaction] = await tx
-          .insert(transactions)
-          .values({
-            tenantId: transaction.tenantId,
-            userId: transaction.userId,
-            accountingType: transaction.accountingType,
-            direction: transaction.direction,
-            party: transaction.party,
-            description: transaction.description,
-            amount: transaction.amount.toString(),
-            currency: transaction.currency,
-            paymentMethod: transaction.paymentMethod,
-            paymentAccountId,
-            brandId: dimensions.brandId,
-            locationId: dimensions.locationId,
-            bookDomain,
-            transferSourceAccountId,
-            date: transaction.date,
-            receiptRef: transaction.receiptRef ?? null,
-            categoryCode: transaction.category?.accountCode ?? null,
-            categoryName: transaction.category?.categoryName ?? null,
-            categoryConfidence: transaction.category?.confidence?.toString() ?? null,
-            categorySource: transaction.category?.source ?? null,
-            invoiceRef: transaction.invoiceRef,
-            isAlreadySettled: transaction.isAlreadySettled ? '1' : '0',
-            notes: transaction.notes.length > 0 ? transaction.notes.join('\n') : null,
-          })
-          .returning({ id: transactions.id });
-
-        const [insertedJournal] = await tx
-          .insert(journalEntries)
-          .values({
-            tenantId: transaction.tenantId,
-            userId: transaction.userId,
-            transactionId: insertedTransaction.id,
-            brandId: dimensions.brandId,
-            locationId: dimensions.locationId,
-            bookDomain,
-            memo: journal.memo,
-            entryDate: transaction.date,
-            isBalanced: '1',
-          })
-          .returning({ id: journalEntries.id });
-
-        for (const line of journal.lines) {
-          const accountId = accountIdMap.get(line.account.code);
-          if (!accountId) {
-            throw new Error(`Account ${line.account.code} not resolved.`);
-          }
-          await tx.insert(journalLines).values({
-            tenantId: transaction.tenantId,
-            journalEntryId: insertedJournal.id,
-            accountId,
-            brandId: dimensions.brandId,
-            locationId: dimensions.locationId,
-            side: line.side,
-            amount: line.amount.toString(),
-            memo: line.memo ?? null,
-          });
-        }
-
-        await tx.insert(auditLog).values({
-          tenantId: transaction.tenantId,
-          userId: transaction.userId,
-          action: 'CREATE',
+    const { operationKey, ...entryInput } = parsed;
+    const brandId = dimensions.brandId ?? undefined;
+    const locationId = dimensions.locationId ?? undefined;
+    const result = await withTenantContext(user.tenantId, () =>
+      postOperation({
+        tenantId: user.tenantId,
+        userId: user.id,
+        operationKey,
+        kind: 'simple_entry',
+        date: transaction.date,
+        transaction: {
+          accountingType: transaction.accountingType,
+          direction: transaction.direction,
+          party: transaction.party,
+          description: transaction.description,
+          amount: exact(transaction.amount),
+          paymentMethod: transaction.paymentMethod,
+          paymentAccountId,
+          transferSourceAccountId,
+          brandId,
+          locationId,
+          bookDomain: bookDomain ?? undefined,
+          receiptRef: transaction.receiptRef ?? undefined,
+          categoryCode: transaction.category?.accountCode,
+          categoryName: transaction.category?.categoryName,
+          categoryConfidence: transaction.category?.confidence?.toString(),
+          categorySource: transaction.category?.source,
+          invoiceRef: transaction.invoiceRef ?? undefined,
+          isAlreadySettled: transaction.isAlreadySettled,
+          notes: transaction.notes.length > 0 ? transaction.notes.join('\n') : undefined,
+        },
+        memo: journal.memo,
+        lines: journal.lines.map((line) => ({
+          accountId: accountIdMap.get(line.account.code)!,
+          side: line.side,
+          amount: exact(line.amount),
+          memo: line.memo ?? undefined,
+          brandId,
+          locationId,
+        })),
+        audit: {
           tableName: 'transactions',
-          recordId: insertedTransaction.id,
           newValues: {
             accountingType: transaction.accountingType,
             direction: transaction.direction,
@@ -263,24 +232,19 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
             amount: transaction.amount,
             description: transaction.description,
             category: transaction.category?.categoryName ?? null,
-            entryInput: parsed,
+            entryInput,
             journalMemo: journal.memo,
             journalLineCount: journal.lines.length,
           },
           notes: `Engine inference: confidence=${transaction.category?.confidence ?? 'N/A'}, source=${transaction.category?.source ?? 'N/A'}`,
-        });
-
-        return {
-          transactionId: insertedTransaction.id,
-          journalId: insertedJournal.id,
-        };
-      });
-    });
+        },
+      }),
+    );
 
     revalidatePath('/');
     revalidatePath('/cashbook');
     revalidatePath('/cashbook/summary');
-    return { success: true, ...result };
+    return { success: true, transactionId: result.transactionId, journalId: result.journalId };
   } catch (error) {
     if (error instanceof z.ZodError) {
       return {
@@ -303,164 +267,24 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
     const { assertPermission } = await import('@/lib/access');
     await assertPermission('accounting.simple_entry.write', 'write');
     const reversalDate = new Date().toISOString().slice(0, 10);
-    const reversalPeriod = reversalDate.slice(0, 7);
 
     // CoreGuard Step 2: a locked month is refused by guard G05 in the database.
 
     const result = await withTenantContext(user.tenantId, async () => {
-      return db().transaction(async (tx) => {
-        await tx.execute(
-          sql`select id from transactions where id = ${transactionId} and tenant_id = ${user.tenantId} for update`,
-        );
-        const [original] = await tx
-          .select({
-            id: transactions.id,
-            accountingType: transactions.accountingType,
-            direction: transactions.direction,
-            party: transactions.party,
-            description: transactions.description,
-            amount: transactions.amount,
-            currency: transactions.currency,
-            paymentMethod: transactions.paymentMethod,
-            paymentAccountId: transactions.paymentAccountId,
-            brandId: transactions.brandId,
-            locationId: transactions.locationId,
-            transferSourceAccountId: transactions.transferSourceAccountId,
-            receiptRef: transactions.receiptRef,
-            categoryCode: transactions.categoryCode,
-            categoryName: transactions.categoryName,
-            categoryConfidence: transactions.categoryConfidence,
-            categorySource: transactions.categorySource,
-            invoiceRef: transactions.invoiceRef,
-            isAlreadySettled: transactions.isAlreadySettled,
-            reversedByTransactionId: transactions.reversedByTransactionId,
-            reversesTransactionId: transactions.reversesTransactionId,
-          })
-          .from(transactions)
-          .where(
-            and(
-              eq(transactions.tenantId, user.tenantId),
-              eq(transactions.id, transactionId),
-              isNull(transactions.voidedAt),
-            ),
-          )
-          .limit(1);
-
-        if (!original) throw new Error('Original transaction not found.');
-        if (original.reversedByTransactionId) throw new Error('This transaction already has a reversing entry.');
-        if (original.reversesTransactionId) throw new Error('A reversing entry cannot be reversed again.');
-        await assertDimensionScope({ locationId: original.locationId, brandId: original.brandId });
-
-        const [originalJournal] = await tx
-          .select({ id: journalEntries.id, memo: journalEntries.memo })
-          .from(journalEntries)
-          .where(
-            and(
-              eq(journalEntries.tenantId, user.tenantId),
-              eq(journalEntries.transactionId, transactionId),
-              isNull(journalEntries.voidedAt),
-            ),
-          )
-          .orderBy(desc(journalEntries.createdAt))
-          .limit(1);
-        if (!originalJournal) throw new Error('Original journal entry not found.');
-
-        const originalLines = await tx
-          .select({
-            accountId: journalLines.accountId,
-            side: journalLines.side,
-            amount: journalLines.amount,
-            memo: journalLines.memo,
-          })
-          .from(journalLines)
-          .where(
-            and(
-              eq(journalLines.tenantId, user.tenantId),
-              eq(journalLines.journalEntryId, originalJournal.id),
-              isNull(journalLines.voidedAt),
-            ),
-          );
-        if (originalLines.length === 0) throw new Error('Original journal lines not found.');
-
-        const [reversalTx] = await tx
-          .insert(transactions)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
-            accountingType: original.accountingType,
-            direction: original.direction,
-            party: original.party,
-            description: `Reversal: ${original.description}`.slice(0, 1000),
-            amount: original.amount,
-            currency: original.currency,
-            paymentMethod: original.paymentMethod,
-            paymentAccountId: original.paymentAccountId,
-            brandId: original.brandId,
-            locationId: original.locationId,
-            transferSourceAccountId: original.transferSourceAccountId,
-            reversesTransactionId: original.id,
-            receiptRef: original.receiptRef,
-            categoryCode: original.categoryCode,
-            categoryName: original.categoryName,
-            categoryConfidence: original.categoryConfidence,
-            categorySource: 'reversal',
-            invoiceRef: original.invoiceRef,
-            isAlreadySettled: original.isAlreadySettled,
-            date: reversalDate,
-            notes: `Reverses transaction ${original.id}`,
-          })
-          .returning({ id: transactions.id });
-
-        const [reversalJournal] = await tx
-          .insert(journalEntries)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
-            transactionId: reversalTx.id,
-            brandId: original.brandId,
-            locationId: original.locationId,
-            memo: `Reversal of ${originalJournal.memo}`,
-            entryDate: reversalDate,
-            isBalanced: '1',
-          })
-          .returning({ id: journalEntries.id });
-
-        for (const line of originalLines) {
-          await tx.insert(journalLines).values({
-            tenantId: user.tenantId,
-            journalEntryId: reversalJournal.id,
-            accountId: line.accountId,
-            brandId: original.brandId,
-            locationId: original.locationId,
-            side: line.side === 'debit' ? 'credit' : 'debit',
-            amount: line.amount,
-            memo: line.memo ? `Reverse: ${line.memo}`.slice(0, 500) : 'Reversal line',
-          });
-        }
-
-        await tx
-          .update(transactions)
-          .set({ reversedByTransactionId: reversalTx.id, updatedAt: new Date() })
-          .where(and(eq(transactions.tenantId, user.tenantId), eq(transactions.id, original.id)));
-
-        await tx.insert(auditLog).values({
-          tenantId: user.tenantId,
-          userId: user.id,
-          action: 'REVERSE',
-          tableName: 'transactions',
-          recordId: reversalTx.id,
-          newValues: {
-            reversesTransactionId: original.id,
-            reversalJournalId: reversalJournal.id,
-            reversalDate,
-          },
-          notes: 'Created reversing entry without editing the original transaction.',
-        });
-
-        return {
-          reversalTransactionId: reversalTx.id,
-          reversalJournalId: reversalJournal.id,
-        };
+      const [original] = await db()
+        .select({ brandId: transactions.brandId, locationId: transactions.locationId })
+        .from(transactions)
+        .where(and(eq(transactions.tenantId, user.tenantId), eq(transactions.id, transactionId), isNull(transactions.voidedAt)))
+        .limit(1);
+      if (!original) throw new Error('Original transaction not found.');
+      await assertDimensionScope(original);
+      return reverseOperation({
+        tenantId: user.tenantId,
+        userId: user.id,
+        operationKey: String(formData.get('idempotencyKey') ?? ''),
+        transactionId,
+        date: reversalDate,
+        reason: 'Created reversing entry without editing the original transaction.',
       });
     });
 
@@ -468,7 +292,7 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
     revalidatePath('/journal');
     revalidatePath('/reports');
     revalidatePath('/accounts');
-    return { success: true, ...result };
+    return { success: true, reversalTransactionId: result.transactionId, reversalJournalId: result.journalId };
   } catch (error) {
     if (isUniqueViolation(error)) {
       return { success: false, error: 'This transaction already has a reversing entry.' };
@@ -488,8 +312,9 @@ export async function reverseTransactionFromForm(formData: FormData): Promise<vo
 }
 
 /** Programmatic reverse for cashbook edit (reverse + re-post). */
-export async function reverseTransactionById(transactionId: string): Promise<ReversalResult> {
+export async function reverseTransactionById(transactionId: string, operationKey: string): Promise<ReversalResult> {
   const fd = new FormData();
   fd.set('transactionId', transactionId);
+  fd.set('idempotencyKey', operationKey);
   return createReversingEntry(fd);
 }

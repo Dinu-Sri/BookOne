@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge, Button } from '@/components/ui/bookone-ui';
+import { useOperationKey } from '@/lib/use-operation-key';
 import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
 import { DateField } from '@/components/ui/date-field';
@@ -96,6 +97,7 @@ interface DimensionOption {
 export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) {
   const [direction, setDirection] = useState<Direction>('money_out');
   const [party, setParty] = useState('');
+  const [operationKey, renewOperationKey] = useOperationKey();
   const [amountStr, setAmountStr] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState<string>(todayString());
@@ -268,6 +270,7 @@ export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) 
   }
 
   function clearForm({ keepResult = false }: { keepResult?: boolean } = {}) {
+    renewOperationKey();
     setParty('');
     setAmountStr('');
     setDescription('');
@@ -343,6 +346,7 @@ export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) 
     if (!paymentAccountCode) return;
 
     const base = {
+      operationKey,
       party: party.trim(),
       description: description.trim(),
       amount,

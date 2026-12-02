@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7c: Simple Entry and reversals on the posting service (v2.40.2)
+
+Step 7c done locally.
+
 ## 2026-12-02 — CoreGuard 7b: advances and opening balances on the posting service (v2.40.1)
 
 Step 7b done locally.

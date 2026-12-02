@@ -175,6 +175,22 @@ exports[`every ledger writer posts the same rows as before > hire deposits and c
 ]
 `;
 
+exports[`every ledger writer posts the same rows as before > incorporation carries the business balances into the new company 1`] = `
+{
+  "entries": [
+    "{"memo":"Opening balances (incorporation from sole prop)","entry_date":"<today>","is_balanced":"1","book_domain":"business","notes":"Archived sole: <id>","linked":true,"brand":false,"location":false}",
+  ],
+  "lines": [
+    "{"entry":"Opening balances (incorporation from sole prop)","code":"1100","side":"debit","amount":"900.10","memo":"Opening from sole business (1100)","brand":false,"location":false}",
+    "{"entry":"Opening balances (incorporation from sole prop)","code":"1300","side":"debit","amount":"50.00","memo":"Opening from sole business (1300)","brand":false,"location":false}",
+    "{"entry":"Opening balances (incorporation from sole prop)","code":"4000","side":"credit","amount":"950.10","memo":"Opening from sole business (4000)","brand":false,"location":false}",
+  ],
+  "transactions": [
+    "{"accounting_type":"Owner","direction":"money_in","party":"Pilot Beta","description":"Opening balances from sole prop business books (incorporation)","amount":"950.10","currency":"LKR","payment_method":"Bank","payment":"1100","source":null,"brand":false,"location":false,"book_domain":"business","date":"<today>","receipt_ref":null,"category_code":null,"category_name":null,"category_confidence":null,"category_source":null,"invoice_ref":null,"is_already_settled":"1","notes":"Source sole tenant <id>","reversal":false}",
+  ],
+}
+`;
+
 exports[`every ledger writer posts the same rows as before > opening balances and advances 1`] = `
 {
   "allocations": [

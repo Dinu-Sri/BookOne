@@ -2,8 +2,10 @@
 
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
-import { centsToString, chartOfAccountsForEntity, classifiedSeedValues, sideTotalsCents, toCents } from '@bookone/accounting';
+import { centsToString, chartOfAccountsForEntity, classifiedSeedValues, toCents } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
+import { childKey, postOperation } from '@bookone/ledger-core';
+import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
 import {
   accounts,
   and,
@@ -19,7 +21,6 @@ import {
   sql,
   tenantMemberships,
   tenants,
-  transactions,
   users,
   withTenantContext,
 } from '@bookone/db';
@@ -374,10 +375,13 @@ async function businessDomainBalances(tenantId: string): Promise<AccountBalance[
  * sole → company: NEW company tenant; opening balances from business domain;
  * sole workspace archived (tax history kept); user switched to company.
  */
-export async function incorporateSoleToCompany(input?: {
+export async function incorporateSoleToCompany(input: {
   companyName?: string;
+  operationKey: string;
 }): Promise<LifecycleResult> {
   try {
+    // Checked before anything is created: the new company is made in its own step.
+    if (!input.operationKey) return { ok: false, error: OPERATION_KEY_MESSAGE };
     const user = await requireTenantContext();
     const soleTenantId = user.tenantId;
 
@@ -402,7 +406,7 @@ export async function incorporateSoleToCompany(input?: {
     }
 
     const companyName =
-      input?.companyName?.trim() ||
+      input.companyName?.trim() ||
       `${sole.name.replace(/'s Business$/i, '').trim() || 'My'} Pvt Ltd`;
     const slug = await uniqueTenantSlug(companyName);
     const modules = modulesForEntityKind('company', 'full');
@@ -552,59 +556,34 @@ export async function incorporateSoleToCompany(input?: {
         }
 
         if (openLines.length > 0) {
-          const { debit: totalCents, credit: creditCents } = sideTotalsCents(
-            openLines.map((l) => ({ side: l.side, amount: centsToString(l.cents) })),
-          );
-          if (totalCents !== creditCents) {
-            throw new Error(
-              `Opening journal is not balanced (debits ${centsToString(totalCents)}, credits ${centsToString(creditCents)}).`,
-            );
-          }
-          const [txn] = await db()
-            .insert(transactions)
-            .values({
-              tenantId: newTenantId,
-              userId: user.id,
+          // postOperation refuses the entry if debits and credits differ.
+          await postOperation({
+            tenantId: newTenantId,
+            userId: user.id,
+            operationKey: childKey(input.operationKey, 'opening'),
+            kind: 'incorporation',
+            source: { kind: 'incorporation', id: newTenantId },
+            date: today,
+            transaction: {
               accountingType: 'Owner',
               direction: 'money_in',
               party: sole.name,
               description: 'Opening balances from sole prop business books (incorporation)',
-              amount: centsToString(totalCents),
-              currency: 'LKR',
               paymentMethod: 'Bank',
               paymentAccountId: bank.id,
               bookDomain: 'business',
-              date: today,
-              isAlreadySettled: '1',
               notes: `Source sole tenant ${soleTenantId}`,
-            })
-            .returning({ id: transactions.id });
-
-          const [je] = await db()
-            .insert(journalEntries)
-            .values({
-              tenantId: newTenantId,
-              userId: user.id,
-              transactionId: txn!.id,
-              bookDomain: 'business',
-              memo: 'Opening balances (incorporation from sole prop)',
-              entryDate: today,
-              isBalanced: '1',
-              notes: `Archived sole: ${soleTenantId}`,
-            })
-            .returning({ id: journalEntries.id });
-
-          // All lines in one multi-row insert (CoreGuard §4.2).
-          await db().insert(journalLines).values(
-            openLines.map((line) => ({
-              tenantId: newTenantId,
-              journalEntryId: je!.id,
+            },
+            memo: 'Opening balances (incorporation from sole prop)',
+            entryNotes: `Archived sole: ${soleTenantId}`,
+            lines: openLines.map((line) => ({
               accountId: line.accountId,
               side: line.side,
               amount: centsToString(line.cents),
               memo: line.memo,
             })),
-          );
+            audit: { tableName: 'transactions', notes: 'Opening balances (incorporation from sole prop)' },
+          });
         }
 
         await writeAudit(

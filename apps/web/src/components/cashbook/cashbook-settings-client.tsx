@@ -1,5 +1,6 @@
 'use client';
 
+import { useOperationKey } from '@/lib/use-operation-key';
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -138,6 +139,7 @@ export function CashbookSettingsClient({
   const [si, setSi] = useState(() => readSiGlossPreference());
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [operationKey] = useOperationKey();
   const [companyName, setCompanyName] = useState('');
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
@@ -462,6 +464,7 @@ export function CashbookSettingsClient({
                     run(() =>
                       incorporateSoleToCompany({
                         companyName: companyName.trim() || undefined,
+                        operationKey,
                       }),
                     )
                   }

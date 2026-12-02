@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7e: incorporation on the posting service (v2.40.4)
+
+Moved the incorporation opening entry to ledger-core; snapshot taken from the old writer first.
+
 ## 2026-12-02 — CoreGuard 7d: hire money on the posting service (v2.40.3)
 
 Moved hire deposits, refunds and charges to ledger-core; applied deposit read under the lock.

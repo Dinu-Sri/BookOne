@@ -26,6 +26,8 @@ export type SeededCompany = {
 export type PilotSeed = {
   runId: string;
   companies: { alpha: SeededCompany; beta: SeededCompany };
+  /** Companies a test made itself; cleaned up too. */
+  extraTenantIds?: string[];
 };
 
 const PASSWORD = 'Pilot-coreguard-1101!';
@@ -198,7 +200,7 @@ export async function insertPilotOpeningStock(
 }
 
 export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Promise<void> {
-  const tenantIds = [seed.companies.alpha.tenantId, seed.companies.beta.tenantId];
+  const tenantIds = [seed.companies.alpha.tenantId, seed.companies.beta.tenantId, ...(seed.extraTenantIds ?? [])];
   const emails = [
     seed.companies.alpha.owner.email,
     seed.companies.alpha.viewer?.email,
@@ -286,6 +288,7 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM journal_entries WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM transactions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM locations WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM brands WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM parties WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM audit_log WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM accounts WHERE tenant_id = ${tenantId}`;
@@ -296,6 +299,7 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM tenant_memberships WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_roles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM company_profiles WHERE tenant_id = ${tenantId}`;
+        await sql`UPDATE users SET active_tenant_id = NULL WHERE active_tenant_id = ${tenantId}`;
         await sql`DELETE FROM users WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenants WHERE id = ${tenantId}`;
       }

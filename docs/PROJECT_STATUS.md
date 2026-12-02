@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7e: incorporation on the posting service (v2.40.4)
+
+Step 7e done locally.
+
 ## 2026-12-02 — CoreGuard 7d: hire money on the posting service (v2.40.3)
 
 Step 7d done locally.

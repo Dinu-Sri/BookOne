@@ -70,6 +70,7 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     const today = new Date().toISOString().slice(0, 10);
     return JSON.stringify(value)
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')
+      .replace(/Pilot Beta [0-9a-f]{8}/g, 'Pilot Beta')
       .replaceAll(today, '<today>')
       .replaceAll(today.replaceAll('-', ''), '<yyyymmdd>')
       .replaceAll(today.slice(0, 7).replace('-', ''), '<yyyymm>');
@@ -278,6 +279,31 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     await ok(rental.invoiceHireCharges!({ documentId: sale.id, damageCharge: 300, lateFee: 50, applyDeposit: true, operationKey: key() } as never));
     expect(await written()).toMatchSnapshot();
     expect(await trialBalance()).toMatchSnapshot();
+  }, 60_000);
+
+  it('incorporation carries the business balances into the new company', async () => {
+    const alpha = { ...who };
+    who.id = seed.companies.beta.owner.id;
+    who.tenantId = seed.companies.beta.tenantId;
+    await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
+    await sql`UPDATE tenants SET entity_kind = 'sole_prop', capability_tier = 'full' WHERE id = ${who.tenantId}`;
+    const { recordEntry } = await actions('record-entry');
+    const base = {
+      party: 'Client', description: 'Sole work', amount: 900.1, currency: 'LKR', paymentMethod: 'Bank',
+      paymentAccount: { kind: 'code', value: '1100' }, date: DAY, bookDomain: 'business',
+    };
+    await ok(recordEntry!({ ...base, operationKey: key(), direction: 'money_in', moneyInType: 'new_sale' } as never));
+    await ok(recordEntry!({ ...base, operationKey: key(), direction: 'invoice_bill', invoiceType: 'customer_invoice', paymentMethod: 'Credit', amount: 50 } as never));
+    await ok((await actions('entity-lifecycle')).incorporateSoleToCompany!({ companyName: `Beta ${seed.runId} Pvt Ltd`, operationKey: key() } as never));
+    const [made] = await sql`SELECT id FROM tenants WHERE name = ${`Beta ${seed.runId} Pvt Ltd`}`;
+    who.tenantId = String(made!.id);
+    seed.extraTenantIds = [who.tenantId];
+    await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
+    const rows = await written();
+    delete rows.audit;
+    expect(rows).toMatchSnapshot();
+    Object.assign(who, alpha);
+    await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
   }, 60_000);
 
   it('the same form sent twice posts once', async () => {

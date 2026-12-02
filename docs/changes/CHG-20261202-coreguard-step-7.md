@@ -15,6 +15,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7b | 2.40.1 | Advances and opening balances. `post-balanced-journal.ts` is gone; `ledger-lines.ts` only resolves accounts. |
 | 7c | 2.40.2 | Simple Entry and reversals, with their callers in the cashbook, bank import and bank reconciliation. |
 | 7d | 2.40.3 | Hire deposits, refunds and charges. `postOperation` can put the party on the lines that must name one. |
+| 7e | 2.40.4 | Incorporation of a sole proprietor. Its snapshot was taken from the old writer first. |
 
 ## Decisions and differences from the guide
 
@@ -38,9 +39,11 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7c | A bank line entered twice at the same moment, or again after a lost reply, gave two entries. | One entry, until that entry is reversed (`bank-line-key.ts`). |
 | 7d | Hire charges read the open deposit before locking it, so two people could use the same deposit. A second click collected a deposit twice. | Read under the lock; one key per form. |
 | 7d | Hire deposit lines did not name the customer. | The receivable line of an applied deposit does. |
+| 7e | The opening entry of a new company had no audit row of its own. | It has one. |
 
 ## Found on the way, not changed
 
+- Incorporation copies the income and expense balances of the old books into the opening entry of the new company, and it makes the company before it posts, so a failure in between leaves an empty company and archived old books.
 - "Invoice hire charges" passes no location, so it fails for a company with two or more locations.
 
 ## Checks executed

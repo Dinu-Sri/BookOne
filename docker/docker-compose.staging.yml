@@ -120,6 +120,34 @@ services:
       - bookone_network
     restart: unless-stopped
 
+  # CoreGuard worker (guide §6.9): checks the books, never changes them. No port, and web does not depend on it.
+  # Needs the logins from scripts/coreguard/create-db-logins.sql (owner action B4). Without them it exits and restarts.
+  coreguard:
+    image: ghcr.io/dinu-sri/bookone-coreguard:latest
+    pull_policy: always
+    container_name: bookone-staging-coreguard
+    environment:
+      - COREGUARD_DATABASE_URL=${COREGUARD_DATABASE_URL:-}
+      - COREGUARD_WRITER_DATABASE_URL=${COREGUARD_WRITER_DATABASE_URL:-}
+      - COREGUARD_LAB_DATABASE_URL=${COREGUARD_LAB_DATABASE_URL:-}
+      - COREGUARD_LAB_ENABLED=${COREGUARD_LAB_ENABLED:-1}
+      - COREGUARD_CONCURRENCY=${COREGUARD_CONCURRENCY:-2}
+      - COREGUARD_TZ=Asia/Colombo
+      - COREGUARD_NOTIFY_EMAILS=${PLATFORM_ADMIN_EMAIL:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - NODE_ENV=production
+    networks:
+      - bookone_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
+
   postgres:
     image: postgres:16-alpine
     pull_policy: missing

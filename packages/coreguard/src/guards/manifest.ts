@@ -1,5 +1,5 @@
 /**
- * Database objects CoreGuard expects (from Appendix A migrations 060–063). CG-P01 reports any that are missing
+ * Database objects CoreGuard expects (from Appendix A migrations 060–063, and 068). CG-P01 reports any that are missing
  * or disabled. Later steps append their migrations' objects (064–067). Never remove an entry (guide §4.7).
  */
 export type ManifestTrigger = { name: string; table: string; migration: string };
@@ -60,6 +60,8 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('unlock_period', '063'),
   f('record_check_result', '063'),
   f('tenant_status', '063'),
+  f('expire_waivers', '068'),
+  f('apply_retention', '068'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

@@ -1,0 +1,20 @@
+{
+  "name": "@bookone/coreguard-worker",
+  "version": "2.0.0",
+  "private": true,
+  "description": "CoreGuard worker container (guide Step 4): schedule, Sentinel runs, heartbeats, notifications. No HTTP port.",
+  "scripts": {
+    "start": "node --import tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bookone/coreguard": "workspace:*",
+    "postgres": "^3.4.0",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "vitest": "^4.1.12"
+  }
+}

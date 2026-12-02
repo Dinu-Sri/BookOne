@@ -26,6 +26,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.js
 COPY apps ./apps
 COPY packages ./packages
 COPY scripts ./scripts
+# CoreGuard waiver files, offered on the Health check screen (guide §6.6).
+COPY docs/coreguard/waivers ./docs/coreguard/waivers
 COPY docker/entrypoint.sh ./docker/entrypoint.sh
 
 # fumadocs-mdx runs in the builder stage (704099b). Low concurrency for 8GB VPS.

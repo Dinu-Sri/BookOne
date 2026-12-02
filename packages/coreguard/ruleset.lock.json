@@ -1,7 +1,7 @@
 {
-  "coreguardVersion": "2.0.0",
-  "rulesetHash": "fb2269337eba6be9968b0c6041f009eedddac7e8a936bcf79921aa3bfe25fedd",
-  "sourceHash": "55759fdf08f038e9c60d5ab4258397cb1ef49ec0969483e0198af4b87a3f13c2",
+  "coreguardVersion": "2.1.0",
+  "rulesetHash": "63bfad63d833446b19f7f42a1400a953b8b6d10235cde3a88732f0eb55fffb81",
+  "sourceHash": "bda317099f451cb8035debd274a821f1c725896421d924769c091475be4e6e2b",
   "checks": {
     "CG-A01": {
       "revision": 1,
@@ -76,7 +76,7 @@
     "CG-P01": {
       "revision": 1,
       "severity": "critical",
-      "hash": "a40b419d2890130b5b643cdb21d903bd462adb147f9ec645e28488e25b1737e2"
+      "hash": "3b09bc3fca66c811b89214939b00b6e2745f2ec5da621355b77f70b6d5958799"
     },
     "CG-P02": {
       "revision": 1,
@@ -98,6 +98,7 @@
     "060_coreguard_schema.sql": "cc8faf8b91c7e093e5f32e98541dabf1d41910e8ff36cb642cf07497524880f8",
     "061_coreguard_indexes.sql": "6e2fa45b34b2831ea4f14e0e370e33e497292b92d47cc23eb261cd5a9bfec888",
     "062_coreguard_guards.sql": "9776342d4278d130ac29ff15cf74160410b020ef1fbc34239594b9e4999147ec",
-    "063_coreguard_functions.sql": "b64aed3cf919ee430e98f015859424f0462eb848e974e68b6e2e98021d8d0005"
+    "063_coreguard_functions.sql": "b64aed3cf919ee430e98f015859424f0462eb848e974e68b6e2e98021d8d0005",
+    "068_coreguard_housekeeping.sql": "a4cfa4f7663400ad8c4365ce8ce8c9f27b946b975dcde40d9de19d9b7ff1f5a1"
   }
 }

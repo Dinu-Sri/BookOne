@@ -1,5 +1,6 @@
 packages:
   - "apps/web"
+  - "apps/coreguard"
   - "apps/docs"
   - "apps/workers"
   - "packages/*"

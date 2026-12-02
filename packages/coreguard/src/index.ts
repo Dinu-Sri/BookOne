@@ -17,3 +17,4 @@ export {
   type TenantContext,
   type TenantRunResult,
 } from './sentinel/run-tenant';
+export { MANIFEST_FUNCTIONS, MANIFEST_INDEXES, MANIFEST_TRIGGERS } from './guards/manifest';

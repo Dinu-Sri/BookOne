@@ -32,6 +32,9 @@ const PLATFORM_EVENTS: Record<string, string> = {
   'tenant.entity_tier': 'Company type changed',
   'tenant.modules.toggle': 'Module switched',
   'tenant.modules.reset': 'Modules reset to plan',
+  'coreguard.check_requested': 'Books check requested',
+  'coreguard.acknowledged': 'Books finding acknowledged',
+  'coreguard.waived': 'Books finding waived',
 };
 
 export function platformEventWord(action: string): string {

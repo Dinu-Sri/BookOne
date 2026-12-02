@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Step 4 (worker container) and Step 5 (Health check screen) (v2.38.0)
+
+The worker checks every company on a schedule; Control Room → Health check shows the results. Open: database logins on staging (owner action B4) and the staging checks. See [CHG-20261202-coreguard-steps-4-5](changes/CHG-20261202-coreguard-steps-4-5.md).
+
 ## 2026-12-02 — Cost of sales is the exact FIFO lot cost (v2.37.3)
 
 Open: purchase returns credit the billed price while lots leave in FIFO order. See [CHG-20261202-sales-fifo-cost](changes/CHG-20261202-sales-fifo-cost.md).

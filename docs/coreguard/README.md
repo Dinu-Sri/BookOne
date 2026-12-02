@@ -20,11 +20,12 @@ CoreGuard is BookOne's financial integrity system. It makes it impossible, or im
 - [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) — steps 0–12, reference, SQL (Appendix A), test record (Appendix B).
 - [FINANCIAL_SURFACE.md](FINANCIAL_SURFACE.md) — paths whose changes need a "CoreGuard impact" section in the CHG.
 - [../changes/TEMPLATE.md](../changes/TEMPLATE.md) — CHG template with the CoreGuard impact section.
-- `waivers/CGW-NNNN.md` — owner-approved waivers (§6.6), added when needed.
+- `waivers/CGW-NNNN.md` — owner-approved waivers (§6.6), added when needed; format in [waivers/README.md](waivers/README.md).
+- `apps/coreguard` — the worker container; `docker/Dockerfile.coreguard` builds it.
 
 ## Status
 
-Steps 0–2 are merged (product 2.35.2–2.36.1). Step 3 (Sentinel checks and CLI) is in product 2.37.0; see [its record](../changes/CHG-20261202-coreguard-step-3.md) for what is open. Later steps land one PR each, in order (§5). Versions: [CHANGELOG.md](CHANGELOG.md).
+Steps 0–2 are merged (product 2.35.2–2.36.1). Step 3 (Sentinel checks and CLI) is in product 2.37.0; see [its record](../changes/CHG-20261202-coreguard-step-3.md) for what is open. Steps 4 (worker container) and 5 (Control Room → Health check) are in product 2.38.0; see [their record](../changes/CHG-20261202-coreguard-steps-4-5.md). Later steps follow in order (§5). Versions: [CHANGELOG.md](CHANGELOG.md).
 
 ```
 pnpm coreguard:sentinel --db <url> (--tenant <id> | --all) [--json]   # read-only findings report

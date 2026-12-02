@@ -19,6 +19,7 @@
     "@bookone/agent-bridge": "workspace:*",
     "@bookone/auth": "workspace:*",
     "@bookone/commerce": "workspace:*",
+    "@bookone/coreguard": "workspace:*",
     "@bookone/db": "workspace:*",
     "@bookone/modules": "workspace:*",
     "@bookone/print-design": "workspace:*",

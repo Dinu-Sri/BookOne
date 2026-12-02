@@ -12205,6 +12205,9 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .cr-open { font-size: 13px; font-weight: 650; color: var(--brand); }
 .cr-when { font-size: 13px; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cr-empty { margin: 0 16px 16px; }
+.cg-table.table { min-width: 0; }
+.cg-amount { font-size: 14px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ux-guide .cg-aside-head { margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .cr-env { margin: 12px 0 0 !important; font-size: 13px; color: var(--ink-muted); line-height: 1.5; }
 .cr-filters { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(140px, 1fr)); gap: 10px; align-items: end; }
 .cr-filters .field { margin: 0; }

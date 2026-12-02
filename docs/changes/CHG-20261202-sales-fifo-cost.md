@@ -1,6 +1,6 @@
 # CHG-20261202-sales-fifo-cost — cost of sales is the exact cost of the FIFO lots
 
-Status: implemented; CI result in the Step 4/5 record. Version: 2.37.3. Committed directly to master (owner decision 2026-12-02).
+Status: implemented; CI passed on `de45835` (Production Check and Docker web image). Version: 2.37.3. Committed directly to master (owner decision 2026-12-02).
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02. Base `8932148`. QA companion change: none.
 - Owner instruction (2026-12-02): "yes. fix sales", answering "Fix the same cent rounding in the cost of sales?".

@@ -48,6 +48,10 @@
         "CI"
       ]
     },
+    "@bookone/coreguard-worker#test": {
+      "dependsOn": ["@bookone/coreguard#test"],
+      "passThroughEnv": ["DATABASE_URL", "GITHUB_ACTIONS", "COREGUARD_REQUIRE_POSTGRES", "CI"]
+    },
     "db:migrate": {},
     "db:seed": {},
     "db:studio": {},

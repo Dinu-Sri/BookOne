@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Steps 4 and 5 in the code (v2.38.0)
+
+Next: the owner runs `scripts/coreguard/create-db-logins.sql` on staging and sets the CoreGuard URLs in Portainer (B4), then the staging checks of Steps 4 and 5; then Step 6 (CI gate, lab, certificate). See [CHG-20261202-coreguard-steps-4-5](changes/CHG-20261202-coreguard-steps-4-5.md).
+
 ## 2026-12-02 — Cost of sales follows FIFO lots to the cent (v2.37.3)
 
 Next: CoreGuard Steps 4 and 5. See [CHG-20261202-sales-fifo-cost](changes/CHG-20261202-sales-fifo-cost.md).

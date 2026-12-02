@@ -1,0 +1,204 @@
+/** postOperation and reverseOperation (guide Step 7): one database transaction per user action, in READ COMMITTED. */
+import { and, auditLog, db, desc, eq, inventoryMovements, isNull, journalEntries, journalLines, sql, transactions } from '@bookone/db';
+import { GuardError, OperationKeyRequiredError, UnbalancedError, ValidationError, toLedgerError } from './errors';
+import { requestHash } from './hash';
+import { fromCents, toCents, toQuantity } from './money';
+
+export type OperationKind =
+  | 'simple_entry' | 'sales_invoice' | 'customer_invoice' | 'pos_sale' | 'sales_return' | 'purchase_bill' | 'purchase_return'
+  | 'cash_purchase' | 'grn' | 'receipt' | 'payment' | 'opening_balance' | 'advance' | 'advance_settlement' | 'rental'
+  | 'stock_adjustment' | 'stock_transfer' | 'bank_recon' | 'incorporation';
+
+export interface PostOperationInput {
+  tenantId: string;
+  userId: string;
+  /** Made when the form opens and kept on a retry; 16 to 80 characters. */
+  operationKey: string;
+  kind: OperationKind;
+  /** The document being posted. It can have one live posting. */
+  source?: { kind: string; id: string };
+  date: string;
+  transaction: {
+    accountingType: string; direction: string; party: string; description: string; paymentMethod: string; paymentAccountId: string;
+    transferSourceAccountId?: string; brandId?: string; locationId?: string; bookDomain?: string; notes?: string; receiptRef?: string;
+    invoiceRef?: string; categoryCode?: string; categoryName?: string; categoryConfidence?: string; categorySource?: string;
+    isAlreadySettled?: boolean;
+    /** Headline amount when it is not the sum of the debits, for example a sale whose entry also has cost of sales. */
+    amount?: string;
+  };
+  memo: string;
+  entryNotes?: string;
+  lines: Array<{ accountId: string; side: 'debit' | 'credit'; amount: string; partyId?: string; memo?: string; brandId?: string; locationId?: string }>;
+  stock?: Array<{
+    productId: string; movementType: string; quantity: string; unitCost?: string; fromLocationId?: string; toLocationId?: string;
+    referenceType: string; referenceId: string; sourceLineId: string;
+  }>;
+  audit: { tableName: string; recordId?: string; newValues?: unknown; action?: string; notes?: string };
+}
+
+export type PostResult = { transactionId: string; journalId: string; replayed: boolean };
+type Stored = { transactionId: string; journalId: string };
+type Tx = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
+
+function assertBasics(input: { operationKey: string; date: string }): void {
+  if (typeof input.operationKey !== 'string' || input.operationKey.length < 16 || input.operationKey.length > 80) {
+    throw new OperationKeyRequiredError('An operation key of 16 to 80 characters is required.');
+  }
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? Date.parse(`${input.date}T00:00:00Z`) : NaN;
+  if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== input.date) throw new ValidationError(`Date "${input.date}" is not valid.`);
+}
+
+/** Runs `write` once per operation key. An identical retry returns the first result; a changed one is refused. */
+async function once(
+  input: { tenantId: string; operationKey: string }, kind: string, hash: string, write: (tx: Tx) => Promise<Stored>,
+): Promise<PostResult> {
+  try {
+    return await db().transaction(async (tx) => {
+      const rows = (await tx.execute(
+        sql`SELECT coreguard.claim_operation(${input.tenantId}::uuid, ${input.operationKey}, ${hash}, ${kind}) AS result`,
+      )) as unknown as Array<{ result: Stored | string | null }>;
+      const seen = rows[0]?.result;
+      if (seen) return { ...(typeof seen === 'string' ? (JSON.parse(seen) as Stored) : seen), replayed: true };
+      const result = await write(tx);
+      const saved = (await tx.execute(
+        sql`UPDATE ledger_operations SET result = ${JSON.stringify(result)}::text::jsonb
+             WHERE tenant_id = ${input.tenantId}::uuid AND operation_key = ${input.operationKey} RETURNING 1 AS ok`,
+      )) as unknown as unknown[];
+      if (saved.length !== 1) throw new GuardError('The operation key could not be saved, so nothing was posted.');
+      return { ...result, replayed: false };
+    });
+  } catch (error) {
+    throw toLedgerError(error);
+  }
+}
+
+export async function postOperation(input: PostOperationInput): Promise<PostResult> {
+  assertBasics(input);
+  const lines = input.lines.map((line) => ({ ...line, cents: toCents(line.amount) }));
+  const total = (side: string) => lines.filter((l) => l.side === side).reduce((sum, l) => sum + l.cents, 0n);
+  if (lines.some((l) => l.side !== 'debit' && l.side !== 'credit')) throw new ValidationError('Every line needs the side debit or credit.');
+  if (lines.some((l) => l.cents <= 0n)) throw new ValidationError('Every line amount must be greater than zero.');
+  const debit = total('debit');
+  if (debit !== total('credit')) throw new UnbalancedError(`Debits ${fromCents(debit)} and credits ${fromCents(total('credit'))} are not equal.`);
+  if (debit === 0n) throw new ValidationError('An entry needs at least one debit and one credit line.');
+  const stock = (input.stock ?? []).map((s) => ({ ...s, units: toQuantity(s.quantity), costCents: toCents(s.unitCost ?? '0') }));
+  if (stock.some((s) => s.units === 0n)) throw new ValidationError('A stock movement needs a quantity.');
+
+  const amount = input.transaction.amount === undefined ? debit : toCents(input.transaction.amount);
+  if (amount < 0n) throw new ValidationError('The amount cannot be negative.');
+
+  const { operationKey: _key, audit: _audit, kind, ...request } = input;
+  const hash = requestHash({
+    ...request,
+    transaction: { ...input.transaction, amount },
+    lines: lines.map(({ amount: _amount, ...line }) => line),
+    stock: stock.map(({ quantity: _quantity, unitCost: _unitCost, ...movement }) => movement),
+  });
+  const { tenantId, userId, date, transaction: t } = input;
+
+  return once(input, kind, hash, async (tx) => {
+    const { isAlreadySettled, amount: _amount, ...fields } = t;
+    const [posted] = await tx
+      .insert(transactions)
+      .values({
+        ...fields, tenantId, userId, date, amount: fromCents(amount), currency: 'LKR', isAlreadySettled: isAlreadySettled === false ? '0' : '1',
+        sourceKind: input.source?.kind ?? null, sourceId: input.source?.id ?? null,
+      })
+      .returning({ id: transactions.id });
+    const transactionId = posted!.id;
+    const [journal] = await tx
+      .insert(journalEntries)
+      .values({
+        tenantId, userId, transactionId, brandId: t.brandId, locationId: t.locationId, bookDomain: t.bookDomain,
+        memo: input.memo, entryDate: date, isBalanced: '1', notes: input.entryNotes,
+      })
+      .returning({ id: journalEntries.id });
+    const journalId = journal!.id;
+    await tx.insert(journalLines).values(
+      lines.map((l) => ({
+        tenantId, journalEntryId: journalId, accountId: l.accountId, side: l.side, amount: fromCents(l.cents), partyId: l.partyId,
+        memo: l.memo, brandId: l.brandId, locationId: l.locationId,
+      })),
+    );
+    if (stock.length) {
+      await tx.insert(inventoryMovements).values(
+        stock.map((s) => ({
+          tenantId, userId, transactionId, movementDate: date, movementType: s.movementType, productId: s.productId, quantity: s.quantity,
+          unitCost: fromCents(s.costCents), fromLocationId: s.fromLocationId, toLocationId: s.toLocationId,
+          referenceType: s.referenceType, referenceId: s.referenceId, sourceLineId: s.sourceLineId, memo: input.memo.slice(0, 500),
+        })),
+      );
+    }
+    await tx.insert(auditLog).values({
+      tenantId, userId, action: input.audit.action ?? 'CREATE', tableName: input.audit.tableName,
+      recordId: input.audit.recordId ?? transactionId, newValues: input.audit.newValues ?? null, notes: input.audit.notes,
+    });
+    return { transactionId, journalId };
+  });
+}
+
+/** Posts the mirror of an entry and links both. The original is never changed otherwise, and its document can then be posted again. */
+export async function reverseOperation(input: {
+  tenantId: string; userId: string; operationKey: string; transactionId: string; date: string; reason: string;
+}): Promise<PostResult> {
+  assertBasics(input);
+  if (!input.reason.trim()) throw new ValidationError('A reversal needs a reason.');
+  const { tenantId, userId, transactionId: originalId, date, reason } = input;
+  const hash = requestHash({ tenantId, userId, originalId, date, reason });
+
+  return once(input, 'reversal', hash, async (tx) => {
+    const [original] = await tx
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.tenantId, tenantId), eq(transactions.id, originalId), isNull(transactions.voidedAt)))
+      .for('update');
+    if (!original) throw new ValidationError('Original transaction not found.');
+    if (original.reversedByTransactionId) throw new ValidationError('This transaction already has a reversing entry.');
+    if (original.reversesTransactionId) throw new ValidationError('A reversing entry cannot be reversed again.');
+    const [entry] = await tx
+      .select()
+      .from(journalEntries)
+      .where(and(eq(journalEntries.tenantId, tenantId), eq(journalEntries.transactionId, originalId), isNull(journalEntries.voidedAt)))
+      .orderBy(desc(journalEntries.createdAt))
+      .limit(1);
+    if (!entry) throw new ValidationError('Original journal entry not found.');
+    const originalLines = await tx
+      .select()
+      .from(journalLines)
+      .where(and(eq(journalLines.tenantId, tenantId), eq(journalLines.journalEntryId, entry.id), isNull(journalLines.voidedAt)));
+    if (!originalLines.length) throw new ValidationError('Original journal lines not found.');
+
+    const { id: _id, createdAt: _c, updatedAt: _u, voidedAt: _v, reversedByTransactionId: _r, ...copy } = original;
+    const [posted] = await tx
+      .insert(transactions)
+      .values({
+        ...copy, userId, date, reversesTransactionId: originalId, categorySource: 'reversal',
+        description: `Reversal: ${original.description}`.slice(0, 1000), notes: `Reverses transaction ${originalId}`,
+      })
+      .returning({ id: transactions.id });
+    const transactionId = posted!.id;
+    const [journal] = await tx
+      .insert(journalEntries)
+      .values({
+        tenantId, userId, transactionId, brandId: entry.brandId, locationId: entry.locationId, bookDomain: entry.bookDomain,
+        memo: `Reversal of ${entry.memo}`.slice(0, 1000), entryDate: date, isBalanced: '1',
+      })
+      .returning({ id: journalEntries.id });
+    const journalId = journal!.id;
+    await tx.insert(journalLines).values(
+      originalLines.map((l) => ({
+        tenantId, journalEntryId: journalId, accountId: l.accountId, brandId: l.brandId, locationId: l.locationId, partyId: l.partyId,
+        side: l.side === 'debit' ? 'credit' : 'debit', amount: l.amount, memo: l.memo ? `Reverse: ${l.memo}`.slice(0, 500) : 'Reversal line',
+      })),
+    );
+    await tx
+      .update(transactions)
+      .set({ reversedByTransactionId: transactionId, updatedAt: new Date() })
+      .where(and(eq(transactions.tenantId, tenantId), eq(transactions.id, originalId)));
+    await tx.insert(auditLog).values({
+      tenantId, userId, action: 'REVERSE', tableName: 'transactions', recordId: transactionId,
+      newValues: { reversesTransactionId: originalId, reversalJournalId: journalId, reversalDate: date }, notes: reason,
+    });
+    return { transactionId, journalId };
+  });
+}

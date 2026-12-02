@@ -131,10 +131,12 @@ async function main() {
         'test/coreguard-custom-bank-postgres.test.ts',
         'test/coreguard-bank-recon-postgres.test.ts',
         'test/coreguard-stock-documents-postgres.test.ts',
+        'test/coreguard-ledger-writers-postgres.test.ts',
         'test/commerce-gate.test.ts',
       ],
       extraEnv,
     );
+    run('pnpm', ['--filter', '@bookone/ledger-core', 'exec', 'vitest', 'run'], extraEnv);
     run('pnpm', ['--filter', '@bookone/commerce', 'exec', 'vitest', 'run'], extraEnv);
     run('node', ['scripts/commerce/package-plugin.mjs'], extraEnv);
 

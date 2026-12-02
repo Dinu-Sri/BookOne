@@ -60,6 +60,7 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('unlock_period', '063'),
   f('record_check_result', '063'),
   f('tenant_status', '063'),
+  f('claim_operation', '064'),
   f('expire_waivers', '068'),
   f('apply_retention', '068'),
 ];
@@ -85,4 +86,6 @@ export const MANIFEST_INDEXES: readonly ManifestIndex[] = [
   i('cg_sa_tenant_pay_idx', 'settlement_allocations', '061'),
   i('cg_one_live_entry_per_tx', 'journal_entries', '061'),
   i('cg_period_locks_active_uidx', 'period_locks', '061'),
+  i('cg_post_once_live', 'transactions', '064'),
+  i('cg_movement_once', 'inventory_movements', '064'),
 ];

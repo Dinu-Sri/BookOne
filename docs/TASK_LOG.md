@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Step 7a: the posting service (v2.40.0)
+
+`packages/ledger-core`, migration 064 (operation keys, one live posting per document), and a snapshot of what every writer posts. No writer moved yet. Record: CHG-20261202-coreguard-step-7.
+
 ## 2026-12-02 — CoreGuard Step 6: CI gate, lab runner, certificate (v2.39.0)
 
 Rules CI-1 to CI-11, `pnpm coreguard:gate`, `pnpm coreguard:lab`, certificate in both images and on the Health check screen. Record: CHG-20261202-coreguard-step-6.

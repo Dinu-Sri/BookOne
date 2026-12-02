@@ -1,6 +1,6 @@
 /**
- * CoreGuard flows that need only migrations 060–063 — Appendix B Part 2: C1 and the five A5 cases (6 cases),
- * ported from coreguard-implementation-pack/test/run_flows.sh. C2/C3/C4 arrive with 064 (Step 7a),
+ * CoreGuard flows — Appendix B Part 2: C1, C2, C3, C4 and the five A5 cases (14 cases),
+ * ported from coreguard-implementation-pack/test/run_flows.sh.
  * G10 with 065 (PR 7i), G11 with 066 (Step 8), the hash chain with 067 (Step 11).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,14 +14,14 @@ const R1 = 'a5000000-0000-0000-0000-000000000001';
 const R2 = 'a5000000-0000-0000-0000-000000000002';
 const R3 = 'a5000000-0000-0000-0000-000000000003';
 
-const post = (n: string, date: string, amount: number) =>
-  `INSERT INTO transactions(id,tenant_id,user_id,amount,payment_account_id,date) VALUES ('b0000000-0000-0000-0000-0000000001${n}','${T}','${U}',${amount},'${BANK}','${date}');
+const post = (n: string, date: string, amount: number, doc?: string) =>
+  `INSERT INTO transactions(id,tenant_id,user_id,amount,payment_account_id,date,source_kind,source_id) VALUES ('b0000000-0000-0000-0000-0000000001${n}','${T}','${U}',${amount},'${BANK}','${date}',${doc ? `'sales_invoice','${doc}'` : 'NULL,NULL'});
    INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date) VALUES ('c0000000-0000-0000-0000-0000000001${n}','${T}','${U}','b0000000-0000-0000-0000-0000000001${n}','${date}');
    INSERT INTO journal_lines(tenant_id,journal_entry_id,account_id,side,amount) VALUES ('${T}','c0000000-0000-0000-0000-0000000001${n}','${BANK}','debit',${amount}),('${T}','c0000000-0000-0000-0000-0000000001${n}','${SALES}','credit',${amount});`;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe.skipIf(!runPostgres)('CoreGuard flows on 060–063 (C1 + A5, 6 cases)', () => {
+describe.skipIf(!runPostgres)('CoreGuard flows on 060–064 (C1–C4 + A5, 14 cases)', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -74,6 +74,86 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–063 (C1 + A5, 6 cases)',
       await poster.end({ timeout: 5 });
       await closer.end({ timeout: 5 });
     }
+  });
+
+  describe('C2/C3 operation keys (two connections)', () => {
+    const KEY = 'op-2026-receipt-000001';
+    const call = (key: string, hash: string) => `SELECT test_post_receipt('${key}','${hash}')`;
+
+    it('C2 identical retry from two connections: one receipt, the second returns the first result', async () => {
+      const err = await h.exec(
+        'admin',
+        `CREATE OR REPLACE FUNCTION public.test_post_receipt(k text, h text) RETURNS jsonb LANGUAGE plpgsql AS $$
+         DECLARE prior jsonb; t uuid; e uuid;
+         BEGIN
+           PERFORM set_config('app.current_tenant_id', '${T}', true);
+           prior := coreguard.claim_operation('${T}', k, h, 'receipt');
+           IF prior IS NOT NULL THEN RETURN prior || '{"replayed":true}'; END IF;
+           PERFORM pg_sleep(1.5);
+           INSERT INTO transactions(tenant_id,user_id,amount,payment_account_id,date) VALUES ('${T}','${U}',708,'${BANK}','2026-05-02') RETURNING id INTO t;
+           INSERT INTO journal_entries(tenant_id,user_id,transaction_id,entry_date) VALUES ('${T}','${U}',t,'2026-05-02') RETURNING id INTO e;
+           INSERT INTO journal_lines(tenant_id,journal_entry_id,account_id,side,amount) VALUES ('${T}',e,'${BANK}','debit',708),('${T}',e,'${SALES}','credit',708);
+           UPDATE public.ledger_operations SET result = jsonb_build_object('transactionId', t) WHERE tenant_id='${T}' AND operation_key=k;
+           RETURN jsonb_build_object('transactionId', t);
+         END $$; GRANT EXECUTE ON FUNCTION public.test_post_receipt(text,text) TO cg_test_app;`,
+      );
+      expect(err).toBeNull();
+      const one = h.connect('app');
+      const two = h.connect('app');
+      try {
+        const first = one.unsafe(call(KEY, 'h1')).execute();
+        await sleep(300);
+        const [a, b] = await Promise.all([first, two.unsafe(call(KEY, 'h1'))]);
+        const r1 = a[0]!.test_post_receipt as Record<string, unknown>;
+        const r2 = b[0]!.test_post_receipt as Record<string, unknown>;
+        expect(r1.transactionId).toBeTruthy();
+        expect(r2).toEqual({ transactionId: r1.transactionId, replayed: true });
+      } finally {
+        await one.end({ timeout: 5 });
+        await two.end({ timeout: 5 });
+      }
+      expect(await h.scalar('admin', 'select count(*) from transactions where amount=708')).toBe('1');
+    });
+
+    it('C3 same key with changed contents is refused', async () => {
+      expect(await h.exec('app', call(KEY, 'h2'))).toContain('reused with different contents');
+    });
+
+    it('C3 a missing or short key is refused', async () => {
+      expect(await h.exec('app', call('short', 'h1'))).toContain('operation key required');
+    });
+  });
+
+  describe('C4 post -> reverse -> repost (cg_post_once_live)', () => {
+    const DOC = 'f0000000-0000-0000-0000-000000000001';
+    const tx = (n: string, date: string) => `BEGIN; ${post(n, date, 100, DOC)} COMMIT;`;
+
+    it('post document', async () => {
+      expect(await h.exec('app', tx('10', '2026-05-05'))).toBeNull();
+    });
+    it('second live post refused', async () => {
+      expect(await h.exec('app', tx('11', '2026-05-05'))).toContain('cg_post_once_live');
+    });
+    it('reverse (reversal row + link, one transaction)', async () => {
+      const b = 'b0000000-0000-0000-0000-0000000001';
+      const c = 'c0000000-0000-0000-0000-000000000112';
+      expect(
+        await h.exec(
+          'app',
+          `BEGIN;
+           INSERT INTO transactions(id,tenant_id,user_id,amount,payment_account_id,date,source_kind,source_id,reverses_transaction_id) VALUES ('${b}12','${T}','${U}',100,'${BANK}','2026-05-06','sales_invoice','${DOC}','${b}10');
+           INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date) VALUES ('${c}','${T}','${U}','${b}12','2026-05-06');
+           INSERT INTO journal_lines(tenant_id,journal_entry_id,account_id,side,amount) VALUES ('${T}','${c}','${SALES}','debit',100),('${T}','${c}','${BANK}','credit',100);
+           UPDATE transactions SET reversed_by_transaction_id='${b}12' WHERE id='${b}10'; COMMIT;`,
+        ),
+      ).toBeNull();
+    });
+    it('repost after reversal ok', async () => {
+      expect(await h.exec('app', tx('13', '2026-05-07'))).toBeNull();
+    });
+    it('second live repost refused', async () => {
+      expect(await h.exec('app', tx('14', '2026-05-07'))).toContain('cg_post_once_live');
+    });
   });
 
   describe('A5 findings: acknowledge, timeout, recheck', () => {

@@ -1,2 +1,2 @@
 /** CoreGuard version (guide §6.6). Mirrors packages/coreguard/package.json → version. */
-export const COREGUARD_VERSION = '2.1.0';
+export const COREGUARD_VERSION = '2.2.0';

@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Step 7a: the posting service (v2.40.0)
+
+Next: move the writers one by one (7b-7h), then the party guard (7i) and Step 8. See [CHG-20261202-coreguard-step-7](changes/CHG-20261202-coreguard-step-7.md).
+
 ## 2026-12-02 — CoreGuard Step 6: gate, lab and certificate (v2.39.0)
 
 Images now need a passed gate and lab. Next: staging update and certificate on the Health check screen; owner decides on branch protection (B3) and the lab in the container; Step 7. See [CHG-20261202-coreguard-step-6](changes/CHG-20261202-coreguard-step-6.md).

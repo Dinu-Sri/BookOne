@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { useOperationKey } from '@/lib/use-operation-key';
 
 const EVENT = 'bookone:form-pending';
 const OVERLAY_AFTER_MS = 1500;
@@ -98,8 +99,6 @@ export function FormBusyGuard() {
 }
 
 export function IdempotencyField() {
-  const [key] = useState(() =>
-    typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `k-${Date.now()}`,
-  );
+  const [key] = useOperationKey();
   return <input type="hidden" name="idempotencyKey" value={key} />;
 }

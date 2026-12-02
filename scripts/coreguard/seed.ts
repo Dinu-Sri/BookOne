@@ -246,6 +246,15 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           await sql`DELETE FROM commerce_connections WHERE tenant_id = ${tenantId}`;
         }
         await sql`DELETE FROM ops_idempotency WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM ledger_operations WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM party_advance_allocations WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM party_advances WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM rental_events WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM sales_invoice_sources WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM tax_invoice_sequences WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM sales_settings WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM purchase_settings WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM period_locks WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM settlement_allocations WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_cost_layer_consumptions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_cost_layers WHERE tenant_id = ${tenantId}`;
@@ -277,8 +286,6 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM journal_entries WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM transactions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM locations WHERE tenant_id = ${tenantId}`;
-        await sql`DELETE FROM party_advance_allocations WHERE tenant_id = ${tenantId}`;
-        await sql`DELETE FROM party_advances WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM parties WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM audit_log WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM accounts WHERE tenant_id = ${tenantId}`;

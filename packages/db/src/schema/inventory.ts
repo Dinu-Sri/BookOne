@@ -248,5 +248,7 @@ export const inventoryMovements = pgTable('inventory_movements', {
   transactionId: uuid('transaction_id').references(() => transactions.id),
   memo: varchar('memo', { length: 500 }),
   movementDate: varchar('movement_date', { length: 10 }).notNull(),
+  /** Document line that caused this movement: one movement per line and type (CoreGuard, cg_movement_once). */
+  sourceLineId: uuid('source_line_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

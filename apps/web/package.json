@@ -21,6 +21,7 @@
     "@bookone/commerce": "workspace:*",
     "@bookone/coreguard": "workspace:*",
     "@bookone/db": "workspace:*",
+    "@bookone/ledger-core": "workspace:*",
     "@bookone/modules": "workspace:*",
     "@bookone/print-design": "workspace:*",
     "@bookone/statement-import": "workspace:*",

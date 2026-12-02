@@ -2,6 +2,10 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.2.0
+
+- Migration `064_coreguard_operations.sql`: `coreguard.claim_operation()` (operation keys bound to the request), `cg_post_once_live` (a document has one live posting) and `cg_movement_once` (Step 7a, product 2.40.0). CG-P01 also expects these. No check changed.
+
 ## 2.1.0
 
 - Migration `068_coreguard_housekeeping.sql`: `coreguard.expire_waivers()` and `coreguard.apply_retention()`, for the worker (Step 4, product 2.38.0). CG-P01 also expects these two functions. No check or guard changed.

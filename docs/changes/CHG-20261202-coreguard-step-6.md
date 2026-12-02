@@ -38,6 +38,14 @@ Status: implemented; local results below, CI result added after the push. Pushed
 | The certificate of the running staging build shows on the screen | **Not done**: needs the stack update after CI publishes the images. |
 | Branch protection with the required checks (B3) | **Not done**: owner. Required checks would block direct pushes to `master`, which is how this project works today, so the owner must choose. |
 
+CI-1 demonstration (one comment line added to `packages/accounting/src/index.ts` in a detached worktree, never pushed; exit code 1):
+
+```
+CoreGuard gate 7daf12a..4523343: 1 files changed, 1 on the financial surface (52 entries)
+CI-1   failed
+       The diff touches the financial surface (packages/accounting/src/index.ts), but no CHG in the diff has a "CoreGuard impact" section naming an existing check or guard.
+```
+
 ## Checks executed (throwaway `postgres:16-alpine`, Windows 11)
 
 - `packages/coreguard/test/gate.test.ts` 16/16: each rule passes on a clean change and fails on the change it exists for. The gate was written together with its tests; there is no red run.

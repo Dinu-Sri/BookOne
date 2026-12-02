@@ -1,0 +1,1316 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-009",
+    "name": "Spice Route Restaurant (Pvt) Ltd",
+    "profile": {
+      "Name": "Spice Route Restaurant (Pvt) Ltd (fictional)",
+      "Business": "80-seat restaurant, Colombo 3",
+      "VAT status": "VAT-registered",
+      "Kitchen stock": "Ingredients held as stock; cost of sales from month-end counts, FIFO",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "SC": 0.1,
+      "COMM": 0.25,
+      "MDR": 0.02
+    },
+    "parties": [
+      {
+        "id": "DINE",
+        "kind": "customer",
+        "name": "Dine-in customers (POS day totals)",
+        "tin": null,
+        "address": null,
+        "note": "10 % service charge"
+      },
+      {
+        "id": "TAKE",
+        "kind": "customer",
+        "name": "Takeaway customers",
+        "tin": null,
+        "address": null,
+        "note": "No service charge"
+      },
+      {
+        "id": "PICK",
+        "kind": "customer",
+        "name": "PickEats (Pvt) Ltd (delivery platform)",
+        "tin": "999900103",
+        "address": "Colombo 5",
+        "note": "Collects from customers, pays us weekly less 25 % commission + VAT"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Pettah Rice Mills (Pvt) Ltd",
+        "tin": "999900201",
+        "address": "Colombo 11",
+        "note": "Locally milled rice (exempt goods)"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Dambulla Vegetable Collectors",
+        "tin": null,
+        "address": "Dambulla",
+        "note": "NOT VAT-registered; fresh vegetables"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Ceylon Food Wholesale (Pvt) Ltd",
+        "tin": "999900203",
+        "address": "Peliyagoda",
+        "note": "Cooking oil and soft drinks (standard-rated)"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "Marine Drive Properties (Pvt) Ltd",
+        "tin": "999900204",
+        "address": "Colombo 3",
+        "note": "Landlord, VAT-registered"
+      }
+    ],
+    "products": [
+      {
+        "sku": "RICE",
+        "name": "Samba rice",
+        "unit": "kg",
+        "vat": "Exempt (locally milled rice)",
+        "note": ""
+      },
+      {
+        "sku": "VEG",
+        "name": "Fresh vegetables (mixed)",
+        "unit": "kg",
+        "vat": "Exempt (unprocessed)",
+        "note": ""
+      },
+      {
+        "sku": "OIL",
+        "name": "Cooking oil",
+        "unit": "litre",
+        "vat": "Standard-rated",
+        "note": ""
+      },
+      {
+        "sku": "BEV",
+        "name": "Soft drinks",
+        "unit": "bottle",
+        "vat": "Standard-rated",
+        "note": ""
+      }
+    ],
+    "locations": [
+      {
+        "code": "KIT",
+        "name": "Kitchen store"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1200",
+        "name": "Card Clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5100",
+        "name": "Inventory",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6100",
+        "name": "Rent Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1230",
+        "name": "Delivery platform receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "2160",
+        "name": "Service charge payable to staff",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "6020",
+        "name": "Delivery platform commission",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "6810",
+        "name": "Food wastage",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "6820",
+        "name": "Cash shortages",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: cash float 20,000; bank 800,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1000",
+            "party": null,
+            "side": "D",
+            "amount": 2000000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 80000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 82000000
+          }
+        ],
+        "operationKey": "GC009-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02a",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "cash_purchase",
+      "summary": "Rice 100 kg, paid from bank: exempt, no VAT",
+      "rules": [
+        "SL-05",
+        "RS-04"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-001",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Samba rice",
+            "product": "RICE",
+            "location": "KIT",
+            "qty": "100",
+            "unitPrice": 25000,
+            "vatCategory": "exempt",
+            "account": null
+          }
+        ],
+        "operationKey": "GC009-E02a-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02b",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "cash_purchase",
+      "summary": "Vegetables 80 kg from a non-registered collector, bank",
+      "rules": [
+        "SL-05",
+        "RS-04"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-002",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Fresh vegetables",
+            "product": "VEG",
+            "location": "KIT",
+            "qty": "80",
+            "unitPrice": 30000,
+            "vatCategory": "exempt",
+            "account": null
+          }
+        ],
+        "operationKey": "GC009-E02b-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02c",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "purchase_bill",
+      "summary": "Cooking oil and soft drinks on credit + VAT",
+      "rules": [
+        "SL-05",
+        "RS-04"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "CFW/5501",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cooking oil",
+            "product": "OIL",
+            "location": "KIT",
+            "qty": "40",
+            "unitPrice": 90000,
+            "vatCategory": "std",
+            "account": null
+          },
+          {
+            "description": "Soft drinks",
+            "product": "BEV",
+            "location": "KIT",
+            "qty": "200",
+            "unitPrice": 12000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC009-E02c-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "cash_purchase",
+      "summary": "Rent for the month paid from bank + VAT (input VAT claimable)",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0003",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Restaurant rent, 2026-04",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC009-E03-CPUR-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-28",
+      "date": "2026-04-28",
+      "type": "wastage",
+      "summary": "10 kg vegetables spoiled (cold-room fault), written off at cost",
+      "rules": [
+        "SL-08"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6810",
+            "party": null,
+            "side": "D",
+            "amount": 300000
+          },
+          {
+            "account": "5100",
+            "party": null,
+            "side": "C",
+            "amount": 300000
+          }
+        ],
+        "operationKey": "GC009-E07"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04a",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "pos_sale",
+      "summary": "April dine-in day totals (POS Z-reports): 200,000 + 10 % service charge + VAT; card 180,000.00, cash 79,600.00",
+      "rules": [
+        "RS-01",
+        "RS-02",
+        "SL-02"
+      ],
+      "inputs": {
+        "document": "Z-2604-DINE",
+        "party": "DINE",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Dine-in food, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 18000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          },
+          {
+            "description": "Dine-in soft drinks, April (100 bottles x 200)",
+            "product": null,
+            "location": null,
+            "qty": "100",
+            "unitPrice": 20000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          }
+        ],
+        "serviceCharge": {
+          "rateBp": 1000,
+          "account": "2160"
+        },
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 18000000
+          },
+          {
+            "account": "1000",
+            "amount": 7960000
+          }
+        ],
+        "operationKey": "GC009-E04a-Z-2604-DINE"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E04b",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "pos_sale",
+      "summary": "April takeaway totals: no service charge; VAT; cash",
+      "rules": [
+        "RS-01"
+      ],
+      "inputs": {
+        "document": "Z-2604-TAKE",
+        "party": "TAKE",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Takeaway food, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 4720000
+          }
+        ],
+        "operationKey": "GC009-E04b-Z-2604-TAKE"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "pos_sale",
+      "summary": "April orders through PickEats at menu price + VAT; the platform owes us",
+      "rules": [
+        "RS-03"
+      ],
+      "inputs": {
+        "document": "PE-2604",
+        "party": "PICK",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Delivery-platform orders, April (menu prices)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 3000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1230",
+            "amount": 3540000
+          }
+        ],
+        "operationKey": "GC009-E05-PE-2604"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "platform_settlement",
+      "summary": "PickEats pays April: 35,400.00 less commission 7,500.00 + VAT 1,350.00 (their tax invoice)",
+      "rules": [
+        "RS-03",
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "PE-COM-2604",
+        "party": "PICK",
+        "gross": 3540000,
+        "commissionBp": 2500,
+        "operationKey": "GC009-E06"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "cash_count",
+      "summary": "End-of-month cash count is 500.00 short of the POS cash total",
+      "rules": [
+        "RS-05"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6820",
+            "party": null,
+            "side": "D",
+            "amount": 50000
+          },
+          {
+            "account": "1000",
+            "party": null,
+            "side": "C",
+            "amount": 50000
+          }
+        ],
+        "operationKey": "GC009-E08"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "stock_count",
+      "summary": "April stock count: rice 70 kg, vegetables 15 kg, oil 30 L, drinks 95. Cost of food and beverages = opening + purchases - wastage - closing (FIFO)",
+      "rules": [
+        "RS-04",
+        "SL-07"
+      ],
+      "inputs": {
+        "location": "KIT",
+        "counted": {
+          "RICE": "70",
+          "VEG": "15",
+          "OIL": "30",
+          "BEV": "95"
+        },
+        "operationKey": "GC009-E09"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "bank_reconciliation",
+      "summary": "April card takings settled net of 2 % fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 17640000
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 360000
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 18000000
+          }
+        ],
+        "operationKey": "GC009-E10"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-05-01",
+      "date": "2026-05-01",
+      "type": "cash_purchase",
+      "summary": "Rent for the month paid from bank + VAT (input VAT claimable)",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0006",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Restaurant rent, 2026-05",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC009-E17-CPUR-0006"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13a",
+      "performedOn": "2026-05-02",
+      "date": "2026-05-02",
+      "type": "cash_purchase",
+      "summary": "Rice 50 kg at 260, bank",
+      "rules": [
+        "SL-05",
+        "RS-04"
+      ],
+      "inputs": {
+        "document": "CPUR-0004",
+        "supplierInvoice": null,
+        "party": "SUP-001",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Samba rice",
+            "product": "RICE",
+            "location": "KIT",
+            "qty": "50",
+            "unitPrice": 26000,
+            "vatCategory": "exempt",
+            "account": null
+          }
+        ],
+        "operationKey": "GC009-E13a-CPUR-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13b",
+      "performedOn": "2026-05-02",
+      "date": "2026-05-02",
+      "type": "cash_purchase",
+      "summary": "Vegetables 100 kg at 280, bank",
+      "rules": [
+        "SL-05",
+        "RS-04"
+      ],
+      "inputs": {
+        "document": "CPUR-0005",
+        "supplierInvoice": null,
+        "party": "SUP-002",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Fresh vegetables",
+            "product": "VEG",
+            "location": "KIT",
+            "qty": "100",
+            "unitPrice": 28000,
+            "vatCategory": "exempt",
+            "account": null
+          }
+        ],
+        "operationKey": "GC009-E13b-CPUR-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13c",
+      "performedOn": "2026-05-02",
+      "date": "2026-05-02",
+      "type": "purchase_bill",
+      "summary": "Oil 20 L at 920 and drinks 200 at 120 on credit + VAT",
+      "rules": [
+        "SL-05",
+        "RS-04"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "CFW/5630",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cooking oil",
+            "product": "OIL",
+            "location": "KIT",
+            "qty": "20",
+            "unitPrice": 92000,
+            "vatCategory": "std",
+            "account": null
+          },
+          {
+            "description": "Soft drinks",
+            "product": "BEV",
+            "location": "KIT",
+            "qty": "200",
+            "unitPrice": 12000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC009-E13c-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "service_charge_distribution",
+      "summary": "Pay April's service charge 20,000.00 to staff",
+      "rules": [
+        "RS-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2160",
+            "party": null,
+            "side": "D",
+            "amount": 2000000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 2000000
+          }
+        ],
+        "operationKey": "GC009-E11"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-06",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC009-E12"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-003 for BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-003",
+        "account": "1100",
+        "amount": 7080000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 7080000
+          }
+        ],
+        "operationKey": "GC009-E19-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E14a",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "pos_sale",
+      "summary": "May dine-in totals: 240,000 + service charge + VAT; card 250,000.00, cash 61,520.00",
+      "rules": [
+        "RS-01",
+        "RS-02"
+      ],
+      "inputs": {
+        "document": "Z-2605-DINE",
+        "party": "DINE",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Dine-in food, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 21000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          },
+          {
+            "description": "Dine-in soft drinks, May (150 bottles x 200)",
+            "product": null,
+            "location": null,
+            "qty": "150",
+            "unitPrice": 20000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          }
+        ],
+        "serviceCharge": {
+          "rateBp": 1000,
+          "account": "2160"
+        },
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 25000000
+          },
+          {
+            "account": "1000",
+            "amount": 6152000
+          }
+        ],
+        "operationKey": "GC009-E14a-Z-2605-DINE"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E14b",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "pos_sale",
+      "summary": "May takeaway totals, cash",
+      "rules": [
+        "RS-01"
+      ],
+      "inputs": {
+        "document": "Z-2605-TAKE",
+        "party": "TAKE",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Takeaway food, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 5000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 5900000
+          }
+        ],
+        "operationKey": "GC009-E14b-Z-2605-TAKE"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15a",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "pos_sale",
+      "summary": "May PickEats orders at menu price + VAT",
+      "rules": [
+        "RS-03"
+      ],
+      "inputs": {
+        "document": "PE-2605",
+        "party": "PICK",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Delivery-platform orders, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1230",
+            "amount": 4720000
+          }
+        ],
+        "operationKey": "GC009-E15a-PE-2605"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E15b",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "platform_settlement",
+      "summary": "PickEats pays May: 47,200.00 less commission 10,000.00 + VAT 1,800.00",
+      "rules": [
+        "RS-03"
+      ],
+      "inputs": {
+        "document": "PE-COM-2605",
+        "party": "PICK",
+        "gross": 4720000,
+        "commissionBp": 2500,
+        "operationKey": "GC009-E15b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "stock_count",
+      "summary": "May stock count: rice 85 kg, vegetables 20 kg, oil 35 L, drinks 140",
+      "rules": [
+        "RS-04",
+        "SL-07"
+      ],
+      "inputs": {
+        "location": "KIT",
+        "counted": {
+          "RICE": "85",
+          "VEG": "20",
+          "OIL": "35",
+          "BEV": "140"
+        },
+        "operationKey": "GC009-E16"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "bank_reconciliation",
+      "summary": "May card takings settled net of 2 % fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 24500000
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 500000
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 25000000
+          }
+        ],
+        "operationKey": "GC009-E18"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E14x",
+      "performedOn": "2026-06-01",
+      "date": "2026-05-31",
+      "type": "pos_void",
+      "summary": "Void dine-in bill DB-2231 (31 May) on 1 June after the POS day was closed",
+      "rules": [
+        "RS-01"
+      ],
+      "inputs": {
+        "bill": "DB-2231",
+        "amount": 590000,
+        "operationKey": "GC009-E14x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "The POS day is closed: use a refund / credit note, not a void. Nothing is posted."
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E22",
+      "performedOn": "2026-06-01",
+      "date": "2026-06-01",
+      "type": "cash_purchase",
+      "summary": "Rent for the month paid from bank + VAT (input VAT claimable)",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0008",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Restaurant rent, 2026-06",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC009-E22-CPUR-0008"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E20",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "service_charge_distribution",
+      "summary": "Pay May's service charge 24,000.00 to staff",
+      "rules": [
+        "RS-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2160",
+            "party": null,
+            "side": "D",
+            "amount": 2400000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 2400000
+          }
+        ],
+        "operationKey": "GC009-E20"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E21",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "pos_sale",
+      "summary": "June dine-in totals: 120,000 + service charge + VAT; card 100,000.00, cash 55,760.00",
+      "rules": [
+        "RS-01",
+        "RS-02"
+      ],
+      "inputs": {
+        "document": "Z-2606-DINE",
+        "party": "DINE",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Dine-in food, June",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 10800000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          },
+          {
+            "description": "Dine-in soft drinks, June (60 bottles x 200)",
+            "product": null,
+            "location": null,
+            "qty": "60",
+            "unitPrice": 20000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          }
+        ],
+        "serviceCharge": {
+          "rateBp": 1000,
+          "account": "2160"
+        },
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 10000000
+          },
+          {
+            "account": "1000",
+            "amount": 5576000
+          }
+        ],
+        "operationKey": "GC009-E21-Z-2606-DINE"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    },
+    {
+      "id": "E23",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "stock_count",
+      "summary": "June stock count: rice 60 kg, vegetables 0, oil 25 L, drinks 80",
+      "rules": [
+        "RS-04",
+        "SL-07"
+      ],
+      "inputs": {
+        "location": "KIT",
+        "counted": {
+          "RICE": "60",
+          "VEG": "0",
+          "OIL": "25",
+          "BEV": "80"
+        },
+        "operationKey": "GC009-E23"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "restaurant (service charge, delivery-platform settlement, stock-count costing)"
+    }
+  ]
+}

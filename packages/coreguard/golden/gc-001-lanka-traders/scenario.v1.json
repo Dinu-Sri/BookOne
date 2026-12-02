@@ -1,0 +1,1590 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-001",
+    "name": "Golden Lanka Traders (Pvt) Ltd",
+    "profile": {
+      "Name": "Golden Lanka Traders (Pvt) Ltd (fictional test company)",
+      "Legal form": "Private limited company, Companies Act No. 7 of 2007",
+      "TIN": "999000001 (fictional). All TINs in this workbook are fictional.",
+      "VAT status": "VAT-registered; all goods sold are standard-rated",
+      "Business": "Wholesale and retail of electrical goods; Colombo main store and Kandy branch",
+      "Financial year": "1 April 2026 - 31 March 2027",
+      "Period covered": "1 April - 30 June 2026 (first quarter)",
+      "Reporting framework": "SLFRS for SMEs (CA Sri Lanka); inventory rules as LKAS 2",
+      "Inventory method": "Perpetual, FIFO, per product and location"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Galle Hardware Stores (Pvt) Ltd",
+        "tin": "999000101",
+        "address": "No. 12, Main Street, Galle",
+        "note": "VAT-registered buyer; credit 30 days"
+      },
+      {
+        "id": "CUS-002",
+        "kind": "customer",
+        "name": "Kandy Electricals",
+        "tin": "999000102",
+        "address": "No. 45, Peradeniya Road, Kandy",
+        "note": "VAT-registered buyer; pays advances"
+      },
+      {
+        "id": "CUS-003",
+        "kind": "customer",
+        "name": "Negombo Lights (Pvt) Ltd",
+        "tin": "999000103",
+        "address": "No. 8, Sea Street, Negombo",
+        "note": "Subsidiary of CUS-004"
+      },
+      {
+        "id": "CUS-004",
+        "kind": "customer",
+        "name": "Negombo Holdings (Pvt) Ltd",
+        "tin": "999000104",
+        "address": "No. 1, Lewis Place, Negombo",
+        "note": "Parent company of CUS-003 (third-party payer)"
+      },
+      {
+        "id": "CUS-005",
+        "kind": "customer",
+        "name": "Jaffna Traders",
+        "tin": "999000105",
+        "address": "No. 22, Hospital Road, Jaffna",
+        "note": "Pays before any invoice exists"
+      },
+      {
+        "id": "CUS-POS",
+        "kind": "customer",
+        "name": "Walk-in customer (POS)",
+        "tin": null,
+        "address": null,
+        "note": "Point-of-sale customer, no credit"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Ceylon Lighting Distributors (Pvt) Ltd",
+        "tin": "999000201",
+        "address": "No. 77, Baseline Road, Colombo 10",
+        "note": "VAT-registered supplier"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Lanka Fans & Appliances (Pvt) Ltd",
+        "tin": "999000202",
+        "address": "No. 5, Kandy Road, Kelaniya",
+        "note": "VAT-registered supplier"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Colombo Office & Electrical Supplies",
+        "tin": "999000203",
+        "address": "No. 210, Galle Road, Colombo 3",
+        "note": "VAT-registered supplier (goods + services)"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "Wijaya Stationers",
+        "tin": null,
+        "address": "No. 9, Havelock Road, Colombo 5",
+        "note": "NOT VAT-registered: no input VAT"
+      },
+      {
+        "id": "STF-001",
+        "kind": "staff",
+        "name": "N. Perera (Sales Executive)",
+        "tin": null,
+        "address": null,
+        "note": "Employee who receives a travel advance"
+      }
+    ],
+    "products": [
+      {
+        "sku": "LED-9W",
+        "name": "LED Bulb 9W",
+        "unit": "each",
+        "vat": "Standard-rated (18 %)",
+        "note": "physical, FIFO"
+      },
+      {
+        "sku": "FAN-56",
+        "name": "Ceiling Fan 56 inch",
+        "unit": "each",
+        "vat": "Standard-rated (18 %)",
+        "note": "physical, FIFO"
+      },
+      {
+        "sku": "LED-12W",
+        "name": "LED Bulb 12W (new item, no cost yet)",
+        "unit": "each",
+        "vat": "Standard-rated (18 %)",
+        "note": "physical, FIFO"
+      }
+    ],
+    "locations": [
+      {
+        "code": "COL",
+        "name": "Colombo Main Store"
+      },
+      {
+        "code": "KDY",
+        "name": "Kandy Branch"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1101",
+        "name": "Sampath Bank (custom bank account)",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "1200",
+        "name": "Card Clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1360",
+        "name": "Staff Advances",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5100",
+        "name": "Inventory",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2150",
+        "name": "Goods Received Not Invoiced",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2410",
+        "name": "Customer Advances",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4100",
+        "name": "Sales Returns",
+        "type": "revenue",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6000",
+        "name": "Marketing Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6400",
+        "name": "Travel Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6500",
+        "name": "Office Supplies Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6800",
+        "name": "General Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: cash 10,000; Commercial Bank 800,000; Sampath Bank (custom account 1101) 200,000; equity 1,010,000",
+      "rules": [
+        "SL-09",
+        "D3"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1000",
+            "debit": 1000000
+          },
+          {
+            "account": "1100",
+            "debit": 80000000
+          },
+          {
+            "account": "1101",
+            "debit": 20000000
+          },
+          {
+            "account": "3000",
+            "credit": 101000000
+          }
+        ],
+        "createAccounts": [
+          {
+            "code": "1101",
+            "name": "Sampath Bank (custom bank account)",
+            "role": "bank"
+          }
+        ],
+        "operationKey": "GC001-E01-OPENING"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_stock",
+      "summary": "Opening stock: 100 x LED-9W at 250.00, Colombo",
+      "rules": [
+        "SL-07",
+        "SL-09"
+      ],
+      "inputs": {
+        "product": "LED-9W",
+        "location": "COL",
+        "qty": "100",
+        "unitCost": 25000,
+        "operationKey": "GC001-E03-OPENSTOCK"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "move_money",
+      "summary": "Move 50,000 from Sampath Bank (1101) to Commercial Bank (1100)",
+      "rules": [
+        "D3"
+      ],
+      "inputs": {
+        "fromAccount": "1101",
+        "toAccount": "1100",
+        "amount": 5000000,
+        "operationKey": "GC001-E02-TRF"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-03",
+      "date": "2026-04-03",
+      "type": "purchase_bill",
+      "summary": "Credit purchase from SUP-001: 200 x LED-9W at 260.00 + VAT 18 % (goods received with the bill)",
+      "rules": [
+        "SL-01",
+        "SL-05",
+        "SL-07",
+        "BR-5"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "CLD/INV/4471",
+        "party": "SUP-001",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "200",
+            "unitPrice": 26000
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E04-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-06",
+      "date": "2026-04-06",
+      "type": "goods_received_note",
+      "summary": "GRN from SUP-002: 50 x FAN-56 at PO price 1,000.00, no bill yet",
+      "rules": [
+        "SL-07",
+        "BR-5"
+      ],
+      "inputs": {
+        "document": "GRN-0001",
+        "party": "SUP-002",
+        "location": "COL",
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "50",
+            "unitCost": 100000
+          }
+        ],
+        "operationKey": "GC001-E05-GRN-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "purchase_bill",
+      "summary": "Bill from SUP-002 for GRN-0001 at 1,020.00 (price 20.00 above GRN); all 50 fans still in stock",
+      "rules": [
+        "SL-01",
+        "SL-05",
+        "SL-07",
+        "BR-5"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "LFA/2026/0312",
+        "party": "SUP-002",
+        "grn": "GRN-0001",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "50",
+            "unitPrice": 102000
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E06-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-12",
+      "date": "2026-04-12",
+      "type": "sales_invoice",
+      "summary": "Credit tax invoice to CUS-001: 150 x LED-9W at 400.00 + VAT 18 %",
+      "rules": [
+        "SL-01",
+        "SL-02",
+        "SL-04",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-001",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "150",
+            "unitPrice": 40000
+          }
+        ],
+        "payment": null,
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E07-INV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "customer_receipt",
+      "summary": "Receipt 35,400.00 from CUS-001 into Commercial Bank, allocated to INV-0001",
+      "rules": [
+        "BR-1",
+        "D6"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 3540000,
+        "allocations": [
+          {
+            "invoice": "INV-0001",
+            "amount": 3540000
+          }
+        ],
+        "operationKey": "GC001-E08-RCPT-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-04-24",
+      "date": "2026-04-24",
+      "type": "sales_return",
+      "summary": "Credit note: CUS-001 returns 10 x LED-9W from INV-0001 (good condition, back to stock)",
+      "rules": [
+        "SL-06",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "CN-0001",
+        "party": "CUS-001",
+        "invoice": "INV-0001",
+        "location": "COL",
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "10",
+            "unitPrice": 40000
+          }
+        ],
+        "operationKey": "GC001-E09-CN-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-04-27",
+      "date": "2026-04-27",
+      "type": "cash_purchase",
+      "summary": "Cash purchase from SUP-002 paid from Commercial Bank: 20 x FAN-56 at 1,050.00 + freight 1,000.00 on the same tax invoice, + VAT",
+      "rules": [
+        "SL-05",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": "LFA/2026/0399",
+        "party": "SUP-002",
+        "location": "COL",
+        "paidFrom": "1100",
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "20",
+            "unitPrice": 105000
+          },
+          {
+            "charge": "freight_in",
+            "amount": 100000,
+            "allocateBy": "quantity"
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E10-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-04-29",
+      "date": "2026-04-29",
+      "type": "stock_adjustment",
+      "summary": "Stock adjustment: 5 x LED-9W damaged in Colombo, written off at FIFO cost",
+      "rules": [
+        "SL-07",
+        "SL-08"
+      ],
+      "inputs": {
+        "document": "ADJ-0001",
+        "location": "COL",
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qtyDelta": "-5"
+          }
+        ],
+        "reason": "Damaged",
+        "expenseAccount": "6800",
+        "operationKey": "GC001-E12-ADJ-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "stock_transfer",
+      "summary": "Transfer 20 x FAN-56 Colombo -> Kandy (no journal; FIFO layers move with the stock)",
+      "rules": [
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "TRF-0001",
+        "fromLocation": "COL",
+        "toLocation": "KDY",
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "20"
+          }
+        ],
+        "operationKey": "GC001-E13-TRF-0001"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-04",
+      "date": "2026-05-04",
+      "type": "purchase_bill",
+      "summary": "Mixed bill from SUP-003: 30 x LED-9W at 255.00 (stock) + showroom lighting repair 2,000.00 (service), + VAT on both",
+      "rules": [
+        "SL-05",
+        "SL-07",
+        "BR-5",
+        "D18"
+      ],
+      "inputs": {
+        "document": "BILL-0003",
+        "supplierInvoice": "COES/7781",
+        "party": "SUP-003",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "30",
+            "unitPrice": 25500
+          },
+          {
+            "service": "Repair of showroom lighting",
+            "amount": 200000,
+            "expenseAccount": "6800"
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E11-BILL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E21",
+      "performedOn": "2026-05-05",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close April 2026 (coreguard.lock_period); trial-balance fingerprint stored",
+      "rules": [
+        "D5",
+        "BR-6"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC001-E21-CLOSE-2026-04"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E22",
+      "performedOn": "2026-05-06",
+      "date": "2026-04-28",
+      "type": "simple_entry",
+      "summary": "Back-dated expense 2,500.00 dated 28 April 2026, entered after April was closed",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6800",
+        "amount": 250000,
+        "date": "2026-04-28",
+        "operationKey": "GC001-E22-BACKDATED"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Period 2026-04 is closed (COREGUARD G05). Nothing is posted."
+      }
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-05-08",
+      "date": "2026-05-08",
+      "type": "pos_sale",
+      "summary": "POS sale at Kandy: 5 x FAN-56 at 1,600.00 + VAT, paid 4,440.00 cash + 5,000.00 card",
+      "rules": [
+        "SL-01",
+        "SL-02",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "POS-0001",
+        "party": "CUS-POS",
+        "location": "KDY",
+        "termsDays": 0,
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "5",
+            "unitPrice": 160000
+          }
+        ],
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 444000
+          },
+          {
+            "account": "1200",
+            "amount": 500000
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E14-POS-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15a",
+      "performedOn": "2026-05-10",
+      "date": "2026-05-10",
+      "type": "customer_advance",
+      "summary": "CUS-002 pays 59,000.00 in advance for 25 fans (no invoice yet). VAT-registered company: customer advance; output VAT 9,000.00 due at receipt",
+      "rules": [
+        "BR-3",
+        "D10",
+        "SL-03"
+      ],
+      "inputs": {
+        "document": "ADV-0001",
+        "party": "CUS-002",
+        "account": "1100",
+        "amount": 5900000,
+        "vatInclusive": true,
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E15a-ADV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16a",
+      "performedOn": "2026-05-12",
+      "date": "2026-05-12",
+      "type": "staff_advance",
+      "summary": "Travel advance 20,000.00 to STF-001 from Commercial Bank",
+      "rules": [
+        "D11"
+      ],
+      "inputs": {
+        "document": "SADV-0001",
+        "party": "STF-001",
+        "account": "1100",
+        "amount": 2000000,
+        "operationKey": "GC001-E16a-SADV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-05-14",
+      "date": "2026-05-14",
+      "type": "simple_entry",
+      "summary": "Simple Entry money out: stationery 3,250.00 paid in cash to SUP-004 (not VAT-registered, so no input VAT)",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1000",
+        "category": "6500",
+        "amount": 325000,
+        "party": "SUP-004",
+        "operationKey": "GC001-E17-SE-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18a",
+      "performedOn": "2026-05-15",
+      "date": "2026-05-15",
+      "type": "simple_entry",
+      "summary": "Simple Entry money out 8,000.00 'Marketing' from Commercial Bank: entered in error (no such payment)",
+      "rules": [
+        "D2"
+      ],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6000",
+        "amount": 800000,
+        "operationKey": "GC001-E18a-SE-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18b",
+      "performedOn": "2026-05-16",
+      "date": "2026-05-16",
+      "type": "reversal",
+      "summary": "Reverse E18a (reversal entry; the original is never edited or deleted)",
+      "rules": [
+        "D2",
+        "D7"
+      ],
+      "inputs": {
+        "reverses": "E18a",
+        "reason": "Entered in error",
+        "operationKey": "GC001-E18b-REV"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15b",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "sales_invoice",
+      "summary": "Credit tax invoice to CUS-002: 25 x FAN-56 at 2,000.00 + VAT (the order the advance was for)",
+      "rules": [
+        "SL-01",
+        "SL-03",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "INV-0002",
+        "party": "CUS-002",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "25",
+            "unitPrice": 200000
+          }
+        ],
+        "payment": null,
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E15b-INV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15c",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "apply_advance",
+      "summary": "Apply advance ADV-0001 (59,000.00) to INV-0002; remove the VAT already declared at receipt so it is not counted twice",
+      "rules": [
+        "BR-3",
+        "SL-03"
+      ],
+      "inputs": {
+        "advance": "ADV-0001",
+        "invoice": "INV-0002",
+        "amount": 5900000,
+        "operationKey": "GC001-E15c-APPLY"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16b",
+      "performedOn": "2026-05-22",
+      "date": "2026-05-22",
+      "type": "staff_advance_settlement",
+      "summary": "STF-001 settles the advance: travel bills 16,500.00 (bus, meals, lodging; no tax invoices, so no input VAT) and returns 3,500.00 cash",
+      "rules": [
+        "D11",
+        "SL-05"
+      ],
+      "inputs": {
+        "advance": "SADV-0001",
+        "party": "STF-001",
+        "expenses": [
+          {
+            "account": "6400",
+            "amount": 1650000
+          }
+        ],
+        "cashReturned": {
+          "account": "1000",
+          "amount": 350000
+        },
+        "operationKey": "GC001-E16b-SETTLE"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E20",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "supplier_payment",
+      "summary": "Part payment 30,000.00 to SUP-001 against BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-001",
+        "account": "1100",
+        "amount": 3000000,
+        "allocations": [
+          {
+            "bill": "BILL-0001",
+            "amount": 3000000
+          }
+        ],
+        "operationKey": "GC001-E20-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E23",
+      "performedOn": "2026-05-26",
+      "date": "2026-05-26",
+      "type": "pos_sale",
+      "summary": "POS sale of 2 x LED-12W at 600.00: product has no cost and no stock",
+      "rules": [
+        "D17",
+        "BR-4"
+      ],
+      "inputs": {
+        "location": "COL",
+        "lines": [
+          {
+            "product": "LED-12W",
+            "qty": "2",
+            "unitPrice": 60000
+          }
+        ],
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 141600
+          }
+        ],
+        "operationKey": "GC001-E23-POS-ZERO"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Set a cost for this product before selling it (D17 / BR-4). Nothing is posted."
+      }
+    },
+    {
+      "id": "E24",
+      "performedOn": "2026-05-28",
+      "date": "2026-05-28",
+      "type": "purchase_return",
+      "summary": "Return 20 x LED-9W to SUP-001 against BILL-0001 at the billed price 260.00; supplier issues a credit note",
+      "rules": [
+        "SL-06",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "DN-0001",
+        "party": "SUP-001",
+        "bill": "BILL-0001",
+        "supplierCreditNote": "CLD/CN/0088",
+        "location": "COL",
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "20",
+            "unitPrice": 26000
+          }
+        ],
+        "operationKey": "GC001-E24-DN-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E19a",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "bank_reconciliation",
+      "summary": "Bank reconciliation: card batch of 5,000.00 (POS-0001) credited 4,875.00; merchant fee 125.00 (2.5 %) recorded as bank charges",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "bankAccount": "1100",
+        "statementLine": {
+          "date": "2026-05-31",
+          "amount": 487500,
+          "text": "CARD SETTLEMENT 08MAY"
+        },
+        "match": {
+          "clearingAccount": "1200",
+          "gross": 500000,
+          "fee": 12500,
+          "feeAccount": "6600"
+        },
+        "operationKey": "GC001-E19a-RECON-1"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E19b",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "bank_reconciliation",
+      "summary": "Bank reconciliation: monthly account fee 750.00 found on the statement, recorded from the workbench",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "bankAccount": "1100",
+        "statementLine": {
+          "date": "2026-05-31",
+          "amount": -75000,
+          "text": "ACCOUNT FEE MAY"
+        },
+        "create": {
+          "account": "6600",
+          "amount": 75000
+        },
+        "operationKey": "GC001-E19b-RECON-2"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E27",
+      "performedOn": "2026-06-02",
+      "date": "2026-06-02",
+      "type": "purchase_bill",
+      "summary": "Credit purchase from SUP-001: 100 x LED-9W at 265.00 + VAT",
+      "rules": [
+        "SL-05",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "BILL-0004",
+        "supplierInvoice": "CLD/INV/4620",
+        "party": "SUP-001",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "100",
+            "unitPrice": 26500
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E27-BILL-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E28",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "sales_invoice",
+      "summary": "Credit tax invoice to CUS-003: 150 x LED-9W at 400.00 + VAT",
+      "rules": [
+        "SL-01",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "INV-0003",
+        "party": "CUS-003",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "150",
+            "unitPrice": 40000
+          }
+        ],
+        "payment": null,
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E28-INV-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E29",
+      "performedOn": "2026-06-08",
+      "date": "2026-06-08",
+      "type": "sales_invoice",
+      "summary": "Credit tax invoice to CUS-001: 20 x FAN-56 at 2,000.00 + 75 x LED-9W at 400.00 + VAT",
+      "rules": [
+        "SL-01",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "INV-0004",
+        "party": "CUS-001",
+        "location": "COL",
+        "termsDays": 30,
+        "lines": [
+          {
+            "product": "FAN-56",
+            "qty": "20",
+            "unitPrice": 200000
+          },
+          {
+            "product": "LED-9W",
+            "qty": "75",
+            "unitPrice": 40000
+          }
+        ],
+        "payment": null,
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E29-INV-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E25a",
+      "performedOn": "2026-06-10",
+      "date": "2026-06-10",
+      "type": "customer_receipt",
+      "summary": "CUS-004 (parent) pays 70,800.00 for CUS-003's INV-0003, entered WITHOUT third-party details",
+      "rules": [
+        "BR-2",
+        "D9",
+        "SL-10"
+      ],
+      "inputs": {
+        "document": "RCPT-0002",
+        "payer": "CUS-004",
+        "account": "1100",
+        "amount": 7080000,
+        "allocations": [
+          {
+            "invoice": "INV-0003",
+            "amount": 7080000
+          }
+        ],
+        "operationKey": "GC001-E25a-RCPT-X"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Payer differs from the invoice's customer: record it as a third-party payment (payer, reason, reference) (BR-2 / D9). Nothing is posted."
+      }
+    },
+    {
+      "id": "E25b",
+      "performedOn": "2026-06-10",
+      "date": "2026-06-10",
+      "type": "customer_receipt",
+      "summary": "Same payment entered as a third-party payment (reason: parent company; ref NH/PAY/2026/014). Invoice stays in CUS-003's name; CUS-004's balance does not change",
+      "rules": [
+        "BR-2",
+        "D9",
+        "D11",
+        "SL-10"
+      ],
+      "inputs": {
+        "document": "RCPT-0002",
+        "payer": "CUS-004",
+        "debtor": "CUS-003",
+        "account": "1100",
+        "amount": 7080000,
+        "thirdParty": {
+          "reason": "parent_company",
+          "reference": "NH/PAY/2026/014",
+          "note": "Parent company settles its subsidiary's invoice",
+          "attachmentRequired": false
+        },
+        "allocations": [
+          {
+            "invoice": "INV-0003",
+            "amount": 7080000
+          }
+        ],
+        "operationKey": "GC001-E25b-RCPT-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E25c1",
+      "performedOn": "2026-06-12",
+      "date": "2026-06-12",
+      "type": "sales_return",
+      "summary": "CUS-003 returns 5 x LED-9W from INV-0003 (already paid by the parent): credit note 2,360.00 leaves a credit balance",
+      "rules": [
+        "SL-06",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "CN-0002",
+        "party": "CUS-003",
+        "invoice": "INV-0003",
+        "location": "COL",
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "5",
+            "unitPrice": 40000
+          }
+        ],
+        "operationKey": "GC001-E25c1-CN-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E25c2",
+      "performedOn": "2026-06-14",
+      "date": "2026-06-14",
+      "type": "customer_refund",
+      "summary": "Refund the 2,360.00 credit to CUS-003 (not the payer), no owner/admin override",
+      "rules": [
+        "BR-2",
+        "D9",
+        "SL-10"
+      ],
+      "inputs": {
+        "creditNote": "CN-0002",
+        "payee": "CUS-003",
+        "account": "1100",
+        "amount": 236000,
+        "operationKey": "GC001-E25c2-RFND-X"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "The money came from CUS-004: refund the payer, or get an owner/admin override with reason and attachment (BR-2). Nothing is posted."
+      }
+    },
+    {
+      "id": "E25c3",
+      "performedOn": "2026-06-14",
+      "date": "2026-06-14",
+      "type": "customer_refund",
+      "summary": "Refund 2,360.00 to the payer CUS-004 (from Commercial Bank); clears CUS-003's credit",
+      "rules": [
+        "BR-2",
+        "D9",
+        "SL-10"
+      ],
+      "inputs": {
+        "document": "RFND-0001",
+        "creditNote": "CN-0002",
+        "debtor": "CUS-003",
+        "payee": "CUS-004",
+        "account": "1100",
+        "amount": 236000,
+        "operationKey": "GC001-E25c3-RFND-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E25d1",
+      "performedOn": "2026-06-15",
+      "date": "2026-06-15",
+      "type": "customer_receipt",
+      "summary": "CUS-001 pays 70,800.00; first allocation 40,000.00 to INV-0004 (82,600.00)",
+      "rules": [
+        "BR-1",
+        "D8"
+      ],
+      "inputs": {
+        "document": "RCPT-0003",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 7080000,
+        "allocations": [
+          {
+            "invoice": "INV-0004",
+            "amount": 4000000
+          }
+        ],
+        "operationKey": "GC001-E25d1-RCPT-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E25d2",
+      "performedOn": "2026-06-15",
+      "date": "2026-06-15",
+      "type": "allocation",
+      "summary": "Second allocation 30,800.00 from RCPT-0003 to INV-0004 (separate operation; no journal)",
+      "rules": [
+        "BR-1",
+        "D8"
+      ],
+      "inputs": {
+        "receipt": "RCPT-0003",
+        "invoice": "INV-0004",
+        "amount": 3080000,
+        "operationKey": "GC001-E25d2-ALLOC-2"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      }
+    },
+    {
+      "id": "E25d3",
+      "performedOn": "2026-06-15",
+      "date": "2026-06-15",
+      "type": "allocation",
+      "summary": "Third allocation 1,000.00 from RCPT-0003 to INV-0004 (invoice still has 11,800.00 open, but the receipt is fully used)",
+      "rules": [
+        "BR-1",
+        "D8"
+      ],
+      "inputs": {
+        "receipt": "RCPT-0003",
+        "invoice": "INV-0004",
+        "amount": 100000,
+        "operationKey": "GC001-E25d3-ALLOC-3"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Allocations from RCPT-0003 would exceed the receipt (70,800.00) (BR-1 / D8). Nothing is posted."
+      }
+    },
+    {
+      "id": "E25e1",
+      "performedOn": "2026-06-16",
+      "date": "2026-06-16",
+      "type": "customer_receipt",
+      "summary": "CUS-005 sends 23,600.00 and has no invoice; entered as an ordinary receipt on account",
+      "rules": [
+        "BR-3",
+        "D10",
+        "SL-03"
+      ],
+      "inputs": {
+        "party": "CUS-005",
+        "account": "1100",
+        "amount": 2360000,
+        "allocations": [],
+        "operationKey": "GC001-E25e1-RCPT-X"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "VAT-registered company: money received before an invoice is a customer advance (BR-3 / D10). Nothing is posted."
+      }
+    },
+    {
+      "id": "E25e2",
+      "performedOn": "2026-06-16",
+      "date": "2026-06-16",
+      "type": "customer_advance",
+      "summary": "Same money recorded as customer advance ADV-0002: output VAT 3,600.00 at receipt; still open on 30 June",
+      "rules": [
+        "BR-3",
+        "D10",
+        "SL-03"
+      ],
+      "inputs": {
+        "document": "ADV-0002",
+        "party": "CUS-005",
+        "account": "1100",
+        "amount": 2360000,
+        "vatInclusive": true,
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E25e2-ADV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E30",
+      "performedOn": "2026-06-18",
+      "date": "2026-06-18",
+      "type": "pos_sale",
+      "summary": "POS promo sale at Colombo: 3 x LED-9W at 333.33 (net 999.99; VAT 179.9982 rounds to 180.00), paid in cash",
+      "rules": [
+        "SL-01",
+        "SL-02",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "POS-0002",
+        "party": "CUS-POS",
+        "location": "COL",
+        "termsDays": 0,
+        "lines": [
+          {
+            "product": "LED-9W",
+            "qty": "3",
+            "unitPrice": 33333
+          }
+        ],
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 117999
+          }
+        ],
+        "vatRateBp": 1800,
+        "operationKey": "GC001-E30-POS-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E26a",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "customer_receipt",
+      "summary": "Receipt 20,000.00 from CUS-001 for INV-0001, operation key GC001-E26-RCPT-0004-7f3a9c1e2b4d",
+      "rules": [
+        "D6",
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0004",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 2000000,
+        "allocations": [
+          {
+            "invoice": "INV-0001",
+            "amount": 2000000
+          }
+        ],
+        "operationKey": "GC001-E26-RCPT-0004-7f3a9c1e2b4d"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E26b",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "customer_receipt",
+      "summary": "The same request sent again (network retry) with the same key",
+      "rules": [
+        "D6"
+      ],
+      "inputs": {
+        "document": "RCPT-0004",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 2000000,
+        "allocations": [
+          {
+            "invoice": "INV-0001",
+            "amount": 2000000
+          }
+        ],
+        "operationKey": "GC001-E26-RCPT-0004-7f3a9c1e2b4d"
+      },
+      "expect": {
+        "outcome": "no new posting (returns E26a's result)"
+      }
+    },
+    {
+      "id": "E26c",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "customer_receipt",
+      "summary": "The same receipt sent with no operation key",
+      "rules": [
+        "D6"
+      ],
+      "inputs": {
+        "document": "RCPT-0004",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 2000000,
+        "allocations": [
+          {
+            "invoice": "INV-0001",
+            "amount": 2000000
+          }
+        ],
+        "operationKey": null
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Operation key is required for financial actions (D6). Nothing is posted."
+      }
+    },
+    {
+      "id": "E31",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-002 in full for BILL-0002 (60,180.00)",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 6018000,
+        "allocations": [
+          {
+            "bill": "BILL-0002",
+            "amount": 6018000
+          }
+        ],
+        "operationKey": "GC001-E31-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

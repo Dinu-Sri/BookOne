@@ -1,0 +1,532 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-002",
+    "name": "Nimal Tailoring (sole proprietor)",
+    "profile": {
+      "Name": "Nimal Tailoring (fictional sole proprietor)",
+      "Legal form": "Sole proprietorship (owner taxed personally)",
+      "VAT status": "Not VAT-registered (turnover far below LKR 60 million a year)",
+      "Recording": "Simple Entry only: money in, money out, move money, owner drawings, reversal, month close",
+      "Period covered": "1 April - 31 May 2026",
+      "Materials": "Fabric and thread are expensed when bought (no stock tracking)"
+    },
+    "vatRegistered": false,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-05-31"
+    },
+    "rates": {},
+    "parties": [],
+    "products": [],
+    "locations": [],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "3100",
+        "name": "Owner Drawings",
+        "type": "equity",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6100",
+        "name": "Rent Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6200",
+        "name": "Utilities Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6800",
+        "name": "General Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "S01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: cash 15,000; bank 120,000; owner's capital 135,000",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1000",
+            "debit": 1500000
+          },
+          {
+            "account": "1100",
+            "debit": 12000000
+          },
+          {
+            "account": "3000",
+            "credit": 13500000
+          }
+        ],
+        "operationKey": "GC002-S01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S02",
+      "performedOn": "2026-04-03",
+      "date": "2026-04-03",
+      "type": "simple_entry",
+      "summary": "Tailoring income received by bank transfer",
+      "rules": [],
+      "inputs": {
+        "direction": "money_in",
+        "account": "1100",
+        "category": "4000",
+        "amount": 1850000,
+        "operationKey": "GC002-S02"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S03",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "simple_entry",
+      "summary": "Fabric and thread bought for cash (expensed; no stock tracking)",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1000",
+        "category": "5000",
+        "amount": 620000,
+        "operationKey": "GC002-S03"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S04",
+      "performedOn": "2026-04-08",
+      "date": "2026-04-08",
+      "type": "move_money",
+      "summary": "Move money: withdraw 10,000 from bank to cash",
+      "rules": [],
+      "inputs": {
+        "fromAccount": "1100",
+        "toAccount": "1000",
+        "amount": 1000000,
+        "operationKey": "GC002-S04"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S05",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "simple_entry",
+      "summary": "Shop rent for April paid from bank",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6100",
+        "amount": 2500000,
+        "operationKey": "GC002-S05"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S06",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "simple_entry",
+      "summary": "Cash tailoring income",
+      "rules": [],
+      "inputs": {
+        "direction": "money_in",
+        "account": "1000",
+        "category": "4000",
+        "amount": 2275000,
+        "operationKey": "GC002-S06"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S07",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "owner_drawings",
+      "summary": "Owner takes 12,000 cash for personal use",
+      "rules": [],
+      "inputs": {
+        "account": "1000",
+        "amount": 1200000,
+        "operationKey": "GC002-S07"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S08a",
+      "performedOn": "2026-04-22",
+      "date": "2026-04-22",
+      "type": "simple_entry",
+      "summary": "Electricity entered as 43,800 (typing error; real bill 4,380)",
+      "rules": [
+        "D2"
+      ],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6200",
+        "amount": 4380000,
+        "operationKey": "GC002-S08a"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S08b",
+      "performedOn": "2026-04-22",
+      "date": "2026-04-22",
+      "type": "reversal",
+      "summary": "Reverse S08a",
+      "rules": [
+        "D2",
+        "D7"
+      ],
+      "inputs": {
+        "reverses": "S08a",
+        "reason": "Typing error",
+        "operationKey": "GC002-S08b"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S08c",
+      "performedOn": "2026-04-22",
+      "date": "2026-04-22",
+      "type": "simple_entry",
+      "summary": "Electricity for April, correct amount",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6200",
+        "amount": 438000,
+        "operationKey": "GC002-S08c"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S09",
+      "performedOn": "2026-05-02",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close April 2026",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC002-S09"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "S10",
+      "performedOn": "2026-05-03",
+      "date": "2026-04-30",
+      "type": "reopen_period",
+      "summary": "Reopen April 2026, reason: 'April bank charge found on the bank statement' (logged)",
+      "rules": [
+        "D5",
+        "BR-6"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "reason": "April bank charge found on the bank statement",
+        "operationKey": "GC002-S10"
+      },
+      "expect": {
+        "outcome": "reopened"
+      }
+    },
+    {
+      "id": "S11",
+      "performedOn": "2026-05-03",
+      "date": "2026-04-30",
+      "type": "simple_entry",
+      "summary": "April bank charge (posted after reopening)",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6600",
+        "amount": 25000,
+        "operationKey": "GC002-S11"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S12",
+      "performedOn": "2026-05-03",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close April 2026 again (new fingerprint)",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC002-S12"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "S13",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "simple_entry",
+      "summary": "Tailoring income by bank transfer",
+      "rules": [],
+      "inputs": {
+        "direction": "money_in",
+        "account": "1100",
+        "category": "4000",
+        "amount": 3140000,
+        "operationKey": "GC002-S13"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S14",
+      "performedOn": "2026-05-10",
+      "date": "2026-05-10",
+      "type": "simple_entry",
+      "summary": "Shop rent for May",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6100",
+        "amount": 2500000,
+        "operationKey": "GC002-S14"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S15",
+      "performedOn": "2026-05-12",
+      "date": "2026-05-12",
+      "type": "simple_entry",
+      "summary": "Sewing machine repair, cash",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1000",
+        "category": "6800",
+        "amount": 350000,
+        "operationKey": "GC002-S15"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S16",
+      "performedOn": "2026-05-18",
+      "date": "2026-05-18",
+      "type": "simple_entry",
+      "summary": "Cash tailoring income",
+      "rules": [],
+      "inputs": {
+        "direction": "money_in",
+        "account": "1000",
+        "category": "4000",
+        "amount": 1460000,
+        "operationKey": "GC002-S16"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S17",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "owner_drawings",
+      "summary": "Owner takes 15,000 from bank",
+      "rules": [],
+      "inputs": {
+        "account": "1100",
+        "amount": 1500000,
+        "operationKey": "GC002-S17"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S18",
+      "performedOn": "2026-05-28",
+      "date": "2026-05-28",
+      "type": "move_money",
+      "summary": "Move money: deposit 20,000 cash into bank",
+      "rules": [],
+      "inputs": {
+        "fromAccount": "1000",
+        "toAccount": "1100",
+        "amount": 2000000,
+        "operationKey": "GC002-S18"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S19",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "simple_entry",
+      "summary": "Electricity for May",
+      "rules": [],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1100",
+        "category": "6200",
+        "amount": 492000,
+        "operationKey": "GC002-S19"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "S20",
+      "performedOn": "2026-06-01",
+      "date": "2026-05-31",
+      "type": "close_period",
+      "summary": "Close May 2026",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-05",
+        "operationKey": "GC002-S20"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "S21",
+      "performedOn": "2026-06-02",
+      "date": "2026-05-20",
+      "type": "simple_entry",
+      "summary": "Back-dated money out 1,200 dated 20 May 2026 after May was closed",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "direction": "money_out",
+        "account": "1000",
+        "category": "6800",
+        "amount": 120000,
+        "date": "2026-05-20",
+        "operationKey": "GC002-S21"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Period 2026-05 is closed (COREGUARD G05). Nothing is posted."
+      }
+    }
+  ]
+}

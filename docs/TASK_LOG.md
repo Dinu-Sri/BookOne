@@ -1,3 +1,7 @@
+## 2026-12-02 — Stock movement locations, posted legacy documents, golden keys (v2.37.1)
+
+Opening stock, adjustments and assigning unassigned stock now record their location. `createDocument` sets `posted_at`, and a sales invoice goes to receivables. The 12 golden answer keys are in the repository as drafts. Open: repair of older rows, GC-001 E12 (write-off at FIFO cost). See [CHG-20261202-stock-document-gaps](changes/CHG-20261202-stock-document-gaps.md).
+
 ## 2026-12-02 — CoreGuard Step 3: Sentinel checks and CLI (v2.37.0)
 
 18 read-only checks, each with a detector test; per-company runner; registry, ratchet and ruleset lock; `pnpm coreguard:sentinel`. The pilot now fails on any Sentinel finding. The backup validator shares the AR/AP definitions. CI passed on `4c41ae0`. Open: findings report on a copy of staging, BR-6 in bookone-qa. See [CHG-20261202-coreguard-step-3](changes/CHG-20261202-coreguard-step-3.md).

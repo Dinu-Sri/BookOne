@@ -1,0 +1,1001 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-003",
+    "name": "Lanka Event Hire & Catering (Pvt) Ltd",
+    "profile": {
+      "Name": "Lanka Event Hire & Catering (Pvt) Ltd (fictional)",
+      "Legal form": "Private limited company",
+      "VAT status": "VAT-registered; hire and catering are standard-rated",
+      "Business": "Hire of banquet chairs and tables; wedding and corporate catering",
+      "Fixed assets": "Furniture held for hire is property, plant and equipment (LKAS 16 / SLFRS for SMEs s.17), straight line over 4 years, depreciation from the month after purchase, no residual value",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Mr. A. Perera (wedding client)",
+        "tin": null,
+        "address": "No. 14, Temple Road, Maharagama",
+        "note": "Individual; pays advance + refundable deposit"
+      },
+      {
+        "id": "CUS-002",
+        "kind": "customer",
+        "name": "Ceylon Insurance PLC",
+        "tin": "999300102",
+        "address": "No. 50, Union Place, Colombo 2",
+        "note": "VAT-registered corporate client, 30 days"
+      },
+      {
+        "id": "CUS-003",
+        "kind": "customer",
+        "name": "Mrs. S. Fernando (birthday booking)",
+        "tin": null,
+        "address": "No. 3, Lake Drive, Kandana",
+        "note": "Cancels her booking"
+      },
+      {
+        "id": "CUS-004",
+        "kind": "customer",
+        "name": "Kalutara Funeral Services",
+        "tin": null,
+        "address": "Main Street, Kalutara",
+        "note": "Hires chairs, pays cash on return"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Lanka Furniture Mart (Pvt) Ltd",
+        "tin": "999300201",
+        "address": "Moratuwa",
+        "note": "VAT-registered; sells chairs and tables"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Manning Market Traders",
+        "tin": null,
+        "address": "Peliyagoda",
+        "note": "NOT VAT-registered; rice and fresh vegetables (exempt goods)"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Lanka Gas & Pack (Pvt) Ltd",
+        "tin": "999300203",
+        "address": "Wattala",
+        "note": "VAT-registered; cooking gas and packaging"
+      }
+    ],
+    "products": [],
+    "locations": [],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2400",
+        "name": "Customer deposits",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2410",
+        "name": "Customer Advances",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4400",
+        "name": "Rental income",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4450",
+        "name": "Damage and hire charges",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4300",
+        "name": "Other Income",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5150",
+        "name": "Rental fleet write-off",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6300",
+        "name": "Salaries Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1500",
+        "name": "Event furniture and equipment (cost)",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "1510",
+        "name": "Accumulated depreciation - event furniture",
+        "type": "asset",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "6950",
+        "name": "Depreciation",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: Commercial Bank 2,500,000; cash 50,000; equity 2,550,000",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 250000000
+          },
+          {
+            "account": "1000",
+            "party": null,
+            "side": "D",
+            "amount": 5000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 255000000
+          }
+        ],
+        "operationKey": "GC003-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "asset_purchase",
+      "summary": "Buy 200 banquet chairs at 3,600.00 and 24 tables at 12,000.00 + VAT from SUP-001, paid from Commercial Bank. Capitalised as property, plant and equipment (4-year life).",
+      "rules": [
+        "SL-01",
+        "SL-05",
+        "RE-01"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "party": "SUP-001",
+        "paidFrom": "1100",
+        "assetAccount": "1500",
+        "usefulLifeMonths": 48,
+        "lines": [
+          {
+            "description": "Banquet chairs",
+            "qty": "200",
+            "unitPrice": 360000
+          },
+          {
+            "description": "Banquet tables",
+            "qty": "24",
+            "unitPrice": 1200000
+          }
+        ],
+        "operationKey": "GC003-E02-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "fixed assets"
+    },
+    {
+      "id": "E03a",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "customer_advance",
+      "summary": "Wedding booking BK-001 (20 April): 50 % advance 199,125.00 received; output VAT 30,375.00 due at receipt",
+      "rules": [
+        "SL-03",
+        "BR-3"
+      ],
+      "inputs": {
+        "document": "ADV-0001",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 19912500,
+        "vatInclusive": true,
+        "operationKey": "GC003-E03a-ADV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03b",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "customer_deposit",
+      "summary": "Refundable security deposit 50,000.00 for the hired furniture (not a supply: no VAT)",
+      "rules": [
+        "RE-02"
+      ],
+      "inputs": {
+        "document": "DEP-0001",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 5000000,
+        "refundable": true,
+        "operationKey": "GC003-E03b-DEP-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04a",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "cash_purchase",
+      "summary": "Food for BK-001 bought from a non-registered market trader, paid from bank: no VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-002",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Rice and fresh vegetables (exempt goods)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 6000000,
+            "vatCategory": "exempt",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC003-E04a-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04b",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "purchase_bill",
+      "summary": "Gas and packaging for BK-001 on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "LGP/4412",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cooking gas and food packaging",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 2000000,
+            "vatCategory": "std",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC003-E04b-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-18",
+      "date": "2026-04-18",
+      "type": "simple_entry",
+      "summary": "Casual staff wages for the wedding 45,000.00 paid from bank (payroll taxes out of scope)",
+      "rules": [],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6300",
+            "party": null,
+            "side": "D",
+            "amount": 4500000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 4500000
+          }
+        ],
+        "operationKey": "GC003-E05"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "sales_invoice",
+      "summary": "Wedding held: tax invoice for hire + catering (net 337,500.00 + VAT)",
+      "rules": [
+        "SL-01",
+        "SL-02",
+        "RE-03"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Chair hire (150 chairs, 1 day)",
+            "product": null,
+            "location": null,
+            "qty": "150",
+            "unitPrice": 15000,
+            "vatCategory": "std",
+            "revenueAccount": "4400",
+            "serviceCharge": false
+          },
+          {
+            "description": "Table hire (15 tables, 1 day)",
+            "product": null,
+            "location": null,
+            "qty": "15",
+            "unitPrice": 100000,
+            "vatCategory": "std",
+            "revenueAccount": "4400",
+            "serviceCharge": false
+          },
+          {
+            "description": "Catering (150 plates)",
+            "product": null,
+            "location": null,
+            "qty": "150",
+            "unitPrice": 200000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC003-E06-INV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "apply_advance",
+      "summary": "Apply the 199,125.00 advance to INV-0001",
+      "rules": [
+        "SL-03"
+      ],
+      "inputs": {
+        "advance": "ADV-0001",
+        "invoice": "INV-0001",
+        "amount": 19912500,
+        "operationKey": "GC003-E07-APPLY"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E08a",
+      "performedOn": "2026-04-22",
+      "date": "2026-04-22",
+      "type": "sales_invoice",
+      "summary": "Furniture returned: 3 chairs broken. Damage charge per hire contract 10,800.00 + VAT",
+      "rules": [
+        "RE-04"
+      ],
+      "inputs": {
+        "document": "INV-0002",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Damage charge: 3 broken chairs (replacement cost)",
+            "product": null,
+            "location": null,
+            "qty": "3",
+            "unitPrice": 360000,
+            "vatCategory": "std",
+            "revenueAccount": "4450",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC003-E08a-INV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E08b",
+      "performedOn": "2026-04-22",
+      "date": "2026-04-22",
+      "type": "asset_write_off",
+      "summary": "Write off the 3 broken chairs at carrying amount (cost 10,800.00; no depreciation charged yet)",
+      "rules": [
+        "RE-01",
+        "RE-05"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5150",
+            "party": null,
+            "side": "D",
+            "amount": 1080000
+          },
+          {
+            "account": "1500",
+            "party": null,
+            "side": "C",
+            "amount": 1080000
+          }
+        ],
+        "operationKey": "GC003-E08b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "fixed assets"
+    },
+    {
+      "id": "E09a",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "apply_deposit",
+      "summary": "Apply 12,744.00 of the deposit to the damage invoice INV-0002 (customer's own deposit, as the hire contract allows)",
+      "rules": [
+        "RE-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2400",
+            "party": "CUS-001",
+            "side": "D",
+            "amount": 1274400
+          },
+          {
+            "account": "1300",
+            "party": "CUS-001",
+            "side": "C",
+            "amount": 1274400
+          }
+        ],
+        "operationKey": "GC003-E09a"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09x",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "deposit_refund",
+      "summary": "Refund the full 50,000.00 deposit (only 37,256.00 is left after the damage charge)",
+      "rules": [
+        "RE-02"
+      ],
+      "inputs": {
+        "deposit": "DEP-0001",
+        "amount": 5000000,
+        "account": "1100",
+        "operationKey": "GC003-E09x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Refund exceeds the deposit balance (37,256.00). Nothing is posted."
+      }
+    },
+    {
+      "id": "E09b",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "deposit_refund",
+      "summary": "Refund the remaining deposit 37,256.00 from bank",
+      "rules": [
+        "RE-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2400",
+            "party": "CUS-001",
+            "side": "D",
+            "amount": 3725600
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 3725600
+          }
+        ],
+        "operationKey": "GC003-E09b"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09c",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "customer_receipt",
+      "summary": "Customer pays the INV-0001 balance 199,125.00",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 19912500,
+        "allocations": [
+          {
+            "document": "INV-0001",
+            "amount": 19912500
+          }
+        ],
+        "operationKey": "GC003-E09c-RCPT-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-05-05",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC003-E10"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-06",
+      "date": "2026-05-06",
+      "type": "sales_invoice",
+      "summary": "Corporate lunch for CUS-002, tax invoice on 30 days credit",
+      "rules": [
+        "SL-01",
+        "SL-04"
+      ],
+      "inputs": {
+        "document": "INV-0003",
+        "party": "CUS-002",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Corporate lunch catering (100 plates)",
+            "product": null,
+            "location": null,
+            "qty": "100",
+            "unitPrice": 180000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC003-E11-INV-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E12a",
+      "performedOn": "2026-05-06",
+      "date": "2026-05-06",
+      "type": "cash_purchase",
+      "summary": "Food for the corporate lunch, paid from bank, no VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0003",
+        "supplierInvoice": null,
+        "party": "SUP-002",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Rice and fresh vegetables (exempt goods)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 2500000,
+            "vatCategory": "exempt",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC003-E12a-CPUR-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E12b",
+      "performedOn": "2026-05-06",
+      "date": "2026-05-06",
+      "type": "purchase_bill",
+      "summary": "Packaging on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "LGP/4630",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Food packaging",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 800000,
+            "vatCategory": "std",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC003-E12b-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-05-15",
+      "date": "2026-05-15",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-003 for BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-003",
+        "account": "1100",
+        "amount": 2360000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 2360000
+          }
+        ],
+        "operationKey": "GC003-E13-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "depreciation",
+      "summary": "Depreciation for May: (1,008,000.00 - 10,800.00) / 48 months = 20,775.00 (straight line, from the month after purchase)",
+      "rules": [
+        "RE-01"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6950",
+            "party": null,
+            "side": "D",
+            "amount": 2077500
+          },
+          {
+            "account": "1510",
+            "party": null,
+            "side": "C",
+            "amount": 2077500
+          }
+        ],
+        "operationKey": "GC003-E14"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "fixed assets"
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-06-03",
+      "date": "2026-06-03",
+      "type": "customer_advance",
+      "summary": "Birthday booking BK-002 (20 June): advance 59,000.00 incl. VAT 9,000.00",
+      "rules": [
+        "SL-03",
+        "BR-3"
+      ],
+      "inputs": {
+        "document": "ADV-0002",
+        "party": "CUS-003",
+        "account": "1100",
+        "amount": 5900000,
+        "vatInclusive": true,
+        "operationKey": "GC003-E15-ADV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-06-12",
+      "date": "2026-06-12",
+      "type": "booking_cancellation",
+      "summary": "CUS-003 cancels BK-002. Contract: 25 % of the advance is kept as a cancellation fee (14,750.00 incl. VAT 2,250.00 stays declared); 44,250.00 refunded and its VAT 6,750.00 reversed",
+      "rules": [
+        "SL-03",
+        "RE-06"
+      ],
+      "inputs": {
+        "document": "CAN-0001",
+        "advance": "ADV-0002",
+        "keepPercentBp": 2500,
+        "refundFrom": "1100",
+        "operationKey": "GC003-E16-CAN-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-06-18",
+      "date": "2026-06-18",
+      "type": "pos_sale",
+      "summary": "Chair hire to CUS-004, paid in cash on return",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "POS-0001",
+        "party": "CUS-004",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Chair hire (100 chairs, 1 day)",
+            "product": null,
+            "location": null,
+            "qty": "100",
+            "unitPrice": 15000,
+            "vatCategory": "std",
+            "revenueAccount": "4400",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 1770000
+          }
+        ],
+        "operationKey": "GC003-E17-POS-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "customer_receipt",
+      "summary": "CUS-002 pays INV-0003",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0002",
+        "party": "CUS-002",
+        "payer": null,
+        "account": "1100",
+        "amount": 21240000,
+        "allocations": [
+          {
+            "document": "INV-0003",
+            "amount": 21240000
+          }
+        ],
+        "operationKey": "GC003-E18-RCPT-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "depreciation",
+      "summary": "Depreciation for June 20,775.00",
+      "rules": [
+        "RE-01"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6950",
+            "party": null,
+            "side": "D",
+            "amount": 2077500
+          },
+          {
+            "account": "1510",
+            "party": null,
+            "side": "C",
+            "amount": 2077500
+          }
+        ],
+        "operationKey": "GC003-E19"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "fixed assets"
+    }
+  ]
+}

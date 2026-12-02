@@ -1,0 +1,983 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-012",
+    "name": "Lanka Land & Homes (Pvt) Ltd",
+    "profile": {
+      "Name": "Lanka Land & Homes (Pvt) Ltd (fictional)",
+      "Business": "Land subdivision and sale; resale of condominium units",
+      "VAT status": "VAT-registered (condominium sales are taxable; land sales exempt)",
+      "Property": "Held for sale in the ordinary course of business: inventory at cost (LKAS 2), not investment property",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "APP": 0.4,
+      "SD1": 0.03,
+      "SD2": 0.04,
+      "BRK": 0.03
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Mr. & Mrs. R. Gunasekara",
+        "tin": null,
+        "address": "Maharagama",
+        "note": "Buy Plot 3"
+      },
+      {
+        "id": "CUS-002",
+        "kind": "customer",
+        "name": "Dr. P. Senanayake",
+        "tin": null,
+        "address": "Nugegoda",
+        "note": "Buys condominium unit 5B"
+      },
+      {
+        "id": "CUS-003",
+        "kind": "customer",
+        "name": "Mr. T. Bandara",
+        "tin": null,
+        "address": "Kottawa",
+        "note": "Books Plot 7, then cancels"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Mr. K. Wickramasinghe (land owner)",
+        "tin": null,
+        "address": "Kottawa",
+        "note": "Sells the 1-acre land (outside VAT)"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Ms. N. Jayawardena, Attorney-at-Law & Notary Public",
+        "tin": null,
+        "address": "Colombo 12",
+        "note": "Not VAT-registered"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Lanka Survey Consultants (Pvt) Ltd",
+        "tin": "999012203",
+        "address": "Nugegoda",
+        "note": "VAT-registered surveyor"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "RoadBuild Contractors (Pvt) Ltd",
+        "tin": "999012204",
+        "address": "Homagama",
+        "note": "VAT-registered road contractor"
+      },
+      {
+        "id": "SUP-005",
+        "kind": "supplier",
+        "name": "Skyline Developers (Pvt) Ltd",
+        "tin": "999012205",
+        "address": "Colombo 5",
+        "note": "VAT-registered condominium developer"
+      },
+      {
+        "id": "SUP-006",
+        "kind": "supplier",
+        "name": "K. Jayasinghe (property broker)",
+        "tin": null,
+        "address": "Pannipitiya",
+        "note": "Individual broker, not VAT-registered"
+      },
+      {
+        "id": "SUP-007",
+        "kind": "supplier",
+        "name": "City Media Advertising (Pvt) Ltd",
+        "tin": "999012207",
+        "address": "Colombo 3",
+        "note": "Advertising (shared cost)"
+      },
+      {
+        "id": "SUP-008",
+        "kind": "supplier",
+        "name": "Havelock Office Rentals (Pvt) Ltd",
+        "tin": "999012208",
+        "address": "Colombo 5",
+        "note": "Office rent (shared cost)"
+      },
+      {
+        "id": "WPDR",
+        "kind": "other",
+        "name": "Western Province Department of Revenue",
+        "tin": null,
+        "address": "Colombo",
+        "note": "Stamp duty on deeds"
+      }
+    ],
+    "products": [
+      {
+        "sku": "KG-PLOT",
+        "name": "Kottawa Gardens land plot (15 perches)",
+        "unit": "plot",
+        "vat": "Exempt (sale of land)",
+        "note": "10 equal plots; costs shared equally"
+      },
+      {
+        "sku": "UNIT-5B",
+        "name": "Condominium unit 5B, Skyline Residences",
+        "unit": "unit",
+        "vat": "Standard-rated (residential condominium unit)",
+        "note": ""
+      }
+    ],
+    "locations": [
+      {
+        "code": "KOTTAWA",
+        "name": "Kottawa Gardens site"
+      },
+      {
+        "code": "SKYLINE",
+        "name": "Skyline Residences, Colombo 5"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2410",
+        "name": "Customer Advances",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4300",
+        "name": "Other Income",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6000",
+        "name": "Marketing Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6100",
+        "name": "Rent Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5200",
+        "name": "Property inventory - Kottawa Gardens land",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5210",
+        "name": "Property inventory - condominium units",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "6980",
+        "name": "Broker commission",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 50,000,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 5000000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 5000000000
+          }
+        ],
+        "operationKey": "GC012-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "cash_purchase",
+      "summary": "Buy 1 acre of land for 20,000,000.00 from an individual (outside VAT), paid from bank; held as inventory to sell as 10 plots",
+      "rules": [
+        "PR-01"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-001",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "1 acre land at Kottawa, to be sold as 10 plots",
+            "product": "KG-PLOT",
+            "location": "KOTTAWA",
+            "qty": "10",
+            "unitPrice": 200000000,
+            "vatCategory": "outside",
+            "account": null
+          }
+        ],
+        "operationKey": "GC012-E02-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "acquisition_costs",
+      "summary": "Stamp duty on the deed (3 % of the first 100,000 + 4 % of the rest = 799,000.00) and the notary's fee 100,000.00, both paid from bank and added to the land cost",
+      "rules": [
+        "PR-01",
+        "PR-05"
+      ],
+      "inputs": {
+        "deed": "DEED-0001",
+        "stampDuty": 79900000,
+        "notaryFee": 10000000,
+        "operationKey": "GC012-E03"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "purchase_bill",
+      "summary": "Surveyor's bill + VAT on credit. The plots are exempt supplies, so this VAT can't be claimed: it is added to the land cost",
+      "rules": [
+        "PR-02"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "LSC/118",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "none",
+        "lines": [
+          {
+            "description": "Survey and subdivision plan",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 30000000,
+            "vatCategory": "std",
+            "account": "5200"
+          }
+        ],
+        "operationKey": "GC012-E04-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "purchase_bill",
+      "summary": "Road contractor's bill + VAT on credit; VAT not claimable, capitalised",
+      "rules": [
+        "PR-02"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "RBC/77",
+        "party": "SUP-004",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "none",
+        "lines": [
+          {
+            "description": "Internal road and drainage",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 200000000,
+            "vatCategory": "std",
+            "account": "5200"
+          }
+        ],
+        "operationKey": "GC012-E05-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06a",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "cash_purchase",
+      "summary": "Newspaper and online advertising, April + VAT, paid. Shared by taxable and exempt sales: 40 % of the VAT claimed (provisional ratio), 60 % expensed",
+      "rules": [
+        "PR-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-007",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "40/100",
+        "lines": [
+          {
+            "description": "Newspaper and online advertising, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 30000000,
+            "vatCategory": "std",
+            "account": "6000"
+          }
+        ],
+        "operationKey": "GC012-E06a-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E06b",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "cash_purchase",
+      "summary": "Office rent, April + VAT, paid. Shared by taxable and exempt sales: 40 % of the VAT claimed (provisional ratio), 60 % expensed",
+      "rules": [
+        "PR-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0003",
+        "supplierInvoice": null,
+        "party": "SUP-008",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "40/100",
+        "lines": [
+          {
+            "description": "Office rent, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC012-E06b-CPUR-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-05-04",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC012-E07"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "cash_purchase",
+      "summary": "Buy completed condominium unit 5B for resale: 30,000,000.00 + VAT, paid. Its resale is taxable, so the VAT is claimed in full",
+      "rules": [
+        "PR-04"
+      ],
+      "inputs": {
+        "document": "CPUR-0004",
+        "supplierInvoice": null,
+        "party": "SUP-005",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Condominium unit 5B",
+            "product": "UNIT-5B",
+            "location": "SKYLINE",
+            "qty": "1",
+            "unitPrice": 3000000000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC012-E08-CPUR-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "acquisition_costs",
+      "summary": "Stamp duty on the unit 5B deed (on 30,000,000.00): 1,199,000.00, added to cost",
+      "rules": [
+        "PR-05"
+      ],
+      "inputs": {
+        "deed": "DEED-0002",
+        "stampDuty": 119900000,
+        "operationKey": "GC012-E09"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-05-12",
+      "date": "2026-05-12",
+      "type": "customer_advance",
+      "summary": "Booking advance 450,000.00 for Plot 3 (sale of land is exempt, so no VAT on the advance)",
+      "rules": [
+        "PR-06"
+      ],
+      "inputs": {
+        "document": "ADV-0001",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 45000000,
+        "vatInclusive": false,
+        "operationKey": "GC012-E10-ADV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "supplier_payment",
+      "summary": "Pay the surveyor",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-003",
+        "account": "1100",
+        "amount": 35400000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 35400000
+          }
+        ],
+        "operationKey": "GC012-E11-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "cash_purchase",
+      "summary": "Office rent, May + VAT, paid. Shared by taxable and exempt sales: 40 % of the VAT claimed (provisional ratio), 60 % expensed",
+      "rules": [
+        "PR-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0005",
+        "supplierInvoice": null,
+        "party": "SUP-008",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "40/100",
+        "lines": [
+          {
+            "description": "Office rent, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC012-E12-CPUR-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-06-01",
+      "date": "2026-06-01",
+      "type": "customer_advance",
+      "summary": "Booking advance 450,000.00 for Plot 7 (no VAT)",
+      "rules": [
+        "PR-06"
+      ],
+      "inputs": {
+        "document": "ADV-0002",
+        "party": "CUS-003",
+        "account": "1100",
+        "amount": 45000000,
+        "vatInclusive": false,
+        "operationKey": "GC012-E13-ADV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-06-03",
+      "date": "2026-06-03",
+      "type": "customer_advance",
+      "summary": "10 % advance on unit 5B (price 36,000,000 + VAT 6,480,000): 4,248,000.00; output VAT 648,000.00 due at receipt",
+      "rules": [
+        "PR-04",
+        "SL-03"
+      ],
+      "inputs": {
+        "document": "ADV-0003",
+        "party": "CUS-002",
+        "account": "1100",
+        "amount": 424800000,
+        "vatInclusive": true,
+        "operationKey": "GC012-E14-ADV-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-06-10",
+      "date": "2026-06-10",
+      "type": "supplier_payment",
+      "summary": "Part payment to the road contractor",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-004",
+        "account": "1100",
+        "amount": 100000000,
+        "allocations": [
+          {
+            "document": "BILL-0002",
+            "amount": 100000000
+          }
+        ],
+        "operationKey": "GC012-E15-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16a",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "sales_invoice",
+      "summary": "Deed of transfer for Plot 3 signed: sale recognised now (control passes), exempt from VAT; cost of the plot 2,361,300.00",
+      "rules": [
+        "PR-06",
+        "PR-01"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Plot 3, Kottawa Gardens (deed of transfer No. 1452)",
+            "product": "KG-PLOT",
+            "location": "KOTTAWA",
+            "qty": "1",
+            "unitPrice": 450000000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC012-E16a-INV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E16b",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "apply_advance",
+      "summary": "Apply the Plot 3 booking advance",
+      "rules": [
+        "PR-06"
+      ],
+      "inputs": {
+        "advance": "ADV-0001",
+        "invoice": "INV-0001",
+        "amount": 45000000,
+        "operationKey": "GC012-E16b-APPLY"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E16c",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "customer_receipt",
+      "summary": "Balance received at the deed",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 405000000,
+        "allocations": [
+          {
+            "document": "INV-0001",
+            "amount": 405000000
+          }
+        ],
+        "operationKey": "GC012-E16c-RCPT-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16d",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "cash_purchase",
+      "summary": "Pay the broker 3 % commission on the Plot 3 sale (individual, not VAT-registered); expensed when the sale is made",
+      "rules": [
+        "PR-07"
+      ],
+      "inputs": {
+        "document": "CPUR-0006",
+        "supplierInvoice": null,
+        "party": "SUP-006",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Broker commission 3 % on Plot 3 (4,500,000)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 13500000,
+            "vatCategory": "outside",
+            "account": "6980"
+          }
+        ],
+        "operationKey": "GC012-E16d-CPUR-0006"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16x",
+      "performedOn": "2026-06-22",
+      "date": "2026-06-22",
+      "type": "property_sale",
+      "summary": "Sign a second deed of transfer for Plot 3 (already transferred to CUS-001)",
+      "rules": [
+        "PR-06"
+      ],
+      "inputs": {
+        "unit": "Plot 3",
+        "party": "CUS-003",
+        "price": 450000000,
+        "operationKey": "GC012-E16x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Plot 3 has already been transferred. Nothing is posted."
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "booking_cancellation",
+      "summary": "CUS-003 cancels Plot 7: per the booking terms 10 % (45,000.00) is forfeited as other income (land-related, so no VAT) and 405,000.00 refunded",
+      "rules": [
+        "PR-06"
+      ],
+      "inputs": {
+        "advance": "ADV-0002",
+        "keepPercentBp": 1000,
+        "refundFrom": "1100",
+        "operationKey": "GC012-E17"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-29",
+      "date": "2026-06-29",
+      "type": "cash_purchase",
+      "summary": "Office rent, June + VAT, paid. Shared by taxable and exempt sales: 40 % of the VAT claimed (provisional ratio), 60 % expensed",
+      "rules": [
+        "PR-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0007",
+        "supplierInvoice": null,
+        "party": "SUP-008",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "40/100",
+        "lines": [
+          {
+            "description": "Office rent, June",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC012-E18-CPUR-0007"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E19a",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "sales_invoice",
+      "summary": "Deed of transfer for unit 5B: taxable sale 36,000,000.00 + VAT 18 %; cost 31,199,000.00",
+      "rules": [
+        "PR-04"
+      ],
+      "inputs": {
+        "document": "INV-0002",
+        "party": "CUS-002",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Condominium unit 5B (deed of transfer No. 1460)",
+            "product": "UNIT-5B",
+            "location": "SKYLINE",
+            "qty": "1",
+            "unitPrice": 3600000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC012-E19a-INV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E19b",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "apply_advance",
+      "summary": "Apply the 10 % advance (its VAT was already declared in June)",
+      "rules": [
+        "SL-03"
+      ],
+      "inputs": {
+        "advance": "ADV-0003",
+        "invoice": "INV-0002",
+        "amount": 424800000,
+        "operationKey": "GC012-E19b-APPLY"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "property sales (units, bookings, deeds of transfer)"
+    },
+    {
+      "id": "E19c",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "customer_receipt",
+      "summary": "Balance received at the deed",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0002",
+        "party": "CUS-002",
+        "payer": null,
+        "account": "1100",
+        "amount": 3823200000,
+        "allocations": [
+          {
+            "document": "INV-0002",
+            "amount": 3823200000
+          }
+        ],
+        "operationKey": "GC012-E19c-RCPT-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

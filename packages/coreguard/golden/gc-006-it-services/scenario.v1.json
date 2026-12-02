@@ -1,0 +1,1116 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-006",
+    "name": "Pixel Lanka Digital (Pvt) Ltd",
+    "profile": {
+      "Name": "Pixel Lanka Digital (Pvt) Ltd (fictional)",
+      "Business": "Web design, software development, SaaS and digital products, Colombo",
+      "VAT status": "VAT-registered",
+      "Functional currency": "LKR; USD invoices converted at the day's rate (fictional rates on the Assumptions sheet)",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "FX0415": 300.0,
+      "FX0510": 302.5,
+      "FX0520": 303.0,
+      "FX0531": 305.0,
+      "FX0625": 301.0,
+      "WHT": 0.05,
+      "MDR": 0.02
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Ceylon Tea Exporters (Pvt) Ltd",
+        "tin": "999600101",
+        "address": "No. 8, Galle Face Terrace, Colombo 3",
+        "note": "Website project + monthly retainer"
+      },
+      {
+        "id": "CUS-002",
+        "kind": "customer",
+        "name": "Lanka Retail Chain (Pvt) Ltd",
+        "tin": "999600102",
+        "address": "Nawala",
+        "note": "Annual SaaS subscription billed in advance"
+      },
+      {
+        "id": "CUS-003",
+        "kind": "customer",
+        "name": "Koala Web Pty Ltd",
+        "tin": null,
+        "address": "Sydney, Australia",
+        "note": "Foreign client; invoiced and paid in USD"
+      },
+      {
+        "id": "WEB",
+        "kind": "customer",
+        "name": "Online buyers of theme licences",
+        "tin": null,
+        "address": null,
+        "note": "Pay by card"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "R. Silva (freelance developer)",
+        "tin": null,
+        "address": "Kandy",
+        "note": "Resident individual, not VAT-registered; fees above LKR 100,000 a month"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "CloudNine Inc.",
+        "tin": null,
+        "address": "Seattle, USA",
+        "note": "Non-resident cloud hosting, charged in USD to the company card"
+      }
+    ],
+    "products": [],
+    "locations": [],
+    "accounts": [
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1200",
+        "name": "Card Clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2410",
+        "name": "Customer Advances",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1305",
+        "name": "Receivables - exchange revaluation",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "2180",
+        "name": "Withholding tax payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "2420",
+        "name": "Deferred revenue (subscriptions billed in advance)",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "4010",
+        "name": "Subscription revenue (SaaS)",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "4020",
+        "name": "Digital product licence sales",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "4600",
+        "name": "Exchange gains and losses",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "6050",
+        "name": "Cloud and software subscriptions",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "6310",
+        "name": "Freelance developer fees",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 900,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 90000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 90000000
+          }
+        ],
+        "operationKey": "GC006-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-03",
+      "date": "2026-04-03",
+      "type": "customer_advance",
+      "summary": "Website project for CUS-001 (600,000 + VAT): 40 % advance 283,200.00 received; output VAT 43,200.00 due at receipt",
+      "rules": [
+        "SL-03",
+        "IT-01"
+      ],
+      "inputs": {
+        "document": "ADV-0001",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 28320000,
+        "vatInclusive": true,
+        "operationKey": "GC006-E02-ADV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "sales_invoice",
+      "summary": "Annual SaaS subscription billed in advance: VAT on the full invoice now; revenue deferred and released monthly",
+      "rules": [
+        "IT-02",
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-002",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "SaaS subscription 1 Apr 2026 - 31 Mar 2027",
+            "product": null,
+            "location": null,
+            "qty": "12",
+            "unitPrice": 3000000,
+            "vatCategory": "std",
+            "revenueAccount": "2420",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC006-E03-INV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "sales_invoice",
+      "summary": "Export of software development to an Australian client, invoiced in USD: zero-rated (client outside Sri Lanka, paid in foreign currency)",
+      "rules": [
+        "IT-03",
+        "IT-04"
+      ],
+      "inputs": {
+        "document": "INV-0002",
+        "party": "CUS-003",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Software development, USD 2,000.00 at 300.00",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 60000000,
+            "vatCategory": "zero",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC006-E04-INV-0002",
+        "currency": "USD",
+        "foreignAmount": 200000,
+        "rate": "300.00"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices, revaluation)"
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "pos_sale",
+      "summary": "10 theme licences sold online to local buyers, paid by card",
+      "rules": [
+        "SL-01",
+        "IT-05"
+      ],
+      "inputs": {
+        "document": "WEB-0001",
+        "party": "WEB",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "WordPress theme licence",
+            "product": null,
+            "location": null,
+            "qty": "10",
+            "unitPrice": 800000,
+            "vatCategory": "std",
+            "revenueAccount": "4020",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 9440000
+          }
+        ],
+        "operationKey": "GC006-E05-WEB-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "bank_reconciliation",
+      "summary": "Card batch settled net of 2 % fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 9251200
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 188800
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 9440000
+          }
+        ],
+        "operationKey": "GC006-E06"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "sales_invoice",
+      "summary": "Milestone 1 accepted: invoice 50 % of the project",
+      "rules": [
+        "IT-01",
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "INV-0003",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Website project milestone 1 (design approved), 50 %",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 30000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC006-E07-INV-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "apply_advance",
+      "summary": "Apply the 283,200.00 advance to INV-0003",
+      "rules": [
+        "SL-03"
+      ],
+      "inputs": {
+        "advance": "ADV-0001",
+        "invoice": "INV-0003",
+        "amount": 28320000,
+        "operationKey": "GC006-E08-APPLY"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "revenue_release",
+      "summary": "Release one month of the CUS-002 subscription (360,000 / 12)",
+      "rules": [
+        "IT-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2420",
+            "party": null,
+            "side": "D",
+            "amount": 3000000
+          },
+          {
+            "account": "4010",
+            "party": null,
+            "side": "C",
+            "amount": 3000000
+          }
+        ],
+        "operationKey": "GC006-E09"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "deferred revenue schedules"
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "purchase_bill",
+      "summary": "Freelance developer's April invoice (not VAT-registered)",
+      "rules": [
+        "IT-06"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": null,
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Development work, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "outside",
+            "account": "6310"
+          }
+        ],
+        "operationKey": "GC006-E10-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "cash_purchase",
+      "summary": "Cloud hosting from a non-resident, charged in USD to the company card: no Sri Lankan VAT",
+      "rules": [
+        "IT-07"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-003",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cloud hosting April, USD 100.00 at 300.00",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 3000000,
+            "vatCategory": "outside",
+            "account": "6050"
+          }
+        ],
+        "operationKey": "GC006-E11-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E12x",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "supplier_payment",
+      "summary": "Pay the freelancer 150,000.00 in full without withholding tax",
+      "rules": [
+        "IT-06"
+      ],
+      "inputs": {
+        "party": "SUP-002",
+        "bill": "BILL-0001",
+        "amount": 15000000,
+        "withholding": null,
+        "operationKey": "GC006-E12x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Payment to a resident individual service provider above LKR 100,000 in the month needs 5 % WHT. Nothing is posted."
+      },
+      "requiresModule": "withholding tax on payments"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "supplier_payment",
+      "summary": "Pay the freelancer 142,500.00 and withhold 5 % WHT (7,500.00) for the IRD",
+      "rules": [
+        "IT-06"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 14250000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 15000000
+          }
+        ],
+        "operationKey": "GC006-E12-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "withholding tax on payments"
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-05-06",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC006-E13"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-05-10",
+      "date": "2026-05-10",
+      "type": "customer_receipt",
+      "summary": "Koala Web pays USD 2,000.00, converted at 302.50 = 605,000.00: realised exchange gain 5,000.00",
+      "rules": [
+        "IT-04"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-003",
+        "payer": null,
+        "account": "1100",
+        "amount": 60500000,
+        "allocations": [
+          {
+            "document": "INV-0002",
+            "amount": 60000000
+          }
+        ],
+        "operationKey": "GC006-E14-RCPT-0001",
+        "currency": "USD",
+        "foreignAmount": 200000,
+        "rate": "302.50"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices, revaluation)"
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "sales_invoice",
+      "summary": "Second export invoice, USD 1,500.00",
+      "rules": [
+        "IT-03",
+        "IT-04"
+      ],
+      "inputs": {
+        "document": "INV-0004",
+        "party": "CUS-003",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Software development, USD 1,500.00 at 303.00",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 45450000,
+            "vatCategory": "zero",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC006-E15-INV-0004",
+        "currency": "USD",
+        "foreignAmount": 150000,
+        "rate": "303.00"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices, revaluation)"
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "customer_receipt",
+      "summary": "CUS-001 pays the INV-0003 balance",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0002",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 7080000,
+        "allocations": [
+          {
+            "document": "INV-0003",
+            "amount": 7080000
+          }
+        ],
+        "operationKey": "GC006-E16-RCPT-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17a",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "revenue_release",
+      "summary": "Release one month of the CUS-002 subscription (360,000 / 12)",
+      "rules": [
+        "IT-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2420",
+            "party": null,
+            "side": "D",
+            "amount": 3000000
+          },
+          {
+            "account": "4010",
+            "party": null,
+            "side": "C",
+            "amount": 3000000
+          }
+        ],
+        "operationKey": "GC006-E17a"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "deferred revenue schedules"
+    },
+    {
+      "id": "E17b",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "purchase_bill",
+      "summary": "Freelance developer's May invoice",
+      "rules": [
+        "IT-06"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": null,
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Development work, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 15000000,
+            "vatCategory": "outside",
+            "account": "6310"
+          }
+        ],
+        "operationKey": "GC006-E17b-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17c",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "cash_purchase",
+      "summary": "Cloud hosting May",
+      "rules": [
+        "IT-07"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-003",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cloud hosting May, USD 100.00 at 305.00",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 3050000,
+            "vatCategory": "outside",
+            "account": "6050"
+          }
+        ],
+        "operationKey": "GC006-E17c-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "fx_revaluation",
+      "summary": "Month end: open USD receivable INV-0004 (USD 1,500.00) revalued at 305.00 = 457,500.00: unrealised gain 3,000.00 (reversed on 1 June)",
+      "rules": [
+        "IT-04"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1305",
+            "party": null,
+            "side": "D",
+            "amount": 300000
+          },
+          {
+            "account": "4600",
+            "party": null,
+            "side": "C",
+            "amount": 300000
+          }
+        ],
+        "operationKey": "GC006-E18"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices, revaluation)"
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-01",
+      "date": "2026-06-01",
+      "type": "fx_revaluation_reversal",
+      "summary": "Reverse the 31 May revaluation",
+      "rules": [
+        "IT-04"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "4600",
+            "party": null,
+            "side": "D",
+            "amount": 300000
+          },
+          {
+            "account": "1305",
+            "party": null,
+            "side": "C",
+            "amount": 300000
+          }
+        ],
+        "operationKey": "GC006-E19"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices, revaluation)"
+    },
+    {
+      "id": "E20",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "supplier_payment",
+      "summary": "Pay the freelancer for May, withholding 5 % WHT",
+      "rules": [
+        "IT-06"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 14250000,
+        "allocations": [
+          {
+            "document": "BILL-0002",
+            "amount": 15000000
+          }
+        ],
+        "operationKey": "GC006-E20-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "withholding tax on payments"
+    },
+    {
+      "id": "E21",
+      "performedOn": "2026-06-12",
+      "date": "2026-06-12",
+      "type": "sales_invoice",
+      "summary": "Milestone 2 accepted: invoice the remaining 50 %",
+      "rules": [
+        "IT-01"
+      ],
+      "inputs": {
+        "document": "INV-0005",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Website project milestone 2 (site launched), 50 %",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 30000000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC006-E21-INV-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E22",
+      "performedOn": "2026-06-15",
+      "date": "2026-06-15",
+      "type": "tax_payment",
+      "summary": "Pay to the IRD the 7,500.00 WHT deducted on 5 May (due by 15 June)",
+      "rules": [
+        "IT-06"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2180",
+            "party": null,
+            "side": "D",
+            "amount": 750000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 750000
+          }
+        ],
+        "operationKey": "GC006-E22"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "withholding tax on payments"
+    },
+    {
+      "id": "E23",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "customer_receipt",
+      "summary": "Koala Web pays USD 1,500.00 at 301.00 = 451,500.00: realised exchange loss 3,000.00 against the invoice rate",
+      "rules": [
+        "IT-04"
+      ],
+      "inputs": {
+        "document": "RCPT-0003",
+        "party": "CUS-003",
+        "payer": null,
+        "account": "1100",
+        "amount": 45150000,
+        "allocations": [
+          {
+            "document": "INV-0004",
+            "amount": 45450000
+          }
+        ],
+        "operationKey": "GC006-E23-RCPT-0003",
+        "currency": "USD",
+        "foreignAmount": 150000,
+        "rate": "301.00"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices, revaluation)"
+    },
+    {
+      "id": "E24a",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "revenue_release",
+      "summary": "Release one month of the CUS-002 subscription (360,000 / 12)",
+      "rules": [
+        "IT-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2420",
+            "party": null,
+            "side": "D",
+            "amount": 3000000
+          },
+          {
+            "account": "4010",
+            "party": null,
+            "side": "C",
+            "amount": 3000000
+          }
+        ],
+        "operationKey": "GC006-E24a"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "deferred revenue schedules"
+    },
+    {
+      "id": "E24b",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "sales_invoice",
+      "summary": "Monthly hosting and maintenance retainer, June",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "INV-0006",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Hosting and maintenance retainer, June",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 2500000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC006-E24b-INV-0006"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E24c",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "cash_purchase",
+      "summary": "Cloud hosting June",
+      "rules": [
+        "IT-07"
+      ],
+      "inputs": {
+        "document": "CPUR-0003",
+        "supplierInvoice": null,
+        "party": "SUP-003",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cloud hosting June, USD 100.00 at 301.00",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 3010000,
+            "vatCategory": "outside",
+            "account": "6050"
+          }
+        ],
+        "operationKey": "GC006-E24c-CPUR-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

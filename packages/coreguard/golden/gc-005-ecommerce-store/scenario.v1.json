@@ -1,0 +1,1053 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-005",
+    "name": "Lanka Click & Collect (Pvt) Ltd",
+    "profile": {
+      "Name": "Lanka Click & Collect (Pvt) Ltd (fictional)",
+      "Business": "Webstore + Colombo store selling gadgets",
+      "VAT status": "VAT-registered",
+      "Locations": "WH web warehouse, ST store, TRN parcels with the courier",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "PG": 0.03,
+      "MDR": 0.02,
+      "COURIER": 350
+    },
+    "parties": [
+      {
+        "id": "WEB-C1",
+        "kind": "customer",
+        "name": "N. Silva (web customer, card)",
+        "tin": null,
+        "address": "Nugegoda",
+        "note": "Prepaid by card through the payment gateway"
+      },
+      {
+        "id": "WEB-C2",
+        "kind": "customer",
+        "name": "R. Kumar (web customer, COD)",
+        "tin": null,
+        "address": "Jaffna",
+        "note": "Cash on delivery"
+      },
+      {
+        "id": "WEB-C3",
+        "kind": "customer",
+        "name": "P. Dias (web customer, COD)",
+        "tin": null,
+        "address": "Matara",
+        "note": "Refuses the parcel"
+      },
+      {
+        "id": "POS",
+        "kind": "customer",
+        "name": "Store walk-in customers",
+        "tin": null,
+        "address": null,
+        "note": "Card or cash"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Lanka Gadget Importers (Pvt) Ltd",
+        "tin": "999500201",
+        "address": "Colombo 11",
+        "note": "VAT-registered local importer"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "SwiftParcel Couriers (Pvt) Ltd",
+        "tin": "999500202",
+        "address": "Colombo 10",
+        "note": "VAT-registered courier; collects COD and remits weekly"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Meta Platforms Ireland Ltd",
+        "tin": null,
+        "address": "Dublin, Ireland",
+        "note": "Non-resident online advertising; no Sri Lankan VAT (B2B)"
+      },
+      {
+        "id": "PG",
+        "kind": "other",
+        "name": "LankaPay Gateway (fictional payment gateway)",
+        "tin": null,
+        "address": null,
+        "note": "Settles card payments T+7 net of 3 % fee"
+      }
+    ],
+    "products": [
+      {
+        "sku": "PB-10K",
+        "name": "Power bank 10,000 mAh",
+        "unit": "each",
+        "vat": "Standard-rated",
+        "note": "Cost 3,000; price 4,500"
+      },
+      {
+        "sku": "EB-01",
+        "name": "Wireless earbuds",
+        "unit": "each",
+        "vat": "Standard-rated",
+        "note": "Cost 5,000; price 7,500"
+      }
+    ],
+    "locations": [
+      {
+        "code": "WH",
+        "name": "Web warehouse, Kelaniya"
+      },
+      {
+        "code": "ST",
+        "name": "Colombo store"
+      },
+      {
+        "code": "TRN",
+        "name": "With courier (in transit)"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1200",
+        "name": "Card Clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4100",
+        "name": "Sales Returns",
+        "type": "revenue",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5100",
+        "name": "Inventory",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6000",
+        "name": "Marketing Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6800",
+        "name": "General Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1210",
+        "name": "Payment gateway clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "1220",
+        "name": "Courier cash-on-delivery receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "4050",
+        "name": "Delivery charges income",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "6450",
+        "name": "Courier and delivery expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 1,200,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 120000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 120000000
+          }
+        ],
+        "operationKey": "GC005-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "purchase_bill",
+      "summary": "Stock bought on credit into the web warehouse + VAT",
+      "rules": [
+        "SL-05",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "LGI/2201",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Power bank 10,000 mAh",
+            "product": "PB-10K",
+            "location": "WH",
+            "qty": "100",
+            "unitPrice": 300000,
+            "vatCategory": "std",
+            "account": null
+          },
+          {
+            "description": "Wireless earbuds",
+            "product": "EB-01",
+            "location": "WH",
+            "qty": "60",
+            "unitPrice": 500000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC005-E02-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-04",
+      "date": "2026-04-04",
+      "type": "stock_transfer",
+      "summary": "Transfer 20 power banks and 15 earbuds to the Colombo store",
+      "rules": [
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "TRF-0001",
+        "fromLocation": "WH",
+        "toLocation": "ST",
+        "lines": [
+          {
+            "product": "PB-10K",
+            "qty": "20"
+          },
+          {
+            "product": "EB-01",
+            "qty": "15"
+          }
+        ],
+        "operationKey": "GC005-E03-TRF-0001"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      }
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-08",
+      "date": "2026-04-08",
+      "type": "pos_sale",
+      "summary": "Prepaid web order paid by card through the gateway; invoiced and dispatched the same day (risk passes at dispatch for prepaid orders)",
+      "rules": [
+        "EC-01",
+        "EC-02",
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "WEB-1001",
+        "party": "WEB-C1",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Power bank",
+            "product": "PB-10K",
+            "location": "WH",
+            "qty": "2",
+            "unitPrice": 450000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Delivery charge",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 40000,
+            "vatCategory": "std",
+            "revenueAccount": "4050",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1210",
+            "amount": 1109200
+          }
+        ],
+        "operationKey": "GC005-E04-WEB-1001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E05a",
+      "performedOn": "2026-04-09",
+      "date": "2026-04-09",
+      "type": "stock_transfer",
+      "summary": "COD order WEB-1002 handed to the courier (still our stock)",
+      "rules": [
+        "EC-03"
+      ],
+      "inputs": {
+        "document": "DSP-1002",
+        "fromLocation": "WH",
+        "toLocation": "TRN",
+        "lines": [
+          {
+            "product": "EB-01",
+            "qty": "1"
+          }
+        ],
+        "operationKey": "GC005-E05a-DSP-1002"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      }
+    },
+    {
+      "id": "E05b",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "pos_sale",
+      "summary": "COD order delivered and cash collected by the courier: sale recognised on delivery; the courier owes us the cash",
+      "rules": [
+        "EC-03",
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "WEB-1002",
+        "party": "WEB-C2",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Wireless earbuds",
+            "product": "EB-01",
+            "location": "TRN",
+            "qty": "1",
+            "unitPrice": 750000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Delivery charge",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 40000,
+            "vatCategory": "std",
+            "revenueAccount": "4050",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1220",
+            "amount": 932200
+          }
+        ],
+        "operationKey": "GC005-E05b-WEB-1002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "gateway_settlement",
+      "summary": "Gateway settles WEB-1001 (11,092.00) net of its 3 % fee 332.76 (no VAT on the fee in v1)",
+      "rules": [
+        "EC-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 1075924
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 33276
+          },
+          {
+            "account": "1210",
+            "party": null,
+            "side": "C",
+            "amount": 1109200
+          }
+        ],
+        "operationKey": "GC005-E06"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-17",
+      "date": "2026-04-17",
+      "type": "courier_remittance",
+      "summary": "Courier remits the COD cash 9,322.00 less its April delivery invoice (2 parcels x 350 + VAT)",
+      "rules": [
+        "EC-03",
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CRI-0401",
+        "party": "SUP-002",
+        "codCollected": 932200,
+        "deductions": [
+          {
+            "description": "Delivery fees",
+            "net": 70000,
+            "vat": 12600
+          }
+        ],
+        "operationKey": "GC005-E07"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "pos_sale",
+      "summary": "Store sale paid by card",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "POS-0001",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Power bank",
+            "product": "PB-10K",
+            "location": "ST",
+            "qty": "3",
+            "unitPrice": 450000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Wireless earbuds",
+            "product": "EB-01",
+            "location": "ST",
+            "qty": "2",
+            "unitPrice": 750000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 3363000
+          }
+        ],
+        "operationKey": "GC005-E08-POS-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09a",
+      "performedOn": "2026-04-22",
+      "date": "2026-04-22",
+      "type": "stock_transfer",
+      "summary": "COD order WEB-1003 handed to the courier",
+      "rules": [
+        "EC-03"
+      ],
+      "inputs": {
+        "document": "DSP-1003",
+        "fromLocation": "WH",
+        "toLocation": "TRN",
+        "lines": [
+          {
+            "product": "PB-10K",
+            "qty": "1"
+          }
+        ],
+        "operationKey": "GC005-E09a-DSP-1003"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      }
+    },
+    {
+      "id": "E10x",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "customer_refund",
+      "summary": "Refund 12,000.00 to WEB-C1 for WEB-1001 (the order was only 11,092.00)",
+      "rules": [
+        "EC-04"
+      ],
+      "inputs": {
+        "invoice": "WEB-1001",
+        "amount": 1200000,
+        "via": "1210",
+        "operationKey": "GC005-E10x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Refund exceeds the amount paid on WEB-1001. Nothing is posted."
+      }
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "sales_return",
+      "summary": "Customer returns 1 power bank within the 7-day return policy: credit note, refund through the gateway, back into the warehouse (delivery charge not refunded)",
+      "rules": [
+        "EC-04",
+        "SL-06",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "CN-0001",
+        "party": "WEB-C1",
+        "invoice": "WEB-1001",
+        "refundFrom": "1210",
+        "lines": [
+          {
+            "description": "Power bank returned (unopened)",
+            "product": "PB-10K",
+            "qty": "1",
+            "unitPrice": 450000,
+            "vatCategory": "std"
+          }
+        ],
+        "operationKey": "GC005-E10-CN-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09b",
+      "performedOn": "2026-04-26",
+      "date": "2026-04-26",
+      "type": "stock_transfer",
+      "summary": "Customer refused WEB-1003; parcel back in the warehouse: no sale was ever recorded",
+      "rules": [
+        "EC-03"
+      ],
+      "inputs": {
+        "document": "RTN-1003",
+        "fromLocation": "TRN",
+        "toLocation": "WH",
+        "lines": [
+          {
+            "product": "PB-10K",
+            "qty": "1"
+          }
+        ],
+        "operationKey": "GC005-E09b-RTN-1003"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "bank_reconciliation",
+      "summary": "Store card batch settled net of 2 % merchant fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 3295740
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 67260
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 3363000
+          }
+        ],
+        "operationKey": "GC005-E11"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-06",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC005-E12"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-05-08",
+      "date": "2026-05-08",
+      "type": "pos_sale",
+      "summary": "Prepaid web order through the gateway",
+      "rules": [
+        "EC-01",
+        "EC-02"
+      ],
+      "inputs": {
+        "document": "WEB-1004",
+        "party": "WEB-C1",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Wireless earbuds",
+            "product": "EB-01",
+            "location": "WH",
+            "qty": "1",
+            "unitPrice": 750000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Power bank",
+            "product": "PB-10K",
+            "location": "WH",
+            "qty": "2",
+            "unitPrice": 450000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Delivery charge",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 40000,
+            "vatCategory": "std",
+            "revenueAccount": "4050",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1210",
+            "amount": 1994200
+          }
+        ],
+        "operationKey": "GC005-E13-WEB-1004"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-05-15",
+      "date": "2026-05-15",
+      "type": "gateway_settlement",
+      "summary": "Gateway settles WEB-1004 19,942.00 minus the CN-0001 refund 5,310.00 minus its 3 % fee on the charge (598.26)",
+      "rules": [
+        "EC-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 1403374
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 59826
+          },
+          {
+            "account": "1210",
+            "party": null,
+            "side": "C",
+            "amount": 1463200
+          }
+        ],
+        "operationKey": "GC005-E14"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "e-commerce (gateway settlement, courier COD remittance)"
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "purchase_bill",
+      "summary": "Courier invoice for May on credit (no COD cash to net it against)",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "SP/0526",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Delivery fee WEB-1004",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 35000,
+            "vatCategory": "std",
+            "account": "6450"
+          },
+          {
+            "description": "Return-to-sender fee WEB-1003",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 35000,
+            "vatCategory": "std",
+            "account": "6450"
+          }
+        ],
+        "operationKey": "GC005-E15-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "supplier_payment",
+      "summary": "Part payment to SUP-001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-001",
+        "account": "1100",
+        "amount": 40000000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 40000000
+          }
+        ],
+        "operationKey": "GC005-E16-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-06-10",
+      "date": "2026-06-10",
+      "type": "pos_sale",
+      "summary": "Store sale paid in cash",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "POS-0002",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Wireless earbuds",
+            "product": "EB-01",
+            "location": "ST",
+            "qty": "2",
+            "unitPrice": 750000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 1770000
+          }
+        ],
+        "operationKey": "GC005-E17-POS-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-15",
+      "date": "2026-06-15",
+      "type": "cash_purchase",
+      "summary": "Online ads from a non-resident platform charged to the company card (settled from bank): no Sri Lankan VAT",
+      "rules": [
+        "EC-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-003",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Facebook / Instagram ads, June",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 2500000,
+            "vatCategory": "outside",
+            "account": "6000"
+          }
+        ],
+        "operationKey": "GC005-E18-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-28",
+      "date": "2026-06-28",
+      "type": "stock_adjustment",
+      "summary": "Store stock count: 1 pair of earbuds missing, written off at FIFO cost",
+      "rules": [
+        "SL-08"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6800",
+            "party": null,
+            "side": "D",
+            "amount": 500000
+          },
+          {
+            "account": "5100",
+            "party": null,
+            "side": "C",
+            "amount": 500000
+          }
+        ],
+        "operationKey": "GC005-E19"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E20",
+      "performedOn": "2026-06-28",
+      "date": "2026-06-28",
+      "type": "supplier_payment",
+      "summary": "Pay the courier's May invoice",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 82600,
+        "allocations": [
+          {
+            "document": "BILL-0002",
+            "amount": 82600
+          }
+        ],
+        "operationKey": "GC005-E20-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

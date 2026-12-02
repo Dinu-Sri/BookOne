@@ -99,11 +99,11 @@ function parseMoney(value: FormDataEntryValue | null): number {
 }
 
 function documentPrefix(type: z.infer<typeof documentTypeSchema>) {
-  return type === 'customer_invoice' ? 'INV' : 'BILL';
+  return type === 'vendor_bill' ? 'BILL' : 'INV';
 }
 
 function documentDirection(type: z.infer<typeof documentTypeSchema>) {
-  return type === 'customer_invoice' ? 'money_in' : 'money_out';
+  return type === 'vendor_bill' ? 'money_out' : 'money_in';
 }
 
 async function resolveAccount(tenantId: string, code: string) {
@@ -232,12 +232,12 @@ export async function createDocument(input: z.infer<typeof documentInputSchema>)
     const user = await requireTenantContext();
     const party = await ensureParty({
       name: parsed.partyName,
-      kind: parsed.documentType === 'customer_invoice' ? 'customer' : 'vendor',
+      kind: parsed.documentType === 'vendor_bill' ? 'vendor' : 'customer',
     });
 
     await withTenantContext(user.tenantId, async () => {
       const total = parsed.quantity * parsed.unitPrice;
-      const controlAccount = await resolveAccount(user.tenantId, parsed.documentType === 'customer_invoice' ? '1300' : '2100');
+      const controlAccount = await resolveAccount(user.tenantId, parsed.documentType === 'vendor_bill' ? '2100' : '1300');
       const lineAccount = await resolveAccount(user.tenantId, parsed.accountCode);
       const documentNumber = await nextDocumentNumber(user.tenantId, parsed.documentType, parsed.issueDate);
 
@@ -278,8 +278,8 @@ export async function createDocument(input: z.infer<typeof documentInputSchema>)
           })
           .returning({ id: journalEntries.id });
 
-        const debitAccount = parsed.documentType === 'customer_invoice' ? controlAccount : lineAccount;
-        const creditAccount = parsed.documentType === 'customer_invoice' ? lineAccount : controlAccount;
+        const debitAccount = parsed.documentType === 'vendor_bill' ? lineAccount : controlAccount;
+        const creditAccount = parsed.documentType === 'vendor_bill' ? controlAccount : lineAccount;
         await tx.insert(journalLines).values([
           {
             tenantId: user.tenantId,
@@ -311,6 +311,7 @@ export async function createDocument(input: z.infer<typeof documentInputSchema>)
             issueDate: parsed.issueDate,
             dueDate: parsed.dueDate || null,
             status: 'open',
+            postedAt: new Date(),
             subtotal: total.toFixed(2),
             taxTotal: '0',
             total: total.toFixed(2),

@@ -256,6 +256,7 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM business_documents WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_stock_levels WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_products WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM inventory_settings WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_reconciliation_case_book_transactions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_reconciliation_case_bank_lines WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_reconciliation_outstanding_items WHERE tenant_id = ${tenantId}`;

@@ -1,0 +1,1091 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-007",
+    "name": "Lanka Polymer Products (Pvt) Ltd",
+    "profile": {
+      "Name": "Lanka Polymer Products (Pvt) Ltd (fictional)",
+      "Business": "Injection-moulded plastic buckets, Biyagama",
+      "VAT status": "VAT-registered",
+      "Costing": "Actual material cost (FIFO) + actual direct wages + overhead absorbed at 50 % of direct wages",
+      "Control accounts": "5160 overhead control and 5180 wages control are cleared to nil at each month end",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "OH": 0.5,
+      "NL": 0.02
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Hardware World Distributors (Pvt) Ltd",
+        "tin": "999700101",
+        "address": "Kurunegala",
+        "note": "Distributor, 30 days"
+      },
+      {
+        "id": "CUS-002",
+        "kind": "customer",
+        "name": "Southern Homeware Agencies",
+        "tin": "999700102",
+        "address": "Galle",
+        "note": "Distributor, 30 days"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Lanka Petrochem Traders (Pvt) Ltd",
+        "tin": "999700201",
+        "address": "Colombo 14",
+        "note": "Polypropylene resin"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "ColourTech Masterbatch (Pvt) Ltd",
+        "tin": "999700202",
+        "address": "Biyagama",
+        "note": "Colour masterbatch"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "MouldCare Engineering (Pvt) Ltd",
+        "tin": "999700203",
+        "address": "Ja-Ela",
+        "note": "Machine maintenance (factory overhead)"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "Factory consumables (various, not VAT-registered)",
+        "tin": null,
+        "address": null,
+        "note": "Small factory consumables paid from bank"
+      }
+    ],
+    "products": [
+      {
+        "sku": "RM-PP",
+        "name": "Polypropylene resin",
+        "unit": "kg",
+        "vat": "Standard-rated",
+        "note": "Raw material, account 5110"
+      },
+      {
+        "sku": "RM-MB",
+        "name": "Colour masterbatch",
+        "unit": "kg",
+        "vat": "Standard-rated",
+        "note": "Raw material, account 5110"
+      },
+      {
+        "sku": "FG-BKT",
+        "name": "Plastic bucket 10 L",
+        "unit": "each",
+        "vat": "Standard-rated",
+        "note": "Finished good, account 5130"
+      },
+      {
+        "sku": "PO-xxxx",
+        "name": "Work in progress per production order",
+        "unit": "order",
+        "vat": "-",
+        "note": "Account 5120; one layer per order"
+      }
+    ],
+    "locations": [
+      {
+        "code": "STORE",
+        "name": "Raw material store"
+      },
+      {
+        "code": "FACTORY",
+        "name": "Production floor (WIP)"
+      },
+      {
+        "code": "FGS",
+        "name": "Finished goods store"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5110",
+        "name": "Raw materials",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5120",
+        "name": "Work in progress",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5130",
+        "name": "Finished goods",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5160",
+        "name": "Production overhead control",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5180",
+        "name": "Direct wages control",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5190",
+        "name": "Abnormal production loss",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 3,000,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 300000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 300000000
+          }
+        ],
+        "operationKey": "GC007-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "purchase_bill",
+      "summary": "Resin 2,000 kg at 450.00 on credit + VAT",
+      "rules": [
+        "SL-05",
+        "MF-01"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "LPT/880",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Polypropylene resin",
+            "product": "RM-PP",
+            "location": "STORE",
+            "qty": "2000",
+            "unitPrice": 45000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC007-E02-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "purchase_bill",
+      "summary": "Masterbatch 100 kg at 1,200.00 on credit + VAT",
+      "rules": [
+        "SL-05",
+        "MF-01"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "CTM/311",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Colour masterbatch",
+            "product": "RM-MB",
+            "location": "STORE",
+            "qty": "100",
+            "unitPrice": 120000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC007-E03-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "production_issue",
+      "summary": "Production order PO-0001 for 1,000 buckets: issue 1,020 kg resin (2 % normal loss allowed) and 20 kg masterbatch at FIFO cost",
+      "rules": [
+        "MF-01"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0001",
+        "lines": [
+          {
+            "product": "RM-PP",
+            "qty": "1020"
+          },
+          {
+            "product": "RM-MB",
+            "qty": "20"
+          }
+        ],
+        "operationKey": "GC007-E04-PO-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-28",
+      "date": "2026-04-28",
+      "type": "payroll_payment",
+      "summary": "Pay April production wages 90,000.00 (into the direct wages control account)",
+      "rules": [
+        "MF-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5180",
+            "party": null,
+            "side": "D",
+            "amount": 9000000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 9000000
+          }
+        ],
+        "operationKey": "GC007-E05"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-28",
+      "date": "2026-04-28",
+      "type": "production_conversion_cost",
+      "summary": "Charge PO-0001 with direct wages 90,000.00 and absorb overhead at 50 % of direct wages (45,000.00)",
+      "rules": [
+        "MF-02",
+        "MF-03"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0001",
+        "directWages": 9000000,
+        "overheadRateBp": 5000,
+        "operationKey": "GC007-E06-PO-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-28",
+      "date": "2026-04-28",
+      "type": "production_completion",
+      "summary": "PO-0001 complete: 1,000 good buckets (the 20 kg resin lost is the normal 2 % loss and stays in the cost): 618,000.00 / 1,000 = 618.00 each",
+      "rules": [
+        "MF-04"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0001",
+        "goodUnits": "1000",
+        "abnormalLossUnits": "0",
+        "expectedUnits": "1000",
+        "operationKey": "GC007-E07-PO-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E08a",
+      "performedOn": "2026-04-29",
+      "date": "2026-04-29",
+      "type": "purchase_bill",
+      "summary": "Actual factory overhead: maintenance bill + VAT",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "document": "BILL-0003",
+        "supplierInvoice": "MCE/0426",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Mould and machine maintenance, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4000000,
+            "vatCategory": "std",
+            "account": "5160"
+          }
+        ],
+        "operationKey": "GC007-E08a-BILL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E08b",
+      "performedOn": "2026-04-29",
+      "date": "2026-04-29",
+      "type": "cash_purchase",
+      "summary": "Actual factory overhead: consumables from non-registered sellers, paid from bank",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Factory consumables, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 1000000,
+            "vatCategory": "outside",
+            "account": "5160"
+          }
+        ],
+        "operationKey": "GC007-E08b-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-04-29",
+      "date": "2026-04-29",
+      "type": "sales_invoice",
+      "summary": "Sell 800 buckets to CUS-001 on credit",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Plastic bucket 10 L",
+            "product": "FG-BKT",
+            "location": "FGS",
+            "qty": "800",
+            "unitPrice": 90000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC007-E09-INV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "overhead_variance",
+      "summary": "April overhead: actual 50,000.00 - absorbed 45,000.00 = 5,000.00 under-absorbed, charged to cost of sales",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5000",
+            "party": null,
+            "side": "D",
+            "amount": 500000
+          },
+          {
+            "account": "5160",
+            "party": null,
+            "side": "C",
+            "amount": 500000
+          }
+        ],
+        "operationKey": "GC007-E10"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-05",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC007-E11"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E11x",
+      "performedOn": "2026-05-06",
+      "date": "2026-05-06",
+      "type": "production_completion",
+      "summary": "Complete PO-0001 a second time (another 1,000 buckets)",
+      "rules": [
+        "MF-04"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0001",
+        "goodUnits": "1000",
+        "operationKey": "GC007-E11x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "PO-0001 is already completed and has no work in progress left. Nothing is posted."
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-10",
+      "date": "2026-05-10",
+      "type": "purchase_bill",
+      "summary": "Resin 1,500 kg at 480.00 on credit + VAT (price up)",
+      "rules": [
+        "SL-05",
+        "MF-01"
+      ],
+      "inputs": {
+        "document": "BILL-0004",
+        "supplierInvoice": "LPT/912",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Polypropylene resin",
+            "product": "RM-PP",
+            "location": "STORE",
+            "qty": "1500",
+            "unitPrice": 48000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC007-E12-BILL-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-05-12",
+      "date": "2026-05-12",
+      "type": "production_issue",
+      "summary": "PO-0002 for 1,500 buckets: issue 1,530 kg resin (FIFO: 980 kg at 450 + 550 kg at 480) and 30 kg masterbatch",
+      "rules": [
+        "MF-01"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0002",
+        "lines": [
+          {
+            "product": "RM-PP",
+            "qty": "1530"
+          },
+          {
+            "product": "RM-MB",
+            "qty": "30"
+          }
+        ],
+        "operationKey": "GC007-E13-PO-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "customer_receipt",
+      "summary": "CUS-001 pays INV-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 84960000,
+        "allocations": [
+          {
+            "document": "INV-0001",
+            "amount": 84960000
+          }
+        ],
+        "operationKey": "GC007-E17-RCPT-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E14a",
+      "performedOn": "2026-05-28",
+      "date": "2026-05-28",
+      "type": "payroll_payment",
+      "summary": "Pay May production wages 135,000.00",
+      "rules": [
+        "MF-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5180",
+            "party": null,
+            "side": "D",
+            "amount": 13500000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 13500000
+          }
+        ],
+        "operationKey": "GC007-E14a"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E14b",
+      "performedOn": "2026-05-28",
+      "date": "2026-05-28",
+      "type": "production_conversion_cost",
+      "summary": "Charge PO-0002 with wages 135,000.00 and absorbed overhead 67,500.00",
+      "rules": [
+        "MF-02",
+        "MF-03"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0002",
+        "directWages": 13500000,
+        "overheadRateBp": 5000,
+        "operationKey": "GC007-E14b-PO-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E14c",
+      "performedOn": "2026-05-28",
+      "date": "2026-05-28",
+      "type": "production_completion",
+      "summary": "PO-0002 complete: expected 1,500 (after 2 % normal loss) but only 1,470 good. 30 buckets are an abnormal loss, valued at the same cost per expected unit (943,500 / 1,500 = 629.00) and expensed",
+      "rules": [
+        "MF-04"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0002",
+        "goodUnits": "1470",
+        "abnormalLossUnits": "30",
+        "expectedUnits": "1500",
+        "operationKey": "GC007-E14c-PO-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E15a",
+      "performedOn": "2026-05-29",
+      "date": "2026-05-29",
+      "type": "purchase_bill",
+      "summary": "Actual overhead May: maintenance + VAT",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "document": "BILL-0005",
+        "supplierInvoice": "MCE/0526",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Mould and machine maintenance, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4500000,
+            "vatCategory": "std",
+            "account": "5160"
+          }
+        ],
+        "operationKey": "GC007-E15a-BILL-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15b",
+      "performedOn": "2026-05-29",
+      "date": "2026-05-29",
+      "type": "cash_purchase",
+      "summary": "Actual overhead May: consumables paid from bank",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Factory consumables, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 1500000,
+            "vatCategory": "outside",
+            "account": "5160"
+          }
+        ],
+        "operationKey": "GC007-E15b-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-05-30",
+      "date": "2026-05-30",
+      "type": "sales_invoice",
+      "summary": "Sell 1,000 buckets to CUS-002 (FIFO: 200 at 618.00 + 800 at 629.00)",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "INV-0002",
+        "party": "CUS-002",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Plastic bucket 10 L",
+            "product": "FG-BKT",
+            "location": "FGS",
+            "qty": "1000",
+            "unitPrice": 90000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC007-E16-INV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15c",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "overhead_variance",
+      "summary": "May overhead: absorbed 67,500.00 - actual 60,000.00 = 7,500.00 over-absorbed, credited to cost of sales",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5160",
+            "party": null,
+            "side": "D",
+            "amount": 750000
+          },
+          {
+            "account": "5000",
+            "party": null,
+            "side": "C",
+            "amount": 750000
+          }
+        ],
+        "operationKey": "GC007-E15c"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-001 for BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-001",
+        "account": "1100",
+        "amount": 106200000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 106200000
+          }
+        ],
+        "operationKey": "GC007-E18-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-10",
+      "date": "2026-06-10",
+      "type": "sales_invoice",
+      "summary": "Sell 500 buckets to CUS-001",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "INV-0003",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Plastic bucket 10 L",
+            "product": "FG-BKT",
+            "location": "FGS",
+            "qty": "500",
+            "unitPrice": 90000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC007-E19-INV-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E20a",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "production_issue",
+      "summary": "PO-0003 for 500 buckets started: issue 510 kg resin and 10 kg masterbatch",
+      "rules": [
+        "MF-01"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0003",
+        "lines": [
+          {
+            "product": "RM-PP",
+            "qty": "510"
+          },
+          {
+            "product": "RM-MB",
+            "qty": "10"
+          }
+        ],
+        "operationKey": "GC007-E20a-PO-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E20b",
+      "performedOn": "2026-06-28",
+      "date": "2026-06-28",
+      "type": "payroll_payment",
+      "summary": "Pay June production wages 20,000.00",
+      "rules": [
+        "MF-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5180",
+            "party": null,
+            "side": "D",
+            "amount": 2000000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 2000000
+          }
+        ],
+        "operationKey": "GC007-E20b"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E20c",
+      "performedOn": "2026-06-28",
+      "date": "2026-06-28",
+      "type": "production_conversion_cost",
+      "summary": "Charge PO-0003 with wages 20,000.00 and absorbed overhead 10,000.00; order still open on 30 June (WIP)",
+      "rules": [
+        "MF-02",
+        "MF-03"
+      ],
+      "inputs": {
+        "productionOrder": "PO-0003",
+        "directWages": 2000000,
+        "overheadRateBp": 5000,
+        "operationKey": "GC007-E20c-PO-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    },
+    {
+      "id": "E21a",
+      "performedOn": "2026-06-29",
+      "date": "2026-06-29",
+      "type": "cash_purchase",
+      "summary": "Actual overhead June paid from bank",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0003",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Factory consumables, June",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 2000000,
+            "vatCategory": "outside",
+            "account": "5160"
+          }
+        ],
+        "operationKey": "GC007-E21a-CPUR-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E21b",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "overhead_variance",
+      "summary": "June overhead: actual 20,000.00 - absorbed 10,000.00 = 10,000.00 under-absorbed, charged to cost of sales",
+      "rules": [
+        "MF-03"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5000",
+            "party": null,
+            "side": "D",
+            "amount": 1000000
+          },
+          {
+            "account": "5160",
+            "party": null,
+            "side": "C",
+            "amount": 1000000
+          }
+        ],
+        "operationKey": "GC007-E21b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing (production orders, WIP, overhead absorption)"
+    }
+  ]
+}

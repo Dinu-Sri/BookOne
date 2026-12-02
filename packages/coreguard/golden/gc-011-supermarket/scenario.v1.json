@@ -1,0 +1,1474 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-011",
+    "name": "Lanka Fresh Supermarkets (Pvt) Ltd",
+    "profile": {
+      "Name": "Lanka Fresh Supermarkets (Pvt) Ltd (fictional)",
+      "Business": "One supermarket, Colombo 2",
+      "VAT status": "VAT-registered; makes both taxable and exempt supplies",
+      "Weighed items": "Carrots and fish are stocked and sold in grams (1.235 kg = 1,235 g) so every amount is exact to the cent",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "PTS": 1,
+      "MDR": 0.02
+    },
+    "parties": [
+      {
+        "id": "POS",
+        "kind": "customer",
+        "name": "Supermarket customers (POS)",
+        "tin": null,
+        "address": null,
+        "note": "Card or cash; earn 1 point per LKR 100 spent"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Polonnaruwa Rice Mills (Pvt) Ltd",
+        "tin": "999011201",
+        "address": "Polonnaruwa",
+        "note": "VAT-registered; locally milled rice is exempt"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Lanka Consumer Brands (Pvt) Ltd",
+        "tin": "999011202",
+        "address": "Colombo 2",
+        "note": "VAT-registered; soap and biscuits; 5 % volume rebate"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Nuwara Eliya Farmers' Collective",
+        "tin": null,
+        "address": "Nuwara Eliya",
+        "note": "NOT VAT-registered; carrots"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "Negombo Fish Traders",
+        "tin": null,
+        "address": "Negombo",
+        "note": "NOT VAT-registered; fresh fish"
+      },
+      {
+        "id": "SUP-005",
+        "kind": "supplier",
+        "name": "Highland Dairy (Pvt) Ltd",
+        "tin": "999011205",
+        "address": "Kandy",
+        "note": "VAT-registered; fresh milk is exempt"
+      },
+      {
+        "id": "SUP-006",
+        "kind": "supplier",
+        "name": "Park Street Properties (Pvt) Ltd",
+        "tin": "999011206",
+        "address": "Colombo 2",
+        "note": "Landlord, VAT-registered (common cost)"
+      },
+      {
+        "id": "SUP-007",
+        "kind": "supplier",
+        "name": "CoolTech Refrigeration (Pvt) Ltd",
+        "tin": "999011207",
+        "address": "Wattala",
+        "note": "Refrigeration maintenance (common cost)"
+      }
+    ],
+    "products": [
+      {
+        "sku": "RICE-5",
+        "name": "Samba rice 5 kg pack (locally milled)",
+        "unit": "pack",
+        "vat": "Exempt",
+        "note": "Cost 1,100; price 1,450"
+      },
+      {
+        "sku": "CARROT",
+        "name": "Carrots, loose (sold by weight)",
+        "unit": "g",
+        "vat": "Exempt (unprocessed)",
+        "note": "Cost 0.30/g (300/kg); price 0.48/g (480/kg)"
+      },
+      {
+        "sku": "FISH",
+        "name": "Fresh fish (sold by weight)",
+        "unit": "g",
+        "vat": "Exempt (unprocessed)",
+        "note": "Cost 1.20/g; price 1.80/g"
+      },
+      {
+        "sku": "MILK-1L",
+        "name": "Fresh milk 1 L",
+        "unit": "each",
+        "vat": "Exempt (liquid milk)",
+        "note": "Cost 280; price 350"
+      },
+      {
+        "sku": "SOAP",
+        "name": "Bath soap 100 g",
+        "unit": "each",
+        "vat": "Standard-rated",
+        "note": "Cost 120; price 160"
+      },
+      {
+        "sku": "BISC",
+        "name": "Biscuits 200 g",
+        "unit": "each",
+        "vat": "Standard-rated",
+        "note": "Cost 200; price 260"
+      }
+    ],
+    "locations": [
+      {
+        "code": "SHOP",
+        "name": "Supermarket"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1200",
+        "name": "Card Clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5100",
+        "name": "Inventory",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6100",
+        "name": "Rent Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6800",
+        "name": "General Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2430",
+        "name": "Loyalty points liability",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "4070",
+        "name": "Loyalty points deferred (revenue)",
+        "type": "revenue",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "6830",
+        "name": "Stock shrinkage",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 3,000,000; cash 100,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 300000000
+          },
+          {
+            "account": "1000",
+            "party": null,
+            "side": "D",
+            "amount": 10000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 310000000
+          }
+        ],
+        "operationKey": "GC011-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02a",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "purchase_bill",
+      "summary": "Rice on credit: exempt goods, no VAT",
+      "rules": [
+        "SL-05",
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "PRM/550",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Samba rice 5 kg",
+            "product": "RICE-5",
+            "location": "SHOP",
+            "qty": "200",
+            "unitPrice": 110000,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E02a-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02b",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "purchase_bill",
+      "summary": "Soap and biscuits on credit + VAT (input VAT on taxable goods for resale: fully claimable)",
+      "rules": [
+        "SL-05",
+        "SM-02"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "LCB/9001",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Bath soap",
+            "product": "SOAP",
+            "location": "SHOP",
+            "qty": "300",
+            "unitPrice": 12000,
+            "vatCategory": "std",
+            "account": "4000"
+          },
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "300",
+            "unitPrice": 20000,
+            "vatCategory": "std",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E02b-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02c",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "cash_purchase",
+      "summary": "Carrots from the farmers' collective, paid from bank (no VAT)",
+      "rules": [
+        "SM-01",
+        "SM-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-003",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Carrots 50,000 g at 0.30 a gram",
+            "product": "CARROT",
+            "location": "SHOP",
+            "qty": "50000",
+            "unitPrice": 30,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E02c-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02d",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "cash_purchase",
+      "summary": "Fresh fish paid from bank (no VAT)",
+      "rules": [
+        "SM-01",
+        "SM-03"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Fresh fish 20,000 g at 1.20 a gram",
+            "product": "FISH",
+            "location": "SHOP",
+            "qty": "20000",
+            "unitPrice": 120,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E02d-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02e",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "purchase_bill",
+      "summary": "Fresh milk on credit (exempt)",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "BILL-0003",
+        "supplierInvoice": "HD/221",
+        "party": "SUP-005",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Fresh milk 1 L",
+            "product": "MILK-1L",
+            "location": "SHOP",
+            "qty": "200",
+            "unitPrice": 28000,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E02e-BILL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "pos_sale",
+      "summary": "One mixed basket: exempt rice and carrots (weighed 1.235 kg) + taxable soap and biscuits. VAT only on the taxable lines (1,000.00)",
+      "rules": [
+        "SM-01",
+        "SM-03",
+        "SL-02"
+      ],
+      "inputs": {
+        "document": "B-0001",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Samba rice 5 kg",
+            "product": "RICE-5",
+            "location": "SHOP",
+            "qty": "2",
+            "unitPrice": 145000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Carrots 1,235 g at 0.48 a gram",
+            "product": "CARROT",
+            "location": "SHOP",
+            "qty": "1235",
+            "unitPrice": 48,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Bath soap",
+            "product": "SOAP",
+            "location": "SHOP",
+            "qty": "3",
+            "unitPrice": 16000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "2",
+            "unitPrice": 26000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 467280
+          }
+        ],
+        "operationKey": "GC011-E03-B-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03b",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "loyalty_points_issued",
+      "summary": "Customer earns 46 points (1 per LKR 100 of the bill); points deferred at LKR 1 each",
+      "rules": [
+        "SM-04"
+      ],
+      "inputs": {
+        "bill": "B-0001",
+        "billTotal": 467280,
+        "pointsIssued": "46",
+        "pointValue": 100,
+        "operationKey": "GC011-E03b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "loyalty points"
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "pos_sale",
+      "summary": "Rest of April, POS day totals: exempt 311,400.00; taxable 84,000.00 + VAT; card 300,000.00, cash 110,520.00",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "Z-2604",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Samba rice 5 kg",
+            "product": "RICE-5",
+            "location": "SHOP",
+            "qty": "150",
+            "unitPrice": 145000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Carrots (g)",
+            "product": "CARROT",
+            "location": "SHOP",
+            "qty": "30000",
+            "unitPrice": 48,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Fresh fish (g)",
+            "product": "FISH",
+            "location": "SHOP",
+            "qty": "15000",
+            "unitPrice": 180,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Fresh milk 1 L",
+            "product": "MILK-1L",
+            "location": "SHOP",
+            "qty": "150",
+            "unitPrice": 35000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Bath soap",
+            "product": "SOAP",
+            "location": "SHOP",
+            "qty": "200",
+            "unitPrice": 16000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "200",
+            "unitPrice": 26000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 30000000
+          },
+          {
+            "account": "1000",
+            "amount": 11052000
+          }
+        ],
+        "operationKey": "GC011-E04-Z-2604"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04b",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "loyalty_points_issued",
+      "summary": "Points earned on April's other baskets: 4105",
+      "rules": [
+        "SM-04"
+      ],
+      "inputs": {
+        "bill": "Z-2604",
+        "billTotal": 41052000,
+        "pointsIssued": "4105",
+        "pointValue": 100,
+        "operationKey": "GC011-E04b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "loyalty points"
+    },
+    {
+      "id": "E05a",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "cash_purchase",
+      "summary": "April rent + VAT, paid. The rent serves taxable and exempt sales, so only the taxable share of its VAT is claimed (April ratio 85,000.00 / 399,892.80); the rest is added to rent",
+      "rules": [
+        "SM-02"
+      ],
+      "inputs": {
+        "document": "CPUR-0003",
+        "supplierInvoice": "PSP/04",
+        "party": "SUP-006",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "8500000/39989280",
+        "lines": [
+          {
+            "description": "Shop rent, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 20000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC011-E05a-CPUR-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E05b",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "purchase_bill",
+      "summary": "Refrigeration maintenance + VAT on credit; VAT apportioned the same way",
+      "rules": [
+        "SM-02"
+      ],
+      "inputs": {
+        "document": "BILL-0004",
+        "supplierInvoice": "CT/0426",
+        "party": "SUP-007",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "8500000/39989280",
+        "lines": [
+          {
+            "description": "Refrigeration maintenance, April",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 5000000,
+            "vatCategory": "std",
+            "account": "6800"
+          }
+        ],
+        "operationKey": "GC011-E05b-BILL-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "supplier_rebate",
+      "summary": "SUP-002 credit note for a 5 % volume rebate (4,800.00 + VAT). Cost of goods still in stock is reduced (soap 6.00, biscuits 10.00 a unit); the part for goods already sold reduces cost of sales",
+      "rules": [
+        "SM-05",
+        "SL-06"
+      ],
+      "inputs": {
+        "document": "SCN-0001",
+        "party": "SUP-002",
+        "bill": "BILL-0002",
+        "rebateBp": 500,
+        "operationKey": "GC011-E06"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "stock_count",
+      "summary": "Month-end count: carrots 17,000 g counted vs 18,765 g on record (1,765 g lost to moisture); fish 4,200 g vs 5,000 g. Written off at cost",
+      "rules": [
+        "SL-08",
+        "SM-03"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6830",
+            "party": null,
+            "side": "D",
+            "amount": 148950
+          },
+          {
+            "account": "5100",
+            "party": null,
+            "side": "C",
+            "amount": 148950
+          }
+        ],
+        "operationKey": "GC011-E07"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "bank_reconciliation",
+      "summary": "April card takings settled net of 2 % fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 29400000
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 600000
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 30000000
+          }
+        ],
+        "operationKey": "GC011-E08"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-05-06",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC011-E09"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E10a",
+      "performedOn": "2026-05-07",
+      "date": "2026-05-07",
+      "type": "purchase_bill",
+      "summary": "Rice at 1,120.00 (exempt)",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "BILL-0005",
+        "supplierInvoice": "PRM/602",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Samba rice 5 kg",
+            "product": "RICE-5",
+            "location": "SHOP",
+            "qty": "150",
+            "unitPrice": 112000,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E10a-BILL-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10b",
+      "performedOn": "2026-05-07",
+      "date": "2026-05-07",
+      "type": "purchase_bill",
+      "summary": "Soap and biscuits + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0006",
+        "supplierInvoice": "LCB/9110",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Bath soap",
+            "product": "SOAP",
+            "location": "SHOP",
+            "qty": "300",
+            "unitPrice": 12000,
+            "vatCategory": "std",
+            "account": "4000"
+          },
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "200",
+            "unitPrice": 20000,
+            "vatCategory": "std",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E10b-BILL-0006"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10c",
+      "performedOn": "2026-05-07",
+      "date": "2026-05-07",
+      "type": "cash_purchase",
+      "summary": "Carrots, bank",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "CPUR-0004",
+        "supplierInvoice": null,
+        "party": "SUP-003",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Carrots 40,000 g at 0.32 a gram",
+            "product": "CARROT",
+            "location": "SHOP",
+            "qty": "40000",
+            "unitPrice": 32,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E10c-CPUR-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10d",
+      "performedOn": "2026-05-07",
+      "date": "2026-05-07",
+      "type": "cash_purchase",
+      "summary": "Fish, bank",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "CPUR-0005",
+        "supplierInvoice": null,
+        "party": "SUP-004",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Fresh fish 15,000 g at 1.25 a gram",
+            "product": "FISH",
+            "location": "SHOP",
+            "qty": "15000",
+            "unitPrice": 125,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E10d-CPUR-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E10e",
+      "performedOn": "2026-05-07",
+      "date": "2026-05-07",
+      "type": "purchase_bill",
+      "summary": "Milk (exempt)",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "BILL-0007",
+        "supplierInvoice": "HD/260",
+        "party": "SUP-005",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Fresh milk 1 L",
+            "product": "MILK-1L",
+            "location": "SHOP",
+            "qty": "100",
+            "unitPrice": 28000,
+            "vatCategory": "exempt",
+            "account": "4000"
+          }
+        ],
+        "operationKey": "GC011-E10e-BILL-0007"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-15",
+      "date": "2026-05-15",
+      "type": "pos_sale",
+      "summary": "A customer pays for 5 packs of biscuits (1,534.00 incl. VAT) with 500 loyalty points + 1,034.00 cash. VAT on the full price",
+      "rules": [
+        "SM-04"
+      ],
+      "inputs": {
+        "document": "B-0101",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "5",
+            "unitPrice": 26000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "2430",
+            "amount": 50000
+          },
+          {
+            "account": "1000",
+            "amount": 103400
+          }
+        ],
+        "operationKey": "GC011-E11-B-0101"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "loyalty points"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "supplier_payment",
+      "summary": "Pay the rice mill for BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-001",
+        "account": "1100",
+        "amount": 22000000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 22000000
+          }
+        ],
+        "operationKey": "GC011-E12-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "pos_sale",
+      "summary": "May POS day totals; card 320,000.00, cash 96,660.00",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "Z-2605",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Samba rice 5 kg",
+            "product": "RICE-5",
+            "location": "SHOP",
+            "qty": "150",
+            "unitPrice": 145000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Carrots (g)",
+            "product": "CARROT",
+            "location": "SHOP",
+            "qty": "45000",
+            "unitPrice": 48,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Fresh fish (g)",
+            "product": "FISH",
+            "location": "SHOP",
+            "qty": "15000",
+            "unitPrice": 180,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Fresh milk 1 L",
+            "product": "MILK-1L",
+            "location": "SHOP",
+            "qty": "120",
+            "unitPrice": 35000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Bath soap",
+            "product": "SOAP",
+            "location": "SHOP",
+            "qty": "250",
+            "unitPrice": 16000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "200",
+            "unitPrice": 26000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 32000000
+          },
+          {
+            "account": "1000",
+            "amount": 9666000
+          }
+        ],
+        "operationKey": "GC011-E13-Z-2605"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13b",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "loyalty_points_issued",
+      "summary": "Points earned in May: 4166",
+      "rules": [
+        "SM-04"
+      ],
+      "inputs": {
+        "bill": "Z-2605",
+        "billTotal": 41666000,
+        "pointsIssued": "4166",
+        "pointValue": 100,
+        "operationKey": "GC011-E13b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "loyalty points"
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "cash_purchase",
+      "summary": "May rent + VAT; VAT apportioned on May's taxable share",
+      "rules": [
+        "SM-02"
+      ],
+      "inputs": {
+        "document": "CPUR-0006",
+        "supplierInvoice": "PSP/05",
+        "party": "SUP-006",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "9330000/40140000",
+        "lines": [
+          {
+            "description": "Shop rent, May",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 20000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC011-E14-CPUR-0006"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "bank_reconciliation",
+      "summary": "May card takings settled net of 2 % fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 31360000
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 640000
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 32000000
+          }
+        ],
+        "operationKey": "GC011-E15"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-06-10",
+      "date": "2026-06-10",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-002 for BILL-0002 less the rebate credit note (113,280.00 - 5,664.00)",
+      "rules": [
+        "BR-1",
+        "SM-05"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 10761600,
+        "allocations": [
+          {
+            "document": "BILL-0002",
+            "amount": 10761600
+          }
+        ],
+        "operationKey": "GC011-E16-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "pos_sale",
+      "summary": "June POS day totals, all cash",
+      "rules": [
+        "SM-01"
+      ],
+      "inputs": {
+        "document": "Z-2606",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Samba rice 5 kg",
+            "product": "RICE-5",
+            "location": "SHOP",
+            "qty": "40",
+            "unitPrice": 145000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Carrots (g)",
+            "product": "CARROT",
+            "location": "SHOP",
+            "qty": "10000",
+            "unitPrice": 48,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Fresh fish (g)",
+            "product": "FISH",
+            "location": "SHOP",
+            "qty": "4000",
+            "unitPrice": 180,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Fresh milk 1 L",
+            "product": "MILK-1L",
+            "location": "SHOP",
+            "qty": "25",
+            "unitPrice": 35000,
+            "vatCategory": "exempt",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Bath soap",
+            "product": "SOAP",
+            "location": "SHOP",
+            "qty": "100",
+            "unitPrice": 16000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Biscuits",
+            "product": "BISC",
+            "location": "SHOP",
+            "qty": "50",
+            "unitPrice": 26000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 11297000
+          }
+        ],
+        "operationKey": "GC011-E17-Z-2606"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17b",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "loyalty_points_issued",
+      "summary": "Points earned in June: 1129",
+      "rules": [
+        "SM-04"
+      ],
+      "inputs": {
+        "bill": "Z-2606",
+        "billTotal": 11297000,
+        "pointsIssued": "1129",
+        "pointValue": 100,
+        "operationKey": "GC011-E17b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "loyalty points"
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "cash_purchase",
+      "summary": "June rent + VAT; VAT apportioned on June's taxable share",
+      "rules": [
+        "SM-02"
+      ],
+      "inputs": {
+        "document": "CPUR-0007",
+        "supplierInvoice": "PSP/06",
+        "party": "SUP-006",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "2900000/10775000",
+        "lines": [
+          {
+            "description": "Shop rent, June",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 20000000,
+            "vatCategory": "std",
+            "account": "6100"
+          }
+        ],
+        "operationKey": "GC011-E18-CPUR-0007"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "input VAT apportionment"
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "move_money",
+      "summary": "Bank 400,000.00 of cash takings",
+      "rules": [],
+      "inputs": {
+        "fromAccount": "1000",
+        "toAccount": "1100",
+        "amount": 40000000,
+        "operationKey": "GC011-E19"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

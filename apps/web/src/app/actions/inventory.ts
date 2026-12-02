@@ -29,6 +29,7 @@ import {
   inventoryProducts,
   inventoryProductBrands,
   inventoryProductCategories,
+  inventoryCostLayers,
   inventoryStockLevels,
   rentalKitComponents,
   rentalSerials,
@@ -54,6 +55,7 @@ import { normalizeProductUnit } from '@/lib/product-units';
 import {
   consumeCostLayers,
   listOpenLots,
+  lockProductStock,
   receiveCostLayer,
   transferCostLayers,
 } from '@/lib/inventory-costing';
@@ -786,7 +788,9 @@ async function assertProductBrandAndLocation(
   await assertDimensionScope({ brandId, locationId });
 }
 
-async function moveUnassignedStock(tenantId: string, productId: string, locationId: string) {
+/** Moves stock that has no location to `locationId`: on hand, its lots, and a transfer movement (CG-I01, CG-I02). */
+async function moveUnassignedStock(tenantId: string, userId: string, productId: string, locationId: string) {
+  await lockProductStock(tenantId, productId);
   const [unassigned] = await db()
     .select()
     .from(inventoryStockLevels)
@@ -825,6 +829,33 @@ async function moveUnassignedStock(tenantId: string, productId: string, location
       .set({ locationId, updatedAt: new Date() })
       .where(eq(inventoryStockLevels.id, unassigned.id));
   }
+  await db()
+    .update(inventoryCostLayers)
+    .set({ locationId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(inventoryCostLayers.tenantId, tenantId),
+        eq(inventoryCostLayers.productId, productId),
+        isNull(inventoryCostLayers.locationId),
+        isNull(inventoryCostLayers.voidedAt),
+      ),
+    );
+  const qty = Number(unassigned.qtyOnHand);
+  if (qty === 0) return;
+  // A transfer's quantity is positive: negative unassigned stock is a transfer out of the location.
+  await db().insert(inventoryMovements).values({
+    tenantId,
+    userId,
+    movementType: 'transfer',
+    productId,
+    quantity: Math.abs(qty).toFixed(4),
+    fromLocationId: qty > 0 ? null : locationId,
+    toLocationId: qty > 0 ? locationId : null,
+    referenceType: 'assign_location',
+    referenceId: productId,
+    memo: 'Unassigned stock given a location',
+    movementDate: new Date().toISOString().slice(0, 10),
+  });
 }
 
 async function applyCategory(tenantId: string, parsed: ProductInput): Promise<void> {
@@ -1214,6 +1245,7 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
             productId: product.id,
             quantity: parsed.openingQty.toFixed(4),
             unitCost: parsed.unitCost.toFixed(2),
+            toLocationId: openingLocationId,
             referenceType: 'opening',
             referenceId: product.id,
             memo: 'Opening stock',
@@ -1378,8 +1410,9 @@ async function updateProductFromFormInner(formData: FormData): Promise<void> {
 
     await db().update(inventoryProducts).set(values).where(eq(inventoryProducts.id, id));
     await assertProductBrandAndLocation(user.tenantId, parsed.brandId ?? null, parsed.assignLocationId ?? null);
-    if (parsed.assignLocationId) {
-      await moveUnassignedStock(user.tenantId, id, parsed.assignLocationId);
+    const assignLocationId = parsed.assignLocationId;
+    if (assignLocationId) {
+      await db().transaction(() => moveUnassignedStock(user.tenantId, user.id, id, assignLocationId));
     }
 
     if (type === 'rental') {
@@ -1915,6 +1948,8 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
           productId: line.productId,
           quantity: line.quantity.toFixed(4),
           unitCost: unitCost.toFixed(2),
+          fromLocationId: line.quantity < 0 ? adjLoc : null,
+          toLocationId: line.quantity > 0 ? adjLoc : null,
           referenceType: 'stock_doc',
           referenceId: doc.id,
           transactionId,

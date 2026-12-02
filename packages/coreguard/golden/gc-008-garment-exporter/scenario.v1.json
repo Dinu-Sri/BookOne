@@ -1,0 +1,782 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-008",
+    "name": "Serendib Apparel Exports (Pvt) Ltd",
+    "profile": {
+      "Name": "Serendib Apparel Exports (Pvt) Ltd (fictional)",
+      "Business": "Garment exporter (men's shirts), Katunayake",
+      "VAT status": "VAT-registered exporter; more than 50 % of supplies zero-rated",
+      "Production": "Cut-make-trim by a local subcontractor; fabric and trims remain our stock until shipped",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "FX0405": 300.0,
+      "FX0425": 301.0,
+      "FX0520": 302.0,
+      "FX0531": 303.0,
+      "FX0625": 299.0
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Albion Fashion Retail Ltd",
+        "tin": null,
+        "address": "Manchester, United Kingdom",
+        "note": "Foreign buyer; FOB Colombo; pays in USD"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Jiangsu Textile Co. Ltd",
+        "tin": null,
+        "address": "Nantong, China",
+        "note": "Foreign fabric supplier; invoices in USD"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Lanka Trims (Pvt) Ltd",
+        "tin": "999800202",
+        "address": "Ekala",
+        "note": "VAT-registered; buttons, labels, thread"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Negombo Stitch Works (Pvt) Ltd",
+        "tin": "999800203",
+        "address": "Negombo",
+        "note": "VAT-registered CMT (cut-make-trim) subcontractor"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "Swift Clearing & Forwarding (Pvt) Ltd",
+        "tin": "999800204",
+        "address": "Colombo 1",
+        "note": "VAT-registered customs broker"
+      },
+      {
+        "id": "CUSTOMS",
+        "kind": "other",
+        "name": "Sri Lanka Customs",
+        "tin": null,
+        "address": "Colombo",
+        "note": "Collects VAT on imports"
+      }
+    ],
+    "products": [
+      {
+        "sku": "FAB-OX",
+        "name": "Oxford shirting fabric",
+        "unit": "metre",
+        "vat": "Imported, VAT at Customs",
+        "note": "Raw material"
+      },
+      {
+        "sku": "TRIM-KIT",
+        "name": "Trims kit per shirt",
+        "unit": "kit",
+        "vat": "Standard-rated",
+        "note": "Raw material"
+      },
+      {
+        "sku": "FG-SHIRT",
+        "name": "Men's oxford shirt",
+        "unit": "each",
+        "vat": "Zero-rated when exported",
+        "note": "Finished good"
+      },
+      {
+        "sku": "JOB-0001",
+        "name": "Work in progress for order PO-UK-77",
+        "unit": "job",
+        "vat": "-",
+        "note": "Account 5120"
+      }
+    ],
+    "locations": [
+      {
+        "code": "RMS",
+        "name": "Raw material store"
+      },
+      {
+        "code": "CMT",
+        "name": "At the CMT subcontractor (WIP)"
+      },
+      {
+        "code": "FGS",
+        "name": "Finished goods / export warehouse"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1305",
+        "name": "Receivables - exchange revaluation",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "4600",
+        "name": "Exchange gains and losses",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "5110",
+        "name": "Raw materials (fabric and trims)",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5120",
+        "name": "Work in progress",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "5130",
+        "name": "Finished goods",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 6,000,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 600000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 600000000
+          }
+        ],
+        "operationKey": "GC008-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-05",
+      "date": "2026-04-05",
+      "type": "purchase_bill",
+      "summary": "Import 5,000 m of fabric, USD 10,000.00 CIF, on credit from a foreign supplier (no VAT on the supplier's invoice)",
+      "rules": [
+        "GA-01",
+        "GA-02"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "JT-2026-118",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Oxford fabric 5,000 m x USD 2.00 at 300.00 (CIF)",
+            "product": "FAB-OX",
+            "location": "RMS",
+            "qty": "5000",
+            "unitPrice": 60000,
+            "vatCategory": "outside",
+            "account": null
+          }
+        ],
+        "operationKey": "GC008-E02-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices and payables, revaluation)"
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-08",
+      "date": "2026-04-08",
+      "type": "import_vat",
+      "summary": "Clear the fabric at Customs: VAT 18 % on the CIF value (fabric imports taxable from 1 April 2026; customs duty assumed nil under the export scheme), paid from bank and claimable",
+      "rules": [
+        "GA-02",
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CUSDEC-0001",
+        "cifValue": 300000000,
+        "dutyRateBp": 0,
+        "vatRateBp": 1800,
+        "operationKey": "GC008-E03"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-08",
+      "date": "2026-04-08",
+      "type": "landed_cost",
+      "summary": "Customs broker's fee 25,000.00 + VAT paid from bank; the fee is added to the fabric cost (600.00 -> 605.00 a metre)",
+      "rules": [
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "party": "SUP-004",
+        "amount": 2500000,
+        "allocateTo": "FAB-OX",
+        "operationKey": "GC008-E04"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "purchase_bill",
+      "summary": "2,000 trims kits on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "LT/7781",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Trims kit per shirt",
+            "product": "TRIM-KIT",
+            "location": "RMS",
+            "qty": "2000",
+            "unitPrice": 20000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC008-E05-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "production_issue",
+      "summary": "Job JOB-0001 (2,000 shirts for PO-UK-77): send 4,000 m fabric (2 m a shirt) and 2,000 trims kits to the CMT subcontractor; our stock until finished",
+      "rules": [
+        "GA-03"
+      ],
+      "inputs": {
+        "job": "JOB-0001",
+        "lines": [
+          {
+            "product": "FAB-OX",
+            "qty": "4000"
+          },
+          {
+            "product": "TRIM-KIT",
+            "qty": "2000"
+          }
+        ],
+        "operationKey": "GC008-E06"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing / job costing (WIP, subcontract)"
+    },
+    {
+      "id": "E06x",
+      "performedOn": "2026-04-16",
+      "date": "2026-04-16",
+      "type": "production_issue",
+      "summary": "Issue another 2,000 m of fabric to a new job JOB-0002 (only 1,000 m left)",
+      "rules": [
+        "GA-03"
+      ],
+      "inputs": {
+        "job": "JOB-0002",
+        "lines": [
+          {
+            "product": "FAB-OX",
+            "qty": "2000"
+          }
+        ],
+        "operationKey": "GC008-E06x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Not enough fabric in stock (1,000 m). Nothing is posted."
+      },
+      "requiresModule": "manufacturing / job costing (WIP, subcontract)"
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "supplier_payment",
+      "summary": "Pay the fabric supplier USD 10,000.00 at 301.00 = 3,010,000.00: realised exchange loss 10,000.00",
+      "rules": [
+        "GA-01"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-001",
+        "account": "1100",
+        "amount": 301000000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 300000000
+          }
+        ],
+        "operationKey": "GC008-E07-PAY-0001",
+        "currency": "USD",
+        "foreignAmount": 1000000,
+        "rate": "301.00"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices and payables, revaluation)"
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-25",
+      "date": "2026-04-25",
+      "type": "bank_charge",
+      "summary": "Bank charges for the outward telegraphic transfer",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 250000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 250000
+          }
+        ],
+        "operationKey": "GC008-E08"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-05-05",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC008-E09"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-05-10",
+      "date": "2026-05-10",
+      "type": "purchase_bill",
+      "summary": "CMT subcontractor's invoice for sewing the 2,000 shirts, on credit + VAT; charged to the job",
+      "rules": [
+        "GA-03",
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0003",
+        "supplierInvoice": "NSW/266",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "CMT charge 2,000 shirts x 450.00",
+            "product": null,
+            "location": null,
+            "qty": "2000",
+            "unitPrice": 45000,
+            "vatCategory": "std",
+            "account": "5120"
+          }
+        ],
+        "operationKey": "GC008-E10-BILL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing / job costing (WIP, subcontract)"
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-15",
+      "date": "2026-05-15",
+      "type": "production_completion",
+      "summary": "2,000 shirts received back finished: job cost (2,420,000 + 400,000 + 900,000) / 2,000 = 1,860.00 a shirt",
+      "rules": [
+        "GA-03"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "5130",
+            "party": null,
+            "side": "D",
+            "amount": 372000000
+          },
+          {
+            "account": "5120",
+            "party": null,
+            "side": "C",
+            "amount": 372000000
+          }
+        ],
+        "operationKey": "GC008-E11"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "manufacturing / job costing (WIP, subcontract)"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "sales_invoice",
+      "summary": "Export 2,000 shirts to the UK buyer, USD 14,000.00 at 302.00, zero-rated (export of goods)",
+      "rules": [
+        "GA-04",
+        "GA-01"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 60,
+        "lines": [
+          {
+            "description": "Men's oxford shirt, FOB Colombo, USD 7.00 at 302.00",
+            "product": "FG-SHIRT",
+            "location": "FGS",
+            "qty": "2000",
+            "unitPrice": 211400,
+            "vatCategory": "zero",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC008-E12-INV-0001",
+        "currency": "USD",
+        "foreignAmount": 1400000,
+        "rate": "302.00",
+        "incoterm": "FOB Colombo"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices and payables, revaluation)"
+    },
+    {
+      "id": "E13",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "fx_revaluation",
+      "summary": "Month end: open USD 14,000.00 receivable revalued at 303.00: unrealised gain 14,000.00 (reversed 1 June)",
+      "rules": [
+        "GA-01"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1305",
+            "party": null,
+            "side": "D",
+            "amount": 1400000
+          },
+          {
+            "account": "4600",
+            "party": null,
+            "side": "C",
+            "amount": 1400000
+          }
+        ],
+        "operationKey": "GC008-E13"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices and payables, revaluation)"
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-06-01",
+      "date": "2026-06-01",
+      "type": "fx_revaluation_reversal",
+      "summary": "Reverse the 31 May revaluation",
+      "rules": [
+        "GA-01"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "4600",
+            "party": null,
+            "side": "D",
+            "amount": 1400000
+          },
+          {
+            "account": "1305",
+            "party": null,
+            "side": "C",
+            "amount": 1400000
+          }
+        ],
+        "operationKey": "GC008-E14"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices and payables, revaluation)"
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "supplier_payment",
+      "summary": "Pay the trims supplier",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 47200000,
+        "allocations": [
+          {
+            "document": "BILL-0002",
+            "amount": 47200000
+          }
+        ],
+        "operationKey": "GC008-E15-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "customer_receipt",
+      "summary": "Export proceeds USD 14,000.00 received at 299.00 = 4,186,000.00: realised exchange loss 42,000.00 against the invoice rate",
+      "rules": [
+        "GA-01"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 418600000,
+        "allocations": [
+          {
+            "document": "INV-0001",
+            "amount": 422800000
+          }
+        ],
+        "operationKey": "GC008-E16-RCPT-0001",
+        "currency": "USD",
+        "foreignAmount": 1400000,
+        "rate": "299.00"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "foreign currency (USD invoices and payables, revaluation)"
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "bank_charge",
+      "summary": "Bank charges on the inward remittance",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 300000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 300000
+          }
+        ],
+        "operationKey": "GC008-E17"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "supplier_payment",
+      "summary": "Part payment to the CMT subcontractor",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0003",
+        "party": "SUP-003",
+        "account": "1100",
+        "amount": 50000000,
+        "allocations": [
+          {
+            "document": "BILL-0003",
+            "amount": 50000000
+          }
+        ],
+        "operationKey": "GC008-E18-PAY-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

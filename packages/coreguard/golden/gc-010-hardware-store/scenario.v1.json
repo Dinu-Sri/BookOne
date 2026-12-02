@@ -1,0 +1,937 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-010",
+    "name": "Gampaha Hardware & Building Supplies (Pvt) Ltd",
+    "profile": {
+      "Name": "Gampaha Hardware & Building Supplies (Pvt) Ltd (fictional)",
+      "Business": "Hardware and building materials, Gampaha",
+      "VAT status": "VAT-registered",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Gamage Constructions (Pvt) Ltd",
+        "tin": "999010101",
+        "address": "No. 40, Kandy Road, Gampaha",
+        "note": "VAT-registered contractor; 30 days; pays by cheque"
+      },
+      {
+        "id": "WALK",
+        "kind": "customer",
+        "name": "Walk-in customers",
+        "tin": null,
+        "address": null,
+        "note": "Cash"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Lanka Cement Distributors (Pvt) Ltd",
+        "tin": "999010201",
+        "address": "Peliyagoda",
+        "note": "Cement in 50 kg bags"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Lanka Steel Mills (Pvt) Ltd",
+        "tin": "999010202",
+        "address": "Athurugiriya",
+        "note": "Sells steel by the tonne"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "Colour Coat Paints (Pvt) Ltd",
+        "tin": "999010203",
+        "address": "Ekala",
+        "note": "Paint in 4 L tins"
+      }
+    ],
+    "products": [
+      {
+        "sku": "CEM-50",
+        "name": "Cement 50 kg bag",
+        "unit": "bag",
+        "vat": "Standard-rated",
+        "note": "Price 2,450; 5 % volume discount from 100 bags"
+      },
+      {
+        "sku": "STL-10",
+        "name": "Steel rod 10 mm",
+        "unit": "kg",
+        "vat": "Standard-rated",
+        "note": "Bought per tonne (1 t = 1,000 kg), sold per kg at 330"
+      },
+      {
+        "sku": "PNT-4L",
+        "name": "Emulsion paint 4 L",
+        "unit": "tin",
+        "vat": "Standard-rated",
+        "note": "Price 5,200"
+      }
+    ],
+    "locations": [
+      {
+        "code": "YARD",
+        "name": "Store and yard"
+      }
+    ],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4300",
+        "name": "Other Income",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "5100",
+        "name": "Inventory",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6800",
+        "name": "General Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "4050",
+        "name": "Delivery charges income",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "4060",
+        "name": "Discounts allowed",
+        "type": "revenue",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 2,000,000; cash 50,000; equity",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 200000000
+          },
+          {
+            "account": "1000",
+            "party": null,
+            "side": "D",
+            "amount": 5000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 205000000
+          }
+        ],
+        "operationKey": "GC010-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-02",
+      "date": "2026-04-02",
+      "type": "purchase_bill",
+      "summary": "500 bags of cement at 2,100.00 on credit + VAT",
+      "rules": [
+        "SL-05",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "LCD/3301",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cement 50 kg",
+            "product": "CEM-50",
+            "location": "YARD",
+            "qty": "500",
+            "unitPrice": 210000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC010-E02-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-03",
+      "date": "2026-04-03",
+      "type": "purchase_bill",
+      "summary": "2 tonnes of steel bought per tonne, stocked in kg (unit conversion 1 t = 1,000 kg)",
+      "rules": [
+        "HW-01",
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "LSM/0912",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Steel rod 10 mm: 2 t at 280,000.00 a tonne = 2,000 kg at 280.00",
+            "product": "STL-10",
+            "location": "YARD",
+            "qty": "2000",
+            "unitPrice": 28000,
+            "vatCategory": "std",
+            "account": null,
+            "purchaseQty": "2",
+            "purchaseUnit": "t",
+            "purchaseUnitPrice": 28000000,
+            "stockQty": "2000",
+            "stockUnit": "kg"
+          }
+        ],
+        "operationKey": "GC010-E03-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04",
+      "performedOn": "2026-04-04",
+      "date": "2026-04-04",
+      "type": "purchase_bill",
+      "summary": "100 tins of paint on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0003",
+        "supplierInvoice": "CCP/7720",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Emulsion paint 4 L",
+            "product": "PNT-4L",
+            "location": "YARD",
+            "qty": "100",
+            "unitPrice": 420000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC010-E04-BILL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-10",
+      "date": "2026-04-10",
+      "type": "sales_invoice",
+      "summary": "Credit tax invoice to the contractor: 200 bags cement less 5 % volume discount, 800 kg steel, delivery; VAT on the discounted total",
+      "rules": [
+        "HW-02",
+        "SL-01",
+        "SL-02"
+      ],
+      "inputs": {
+        "document": "INV-0001",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Cement 50 kg (list price)",
+            "product": "CEM-50",
+            "location": "YARD",
+            "qty": "200",
+            "unitPrice": 245000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Volume discount 5 % on cement",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": -2450000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Steel rod 10 mm (per kg)",
+            "product": "STL-10",
+            "location": "YARD",
+            "qty": "800",
+            "unitPrice": 33000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Delivery to site",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 350000,
+            "vatCategory": "std",
+            "revenueAccount": "4050",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC010-E05-INV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "pos_sale",
+      "summary": "Walk-in cash sale",
+      "rules": [
+        "SL-01"
+      ],
+      "inputs": {
+        "document": "CS-0001",
+        "party": "WALK",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Cement 50 kg",
+            "product": "CEM-50",
+            "location": "YARD",
+            "qty": "10",
+            "unitPrice": 245000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Emulsion paint 4 L",
+            "product": "PNT-4L",
+            "location": "YARD",
+            "qty": "2",
+            "unitPrice": 520000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 4118200
+          }
+        ],
+        "operationKey": "GC010-E06-CS-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "pdc_received",
+      "summary": "CUS-001 hands over post-dated cheque No. 456789 dated 10 May for 864,940.00 (INV-0001). Recorded in the PDC register only: no journal until the cheque date",
+      "rules": [
+        "HW-03"
+      ],
+      "inputs": {
+        "party": "CUS-001",
+        "chequeNo": "456789",
+        "bank": "People's Bank Gampaha",
+        "chequeDate": "2026-05-10",
+        "amount": 86494000,
+        "forDocument": "INV-0001",
+        "operationKey": "GC010-E07"
+      },
+      "expect": {
+        "outcome": "posted (no journal)"
+      },
+      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-04-28",
+      "date": "2026-04-28",
+      "type": "stock_adjustment",
+      "summary": "5 bags of cement hardened by moisture, written off at FIFO cost",
+      "rules": [
+        "SL-08"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6800",
+            "party": null,
+            "side": "D",
+            "amount": 1050000
+          },
+          {
+            "account": "5100",
+            "party": null,
+            "side": "C",
+            "amount": 1050000
+          }
+        ],
+        "operationKey": "GC010-E08"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-05-05",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC010-E09"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-05-06",
+      "date": "2026-05-06",
+      "type": "purchase_bill",
+      "summary": "300 more bags of cement at 2,150.00 (price up) on credit + VAT",
+      "rules": [
+        "SL-05",
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "BILL-0004",
+        "supplierInvoice": "LCD/3388",
+        "party": "SUP-001",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Cement 50 kg",
+            "product": "CEM-50",
+            "location": "YARD",
+            "qty": "300",
+            "unitPrice": 215000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC010-E10-BILL-0004"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-10",
+      "date": "2026-05-10",
+      "type": "customer_receipt",
+      "summary": "Cheque date reached: PDC 456789 deposited, receipt recorded and allocated to INV-0001",
+      "rules": [
+        "HW-03"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 86494000,
+        "allocations": [
+          {
+            "document": "INV-0001",
+            "amount": 86494000
+          }
+        ],
+        "operationKey": "GC010-E11-RCPT-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-13",
+      "date": "2026-05-13",
+      "type": "cheque_dishonoured",
+      "summary": "Bank returns cheque 456789 (insufficient funds): the receipt is reversed, so the customer owes 864,940.00 again (shown as returned-cheque item CHQ-RTN-0001; INV-0001 itself stays settled by RCPT-0001)",
+      "rules": [
+        "HW-03"
+      ],
+      "inputs": {
+        "receipt": "RCPT-0001",
+        "chequeNo": "456789",
+        "reason": "Insufficient funds",
+        "operationKey": "GC010-E12"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+    },
+    {
+      "id": "E13a",
+      "performedOn": "2026-05-13",
+      "date": "2026-05-13",
+      "type": "bank_charge",
+      "summary": "Bank debits 750.00 for the returned cheque",
+      "rules": [
+        "HW-03",
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 75000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 75000
+          }
+        ],
+        "operationKey": "GC010-E13a"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13b",
+      "performedOn": "2026-05-13",
+      "date": "2026-05-13",
+      "type": "customer_debit_note",
+      "summary": "Recharge the 750.00 bank fee to the customer (recovery of a bank charge: no VAT in v1)",
+      "rules": [
+        "HW-03"
+      ],
+      "inputs": {
+        "document": "DN-C-0001",
+        "party": "CUS-001",
+        "amount": 75000,
+        "operationKey": "GC010-E13b"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+    },
+    {
+      "id": "E14x",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "sales_invoice",
+      "summary": "Invoice 1,500 kg of steel to CUS-001 (only 1,200 kg in stock)",
+      "rules": [
+        "HW-01"
+      ],
+      "inputs": {
+        "party": "CUS-001",
+        "lines": [
+          {
+            "product": "STL-10",
+            "qty": "1500",
+            "unitPrice": 33000
+          }
+        ],
+        "operationKey": "GC010-E14x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Not enough stock of STL-10 (1,200 kg). Nothing is posted."
+      }
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-001 for BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-001",
+        "account": "1100",
+        "amount": 123900000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 123900000
+          }
+        ],
+        "operationKey": "GC010-E15-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "customer_receipt",
+      "summary": "Customer pays the returned cheque amount and the bank fee by bank transfer",
+      "rules": [
+        "HW-03",
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0002",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 86569000,
+        "allocations": [
+          {
+            "document": "CHQ-RTN-0001",
+            "amount": 86494000
+          },
+          {
+            "document": "DN-C-0001",
+            "amount": 75000
+          }
+        ],
+        "operationKey": "GC010-E16-RCPT-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "sales_invoice",
+      "summary": "Credit invoice to the contractor; 2 % discount offered if paid within 7 days",
+      "rules": [
+        "SL-01",
+        "HW-04"
+      ],
+      "inputs": {
+        "document": "INV-0002",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Steel rod 10 mm (per kg)",
+            "product": "STL-10",
+            "location": "YARD",
+            "qty": "1000",
+            "unitPrice": 33000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          },
+          {
+            "description": "Emulsion paint 4 L",
+            "product": "PNT-4L",
+            "location": "YARD",
+            "qty": "20",
+            "unitPrice": 520000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": null,
+        "operationKey": "GC010-E17-INV-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18a",
+      "performedOn": "2026-06-11",
+      "date": "2026-06-11",
+      "type": "sales_return",
+      "summary": "Customer pays within 7 days and takes the 2 % settlement discount: credit note reduces net and VAT",
+      "rules": [
+        "HW-04",
+        "SL-06"
+      ],
+      "inputs": {
+        "document": "CN-0001",
+        "party": "CUS-001",
+        "invoice": "INV-0002",
+        "refundFrom": null,
+        "lines": [
+          {
+            "description": "Settlement discount 2 % on 434,000.00",
+            "product": null,
+            "qty": "1",
+            "unitPrice": 868000,
+            "vatCategory": "std"
+          }
+        ],
+        "operationKey": "GC010-E18a-CN-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18b",
+      "performedOn": "2026-06-11",
+      "date": "2026-06-11",
+      "type": "customer_receipt",
+      "summary": "Receipt of the discounted balance",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0003",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 50187760,
+        "allocations": [
+          {
+            "document": "INV-0002",
+            "amount": 50187760
+          }
+        ],
+        "operationKey": "GC010-E18b-RCPT-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "pos_sale",
+      "summary": "Walk-in cash sale of 300 bags (FIFO: last 285 at 2,100 + 15 at 2,150)",
+      "rules": [
+        "SL-07"
+      ],
+      "inputs": {
+        "document": "CS-0002",
+        "party": "WALK",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Cement 50 kg",
+            "product": "CEM-50",
+            "location": "YARD",
+            "qty": "300",
+            "unitPrice": 245000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": false
+          }
+        ],
+        "serviceCharge": null,
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 86730000
+          }
+        ],
+        "operationKey": "GC010-E19-CS-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E20",
+      "performedOn": "2026-06-22",
+      "date": "2026-06-22",
+      "type": "move_money",
+      "summary": "Bank the cash takings 850,000.00",
+      "rules": [],
+      "inputs": {
+        "fromAccount": "1000",
+        "toAccount": "1100",
+        "amount": 85000000,
+        "operationKey": "GC010-E20"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E21",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "supplier_payment",
+      "summary": "Part payment to the steel supplier",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 40000000,
+        "allocations": [
+          {
+            "document": "BILL-0002",
+            "amount": 40000000
+          }
+        ],
+        "operationKey": "GC010-E21-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    }
+  ]
+}

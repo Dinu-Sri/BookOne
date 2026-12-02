@@ -1,0 +1,1034 @@
+{
+  "schema": "bookone.coreguard.golden.scenario/1",
+  "version": 1,
+  "company": {
+    "code": "GC-004",
+    "name": "Ceylon Heritage Hotel (Pvt) Ltd",
+    "profile": {
+      "Name": "Ceylon Heritage Hotel (Pvt) Ltd (fictional)",
+      "Business": "12-room boutique hotel with restaurant, Kandy; SLTDA-registered",
+      "VAT status": "VAT-registered",
+      "Revenue recognition": "Room revenue per night stayed (night audit); F&B when served",
+      "Food cost": "Kitchen purchases are expensed when bought (no stock count in v1)",
+      "Period covered": "1 April - 30 June 2026"
+    },
+    "vatRegistered": true,
+    "currency": "LKR",
+    "financialYear": {
+      "start": "2026-04-01",
+      "end": "2027-03-31"
+    },
+    "datasetPeriod": {
+      "start": "2026-04-01",
+      "end": "2026-06-30"
+    },
+    "rates": {
+      "VAT": 0.18,
+      "SC": 0.1,
+      "TDL": 0.01,
+      "MDR": 0.02
+    },
+    "parties": [
+      {
+        "id": "CUS-001",
+        "kind": "customer",
+        "name": "Island Journeys DMC (Pvt) Ltd",
+        "tin": "999400101",
+        "address": "No. 20, Galle Road, Colombo 3",
+        "note": "Local tour operator; pays advances; 30 days credit"
+      },
+      {
+        "id": "GST-001",
+        "kind": "customer",
+        "name": "Mr. J. Smith (walk-in guest)",
+        "tin": null,
+        "address": "London, UK",
+        "note": "Pays by card at check-out"
+      },
+      {
+        "id": "GST-002",
+        "kind": "customer",
+        "name": "Ms. L. Chen (booked via GlobeStay)",
+        "tin": null,
+        "address": "Singapore",
+        "note": "Stay crosses the April month end"
+      },
+      {
+        "id": "POS",
+        "kind": "customer",
+        "name": "Restaurant walk-in customers",
+        "tin": null,
+        "address": null,
+        "note": "Cash"
+      },
+      {
+        "id": "SUP-001",
+        "kind": "supplier",
+        "name": "Kandy Market Suppliers",
+        "tin": null,
+        "address": "Kandy",
+        "note": "NOT VAT-registered: vegetables and fish (exempt goods)"
+      },
+      {
+        "id": "SUP-002",
+        "kind": "supplier",
+        "name": "Lanka Food Distributors (Pvt) Ltd",
+        "tin": "999400202",
+        "address": "Peradeniya",
+        "note": "VAT-registered: dry goods and beverages"
+      },
+      {
+        "id": "SUP-003",
+        "kind": "supplier",
+        "name": "GlobeStay B.V. (online travel agent)",
+        "tin": null,
+        "address": "Amsterdam, Netherlands",
+        "note": "Non-resident; commission invoice in LKR; no VAT charged"
+      }
+    ],
+    "products": [],
+    "locations": [],
+    "accounts": [
+      {
+        "code": "1000",
+        "name": "Cash on Hand",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1100",
+        "name": "Commercial Bank",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1200",
+        "name": "Card Clearing",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1300",
+        "name": "Accounts Receivable",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2100",
+        "name": "Accounts Payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2200",
+        "name": "Output VAT",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "2300",
+        "name": "Input VAT",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "2410",
+        "name": "Customer Advances",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "3000",
+        "name": "Owner Equity",
+        "type": "equity",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "4000",
+        "name": "Sales Revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": false
+      },
+      {
+        "code": "5000",
+        "name": "Cost of Goods Sold",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6000",
+        "name": "Marketing Expense",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "6600",
+        "name": "Bank Charges",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": false
+      },
+      {
+        "code": "1310",
+        "name": "Accrued room revenue (unbilled)",
+        "type": "asset",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "2160",
+        "name": "Service charge payable to staff",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "2170",
+        "name": "Tourism Development Levy payable",
+        "type": "liability",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "4500",
+        "name": "Room revenue",
+        "type": "revenue",
+        "normalSide": "credit",
+        "custom": true
+      },
+      {
+        "code": "6750",
+        "name": "Tourism Development Levy",
+        "type": "expense",
+        "normalSide": "debit",
+        "custom": true
+      }
+    ]
+  },
+  "answerKeyStatus": "draft",
+  "amountsIn": "cents",
+  "quantitiesAs": "strings",
+  "events": [
+    {
+      "id": "E01",
+      "performedOn": "2026-04-01",
+      "date": "2026-04-01",
+      "type": "opening_balances",
+      "summary": "Opening balances: bank 1,800,000; cash 30,000; equity 1,830,000",
+      "rules": [
+        "SL-09"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 180000000
+          },
+          {
+            "account": "1000",
+            "party": null,
+            "side": "D",
+            "amount": 3000000
+          },
+          {
+            "account": "3000",
+            "party": null,
+            "side": "C",
+            "amount": 183000000
+          }
+        ],
+        "operationKey": "GC004-E01"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E02",
+      "performedOn": "2026-04-03",
+      "date": "2026-04-03",
+      "type": "customer_advance",
+      "summary": "Tour operator CUS-001 pays a 50 % advance for a group stay on 15-18 May (2 rooms x 3 nights x 30,000 + 10 % service charge + VAT)",
+      "rules": [
+        "SL-03",
+        "HT-01",
+        "HT-02"
+      ],
+      "inputs": {
+        "document": "ADV-0001",
+        "party": "CUS-001",
+        "account": "1100",
+        "amount": 11682000,
+        "vatInclusive": true,
+        "operationKey": "GC004-E02-ADV-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E03",
+      "performedOn": "2026-04-12",
+      "date": "2026-04-12",
+      "type": "pos_sale",
+      "summary": "Walk-in guest checks out: rooms 56,000 + dinner 13,000; service charge 10 %; VAT 18 % on the total incl. service charge; paid by card",
+      "rules": [
+        "HT-01",
+        "HT-02",
+        "SL-02"
+      ],
+      "inputs": {
+        "document": "FOL-0001",
+        "party": "GST-001",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Room, 2 nights x 28,000",
+            "product": null,
+            "location": null,
+            "qty": "2",
+            "unitPrice": 2800000,
+            "vatCategory": "std",
+            "revenueAccount": "4500",
+            "serviceCharge": true
+          },
+          {
+            "description": "Dinner, 2 covers x 6,500",
+            "product": null,
+            "location": null,
+            "qty": "2",
+            "unitPrice": 650000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          }
+        ],
+        "serviceCharge": {
+          "rateBp": 1000,
+          "account": "2160"
+        },
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 8956200
+          }
+        ],
+        "operationKey": "GC004-E03-FOL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E04a",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "cash_purchase",
+      "summary": "Kitchen supplies from a non-registered supplier, paid from bank (food cost expensed when bought)",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0001",
+        "supplierInvoice": null,
+        "party": "SUP-001",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Vegetables and fresh fish (exempt goods)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4000000,
+            "vatCategory": "exempt",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC004-E04a-CPUR-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E04b",
+      "performedOn": "2026-04-15",
+      "date": "2026-04-15",
+      "type": "purchase_bill",
+      "summary": "Dry goods and beverages on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0001",
+        "supplierInvoice": "LFD/1180",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Dry goods and beverages",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 5000000,
+            "vatCategory": "std",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC004-E04b-BILL-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E05",
+      "performedOn": "2026-04-20",
+      "date": "2026-04-20",
+      "type": "bank_reconciliation",
+      "summary": "Card batch for FOL-0001 settled net of 2 % merchant fee (1,791.24)",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 8777076
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 179124
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 8956200
+          }
+        ],
+        "operationKey": "GC004-E05"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E06",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "night_audit",
+      "summary": "Month-end night audit: GST-002 has stayed the nights of 28, 29 and 30 April (25,000 each) but checks out on 2 May. Accrue room revenue 75,000.00 and the staff's service charge 7,500.00; no VAT yet (VAT is due when the bill is issued / paid)",
+      "rules": [
+        "HT-03"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1310",
+            "party": "GST-002",
+            "side": "D",
+            "amount": 8250000
+          },
+          {
+            "account": "4500",
+            "party": null,
+            "side": "C",
+            "amount": 7500000
+          },
+          {
+            "account": "2160",
+            "party": null,
+            "side": "C",
+            "amount": 750000
+          }
+        ],
+        "operationKey": "GC004-E06"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E07",
+      "performedOn": "2026-04-30",
+      "date": "2026-04-30",
+      "type": "levy_accrual",
+      "summary": "Tourism Development Levy for April: 1 % of turnover excluding service charge and VAT (56,000 + 75,000 + 13,000)",
+      "rules": [
+        "HT-04"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6750",
+            "party": null,
+            "side": "D",
+            "amount": 144000
+          },
+          {
+            "account": "2170",
+            "party": null,
+            "side": "C",
+            "amount": 144000
+          }
+        ],
+        "operationKey": "GC004-E07"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E08",
+      "performedOn": "2026-05-02",
+      "date": "2026-05-02",
+      "type": "folio_checkout",
+      "summary": "GST-002 checks out: bill for 4 nights 100,000 + service charge 10,000 + VAT 19,800 = 129,800 paid by card. The 3 April nights accrued on 30 April are cleared; only the night of 1 May is May revenue",
+      "rules": [
+        "HT-01",
+        "HT-02",
+        "HT-03"
+      ],
+      "inputs": {
+        "document": "FOL-0002",
+        "party": "GST-002",
+        "nights": [
+          {
+            "night": "2026-04-28",
+            "rate": 2500000
+          },
+          {
+            "night": "2026-04-29",
+            "rate": 2500000
+          },
+          {
+            "night": "2026-04-30",
+            "rate": 2500000
+          },
+          {
+            "night": "2026-05-01",
+            "rate": 2500000
+          }
+        ],
+        "serviceChargeBp": 1000,
+        "payment": [
+          {
+            "account": "1200",
+            "amount": 12980000
+          }
+        ],
+        "operationKey": "GC004-E08-FOL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E09",
+      "performedOn": "2026-05-05",
+      "date": "2026-05-05",
+      "type": "service_charge_distribution",
+      "summary": "Distribute the service charge collected in April (FOL-0001: 6,900.00) to staff",
+      "rules": [
+        "HT-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2160",
+            "party": null,
+            "side": "D",
+            "amount": 690000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 690000
+          }
+        ],
+        "operationKey": "GC004-E09"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E10",
+      "performedOn": "2026-05-06",
+      "date": "2026-04-30",
+      "type": "close_period",
+      "summary": "Close 2026-04",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "period": "2026-04",
+        "operationKey": "GC004-E10"
+      },
+      "expect": {
+        "outcome": "closed"
+      }
+    },
+    {
+      "id": "E10x",
+      "performedOn": "2026-05-07",
+      "date": "2026-04-30",
+      "type": "folio_charge",
+      "summary": "Back-dated minibar charge 2,000.00 dated 30 April, entered on 7 May after April was closed",
+      "rules": [
+        "D5"
+      ],
+      "inputs": {
+        "folio": "FOL-0002",
+        "amount": 200000,
+        "date": "2026-04-30",
+        "operationKey": "GC004-E10x"
+      },
+      "expect": {
+        "outcome": "rejected",
+        "rejectReason": "Period 2026-04 is closed (COREGUARD G05). Post it in May with a note. Nothing is posted."
+      }
+    },
+    {
+      "id": "E11",
+      "performedOn": "2026-05-18",
+      "date": "2026-05-18",
+      "type": "sales_invoice",
+      "summary": "Tour group checks out (15-18 May): bill to the tour operator on credit (net 180,000 + service charge 18,000 + VAT)",
+      "rules": [
+        "HT-01",
+        "HT-02"
+      ],
+      "inputs": {
+        "document": "FOL-0003",
+        "party": "CUS-001",
+        "kind": "invoice",
+        "termsDays": 30,
+        "lines": [
+          {
+            "description": "Group stay: 2 rooms x 3 nights x 30,000",
+            "product": null,
+            "location": null,
+            "qty": "6",
+            "unitPrice": 3000000,
+            "vatCategory": "std",
+            "revenueAccount": "4500",
+            "serviceCharge": true
+          }
+        ],
+        "serviceCharge": {
+          "rateBp": 1000,
+          "account": "2160"
+        },
+        "payment": null,
+        "operationKey": "GC004-E11-FOL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E12",
+      "performedOn": "2026-05-18",
+      "date": "2026-05-18",
+      "type": "apply_advance",
+      "summary": "Apply the April advance to FOL-0003",
+      "rules": [
+        "SL-03"
+      ],
+      "inputs": {
+        "advance": "ADV-0001",
+        "invoice": "FOL-0003",
+        "amount": 11682000,
+        "operationKey": "GC004-E12-APPLY"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E13a",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "cash_purchase",
+      "summary": "Kitchen supplies, paid from bank, no VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "CPUR-0002",
+        "supplierInvoice": null,
+        "party": "SUP-001",
+        "termsDays": 0,
+        "paidFrom": "1100",
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Vegetables and fresh fish (exempt goods)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 3000000,
+            "vatCategory": "exempt",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC004-E13a-CPUR-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E13b",
+      "performedOn": "2026-05-20",
+      "date": "2026-05-20",
+      "type": "purchase_bill",
+      "summary": "Dry goods and beverages on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0002",
+        "supplierInvoice": "LFD/1342",
+        "party": "SUP-002",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Dry goods and beverages",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4000000,
+            "vatCategory": "std",
+            "account": "5000"
+          }
+        ],
+        "operationKey": "GC004-E13b-BILL-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E14",
+      "performedOn": "2026-05-25",
+      "date": "2026-05-25",
+      "type": "supplier_payment",
+      "summary": "Pay SUP-002 for BILL-0001",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0001",
+        "party": "SUP-002",
+        "account": "1100",
+        "amount": 5900000,
+        "allocations": [
+          {
+            "document": "BILL-0001",
+            "amount": 5900000
+          }
+        ],
+        "operationKey": "GC004-E14-PAY-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E15",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "purchase_bill",
+      "summary": "GlobeStay commission invoice for May check-outs (non-resident B2B service: no Sri Lankan VAT charged)",
+      "rules": [
+        "HT-05"
+      ],
+      "inputs": {
+        "document": "BILL-0003",
+        "supplierInvoice": "GS-LK-0526",
+        "party": "SUP-003",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "OTA commission 15 % on FOL-0002 room revenue 100,000",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 1500000,
+            "vatCategory": "outside",
+            "account": "6000"
+          }
+        ],
+        "operationKey": "GC004-E15-BILL-0003"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E16",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "levy_accrual",
+      "summary": "TDL for May: 1 % x (room revenue 25,000 + 180,000)",
+      "rules": [
+        "HT-04"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6750",
+            "party": null,
+            "side": "D",
+            "amount": 205000
+          },
+          {
+            "account": "2170",
+            "party": null,
+            "side": "C",
+            "amount": 205000
+          }
+        ],
+        "operationKey": "GC004-E16"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E17",
+      "performedOn": "2026-05-31",
+      "date": "2026-05-31",
+      "type": "bank_reconciliation",
+      "summary": "Card batch for FOL-0002 settled net of 2 % merchant fee",
+      "rules": [
+        "SL-11"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "1100",
+            "party": null,
+            "side": "D",
+            "amount": 12720400
+          },
+          {
+            "account": "6600",
+            "party": null,
+            "side": "D",
+            "amount": 259600
+          },
+          {
+            "account": "1200",
+            "party": null,
+            "side": "C",
+            "amount": 12980000
+          }
+        ],
+        "operationKey": "GC004-E17"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E18",
+      "performedOn": "2026-06-05",
+      "date": "2026-06-05",
+      "type": "service_charge_distribution",
+      "summary": "Distribute the service charge collected in May (FOL-0002: 10,000.00; FOL-0003 is not yet paid)",
+      "rules": [
+        "HT-02"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "2160",
+            "party": null,
+            "side": "D",
+            "amount": 1000000
+          },
+          {
+            "account": "1100",
+            "party": null,
+            "side": "C",
+            "amount": 1000000
+          }
+        ],
+        "operationKey": "GC004-E18"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E19",
+      "performedOn": "2026-06-14",
+      "date": "2026-06-14",
+      "type": "pos_sale",
+      "summary": "Restaurant walk-in sales for the day: 45,000 + service charge 10 % + VAT, cash",
+      "rules": [
+        "HT-01",
+        "HT-02"
+      ],
+      "inputs": {
+        "document": "POS-0001",
+        "party": "POS",
+        "kind": "invoice",
+        "termsDays": 0,
+        "lines": [
+          {
+            "description": "Restaurant food and beverages (day total)",
+            "product": null,
+            "location": null,
+            "qty": "1",
+            "unitPrice": 4500000,
+            "vatCategory": "std",
+            "revenueAccount": "4000",
+            "serviceCharge": true
+          }
+        ],
+        "serviceCharge": {
+          "rateBp": 1000,
+          "account": "2160"
+        },
+        "payment": [
+          {
+            "account": "1000",
+            "amount": 5841000
+          }
+        ],
+        "operationKey": "GC004-E19-POS-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    },
+    {
+      "id": "E20",
+      "performedOn": "2026-06-20",
+      "date": "2026-06-20",
+      "type": "customer_receipt",
+      "summary": "Tour operator pays the FOL-0003 balance",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "RCPT-0001",
+        "party": "CUS-001",
+        "payer": null,
+        "account": "1100",
+        "amount": 11682000,
+        "allocations": [
+          {
+            "document": "FOL-0003",
+            "amount": 11682000
+          }
+        ],
+        "operationKey": "GC004-E20-RCPT-0001"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E21",
+      "performedOn": "2026-06-25",
+      "date": "2026-06-25",
+      "type": "supplier_payment",
+      "summary": "Pay GlobeStay commission",
+      "rules": [
+        "BR-1"
+      ],
+      "inputs": {
+        "document": "PAY-0002",
+        "party": "SUP-003",
+        "account": "1100",
+        "amount": 1500000,
+        "allocations": [
+          {
+            "document": "BILL-0003",
+            "amount": 1500000
+          }
+        ],
+        "operationKey": "GC004-E21-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E22",
+      "performedOn": "2026-06-30",
+      "date": "2026-06-30",
+      "type": "levy_accrual",
+      "summary": "TDL for June: 1 % x F&B revenue 45,000",
+      "rules": [
+        "HT-04"
+      ],
+      "inputs": {
+        "lines": [
+          {
+            "account": "6750",
+            "party": null,
+            "side": "D",
+            "amount": 45000
+          },
+          {
+            "account": "2170",
+            "party": null,
+            "side": "C",
+            "amount": 45000
+          }
+        ],
+        "operationKey": "GC004-E22"
+      },
+      "expect": {
+        "outcome": "posted"
+      },
+      "requiresModule": "hotel (guest folios, night audit, service charge, TDL)"
+    }
+  ]
+}

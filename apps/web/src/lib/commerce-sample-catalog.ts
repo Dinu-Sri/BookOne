@@ -1,3 +1,4 @@
+import { recordMovements } from '@bookone/ledger-core';
 import { createHash } from 'crypto';
 import sharp from 'sharp';
 import {
@@ -5,7 +6,6 @@ import {
   commerceChannelProducts,
   db,
   eq,
-  inventoryMovements,
   inventoryProductBrands,
   inventoryProductCategories,
   inventoryProductImages,
@@ -185,7 +185,7 @@ export async function seedSampleCatalog(opts: {
       .values({ tenantId, productId, locationId: opts.locationId, qtyOnHand: qty.toFixed(4) })
       .onConflictDoNothing();
     await receiveCostLayer({ tenantId, productId, locationId: opts.locationId, qty, unitCost: 0, date: today, sourceType: 'opening', sourceId: productId });
-    await db().insert(inventoryMovements).values({
+    await recordMovements([{
       tenantId,
       userId: opts.userId,
       movementType: 'adjustment',
@@ -195,9 +195,10 @@ export async function seedSampleCatalog(opts: {
       toLocationId: opts.locationId,
       referenceType: 'opening',
       referenceId: productId,
+      sourceLineId: productId,
       memo: 'Sample catalog opening stock (zero cost)',
       movementDate: today,
-    });
+    }]);
   }
 
   // Variable products: 3 paint ranges × 6 colours = 18 variants

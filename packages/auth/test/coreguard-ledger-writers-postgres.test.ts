@@ -330,6 +330,31 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     const { collectRentalDeposit } = await actions('rental-money');
     await twice('hire deposit', (operationKey) => collectRentalDeposit!({ documentId: hire!.id, amount: 30, operationKey } as never));
 
+    const movements = async () => Number((await sql`SELECT count(*) AS n FROM inventory_movements WHERE tenant_id = ${who.tenantId}`)[0]!.n);
+    const tent = await product('TENT-1', '5');
+    const start = await movements();
+    const adjustment = { docType: 'adjustment', docDate: DAY, fromLocationId: shop, lineCount: '1', line_0_productId: tent, line_0_quantity: '-1', idempotencyKey: key() };
+    const { createStockDocFromForm } = await actions('inventory');
+    await submit(createStockDocFromForm!, adjustment);
+    await submit(createStockDocFromForm!, adjustment);
+    expect(await movements()).toBe(start + 1);
+
+    // Hire: out and back, each sent twice. Two good, one missing.
+    await sql`UPDATE inventory_products SET product_type = 'rental' WHERE id = ${tent}`;
+    await sql`INSERT INTO locations (tenant_id, name, location_type) VALUES (${who.tenantId}, 'Out on hire', 'on_rent')`;
+    const [booking] = await sql`
+      INSERT INTO rental_booking_lines (tenant_id, document_id, product_id, location_id, qty, hire_from, hire_to, status)
+      VALUES (${who.tenantId}, ${hire!.id}, ${tent}, ${shop}, 3, '2026-04-12', '2026-04-14', 'reserved') RETURNING id`;
+    const { dispatchRentalLine, returnRentalLine } = await actions('rental-bookings');
+    const out = key();
+    await ok(dispatchRentalLine!(booking!.id as never, out as never));
+    await ok(dispatchRentalLine!(booking!.id as never, out as never));
+    expect(await movements()).toBe(start + 2);
+    const back = { bookingLineId: booking!.id, goodQty: 1, damagedQty: 0, missingQty: 1, goodDestination: 'warehouse', operationKey: key() };
+    await ok(returnRentalLine!(back as never));
+    await ok(returnRentalLine!(back as never));
+    expect(await movements()).toBe(start + 4);
+
     // A bank line keeps its key until the entry made from it is reversed.
     const { bankLineKey } = await import('../../../apps/web/src/lib/bank-line-key');
     const line = randomUUID();

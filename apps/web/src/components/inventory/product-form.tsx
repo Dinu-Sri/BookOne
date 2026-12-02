@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
+import { IdempotencyField } from '@/components/ui/form-busy';
 import { createProductFromForm, updateProductFromForm, type ProductRow } from '@/app/actions/inventory';
 import { submitRetainingFields } from '@/components/module/document-lines-editor';
 import { createProductCategory, type ProductCategoryRow } from '@/app/actions/product-categories';
@@ -188,6 +189,7 @@ export function ProductForm({
           await submitRetainingFields(e, action);
         }}
       >
+        <IdempotencyField />
         {canWrite ? null : (
           <div className="form-error form-refusal-banner" role="alert">
             {writeDeniedMessage ||

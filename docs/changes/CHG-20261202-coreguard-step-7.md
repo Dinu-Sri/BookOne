@@ -16,6 +16,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7c | 2.40.2 | Simple Entry and reversals, with their callers in the cashbook, bank import and bank reconciliation. |
 | 7d | 2.40.3 | Hire deposits, refunds and charges. `postOperation` can put the party on the lines that must name one. |
 | 7e | 2.40.4 | Incorporation of a sole proprietor. Its snapshot was taken from the old writer first. |
+| 7f | 2.40.5 | Opening stock, adjustments, transfers, unassigned stock, hire dispatch, return and bay release, cost lots, sample catalog. |
 
 ## Decisions and differences from the guide
 
@@ -40,9 +41,11 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7d | Hire charges read the open deposit before locking it, so two people could use the same deposit. A second click collected a deposit twice. | Read under the lock; one key per form. |
 | 7d | Hire deposit lines did not name the customer. | The receivable line of an applied deposit does. |
 | 7e | The opening entry of a new company had no audit row of its own. | It has one. |
+| 7f | A double click on a stock document, a hire return or "Mark ready" moved stock twice. | Once per form. A document line can move stock once (`source_line_id`). |
 
 ## Found on the way, not changed
 
+- Hire items reported missing on return reduce stock on hand, but not the cost lots and not the Inventory account. CG-I02 will report it. This needs an owner decision on the write-off account, so it is a follow-up.
 - Incorporation copies the income and expense balances of the old books into the opening entry of the new company, and it makes the company before it posts, so a failure in between leaves an empty company and archived old books.
 - "Invoice hire charges" passes no location, so it fails for a company with two or more locations.
 

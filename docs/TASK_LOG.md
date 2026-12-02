@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7f: stock on the posting service (v2.40.5)
+
+Moved opening stock, stock documents, hire stock moves, cost lots and sample catalog to ledger-core, once per form.
+
 ## 2026-12-02 — CoreGuard 7e: incorporation on the posting service (v2.40.4)
 
 Moved the incorporation opening entry to ledger-core; snapshot taken from the old writer first.

@@ -47,6 +47,7 @@ vi.mock('next/navigation', () => ({
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
+  data.set('idempotencyKey', randomUUID());
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 };

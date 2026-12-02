@@ -1,5 +1,7 @@
 'use server';
 
+import { childKey, recordMovements } from '@bookone/ledger-core';
+import { oncePerForm } from '@/lib/operation';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import {
@@ -845,7 +847,7 @@ async function consumeAtLocation(params: {
     .from(inventoryProducts)
     .where(eq(inventoryProducts.id, params.productId))
     .limit(1);
-  await db().insert(inventoryMovements).values({
+  await recordMovements([{
     tenantId: params.tenantId,
     userId: params.userId,
     movementType: 'adjustment',
@@ -858,7 +860,7 @@ async function consumeAtLocation(params: {
     referenceId: null,
     memo: params.memo,
     movementDate: params.docDate,
-  });
+  }]);
 }
 
 function revalidateRentalPaths(documentId?: string) {
@@ -1029,13 +1031,14 @@ export async function listRentalJobs(filter?: {
 
 export async function dispatchRentalLine(
   bookingLineId: string,
+  operationKey: string,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     await assertRentalDispatchWrite();
     const user = await requireTenantContext();
     await withTenantContext(user.tenantId, async () => {
       // One DB transaction (CoreGuard §4.2): the stock transfer, line, serials and audit commit together, so a refused serial check leaves no stock moved.
-      await db().transaction(async () => {
+      await oncePerForm({ tenantId: user.tenantId, operationKey: operationKey, kind: 'hire_dispatch', request: { bookingLineId } }, async () => {
         const [line] = await db()
           .select()
           .from(rentalBookingLines)
@@ -1067,6 +1070,7 @@ export async function dispatchRentalLine(
           reason: 'Rental dispatch',
           notes: `Dispatch ${line.id}`,
           lines: [{ productId: line.productId, quantity: qty }],
+          operationKey: childKey(operationKey, 'transfer'),
         });
         if (!moved.ok) throw new Error(moved.error || 'Dispatch transfer failed.');
         await db()
@@ -1115,6 +1119,7 @@ export async function dispatchRentalLine(
           notes: `Dispatch ${qty} of booking line ${line.id} to on-rent`,
         });
         revalidateRentalPaths(line.documentId);
+        return { ok: true };
       });
     });
     return { ok: true };
@@ -1131,6 +1136,7 @@ export async function returnRentalLine(input: {
   dirtyQty?: number;
   goodDestination?: 'warehouse' | 'wash';
   photos?: File[];
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const goodQty = Math.max(0, Number(input.goodQty) || 0);
@@ -1143,9 +1149,10 @@ export async function returnRentalLine(input: {
     await assertRentalDispatchWrite();
     const user = await requireTenantContext();
     const settings = await getRentalSettings();
+    const request = { bookingLineId: input.bookingLineId, goodQty, dirtyQty, damagedQty, missingQty, goodDestination: input.goodDestination };
     await withTenantContext(user.tenantId, async () => {
       // One DB transaction (CoreGuard §4.2): stock transfers, missing-stock write-off, line, serials and audit commit together.
-      await db().transaction(async () => {
+      await oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_return', request: request }, async () => {
         const [line] = await db()
           .select()
           .from(rentalBookingLines)
@@ -1187,6 +1194,7 @@ export async function returnRentalLine(input: {
             reason: 'Rental return',
             notes: `Return good ${line.id} → ${goodDestination}`,
             lines: [{ productId: line.productId, quantity: goodQty }],
+            operationKey: childKey(input.operationKey, 'good'),
           });
           if (!moved.ok) throw new Error(moved.error || 'Good return transfer failed.');
         }
@@ -1198,6 +1206,7 @@ export async function returnRentalLine(input: {
             reason: 'Rental return wash',
             notes: `Return dirty ${line.id}`,
             lines: [{ productId: line.productId, quantity: dirtyQty }],
+            operationKey: childKey(input.operationKey, 'dirty'),
           });
           if (!moved.ok) throw new Error(moved.error || 'Dirty return transfer failed.');
         }
@@ -1209,6 +1218,7 @@ export async function returnRentalLine(input: {
             reason: 'Rental damage',
             notes: `Return damaged ${line.id}`,
             lines: [{ productId: line.productId, quantity: damagedQty }],
+            operationKey: childKey(input.operationKey, 'damaged'),
           });
           if (!moved.ok) throw new Error(moved.error || 'Damaged return transfer failed.');
         }
@@ -1292,6 +1302,7 @@ export async function returnRentalLine(input: {
           notes: `Return good ${goodQty} dirty ${dirtyQty} damaged ${damagedQty} missing ${missingQty} on ${line.id}`,
         });
         revalidateRentalPaths(line.documentId);
+        return { ok: true };
       });
     });
     return { ok: true };
@@ -1452,6 +1463,7 @@ export async function releaseFleetBay(input: {
   productId: string;
   locationId: string;
   qty: number;
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const qty = Math.max(0, Number(input.qty) || 0);
@@ -1460,7 +1472,7 @@ export async function releaseFleetBay(input: {
     const user = await requireTenantContext();
     await withTenantContext(user.tenantId, async () => {
       // One DB transaction (CoreGuard §4.2): the stock transfer and its audit commit together.
-      await db().transaction(async () => {
+      await oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_bay_release', request: { productId: input.productId, locationId: input.locationId, qty } }, async () => {
         const [level] = await db()
           .select({ id: inventoryStockLevels.id })
           .from(inventoryStockLevels)
@@ -1480,6 +1492,7 @@ export async function releaseFleetBay(input: {
           reason: 'Rental turnaround',
           notes: `Ready from bay ${input.locationId}`,
           lines: [{ productId: input.productId, quantity: qty }],
+          operationKey: childKey(input.operationKey, 'transfer'),
         });
         if (!moved.ok) throw new Error(moved.error || 'Could not move kit to warehouse.');
         await writeRentalAudit({
@@ -1493,6 +1506,7 @@ export async function releaseFleetBay(input: {
         });
         revalidateRentalPaths();
         revalidatePath('/inventory/levels');
+        return { ok: true };
       });
     });
     return { ok: true };

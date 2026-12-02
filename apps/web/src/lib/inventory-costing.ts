@@ -1,8 +1,8 @@
+import { recordCostConsumption, recordCostLayer } from '@bookone/ledger-core';
 import {
   and,
   db,
   eq,
-  inventoryCostLayerConsumptions,
   inventoryCostLayers,
   inventoryProducts,
   inventoryStockLevels,
@@ -87,7 +87,7 @@ export async function seedLotsFromOnHand(tenantId: string, productId: string, da
   for (const row of levels) {
     const qty = round4(Number(row.qty ?? 0));
     if (qty <= 0.0001) continue;
-    await db().insert(inventoryCostLayers).values({
+    await recordCostLayer({
       tenantId,
       productId,
       locationId: row.locationId ?? null,
@@ -113,7 +113,7 @@ export async function receiveCostLayer(opts: {
 }): Promise<void> {
   const qty = round4(opts.qty);
   if (qty <= 0.0001) return;
-  await db().insert(inventoryCostLayers).values({
+  await recordCostLayer({
     tenantId: opts.tenantId,
     productId: opts.productId,
     locationId: opts.locationId,
@@ -170,7 +170,7 @@ export async function consumeCostLayers(opts: {
         .update(inventoryCostLayers)
         .set({ qtyRemaining: (avail - take).toFixed(4), updatedAt: new Date() })
         .where(eq(inventoryCostLayers.id, layer.id));
-      await db().insert(inventoryCostLayerConsumptions).values({
+      await recordCostConsumption({
         tenantId: opts.tenantId,
         layerId: layer.id,
         productId: opts.productId,

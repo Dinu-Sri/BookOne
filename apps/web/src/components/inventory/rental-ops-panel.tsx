@@ -85,12 +85,13 @@ export function RentalOpsPanel({
 
   function runDispatch(id: string) {
     startTransition(async () => {
-      const res = await dispatchRentalLine(id);
+      const res = await dispatchRentalLine(id, operationKey);
       if (!res.ok) {
         pushStatusToast({ kind: 'error', message: res.error ?? 'Dispatch failed' });
         return;
       }
       pushStatusToast({ kind: 'success', message: 'Dispatched to On rent' });
+      renewOperationKey();
       router.refresh();
     });
   }
@@ -105,12 +106,14 @@ export function RentalOpsPanel({
         missingQty: Number(missingQty) || 0,
         goodDestination,
         photos: photoFiles,
+        operationKey,
       });
       if (!res.ok) {
         pushStatusToast({ kind: 'error', message: res.error ?? 'Return failed' });
         return;
       }
       pushStatusToast({ kind: 'success', message: 'Return recorded' });
+      renewOperationKey();
       setOpenId(null);
       setPhotoFiles([]);
       router.refresh();
@@ -628,6 +631,7 @@ export function RentalOpsPanel({
 export function FleetBayPanel({ rows }: { rows: FleetBayRow[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [operationKey, renewOperationKey] = useOperationKey();
   if (rows.length === 0) return null;
   function markReady(row: FleetBayRow) {
     startTransition(async () => {
@@ -635,11 +639,13 @@ export function FleetBayPanel({ rows }: { rows: FleetBayRow[] }) {
         productId: row.productId,
         locationId: row.locationId,
         qty: row.qty,
+        operationKey,
       });
       if (!res.ok) {
         pushStatusToast({ kind: 'error', message: res.error ?? 'Could not mark ready' });
         return;
       }
+      renewOperationKey();
       pushStatusToast({
         kind: 'success',
         message: `${row.sku} moved from ${row.locationName} to warehouse`,

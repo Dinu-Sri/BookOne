@@ -5,10 +5,7 @@ import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
-  assertLinesBalanceExactly,
   buildOpeningStockPosting,
-  centsToString,
-  toCents,
   buildStockAdjustmentPosting,
   tracksStockQty,
 } from '@bookone/accounting';
@@ -37,16 +34,15 @@ import {
   inventoryStockDocs,
   inventoryStockDocLines,
   inventoryMovements,
-  journalEntries,
-  journalLines,
-  periodLocks,
   pgClient,
-  transactions,
   brands,
   locations,
   withTenantContext,
 } from '@bookone/db';
+import { childKey, postOperation, recordMovements } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
+import { ledgerLines } from '@/lib/ledger-lines';
+import { oncePerForm } from '@/lib/operation';
 import { assertModuleWrite, requireModuleWriteOrRedirect } from '@/lib/module-access';
 import { assertDimensionScope, columnInScope, currentDimensionScope } from '@/lib/dimension-scope';
 import { sanitizeProductHtml } from '@/lib/product-html';
@@ -845,7 +841,7 @@ async function moveUnassignedStock(tenantId: string, userId: string, productId: 
   const qty = Number(unassigned.qtyOnHand);
   if (qty === 0) return;
   // A transfer's quantity is positive: negative unassigned stock is a transfer out of the location.
-  await db().insert(inventoryMovements).values({
+  await recordMovements([{
     tenantId,
     userId,
     movementType: 'transfer',
@@ -857,7 +853,7 @@ async function moveUnassignedStock(tenantId: string, userId: string, productId: 
     referenceId: productId,
     memo: 'Unassigned stock given a location',
     movementDate: new Date().toISOString().slice(0, 10),
-  });
+  }]);
 }
 
 async function applyCategory(tenantId: string, parsed: ProductInput): Promise<void> {
@@ -1162,12 +1158,12 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
   // A parent listing with variants never holds stock itself (WP1).
   const type = catalog?.isParentListing ? 'service' : normalizeType(parsed.productType);
   const user = await requireTenantContext();
-  let createdId: string | null = null;
+  const operationKey = String(formData.get('idempotencyKey') ?? '');
 
   // One DB transaction for the whole action (CoreGuard §4.2): product, stock, cost layer, movement and the
-  // opening-stock journal commit together or not at all.
-  await withTenantContext(user.tenantId, () =>
-    db().transaction(async () => {
+  // opening-stock journal commit together or not at all, once per form.
+  const created = await withTenantContext(user.tenantId, () =>
+    oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'product', request: { parsed, catalog } }, async () => {
       await applyCategory(user.tenantId, parsed);
       await assertProductBrandAndLocation(user.tenantId, parsed.brandId ?? null, parsed.openingLocationId ?? null);
       if (catalog) await assertCatalogRefs(user.tenantId, catalog, null);
@@ -1188,7 +1184,13 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
         .insert(inventoryProducts)
         .values({ ...toProductValues(user.tenantId, { ...parsed, productType: type }), ...(catalog ? catalogColumns(catalog) : {}) })
         .returning({ id: inventoryProducts.id });
-      createdId = product.id;
+      const audit = {
+        tableName: 'inventory_products',
+        recordId: product.id,
+        newValues: { sku: parsed.sku, name: parsed.name, productType: type },
+        notes: 'Created product.',
+      };
+      let transactionId: string | null = null;
 
       if (type === 'rental') {
         await replaceKitComponents(user.tenantId, product.id, parseKitComponents(formData));
@@ -1240,7 +1242,41 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
             sourceType: 'opening',
             sourceId: product.id,
           });
-          await db().insert(inventoryMovements).values({
+          // P0: capitalise opening inventory (Dr 5100 / Cr Owner Equity 3000)
+          const glLines = buildOpeningStockPosting({
+            quantity: parsed.openingQty,
+            unitCost: parsed.unitCost,
+            memo: `Opening stock ${parsed.sku}`,
+          });
+          if (glLines.length > 0) {
+            const posted = await postOperation({
+              tenantId: user.tenantId,
+              userId: user.id,
+              operationKey: childKey(operationKey, 'opening'),
+              kind: 'opening_balance',
+              source: { kind: 'opening_stock', id: product.id },
+              date: openDate,
+              transaction: {
+                accountingType: 'adjustment',
+                direction: 'move_money',
+                party: 'Opening balance',
+                description: `Opening stock ${parsed.sku} ${parsed.name}`.slice(0, 1000),
+                paymentMethod: 'Credit',
+                paymentAccountId: (await resolveAccount(user.tenantId, '5100')).id,
+                categoryCode: '5100',
+                categoryName: 'Inventory',
+                categoryConfidence: '1.00',
+                categorySource: 'document',
+                invoiceRef: parsed.sku,
+                notes: 'Opening stock capitalisation',
+              },
+              memo: `Opening stock ${parsed.sku}`,
+              lines: await ledgerLines(user.tenantId, glLines),
+              audit,
+            });
+            transactionId = posted.transactionId;
+          }
+          await recordMovements([{
             tenantId: user.tenantId,
             userId: user.id,
             movementType: 'adjustment',
@@ -1250,109 +1286,21 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
             toLocationId: openingLocationId,
             referenceType: 'opening',
             referenceId: product.id,
+            sourceLineId: product.id,
+            transactionId,
             memo: 'Opening stock',
             movementDate: openDate,
-          });
-
-          // P0: capitalise opening inventory (Dr 5100 / Cr Owner Equity 3000)
-          const glLines = buildOpeningStockPosting({
-            quantity: parsed.openingQty,
-            unitCost: parsed.unitCost,
-            memo: `Opening stock ${parsed.sku}`,
-          });
-          if (glLines.length > 0) {
-            const accountMap = new Map<string, string>();
-            for (const pl of glLines) {
-              if (!accountMap.has(pl.accountCode)) {
-                const [acc] = await db()
-                  .select({ id: accounts.id })
-                  .from(accounts)
-                  .where(
-                    and(
-                      eq(accounts.tenantId, user.tenantId),
-                      eq(accounts.code, pl.accountCode),
-                      isNull(accounts.voidedAt),
-                    ),
-                  )
-                  .limit(1);
-                if (!acc) throw new Error(`Account ${pl.accountCode} not found for opening stock.`);
-                accountMap.set(pl.accountCode, acc.id);
-              }
-            }
-            // Transaction amount = the journal's exact total in cents (CoreGuard D3).
-          const amount = centsToString(assertLinesBalanceExactly(glLines));
-            const [txRow] = await db()
-              .insert(transactions)
-              .values({
-                tenantId: user.tenantId,
-                userId: user.id,
-                accountingType: 'adjustment',
-                direction: 'move_money',
-                party: 'Opening balance',
-                description: `Opening stock ${parsed.sku} ${parsed.name}`.slice(0, 1000),
-                amount,
-                currency: 'LKR',
-                paymentMethod: 'Credit',
-                paymentAccountId: accountMap.get('5100')!,
-                date: openDate,
-                categoryCode: '5100',
-                categoryName: 'Inventory',
-                categoryConfidence: '1.00',
-                categorySource: 'document',
-                invoiceRef: parsed.sku,
-                isAlreadySettled: '1',
-                notes: 'Opening stock capitalisation',
-              })
-              .returning({ id: transactions.id });
-            const [journal] = await db()
-              .insert(journalEntries)
-              .values({
-                tenantId: user.tenantId,
-                userId: user.id,
-                transactionId: txRow.id,
-                memo: `Opening stock ${parsed.sku}`,
-                entryDate: openDate,
-                isBalanced: '1',
-              })
-              .returning({ id: journalEntries.id });
-            await db().insert(journalLines).values(
-              glLines.map((pl) => ({
-                tenantId: user.tenantId,
-                journalEntryId: journal.id,
-                accountId: accountMap.get(pl.accountCode)!,
-                side: pl.side,
-                amount: centsToString(toCents(pl.amount)),
-                memo: pl.memo,
-              })),
-            );
-            await db()
-              .update(inventoryMovements)
-              .set({ transactionId: txRow.id })
-              .where(
-                and(
-                  eq(inventoryMovements.tenantId, user.tenantId),
-                  eq(inventoryMovements.productId, product.id),
-                  eq(inventoryMovements.referenceType, 'opening'),
-                  eq(inventoryMovements.referenceId, product.id),
-                ),
-              );
-          }
+          }]);
         }
       }
 
-      await db().insert(auditLog).values({
-        tenantId: user.tenantId,
-        userId: user.id,
-        action: 'CREATE',
-        tableName: 'inventory_products',
-        recordId: product.id,
-        newValues: { sku: parsed.sku, name: parsed.name, productType: type },
-        notes: 'Created product.',
-      });
+      // The opening entry already wrote this row.
+      if (!transactionId) await db().insert(auditLog).values({ tenantId: user.tenantId, userId: user.id, action: 'CREATE', ...audit });
+      return { ok: true, id: product.id };
     }),
   );
 
-  await notifyCommerce(user.tenantId, [createdId], 'product');
+  await notifyCommerce(user.tenantId, [created.id], 'product');
   revalidateInventory();
   const { redirect } = await import('next/navigation');
   redirect('/inventory/products?flash=created');
@@ -1719,8 +1667,10 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
   if (lines.length === 0) throw new Error('Add at least one physical product line.');
 
   const user = await requireTenantContext();
+  const operationKey = String(formData.get('idempotencyKey') ?? '');
+  const request = { docType, docDate, reason, notes, fromLocationId, toLocationId, lines };
   await withTenantContext(user.tenantId, async () => {
-    await db().transaction(async () => {
+    await oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'stock_document', request }, async () => {
     await assertDimensionScope({ locationId: fromLocationId ?? toLocationId });
     if (fromLocationId) {
       await requireTenantLocation(user.tenantId, fromLocationId);
@@ -1773,6 +1723,12 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
 
     const docId = randomUUID();
     let transactionId: string | null = null;
+    const audit = {
+      tableName: 'inventory_stock_docs',
+      recordId: docId,
+      newValues: { documentNumber, docType },
+      notes: docType === 'transfer' ? 'Stock transfer (no GL).' : 'Stock adjustment posted.',
+    };
     /** Unit cost per line of an adjustment, in line order. */
     const adjustmentCosts: number[] = [];
 
@@ -1830,62 +1786,31 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
       }
 
       if (postingLines.length > 0) {
-        const accountMap = new Map<string, string>();
-        for (const pl of postingLines) {
-          if (!accountMap.has(pl.accountCode)) {
-            const acc = await resolveAccount(user.tenantId, pl.accountCode);
-            accountMap.set(pl.accountCode, acc.id);
-          }
-        }
-        const paymentAccount = await resolveAccount(user.tenantId, '5100');
-        const amount = postingLines.filter((l) => l.side === 'debit').reduce((s, l) => s + l.amount, 0);
-
-        const [tx] = await db()
-          .insert(transactions)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
+        const posted = await postOperation({
+          tenantId: user.tenantId,
+          userId: user.id,
+          operationKey: childKey(operationKey, 'entry'),
+          kind: 'stock_adjustment',
+          source: { kind: 'stock_doc', id: docId },
+          date: docDate,
+          transaction: {
             accountingType: 'adjustment',
             direction: 'move_money',
             party: 'Inventory',
             description: documentNumber,
-            amount: amount.toFixed(2),
-            currency: 'LKR',
             paymentMethod: 'Other',
-            paymentAccountId: paymentAccount.id,
-            date: docDate,
+            paymentAccountId: (await resolveAccount(user.tenantId, '5100')).id,
             categoryCode: '5100',
             categoryName: 'Inventory',
             categoryConfidence: '1.00',
             categorySource: 'inventory',
-            isAlreadySettled: '1',
-            notes: reason || notes || null,
-          })
-          .returning({ id: transactions.id });
-        transactionId = tx.id;
-
-        const [journal] = await db()
-          .insert(journalEntries)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
-            transactionId: tx.id,
-            memo: documentNumber,
-            entryDate: docDate,
-            isBalanced: '1',
-          })
-          .returning({ id: journalEntries.id });
-
-        await db().insert(journalLines).values(
-          postingLines.map((pl) => ({
-            tenantId: user.tenantId,
-            journalEntryId: journal.id,
-            accountId: accountMap.get(pl.accountCode)!,
-            side: pl.side,
-            amount: pl.amount.toFixed(2),
-            memo: pl.memo,
-          })),
-        );
+            notes: reason || notes || undefined,
+          },
+          memo: documentNumber,
+          lines: await ledgerLines(user.tenantId, postingLines),
+          audit,
+        });
+        transactionId = posted.transactionId;
       }
     }
 
@@ -1915,13 +1840,13 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
         .limit(1);
       const unitCost = adjustmentCosts[index] ?? Number(product?.unitCost ?? 0);
 
-      await db().insert(inventoryStockDocLines).values({
+      const [docLine] = await db().insert(inventoryStockDocLines).values({
         tenantId: user.tenantId,
         stockDocId: doc.id,
         productId: line.productId,
         quantity: line.quantity.toFixed(4),
         unitCost: unitCost.toFixed(2),
-      });
+      }).returning({ id: inventoryStockDocLines.id });
 
       if (docType === 'transfer') {
         await transferCostLayers({
@@ -1939,7 +1864,7 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
           blockNegative: blockNeg,
         });
         await applyQtyDelta(user.tenantId, line.productId, Math.abs(line.quantity), toLocationId);
-        await db().insert(inventoryMovements).values({
+        await recordMovements([{
           tenantId: user.tenantId,
           userId: user.id,
           movementType: 'transfer',
@@ -1950,12 +1875,13 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
           toLocationId,
           referenceType: 'stock_doc',
           referenceId: doc.id,
+          sourceLineId: docLine!.id,
           memo: documentNumber,
           movementDate: docDate,
-        });
+        }]);
       } else {
         const adjLoc = fromLocationId || toLocationId || null;
-        await db().insert(inventoryMovements).values({
+        await recordMovements([{
           tenantId: user.tenantId,
           userId: user.id,
           movementType: 'adjustment',
@@ -1966,22 +1892,17 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
           toLocationId: line.quantity > 0 ? adjLoc : null,
           referenceType: 'stock_doc',
           referenceId: doc.id,
+          sourceLineId: docLine!.id,
           transactionId,
           memo: documentNumber,
           movementDate: docDate,
-        });
+        }]);
       }
     }
 
-    await db().insert(auditLog).values({
-      tenantId: user.tenantId,
-      userId: user.id,
-      action: 'CREATE',
-      tableName: 'inventory_stock_docs',
-      recordId: doc.id,
-      newValues: { documentNumber, docType },
-      notes: docType === 'transfer' ? 'Stock transfer (no GL).' : 'Stock adjustment posted.',
-    });
+    // The adjustment entry already wrote this row.
+    if (!transactionId) await db().insert(auditLog).values({ tenantId: user.tenantId, userId: user.id, action: 'CREATE', ...audit });
+    return { ok: true };
     });
   });
 
@@ -2003,6 +1924,7 @@ export async function createStockTransfer(input: {
   reason?: string;
   notes?: string;
   lines: { productId: string; quantity: number }[];
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string; id?: string; documentNumber?: string }> {
   try {
     const docDate = input.docDate && /^\d{4}-\d{2}-\d{2}$/.test(input.docDate)
@@ -2030,7 +1952,8 @@ export async function createStockTransfer(input: {
     await assertDimensionScope({ locationId: fromLocationId });
     await assertDimensionScope({ locationId: toLocationId });
     const result = await withTenantContext(user.tenantId, async () => {
-      return db().transaction(async () => {
+      const { operationKey, ...request } = input;
+      return oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'stock_transfer', request }, async () => {
       await requireTenantLocation(user.tenantId, fromLocationId);
       await requireTenantLocation(user.tenantId, toLocationId);
       await lockLocationsForUpdate(user.tenantId, [fromLocationId, toLocationId]);
@@ -2094,13 +2017,13 @@ export async function createStockTransfer(input: {
           .limit(1);
         const unitCost = Number(product?.unitCost ?? 0);
 
-        await db().insert(inventoryStockDocLines).values({
+        const [docLine] = await db().insert(inventoryStockDocLines).values({
           tenantId: user.tenantId,
           stockDocId: doc.id,
           productId: line.productId,
           quantity: line.quantity.toFixed(4),
           unitCost: unitCost.toFixed(2),
-        });
+        }).returning({ id: inventoryStockDocLines.id });
 
         await transferCostLayers({
           tenantId: user.tenantId,
@@ -2117,7 +2040,7 @@ export async function createStockTransfer(input: {
           blockNegative: blockNeg,
         });
         await applyQtyDelta(user.tenantId, line.productId, line.quantity, toLocationId);
-        await db().insert(inventoryMovements).values({
+        await recordMovements([{
           tenantId: user.tenantId,
           userId: user.id,
           movementType: 'transfer',
@@ -2128,9 +2051,10 @@ export async function createStockTransfer(input: {
           toLocationId,
           referenceType: 'stock_doc',
           referenceId: doc.id,
+          sourceLineId: docLine!.id,
           memo: documentNumber,
           movementDate: docDate,
-        });
+        }]);
       }
 
       await db().insert(auditLog).values({
@@ -2143,7 +2067,7 @@ export async function createStockTransfer(input: {
         notes: 'Stock transfer (no GL).',
       });
 
-      return { id: doc.id, documentNumber };
+      return { ok: true, id: doc.id, documentNumber };
       });
     });
 

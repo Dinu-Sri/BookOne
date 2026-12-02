@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { IdempotencyField } from '@/components/ui/form-busy';
 import { createStockDocFromForm, listPhysicalProductOptions } from '@/app/actions/inventory';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
@@ -29,6 +30,7 @@ export default async function NewTransferPage() {
             </Link>
           </div>
           <form action={createStockDocFromForm} className="party-form-body">
+            <IdempotencyField />
             <input type="hidden" name="docType" value="transfer" />
             <input type="hidden" name="lineCount" value="3" />
             <div className="party-tab-grid">

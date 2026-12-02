@@ -466,6 +466,14 @@ describe('vendor bill + purchase return + stock adjustment', () => {
     expect(sumSides(lines)).toEqual({ debit: 100, credit: 100 });
   });
 
+  it('posts cost of sales at the exact cost of the lots sold when it is given', () => {
+    const built = buildSalesInvoicePosting({
+      lines: [{ description: 'Lamp', quantity: 3, unitPrice: 400, unitCost: 256.67, totalCost: 770, productType: 'physical' }],
+    });
+    expect(built.cogsTotal).toBe(770);
+    expect(built.lines.filter((l) => l.amount === 770).map((l) => `${l.side} ${l.accountCode}`)).toEqual(['debit 5000', 'credit 5100']);
+  });
+
   it('posts a write-off at the exact cost of the lots used when it is given', () => {
     const lines = buildStockAdjustmentPosting({ quantityDelta: -3, unitCost: 256.67, totalCost: 770 });
     expect(sumSides(lines)).toEqual({ debit: 770, credit: 770 });

@@ -10,7 +10,7 @@ const runPg = process.env.COREGUARD_PILOT === '1' || process.env.COREGUARD_REQUI
 
 const who = vi.hoisted(() => ({ id: '', tenantId: '' }));
 vi.mock('server-only', () => ({}));
-vi.mock('@bookone/auth', () => ({ requireTenantContext: async () => who }));
+vi.mock('@bookone/auth', () => ({ requireTenantContext: async () => who, inDimensionScope: () => true }));
 vi.mock('@/lib/access', () => ({ assertPermission: async () => undefined }));
 vi.mock('@/lib/module-access', () => ({
   assertModuleWrite: async () => undefined,
@@ -20,6 +20,7 @@ vi.mock('@/lib/dimension-scope', () => ({
   assertDimensionScope: async () => undefined,
   columnInScope: () => undefined,
   currentDimensionScope: async () => ({}),
+  dimensionScopeForUser: async () => ({}),
 }));
 vi.mock('@/lib/commerce-notify', () => ({ notifyCommerce: async () => undefined }));
 vi.mock('@/app/actions/inventory-settings', () => ({
@@ -199,6 +200,25 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
       expect(await findings()).toEqual([]);
     }, 60_000);
 
+    it('FIFO: cost of sales is the exact cost of the lots sold, not a rounded average', async () => {
+      const { createCommercialDocument } = await import('../../../apps/web/src/app/actions/commercial-docs');
+      const before = await drift();
+      const product = await twoLots('FIFO-SALE');
+      const sold = await createCommercialDocument({
+        documentType: 'sales_invoice', partyName: 'Customer FIFO', issueDate: new Date().toISOString().slice(0, 10), locationId: shop,
+        idempotencyKey: randomUUID(), lines: [{ productId: product, description: 'FIFO-SALE', quantity: 3, unitPrice: 400 }],
+      } as Parameters<typeof createCommercialDocument>[0]);
+      expect(sold).toMatchObject({ ok: true });
+      const rows = await sql`
+        SELECT a.code, jl.side, jl.amount::text AS amount FROM business_documents bd
+          JOIN journal_entries je ON je.transaction_id = bd.transaction_id
+          JOIN journal_lines jl ON jl.journal_entry_id = je.id JOIN accounts a ON a.id = jl.account_id
+         WHERE bd.id = ${sold.id!} AND a.code IN ('5000', '5100') ORDER BY a.code`;
+      expect(rows.map((r) => `${r.side} ${r.code} ${r.amount}`)).toEqual(['debit 5000 770.00', 'credit 5100 770.00']);
+      expect(await drift()).toBe(before);
+      expect(await findings()).toEqual([]);
+    }, 60_000);
+
     it('other costing methods still write off at the product cost', async () => {
       const product = await twoLots('LAST-COST');
       await sql`UPDATE inventory_settings SET costing_method = 'last' WHERE tenant_id = ${who.tenantId}`;
@@ -227,6 +247,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
         JOIN journal_entries je ON je.transaction_id = bd.transaction_id
         JOIN journal_lines jl ON jl.journal_entry_id = je.id
         JOIN accounts a ON a.id = jl.account_id AND a.code = ${control}
+        JOIN parties p ON p.id = bd.party_id AND p.name = ${`Party ${documentType}`}
        WHERE bd.tenant_id = ${who.tenantId} AND bd.document_type = ${documentType}`;
     expect(rows.map((r) => ({ ...r }))).toEqual([{ posted: true, side }]);
     expect(await findings()).toEqual([]);

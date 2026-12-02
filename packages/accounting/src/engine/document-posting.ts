@@ -33,6 +33,8 @@ export interface SaleLineInput {
   quantity: number;
   unitPrice: number;
   unitCost: number;
+  /** Exact cost of the lots sold; used instead of quantity * unitCost (sales only). */
+  totalCost?: number;
   discountAmount?: number;
   /** physical | digital | service | stocked (legacy) */
   productType?: string;
@@ -110,7 +112,7 @@ export function buildSalesInvoicePosting(input: {
     lineDiscounts = round2(lineDiscounts + disc);
 
     if (isPhysicalProduct(line.productType) && line.quantity > 0) {
-      const cogs = round2(line.quantity * line.unitCost);
+      const cogs = round2(line.totalCost ?? line.quantity * line.unitCost);
       cogsTotal = round2(cogsTotal + cogs);
       if (cogs > 0) {
         cogsLines.push(

@@ -1582,6 +1582,8 @@ export async function createCommercialDocumentWithUser(
         quantity: number;
         unitPrice: number;
         unitCost: number;
+        /** FIFO: exact cost of the lots used, once consumed. */
+        totalCost?: number;
         discountAmount: number;
         discountType?: 'percent' | 'fixed';
         discountValue?: number;
@@ -2092,7 +2094,10 @@ export async function createCommercialDocumentWithUser(
             fallbackUnitCost: line.unitCost,
             blockNegative,
           });
-          if (costingMethod === 'fifo') line.unitCost = used.unitCost;
+          if (costingMethod === 'fifo') {
+            line.unitCost = used.unitCost;
+            line.totalCost = used.totalCost;
+          }
         }
       }
 
@@ -2106,6 +2111,7 @@ export async function createCommercialDocumentWithUser(
           quantity: l.quantity,
           unitPrice: l.unitPrice,
           unitCost: l.unitCost,
+          totalCost: l.totalCost,
           discountAmount: l.discountAmount,
           productType: l.productType,
           revenueAccountCode: l.revenueAccountCode,

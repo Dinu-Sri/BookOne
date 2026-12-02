@@ -1,3 +1,7 @@
+## 2026-12-02 — Cost of sales is the exact FIFO lot cost (v2.37.3)
+
+Open: purchase returns credit the billed price while lots leave in FIFO order. See [CHG-20261202-sales-fifo-cost](changes/CHG-20261202-sales-fifo-cost.md).
+
 ## 2026-12-02 — Stock write-offs post at FIFO lot cost (v2.37.2)
 
 FIFO companies: a write-off posts the exact cost of the lots used (GC-001 E12). Open: write-offs posted earlier are not corrected; sales round the lot cost per unit. See [CHG-20261202-writeoff-fifo-cost](changes/CHG-20261202-writeoff-fifo-cost.md).

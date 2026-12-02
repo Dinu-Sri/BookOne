@@ -20,7 +20,7 @@ All companies: if the inventory settings cannot be read, the adjustment or trans
 
 - Last-cost and average-cost companies, positive adjustments, transfers and sales keep their amounts.
 - Write-offs posted before this version are not corrected. That needs the owner's decision.
-- **Sales and purchase returns (read in the code, not run):** `commercial-docs.ts` takes the rounded unit cost from the lots and multiplies it by the quantity, so cost of sales can differ from the lots by cents when a sale uses lots with different costs.
+- Sales rounded the lot cost per unit: fixed in 2.37.3, see [CHG-20261202-sales-fifo-cost](CHG-20261202-sales-fifo-cost.md), which also corrects what this record said about purchase returns.
 
 ## Checks executed (throwaway `postgres:16-alpine`, Windows 11, `--testTimeout=60000`)
 

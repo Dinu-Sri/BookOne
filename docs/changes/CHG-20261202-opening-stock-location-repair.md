@@ -4,6 +4,7 @@ Status: implemented; CI and the staging recheck are recorded below when known. P
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02. Owner decision: "yes prepare the repair and ship it", after the staging check found 10 CG-I01 findings.
 - Product version and base: 2.38.0 → **2.38.1** (patch); base `65e041b`.
+- Versioning slip: commit `25baac0` is titled v2.38.1 but left `VERSION` at 2.38.0, because `pnpm version:bump -- patch` failed and the failure was missed (pnpm passes the `--` to the script). The next commit sets `VERSION` to 2.38.1. An image built from `25baac0` shows `v2.38.0 · 25baac0`. The documented command is not fixed here; use `node scripts/bump-version.mjs patch`.
 - QA repository revision and companion change: none (no rule changes; data repair).
 - Before/after with an example: before, opening 200 has no location, 40 were transferred out, on hand there is 160 and movements there are -40. After one added transfer of 200 (no location → the location), movements there are 160.
 - Must remain correct: quantity on hand, lots, journals, amounts. No row is changed or deleted.

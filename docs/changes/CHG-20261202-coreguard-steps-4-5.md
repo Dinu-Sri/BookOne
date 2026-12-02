@@ -1,6 +1,6 @@
 # CHG-20261202-coreguard-steps-4-5 — CoreGuard worker container and Health check screen
 
-Status: implemented, CI passed. Pushed directly to master (owner decision 2026-12-02). Open "Done when" items: everything that needs staging (below).
+Status: implemented, CI passed. Pushed directly to master (owner decision 2026-12-02). Running on staging since 2026-12-02 19:41. Open "Done when" items are in the table below.
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02. Owner instruction: "start next step 4 and 5 together and finish them."
 - Product version and base: 2.37.3 → **2.38.0** (minor); base `de45835`.
@@ -12,7 +12,7 @@ Status: implemented, CI passed. Pushed directly to master (owner decision 2026-1
 - Deployment: new image `ghcr.io/dinu-sri/bookone-coreguard` and a `coreguard` service in both compose files. Waiver files are copied into the web image.
 - Codebase Memory MCP: not available in this session; discovery used grep.
 
-## Owner actions before this works on staging
+## Owner actions before this works on staging (done 2026-12-02)
 
 1. Run `scripts/coreguard/create-db-logins.sql` (B4): monitor, writer and lab logins.
 2. Set `COREGUARD_DATABASE_URL`, `COREGUARD_WRITER_DATABASE_URL` and `COREGUARD_LAB_DATABASE_URL` in Portainer.
@@ -46,15 +46,23 @@ Without the logins the `coreguard` container stops with a clear message and rest
 
 | Step | Item | Status |
 | --- | --- | --- |
-| 4 | Staging: runs, beats every 30 s, sweeps within 26 h, survives restarts | **Not done** (needs B4). Locally in the real container: beats, full sweep of 2 companies, container restart and PostgreSQL restart survived. |
+| 4 | Staging: runs, beats every 30 s, sweeps within 26 h, survives restarts | **Partly.** Staging: healthy, signs of life 4 and 20 seconds old when read, first full check at start. Not yet seen: the daily check (next 2026-12-03 01:30) and a restart. Locally in the real container: beats, full sweep of 2 companies, container restart and PostgreSQL restart survived. |
 | 4 | Refuses a lab URL with a monitor login; lab login gets `permission denied` on the main database | Done locally, tested. |
 | 4 | Findings written only through `record_check_result()` | Done, source-scan test. Exceptions by design: the housekeeping functions, and the screen's acknowledge and waiver columns. |
 | 4 | Test A5 | Done (`apps/coreguard/test/worker.postgres.test.ts`). |
-| 5 | Super admin sees live data on staging | **Not done** (needs B4 and a deploy). Done locally. |
+| 5 | Super admin sees live data on staging | Done 2026-12-02: 7 of 7 companies, all guards in place, lab database ready. |
 | 5 | Non-admin is redirected (test) | Done, browser test on all three pages. |
-| 5 | Requested run shows its result within 2 minutes | 11 seconds locally with 2 small companies. Staging **not measured**. |
+| 5 | Requested run shows its result within 2 minutes | 11 seconds locally with 2 small companies. Staging: under 30 seconds with 7 companies, 2026-12-02 20:05. |
 | 5 | UI checklist in the CHG | Below. |
 | 5 | Browser journey in `bookone-qa` | **Not done** (see above). |
+
+## Staging result (2026-12-02)
+
+- Web and worker both run v2.38.0 (`009cc7e`). Worker log: "The lab login cannot reach the main database." Email is off, so two alerts were not sent.
+- The owner created the logins and set the URLs. The first update did not carry the URLs; the worker stopped with its clear message, as designed, until the second update.
+- Full check, twice with the same result: 5 companies OK, 2 with **10 critical CG-I01 findings** (6 and 4).
+- Cause, read from the rows: 5 opening-stock movements of 2026-11-26 have no location. Each gives 2 findings, one at the location and one at "no location". Product totals agree. Example: opening 200 without location and 40 transferred out; on hand at the location 160, movements there -40, at no location 200.
+- This is the defect fixed in v2.37.1 (CHG-20261202-stock-document-gaps). No later movement of these products is affected. The old rows are **not repaired**: that needs the owner's decision. No staging books were changed.
 
 ## Checks executed
 

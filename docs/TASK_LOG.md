@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Steps 4 and 5 checked on staging (v2.38.0, docs only)
+
+Worker healthy, Health check screen shows live data, a requested check took under 30 seconds. 10 CG-I01 findings from 5 older opening-stock movements without a location; not repaired. Record: CHG-20261202-coreguard-steps-4-5.
+
 ## 2026-12-02 — CoreGuard Step 4 (worker container) and Step 5 (Health check screen) (v2.38.0)
 
 The worker checks every company on a schedule; Control Room → Health check shows the results. Open: database logins on staging (owner action B4) and the staging checks. See [CHG-20261202-coreguard-steps-4-5](changes/CHG-20261202-coreguard-steps-4-5.md).

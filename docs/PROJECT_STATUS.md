@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard worker and Health check running on staging (v2.38.0)
+
+7 companies checked; 2 have 10 findings, all from opening stock saved without a location before v2.37.1. Next: the owner decides on repairing those rows; confirm the daily check of 2026-12-03 01:30; then Step 6. See [CHG-20261202-coreguard-steps-4-5](changes/CHG-20261202-coreguard-steps-4-5.md).
+
 ## 2026-12-02 — CoreGuard Steps 4 and 5 in the code (v2.38.0)
 
 Next: the owner runs `scripts/coreguard/create-db-logins.sql` on staging and sets the CoreGuard URLs in Portainer (B4), then the staging checks of Steps 4 and 5; then Step 6 (CI gate, lab, certificate). See [CHG-20261202-coreguard-steps-4-5](changes/CHG-20261202-coreguard-steps-4-5.md).

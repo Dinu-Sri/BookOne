@@ -238,6 +238,12 @@ export function usableWaivers(checkId: string): Waiver[] {
   }
 }
 
+function certificateSuites(value: unknown): Array<{ name: string; outcome: string; passed: number | null; detail: string }> {
+  return Array.isArray(value)
+    ? (value as Row[]).map((s) => ({ name: str(s.name), outcome: str(s.outcome), passed: typeof s.passed === 'number' ? s.passed : null, detail: str(s.detail) }))
+    : [];
+}
+
 export async function getHealthOverview() {
   const sha = process.env.NEXT_PUBLIC_BOOKONE_BUILD ?? '';
   const list = await companies(null);
@@ -256,6 +262,7 @@ export async function getHealthOverview() {
            (SELECT max(finished_at) FROM coreguard.runs WHERE kind = 'sentinel_full' AND status = 'finished') AS last_full,
            (SELECT ci_run_url FROM coreguard.certificates WHERE product_sha = ${sha}) AS certificate_url,
            EXISTS (SELECT 1 FROM coreguard.certificates WHERE product_sha = ${sha}) AS certified,
+           (SELECT body->'suites' FROM coreguard.certificates WHERE product_sha = ${sha}) AS certificate_suites,
            (SELECT count(DISTINCT waiver_id)::int FROM coreguard.findings WHERE status = 'waived') AS waivers,
            (SELECT min(waiver_expires)::text FROM coreguard.findings WHERE status = 'waived') AS waiver_expires`);
   const workers = await rows(sql`
@@ -282,6 +289,7 @@ export async function getHealthOverview() {
     lastFullAt: when(facts!.last_full),
     certified: Boolean(facts!.certified),
     certificateUrl: facts!.certificate_url ? str(facts!.certificate_url) : null,
+    certificateSuites: certificateSuites(facts!.certificate_suites),
     waivers: Number(facts!.waivers),
     waiverExpires: facts!.waiver_expires ? str(facts!.waiver_expires) : null,
     ledgerWriterFiles: ratchet.ledgerWriterFiles,

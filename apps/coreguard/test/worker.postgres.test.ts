@@ -1,5 +1,8 @@
 /** The worker on a real database, with logins made like scripts/coreguard/create-db-logins.sql makes them. */
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { must, seedCleanCompany, type Company } from '../../../packages/coreguard/test/clean-company';
@@ -7,10 +10,12 @@ import { createSentinelHarness } from '../../../packages/coreguard/test/detector
 import { runPostgres, type Harness } from '../../../packages/coreguard/test/pg-harness';
 import { assertLabIsolation, openPool, type Ctx } from '../src/db';
 import { beat } from '../src/heartbeat';
+import { certificateImport } from '../src/jobs/certificate-import';
 import { freshness, freshnessFindings } from '../src/jobs/freshness';
 import { claim, enqueue, enqueueSlot, reclaimLost } from '../src/jobs/queue';
 import { enqueueBoot, enqueueDue, pickRequests } from '../src/jobs/scheduler';
 import { runNextJob } from '../src/worker';
+import { goodCertificate } from './certificate-fixture';
 
 const ME = 'coreguard:test-boot';
 const PASSWORD = 'cg-test-only-not-a-secret';
@@ -129,6 +134,22 @@ describe.skipIf(!runPostgres)('CoreGuard worker', () => {
     await enqueueBoot(ctx, 'one');
     await enqueueBoot(ctx, 'two');
     expect(await one(`SELECT string_agg(payload->>'trigger', ',' ORDER BY id) FROM coreguard.jobs WHERE payload ? 'trigger'`)).toBe('deploy,boot');
+  });
+
+  it('imports the certificate of this build, again without harm, and refuses one of another build', async () => {
+    const sha = 'a'.repeat(40);
+    const build = { ...ctx, identity: { ...ctx.identity, productSha: sha } };
+    const dir = mkdtempSync(path.join(tmpdir(), 'cg-cert-'));
+    const file = path.join(dir, 'c.json');
+    writeFileSync(file, JSON.stringify(goodCertificate(sha)));
+    await certificateImport(build, null, file);
+    await certificateImport(build, null, file);
+    expect(await one(`SELECT count(*)::int FROM coreguard.certificates WHERE product_sha = '${sha}' AND jsonb_array_length(body->'suites') = 5`)).toBe(1);
+    await expect(certificateImport({ ...build, identity: { ...build.identity, productSha: 'b'.repeat(40) } }, null, file)).rejects.toThrow(/not bbbbbbb/);
+    expect(await one(`SELECT count(*)::int FROM coreguard.certificates WHERE product_sha = '${'b'.repeat(40)}'`)).toBe(0);
+    await certificateImport(build, null, path.join(dir, 'missing.json'));
+    expect(logs).toEqual(['This build has no certificate.']);
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it('two claims never get the same job', async () => {

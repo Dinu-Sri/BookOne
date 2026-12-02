@@ -64,3 +64,7 @@ old-project/
 
 # Local test-account credentials for staging (never commit)
 .env.staging-test
+
+# Written by CI (pnpm coreguard:lab), never committed
+coreguard-certificate.json
+coreguard-gate.json

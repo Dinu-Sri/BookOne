@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Step 6: CI gate, lab runner, certificate (v2.39.0)
+
+Rules CI-1 to CI-11, `pnpm coreguard:gate`, `pnpm coreguard:lab`, certificate in both images and on the Health check screen. Record: CHG-20261202-coreguard-step-6.
+
 ## 2026-12-02 — Opening stock location repair (v2.38.1)
 
 Migration 069 adds one transfer per product whose opening stock was saved without a location before v2.37.1. Record: CHG-20261202-opening-stock-location-repair.

@@ -123,6 +123,8 @@ jobs:
 
   coreguard:
     name: AgentBridge CoreGuard
+    # Images need this job, so they also need the lab and its certificate.
+    needs: [lab]
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -240,6 +242,71 @@ jobs:
           S3_BUCKET: bookone-test
           NODE_ENV: test
 
+  lab:
+    name: CoreGuard gate, lab and certificate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bookone
+          POSTGRES_PASSWORD: bookone
+          POSTGRES_DB: bookone_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: CoreGuard gate
+        run: pnpm coreguard:gate --base "$GATE_BASE" --out coreguard-gate.json
+        env:
+          GATE_BASE: ${{ github.event.before }}
+
+      - name: CoreGuard lab
+        run: pnpm coreguard:lab --gate coreguard-gate.json --certificate coreguard-certificate.json
+        env:
+          DATABASE_URL: postgres://bookone:bookone@localhost:5432/bookone_test
+          AUTH_SECRET: test-secret-for-ci-only
+          AUTH_URL: http://127.0.0.1:3000
+          BETTER_AUTH_URL: http://127.0.0.1:3000
+          NODE_ENV: test
+          BUILD_SHA: ${{ github.sha }}
+          CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Keep the certificate
+        uses: actions/upload-artifact@v4
+        with:
+          name: coreguard-certificate
+          path: coreguard-certificate.json
+          if-no-files-found: error
+
   build-and-push:
     name: Build & push web image
     needs: [quality, coreguard]
@@ -252,6 +319,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: CoreGuard certificate
+        uses: actions/download-artifact@v4
+        with:
+          name: coreguard-certificate
 
       - name: Set image name (lowercase owner)
         run: |
@@ -334,6 +406,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: CoreGuard certificate
+        uses: actions/download-artifact@v4
+        with:
+          name: coreguard-certificate
 
       - name: Set image name (lowercase owner)
         run: |

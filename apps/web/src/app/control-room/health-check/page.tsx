@@ -11,6 +11,18 @@ import { shortDateTime } from '@/lib/platform-labels';
 
 export const dynamic = 'force-dynamic';
 
+const SUITE: Record<string, string> = {
+  migrate: 'Database set-up',
+  guards: 'Database guards',
+  flows: 'Posting at the same time',
+  detectors: 'Every check finds its planted mistake',
+  pilot: 'Pilot companies',
+  browser: 'Real browser',
+  golden: 'Golden companies',
+  'restore-agreement': 'Backup and restore',
+  properties: 'Random postings',
+};
+
 type Activity = Awaited<ReturnType<typeof getCheckActivity>>;
 
 export default async function ControlRoomHealthCheckPage() {
@@ -108,6 +120,38 @@ function Overview({ data, activity }: { data: HealthOverview; activity: Activity
             </table>
           </div>
         </details>
+        {data.certificateSuites.length ? (
+          <details className="ux-disclosure">
+            <summary>
+              Build certificate <span>{data.certificateSuites.filter((s) => s.outcome === 'passed').length} of {data.certificateSuites.length} passed</span>
+            </summary>
+            <p className="ux-muted">What was tested before this build was published. &quot;Did not run&quot; does not count as passed.</p>
+            <div className="table-wrap">
+              <table className="table cg-table" data-testid="cg-certificate">
+                <thead>
+                  <tr>
+                    <th>Test</th>
+                    <th>Result</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.certificateSuites.map((s) => (
+                    <tr key={s.name}>
+                      <td>{SUITE[s.name] ?? s.name}</td>
+                      <td>
+                        <Badge tone={s.outcome === 'passed' ? 'success' : s.outcome === 'failed' ? 'danger' : 'neutral'}>
+                          {s.outcome === 'passed' ? 'Passed' : s.outcome === 'failed' ? 'Failed' : 'Did not run'}
+                        </Badge>
+                      </td>
+                      <td>{s.detail || (s.passed !== null ? `${s.passed} tests` : '')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ) : null}
         <details className="ux-disclosure">
           <summary>Guardrails for developers</summary>
           <dl className="ux-statement">

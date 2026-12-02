@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Ctx } from './db';
 import { beat } from './heartbeat';
+import { certificateImport } from './jobs/certificate-import';
 import { freshness } from './jobs/freshness';
 import { guardsPresence } from './jobs/guards-presence';
 import { notify } from './jobs/notify';
@@ -21,6 +22,7 @@ const HANDLERS: Record<JobKind, (ctx: Ctx, job: Job) => Promise<void>> = {
   freshness,
   retention,
   notify,
+  'certificate-import': (ctx) => certificateImport(ctx),
 };
 
 const text = (error: unknown) => (error instanceof Error ? error.message || (error as { code?: string }).code || error.name : String(error));

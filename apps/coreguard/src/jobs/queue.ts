@@ -8,7 +8,8 @@ export type JobKind =
   | 'period-fingerprint'
   | 'freshness'
   | 'retention'
-  | 'notify';
+  | 'notify'
+  | 'certificate-import';
 
 export type Job = { id: string; kind: JobKind; payload: Record<string, unknown>; attempts: number; max_attempts: number };
 

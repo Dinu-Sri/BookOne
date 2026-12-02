@@ -1,0 +1,112 @@
+/**
+ * CoreGuard lab (guide §6.4): runs the suites on a disposable PostgreSQL and writes the certificate of this commit.
+ *
+ *   pnpm coreguard:lab [--gate gate.json] [--certificate coreguard-certificate.json]
+ *
+ * DATABASE_URL must be a local test database (scripts/coreguard/allowlist.ts refuses anything else).
+ * Exit code 1 when a suite failed, or when --certificate was asked for and cannot be given.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import postgres from 'postgres';
+import { assertDisposableDatabaseUrl } from '../../../../scripts/coreguard/allowlist';
+import { runSentinel } from '../../../../scripts/coreguard/sentinel-cli';
+import { loadIdentity } from '../config';
+import { certificateProblems, suiteFromVitest, type Certificate, type GateReport, type Suite } from './certificate';
+
+const ROOT = path.resolve(__dirname, '../../../..');
+const work = mkdtempSync(path.join(tmpdir(), 'coreguard-lab-'));
+
+function run(command: string, args: string[], env: Record<string, string> = {}): boolean {
+  console.log(`\n> ${command} ${args.join(' ')}`);
+  const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' });
+  return result.status === 0;
+}
+
+function vitest(name: string, filters: string[]): Suite {
+  const out = path.join(work, `${name}.json`);
+  run('pnpm', ['--filter', '@bookone/coreguard', 'exec', 'vitest', 'run', ...filters, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`], {
+    COREGUARD_REQUIRE_POSTGRES: '1',
+  });
+  return suiteFromVitest(name, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null);
+}
+
+/** Fresh database: push-additive, every migration twice, then CG-P01/P02 must find nothing. */
+async function migrate(baseUrl: string): Promise<Suite> {
+  const name = 'cg_lab_migrate_test';
+  const url = new URL(baseUrl);
+  url.pathname = `/${name}`;
+  const admin = postgres(baseUrl, { max: 1, onnotice: () => {} });
+  try {
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${name}`);
+    const env = { DATABASE_URL: url.toString() };
+    const ok =
+      run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], env) &&
+      run('npx', ['tsx', 'scripts/init-db.ts'], env) &&
+      run('npx', ['tsx', 'scripts/init-db.ts'], env);
+    if (!ok) return { name: 'migrate', outcome: 'failed', detail: 'A migration step failed.' };
+    const { findings, errors } = await runSentinel({ db: url.toString(), tenant: null, json: false });
+    return findings || errors
+      ? { name: 'migrate', outcome: 'failed', detail: `${findings} findings and ${errors} errors after the migrations.` }
+      : { name: 'migrate', outcome: 'passed', detail: 'Fresh schema, migrations twice, CG-P01 and CG-P02 clean.' };
+  } catch (error) {
+    return { name: 'migrate', outcome: 'failed', detail: error instanceof Error ? error.message : String(error) };
+  } finally {
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => undefined);
+    await admin.end({ timeout: 5 });
+  }
+}
+
+async function main(): Promise<void> {
+  const arg = (flag: string) => {
+    const at = process.argv.indexOf(flag);
+    return at < 0 ? null : (process.argv[at + 1] ?? null);
+  };
+  const databaseUrl = process.env.DATABASE_URL ?? '';
+  assertDisposableDatabaseUrl(databaseUrl);
+
+  const suites: Suite[] = [
+    await migrate(databaseUrl),
+    vitest('guards', ['test/guards.postgres.test.ts']),
+    vitest('flows', ['test/flows.postgres.test.ts']),
+    vitest('detectors', ['test/detectors']),
+    // The browser lane has its own job; GITHUB_ACTIONS would otherwise switch it on here too.
+    run('pnpm', ['coreguard:pilot'], { COREGUARD_PILOT: '1', COREGUARD_PILOT_BROWSER: '0', GITHUB_ACTIONS: '', COREGUARD_REQUIRE_POSTGRES: '1' })
+      ? { name: 'pilot', outcome: 'passed' }
+      : { name: 'pilot', outcome: 'failed' },
+    { name: 'browser', outcome: 'blocked', detail: 'Runs in the AgentBridge CoreGuard job of the image workflow, which the images also need.' },
+    { name: 'golden', outcome: 'blocked', detail: 'The replay is not built yet (Step 9).' },
+    { name: 'restore-agreement', outcome: 'blocked', detail: 'Needs exported golden data (Step 9).' },
+    { name: 'properties', outcome: 'blocked', detail: 'Not written yet (Step 10).' },
+  ];
+
+  console.log('\nCoreGuard lab');
+  for (const s of suites) console.log(`${s.name.padEnd(18)} ${s.outcome.padEnd(8)} ${s.passed !== undefined ? `${s.passed} passed, ${s.failed} failed, ${s.skipped} skipped` : ''} ${s.detail ?? ''}`);
+
+  let failed = suites.some((s) => s.outcome === 'failed');
+  const target = arg('--certificate');
+  if (target) {
+    const gateFile = arg('--gate');
+    const gate = gateFile && existsSync(gateFile) ? (JSON.parse(readFileSync(gateFile, 'utf8')) as GateReport) : null;
+    const identity = loadIdentity();
+    const problems = certificateProblems(identity.productSha, suites, gate);
+    if (problems.length || !gate) {
+      console.error(`No certificate: ${problems.join(' ')}`);
+      failed = true;
+    } else {
+      const certificate: Certificate = { ...identity, ciRunUrl: process.env.CI_RUN_URL || null, createdAt: new Date().toISOString(), body: { suites, gate } };
+      writeFileSync(target, `${JSON.stringify(certificate, null, 2)}\n`);
+      console.log(`Certificate written to ${target}.`);
+    }
+  }
+  rmSync(work, { recursive: true, force: true });
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

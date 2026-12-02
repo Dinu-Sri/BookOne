@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Step 6: gate, lab and certificate (v2.39.0)
+
+Images now need a passed gate and lab. Next: staging update and certificate on the Health check screen; owner decides on branch protection (B3) and the lab in the container; Step 7. See [CHG-20261202-coreguard-step-6](changes/CHG-20261202-coreguard-step-6.md).
+
 ## 2026-12-02 — Old opening stock gets its location (v2.38.1)
 
 Migration 069 repairs the 10 CG-I01 findings on staging at the next stack update. Next: recheck staging; Step 6. See [CHG-20261202-opening-stock-location-repair](changes/CHG-20261202-opening-stock-location-repair.md).

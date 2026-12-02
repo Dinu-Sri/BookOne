@@ -132,6 +132,87 @@ jobs:
           S3_SECRET_KEY: minioadmin
           S3_BUCKET: bookone-test
 
+  coreguard-gate:
+    name: CoreGuard gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: CoreGuard gate
+        run: pnpm coreguard:gate --base "$GATE_BASE"
+        env:
+          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+  coreguard-lab:
+    name: CoreGuard lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bookone
+          POSTGRES_PASSWORD: bookone
+          POSTGRES_DB: bookone_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: CoreGuard lab
+        run: pnpm coreguard:lab
+        env:
+          DATABASE_URL: postgres://bookone:bookone@localhost:5432/bookone_test
+          AUTH_SECRET: test-secret-for-ci-only
+          AUTH_URL: http://127.0.0.1:3000
+          BETTER_AUTH_URL: http://127.0.0.1:3000
+          NODE_ENV: test
+
   security-check:
     name: Security Scan
     runs-on: ubuntu-latest

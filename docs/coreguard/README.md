@@ -25,10 +25,12 @@ CoreGuard is BookOne's financial integrity system. It makes it impossible, or im
 
 ## Status
 
-Steps 0–2 are merged (product 2.35.2–2.36.1). Step 3 (Sentinel checks and CLI) is in product 2.37.0; see [its record](../changes/CHG-20261202-coreguard-step-3.md) for what is open. Steps 4 (worker container) and 5 (Control Room → Health check) are in product 2.38.0; see [their record](../changes/CHG-20261202-coreguard-steps-4-5.md). Later steps follow in order (§5). Versions: [CHANGELOG.md](CHANGELOG.md).
+Steps 0–2 are merged (product 2.35.2–2.36.1). Step 3 (Sentinel checks and CLI) is in product 2.37.0; see [its record](../changes/CHG-20261202-coreguard-step-3.md) for what is open. Steps 4 (worker container) and 5 (Control Room → Health check) are in product 2.38.0; see [their record](../changes/CHG-20261202-coreguard-steps-4-5.md). Step 6 (gate, lab, certificate) is in product 2.39.0; see [its record](../changes/CHG-20261202-coreguard-step-6.md). Later steps follow in order (§5). Versions: [CHANGELOG.md](CHANGELOG.md).
 
 ```
 pnpm coreguard:sentinel --db <url> (--tenant <id> | --all) [--json]   # read-only findings report
+pnpm coreguard:gate [--base <sha>]                                    # CI rules CI-1 to CI-11 on a commit range
+pnpm coreguard:lab                                                    # all suites on a disposable database
 pnpm coreguard:lock                                                  # after changing a check or guard
 ```
 

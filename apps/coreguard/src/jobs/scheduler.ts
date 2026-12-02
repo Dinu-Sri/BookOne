@@ -47,9 +47,10 @@ export async function enqueueDue(ctx: Ctx, handled: Set<string>, now = new Date(
 export async function enqueueBoot(ctx: Ctx, bootId: string): Promise<void> {
   const deployed = await enqueueSlot(ctx.writer, 'guards-presence', `deploy:${ctx.identity.productSha}`, { trigger: 'deploy' }, 10);
   if (!deployed) await enqueueSlot(ctx.writer, 'guards-presence', `boot:${bootId}`, { trigger: 'boot' }, 10);
+  await enqueueSlot(ctx.writer, 'certificate-import', `boot:${bootId}`, {}, 10);
 }
 
-/** Requests from the Health check screen. Lab requests wait for Step 6, which adds the lab runner. */
+/** Requests from the Health check screen. Lab requests stay unpicked: the lab runs in CI (CHG-20261202-coreguard-step-6). */
 export async function pickRequests(ctx: Ctx): Promise<void> {
   await ctx.writer.begin(async (tx) => {
     const rows = await tx`SELECT id, scope, tenant_id, requested_by FROM coreguard.run_requests

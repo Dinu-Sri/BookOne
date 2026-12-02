@@ -12,6 +12,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@bookone/co
 
 COPY apps/coreguard ./apps/coreguard
 COPY packages/coreguard ./packages/coreguard
+# Written by the lab job in CI; the pattern lets a local build go on without it (then the build is uncertified).
+COPY VERSION coreguard-certificate.jso[n] ./
 
 # Commit of this build, the same value as NEXT_PUBLIC_BOOKONE_BUILD in the web image.
 ARG BUILD_SHA=dev

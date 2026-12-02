@@ -62,6 +62,8 @@ COPY --from=builder --chown=nextjs:nodejs /app ./
 RUN mkdir -p /app/.cache /app/.next /app/.pnpm-store /var/lib/bookone/secrets \
  && chown -R nextjs:nodejs /app/.cache /app/.next /app/.pnpm-store /var/lib/bookone
 
+# Written by the lab job in CI; the pattern lets a local build go on without it. The worker imports its own copy.
+COPY --chown=nextjs:nodejs VERSION coreguard-certificate.jso[n] ./
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

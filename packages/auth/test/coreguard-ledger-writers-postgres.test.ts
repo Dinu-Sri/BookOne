@@ -355,6 +355,18 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     await ok(returnRentalLine!(back as never));
     expect(await movements()).toBe(start + 4);
 
+    const documents = await actions('documents');
+    const bill = { documentType: 'vendor_bill', partyName: 'Supplier Once', issueDate: DAY, description: 'Once', quantity: 1, unitPrice: 80, accountCode: '6800' };
+    await twice('vendor bill', (operationKey) => documents.createDocument!({ ...bill, operationKey } as never));
+    const [open] = await sql`SELECT id FROM business_documents WHERE tenant_id = ${who.tenantId} ORDER BY created_at DESC LIMIT 1`;
+    const pay = { paymentDate: DAY, paymentAccountCode: '1100', allocations: [{ documentId: open!.id, amount: 20 }] };
+    await twice('supplier payment', (operationKey) => documents.payVendorBills!({ ...pay, operationKey } as never));
+    // The same key with another amount is refused (BUG-0032), and a refused payment is not remembered.
+    const payKey = key();
+    expect((await documents.payVendorBills!({ ...pay, allocations: [{ documentId: open!.id, amount: 500 }], operationKey: payKey } as never)).ok).toBe(false);
+    await ok(documents.payVendorBills!({ ...pay, operationKey: payKey } as never));
+    expect((await documents.payVendorBills!({ ...pay, allocations: [{ documentId: open!.id, amount: 21 }], operationKey: payKey } as never)).error).toContain('already saved');
+
     // A bank line keeps its key until the entry made from it is reversed.
     const { bankLineKey } = await import('../../../apps/web/src/lib/bank-line-key');
     const line = randomUUID();

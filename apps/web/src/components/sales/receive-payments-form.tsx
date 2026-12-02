@@ -11,6 +11,7 @@ import { AllocationAmountField } from '@/components/payments/allocation-amount-f
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button, Card } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
+import { useOperationKey } from '@/lib/use-operation-key';
 
 export function ReceivePaymentsForm({
   invoices,
@@ -23,6 +24,7 @@ export function ReceivePaymentsForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [idempotencyKey] = useOperationKey();
   const [paymentDate, setPaymentDate] = useState(todayString());
   const [accountCode, setAccountCode] = useState(
     paymentAccounts.find((a) => a.code === '1100')?.code ?? paymentAccounts[0]?.code ?? '1100',
@@ -78,7 +80,6 @@ export function ReceivePaymentsForm({
     }
     const allocations = batch.validAllocations;
 
-    const idempotencyKey = crypto.randomUUID();
     startTransition(() => {
       void withFormPending(async () => {
         const res = await receiveCustomerPayments({

@@ -239,7 +239,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
   ] as const)('%s from createDocument is posted and on the right control account', async (documentType, accountCode, control, side) => {
     const { createDocument } = await import('../../../apps/web/src/app/actions/documents');
     expect(
-      await createDocument({
+      await createDocument({ operationKey: randomUUID(),
         documentType, partyName: `Party ${documentType}`, issueDate: '2026-04-12', description: 'Goods', quantity: 1, unitPrice: 500, accountCode,
       }),
     ).toEqual({ ok: true });

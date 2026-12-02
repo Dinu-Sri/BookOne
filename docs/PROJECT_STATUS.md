@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7g: documents, receipts and payments on the posting service (v2.40.6)
+
+Step 7g done locally.
+
 ## 2026-12-02 — CoreGuard 7f: stock on the posting service (v2.40.5)
 
 Step 7f done locally.

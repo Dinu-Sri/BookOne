@@ -11,6 +11,7 @@ import { AllocationAmountField } from '@/components/payments/allocation-amount-f
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button, Card } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
+import { useOperationKey } from '@/lib/use-operation-key';
 
 export function PayVendorsForm({
   bills,
@@ -23,6 +24,7 @@ export function PayVendorsForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [operationKey] = useOperationKey();
   const [paymentDate, setPaymentDate] = useState(todayString());
   const [accountCode, setAccountCode] = useState(
     paymentAccounts.find((a) => a.code === '1100')?.code ?? paymentAccounts[0]?.code ?? '1100',
@@ -89,6 +91,7 @@ export function PayVendorsForm({
           paymentDate,
           paymentAccountCode: accountCode,
           allocations,
+          operationKey,
         });
         if (!res.ok) {
           pushStatusToast({ kind: 'error', message: res.error ?? 'Payment failed' });

@@ -17,6 +17,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7d | 2.40.3 | Hire deposits, refunds and charges. `postOperation` can put the party on the lines that must name one. |
 | 7e | 2.40.4 | Incorporation of a sole proprietor. Its snapshot was taken from the old writer first. |
 | 7f | 2.40.5 | Opening stock, adjustments, transfers, unassigned stock, hire dispatch, return and bay release, cost lots, sample catalog. |
+| 7g | 2.40.6 | Customer invoices and vendor bills from Documents, receipts and supplier payments. |
 
 ## Decisions and differences from the guide
 
@@ -42,6 +43,8 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7d | Hire deposit lines did not name the customer. | The receivable line of an applied deposit does. |
 | 7e | The opening entry of a new company had no audit row of its own. | It has one. |
 | 7f | A double click on a stock document, a hire return or "Mark ready" moved stock twice. | Once per form. A document line can move stock once (`source_line_id`). |
+| 7g | Receiving payments made a new key on every click, so a second click could pay twice. Pay vendors had no key. | One key per form. A refused payment is not remembered, so it can be corrected. Another amount with the same key is refused (BUG-0032). |
+| 7g | The audit row of a payment had the payment id twice, as record id and inside the new values. | Only as record id (four changed snapshot lines). |
 
 ## Found on the way, not changed
 

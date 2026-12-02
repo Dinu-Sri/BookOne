@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -14,7 +15,6 @@ import {
 import { requireTenantContext } from '@bookone/auth';
 import {
   accounts,
-  auditLog,
   businessDocumentLines,
   businessDocuments,
   db,
@@ -26,19 +26,19 @@ import {
   gte,
   lte,
   inArray,
-  journalEntries,
-  journalLines,
   parties,
-  periodLocks,
   settlementAllocations,
   sql,
   transactions,
   pgClient,
   withTenantContext,
 } from '@bookone/db';
+import { childKey, postOperation, recordAllocation } from '@bookone/ledger-core';
 import { ensureParty } from '@/app/actions/parties';
 import { assertPermission } from '@/lib/access';
 import { assertDimensionScope } from '@/lib/dimension-scope';
+import { oncePerForm } from '@/lib/operation';
+import { paymentOperationFingerprint } from '@/lib/payment-idempotency';
 
 const documentTypeSchema = z.enum(['customer_invoice', 'vendor_bill', 'sales_invoice']);
 
@@ -52,6 +52,7 @@ const documentInputSchema = z.object({
   unitPrice: z.number().positive(),
   accountCode: z.string().min(1).max(20),
   notes: z.string().max(1000).optional(),
+  operationKey: z.string(),
 });
 
 const allocationAmountSchema = z
@@ -64,6 +65,7 @@ const allocationInputSchema = z.object({
   paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   paymentAccountCode: z.string().min(1).max(20),
   amount: allocationAmountSchema,
+  operationKey: z.string(),
 });
 
 const batchAllocationSchema = z.object({
@@ -228,121 +230,89 @@ export async function listDocuments(period?: string): Promise<DocumentSummary> {
 
 export async function createDocument(input: z.infer<typeof documentInputSchema>): Promise<{ ok: boolean; error?: string }> {
   try {
-    const parsed = documentInputSchema.parse(input);
+    const { operationKey, ...parsed } = documentInputSchema.parse(input);
     const user = await requireTenantContext();
     const party = await ensureParty({
       name: parsed.partyName,
       kind: parsed.documentType === 'vendor_bill' ? 'vendor' : 'customer',
     });
 
-    await withTenantContext(user.tenantId, async () => {
+    await withTenantContext(user.tenantId, () => oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'document', request: parsed }, async () => {
       const total = parsed.quantity * parsed.unitPrice;
       const controlAccount = await resolveAccount(user.tenantId, parsed.documentType === 'vendor_bill' ? '2100' : '1300');
       const lineAccount = await resolveAccount(user.tenantId, parsed.accountCode);
       const documentNumber = await nextDocumentNumber(user.tenantId, parsed.documentType, parsed.issueDate);
 
-      await db().transaction(async (tx) => {
-        const [createdTx] = await tx
-          .insert(transactions)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
-            accountingType: 'invoice_bill',
-            direction: documentDirection(parsed.documentType),
-            party: party.name,
-            description: `${documentNumber}: ${parsed.description}`.slice(0, 1000),
-            amount: total.toFixed(2),
-            currency: 'LKR',
-            paymentMethod: 'Credit',
-            paymentAccountId: controlAccount.id,
-            date: parsed.issueDate,
-            categoryCode: lineAccount.code,
-            categoryName: lineAccount.name,
-            categoryConfidence: '1.00',
-            categorySource: 'document',
-            invoiceRef: documentNumber,
-            isAlreadySettled: '0',
-            notes: parsed.notes ?? null,
-          })
-          .returning({ id: transactions.id });
-
-        const [journal] = await tx
-          .insert(journalEntries)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
-            transactionId: createdTx.id,
-            memo: `${documentNumber} ${party.name}`,
-            entryDate: parsed.issueDate,
-            isBalanced: '1',
-          })
-          .returning({ id: journalEntries.id });
-
-        const debitAccount = parsed.documentType === 'vendor_bill' ? lineAccount : controlAccount;
-        const creditAccount = parsed.documentType === 'vendor_bill' ? controlAccount : lineAccount;
-        await tx.insert(journalLines).values([
-          {
-            tenantId: user.tenantId,
-            journalEntryId: journal.id,
-            accountId: debitAccount.id,
-            side: 'debit',
-            amount: total.toFixed(2),
-            memo: parsed.description,
-          },
-          {
-            tenantId: user.tenantId,
-            journalEntryId: journal.id,
-            accountId: creditAccount.id,
-            side: 'credit',
-            amount: total.toFixed(2),
-            memo: parsed.description,
-          },
-        ]);
-
-        const [document] = await tx
-          .insert(businessDocuments)
-          .values({
-            tenantId: user.tenantId,
-            userId: user.id,
-            partyId: party.id,
-            transactionId: createdTx.id,
-            documentType: parsed.documentType,
-            documentNumber,
-            issueDate: parsed.issueDate,
-            dueDate: parsed.dueDate || null,
-            status: 'open',
-            postedAt: new Date(),
-            subtotal: total.toFixed(2),
-            taxTotal: '0',
-            total: total.toFixed(2),
-            paidAmount: '0',
-            balanceDue: total.toFixed(2),
-            currency: 'LKR',
-            notes: parsed.notes ?? null,
-          })
-          .returning({ id: businessDocuments.id });
-
-        await tx.insert(businessDocumentLines).values({
-          tenantId: user.tenantId,
-          documentId: document.id,
-          accountId: lineAccount.id,
-          description: parsed.description,
-          quantity: parsed.quantity.toFixed(2),
-          unitPrice: parsed.unitPrice.toFixed(2),
-          lineTotal: total.toFixed(2),
-        });
-
-        await tx.insert(auditLog).values({
-          tenantId: user.tenantId,
-          userId: user.id,
-          action: 'CREATE',
+      const documentId = randomUUID();
+      const isBill = parsed.documentType === 'vendor_bill';
+      const line = { amount: total.toFixed(2), memo: parsed.description };
+      const posted = await postOperation({
+        tenantId: user.tenantId,
+        userId: user.id,
+        operationKey: childKey(operationKey, 'entry'),
+        kind: isBill ? 'purchase_bill' : 'customer_invoice',
+        source: { kind: 'business_document', id: documentId },
+        date: parsed.issueDate,
+        partyId: party.id,
+        transaction: {
+          accountingType: 'invoice_bill',
+          direction: documentDirection(parsed.documentType),
+          party: party.name,
+          description: `${documentNumber}: ${parsed.description}`.slice(0, 1000),
+          paymentMethod: 'Credit',
+          paymentAccountId: controlAccount.id,
+          categoryCode: lineAccount.code,
+          categoryName: lineAccount.name,
+          categoryConfidence: '1.00',
+          categorySource: 'document',
+          invoiceRef: documentNumber,
+          isAlreadySettled: false,
+          notes: parsed.notes,
+        },
+        memo: `${documentNumber} ${party.name}`,
+        lines: [
+          { ...line, side: 'debit', accountId: isBill ? lineAccount.id : controlAccount.id },
+          { ...line, side: 'credit', accountId: isBill ? controlAccount.id : lineAccount.id },
+        ],
+        audit: {
           tableName: 'business_documents',
-          recordId: document.id,
+          recordId: documentId,
           newValues: { documentNumber, documentType: parsed.documentType, total },
           notes: 'Created AR/AP document and posted journal.',
-        });
+        },
       });
-    });
+
+      await db().insert(businessDocuments).values({
+        id: documentId,
+        tenantId: user.tenantId,
+        userId: user.id,
+        partyId: party.id,
+        transactionId: posted.transactionId,
+        documentType: parsed.documentType,
+        documentNumber,
+        issueDate: parsed.issueDate,
+        dueDate: parsed.dueDate || null,
+        status: 'open',
+        postedAt: new Date(),
+        subtotal: total.toFixed(2),
+        taxTotal: '0',
+        total: total.toFixed(2),
+        paidAmount: '0',
+        balanceDue: total.toFixed(2),
+        currency: 'LKR',
+        notes: parsed.notes ?? null,
+      });
+      await db().insert(businessDocumentLines).values({
+        tenantId: user.tenantId,
+        documentId,
+        accountId: lineAccount.id,
+        description: parsed.description,
+        quantity: parsed.quantity.toFixed(2),
+        unitPrice: parsed.unitPrice.toFixed(2),
+        lineTotal: total.toFixed(2),
+      });
+      return { ok: true };
+    }));
 
     revalidatePath('/documents');
     revalidatePath('/transactions');
@@ -366,14 +336,9 @@ export async function createDocumentFromForm(formData: FormData): Promise<void> 
     unitPrice: parseMoney(formData.get('unitPrice')),
     accountCode: String(formData.get('accountCode') ?? '4000'),
     notes: String(formData.get('notes') ?? ''),
+    operationKey: String(formData.get('idempotencyKey') ?? ''),
   });
 }
-
-type AllocateTx = {
-  select: ReturnType<typeof db>['select'];
-  insert: ReturnType<typeof db>['insert'];
-  update: ReturnType<typeof db>['update'];
-};
 
 async function lockDocumentsForUpdate(tenantId: string, documentIds: string[]): Promise<void> {
   const ids = [...new Set(documentIds.filter(Boolean))].sort();
@@ -387,9 +352,8 @@ async function lockDocumentsForUpdate(tenantId: string, documentIds: string[]): 
 }
 
 async function allocateDocumentPaymentBody(
-  tx: AllocateTx,
   user: { id: string; tenantId: string },
-  parsed: { documentId: string; paymentDate: string; paymentAccountCode: string; amount: number },
+  parsed: { documentId: string; paymentDate: string; paymentAccountCode: string; amount: number; operationKey: string },
 ): Promise<string> {
   await pgClient()`
     select id from business_documents
@@ -397,12 +361,13 @@ async function allocateDocumentPaymentBody(
     for update
   `;
 
-  const [document] = await tx
+  const [document] = await db()
     .select({
       id: businessDocuments.id,
       documentType: businessDocuments.documentType,
       documentNumber: businessDocuments.documentNumber,
       partyName: parties.name,
+      partyId: businessDocuments.partyId,
       transactionId: businessDocuments.transactionId,
       postedAt: businessDocuments.postedAt,
       brandId: businessDocuments.brandId,
@@ -447,70 +412,49 @@ async function allocateDocumentPaymentBody(
   assertEligiblePaymentTender(paymentAccount);
   const controlAccount = await resolveAccount(user.tenantId, isInvoice ? '1300' : '2100');
 
-  const [paymentTx] = await tx
-    .insert(transactions)
-    .values({
-      tenantId: user.tenantId,
-      userId: user.id,
+  const line = { amount: parsed.amount.toFixed(2), memo: `Payment for ${document.documentNumber}` };
+  const payment = await postOperation({
+    tenantId: user.tenantId,
+    userId: user.id,
+    operationKey: parsed.operationKey,
+    kind: isInvoice ? 'receipt' : 'payment',
+    date: parsed.paymentDate,
+    partyId: document.partyId ?? undefined,
+    transaction: {
       accountingType: 'payment',
       direction: isInvoice ? 'money_in' : 'money_out',
       party: document.partyName ?? 'Unknown party',
       description: `Payment for ${document.documentNumber}`,
-      amount: parsed.amount.toFixed(2),
-      currency: 'LKR',
       paymentMethod: paymentAccount.code === '1000' ? 'Cash' : paymentAccount.code === '1200' ? 'Card' : 'Bank',
       paymentAccountId: paymentAccount.id,
-      date: parsed.paymentDate,
       categoryCode: controlAccount.code,
       categoryName: controlAccount.name,
       categoryConfidence: '1.00',
       categorySource: 'allocation',
       invoiceRef: document.documentNumber,
-      isAlreadySettled: '1',
-    })
-    .returning({ id: transactions.id });
-
-  const [journal] = await tx
-    .insert(journalEntries)
-    .values({
-      tenantId: user.tenantId,
-      userId: user.id,
-      transactionId: paymentTx.id,
-      memo: `Payment allocation ${document.documentNumber}`,
-      entryDate: parsed.paymentDate,
-      isBalanced: '1',
-    })
-    .returning({ id: journalEntries.id });
-
-  await tx.insert(journalLines).values([
-    {
-      tenantId: user.tenantId,
-      journalEntryId: journal.id,
-      accountId: isInvoice ? paymentAccount.id : controlAccount.id,
-      side: 'debit',
-      amount: parsed.amount.toFixed(2),
-      memo: `Payment for ${document.documentNumber}`,
     },
-    {
-      tenantId: user.tenantId,
-      journalEntryId: journal.id,
-      accountId: isInvoice ? controlAccount.id : paymentAccount.id,
-      side: 'credit',
-      amount: parsed.amount.toFixed(2),
-      memo: `Payment for ${document.documentNumber}`,
+    memo: `Payment allocation ${document.documentNumber}`,
+    lines: [
+      { ...line, side: 'debit', accountId: isInvoice ? paymentAccount.id : controlAccount.id },
+      { ...line, side: 'credit', accountId: isInvoice ? controlAccount.id : paymentAccount.id },
+    ],
+    audit: {
+      action: 'ALLOCATE',
+      tableName: 'settlement_allocations',
+      newValues: { documentId: document.id, amount: parsed.amount },
+      notes: 'Allocated payment to AR/AP document.',
     },
-  ]);
-
-  await tx.insert(settlementAllocations).values({
+  });
+  await recordAllocation({
     tenantId: user.tenantId,
-    paymentTransactionId: paymentTx.id,
-    invoiceTransactionId: document.transactionId as string,
+    paymentTransactionId: payment.transactionId,
+    invoiceTransactionId: document.transactionId,
     allocatedAmount: parsed.amount.toFixed(2),
   });
 
   const newPaid = Number(document.paidAmount) + parsed.amount;
   const newBalance = Math.max(0, Number(document.total) - newPaid);
-  await tx
+  await db()
     .update(businessDocuments)
     .set({
       paidAmount: newPaid.toFixed(2),
@@ -520,16 +464,7 @@ async function allocateDocumentPaymentBody(
     })
     .where(and(eq(businessDocuments.tenantId, user.tenantId), eq(businessDocuments.id, document.id)));
 
-  await tx.insert(auditLog).values({
-    tenantId: user.tenantId,
-    userId: user.id,
-    action: 'ALLOCATE',
-    tableName: 'settlement_allocations',
-    recordId: paymentTx.id,
-    newValues: { documentId: document.id, paymentTransactionId: paymentTx.id, amount: parsed.amount },
-    notes: 'Allocated payment to AR/AP document.',
-  });
-  return paymentTx.id;
+  return payment.transactionId;
 }
 
 function revalidatePaymentPaths() {
@@ -547,14 +482,15 @@ function revalidatePaymentPaths() {
 
 export async function allocateDocumentPayment(input: z.infer<typeof allocationInputSchema>): Promise<{ ok: boolean; error?: string }> {
   try {
-    const parsed = allocationInputSchema.parse(input);
+    const { operationKey, ...parsed } = allocationInputSchema.parse(input);
     const user = await requireTenantContext();
 
-    await withTenantContext(user.tenantId, async () => {
-      await db().transaction(async (tx) => {
-        await allocateDocumentPaymentBody(tx as AllocateTx, user, parsed);
-      });
-    });
+    await withTenantContext(user.tenantId, () =>
+      oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'payment', request: parsed }, async () => {
+        await allocateDocumentPaymentBody(user, { ...parsed, operationKey: childKey(operationKey, 'entry') });
+        return { ok: true };
+      }),
+    );
 
     revalidatePaymentPaths();
     return { ok: true };
@@ -570,35 +506,41 @@ export async function allocateDocumentPaymentFromForm(formData: FormData): Promi
     paymentDate: String(formData.get('paymentDate') ?? new Date().toISOString().slice(0, 10)),
     paymentAccountCode: String(formData.get('paymentAccountCode') ?? '1100'),
     amount: parseMoney(formData.get('amount')),
+    operationKey: String(formData.get('idempotencyKey') ?? ''),
   });
   if (!result.ok) {
     throw new Error(result.error ?? 'Payment failed');
   }
 }
 
+/** The whole batch is one DB transaction and happens once per form. */
 async function allocatePaymentBatch(args: {
   user: { id: string; tenantId: string };
+  kind: 'receipt_batch' | 'payment_batch';
+  operationKey: string;
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
-}): Promise<{ paidCount: number; paymentIds: string[] }> {
-  const paymentIds: string[] = [];
-  await db().transaction(async (tx) => {
-    await lockDocumentsForUpdate(
-      args.user.tenantId,
-      args.allocations.map((row) => row.documentId),
-    );
-    for (const row of args.allocations) {
-      const paymentId = await allocateDocumentPaymentBody(tx as AllocateTx, args.user, {
-        documentId: row.documentId,
-        paymentDate: args.paymentDate,
-        paymentAccountCode: args.paymentAccountCode,
-        amount: row.amount,
-      });
-      paymentIds.push(paymentId);
-    }
-  });
-  return { paidCount: args.allocations.length, paymentIds };
+}): Promise<{ ok: true; paidCount: number; paymentIds: string[] }> {
+  const { user, kind, operationKey, allocations, paymentDate, paymentAccountCode } = args;
+  const request = paymentOperationFingerprint({ paymentDate, paymentAccountCode, allocations });
+  return withTenantContext(user.tenantId, () =>
+    oncePerForm({ tenantId: user.tenantId, operationKey, kind, request }, async () => {
+      await lockDocumentsForUpdate(user.tenantId, allocations.map((row) => row.documentId));
+      const paymentIds: string[] = [];
+      for (const [index, row] of allocations.entries()) {
+        paymentIds.push(
+          await allocateDocumentPaymentBody(user, {
+            ...row,
+            paymentDate,
+            paymentAccountCode,
+            operationKey: childKey(operationKey, String(index)),
+          }),
+        );
+      }
+      return { ok: true as const, paidCount: allocations.length, paymentIds };
+    }),
+  );
 }
 
 /** Pay one or more AP bills in one transaction (same bank account / date). */
@@ -606,6 +548,7 @@ export async function payVendorBills(input: {
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
+  operationKey: string;
 }): Promise<{ ok: boolean; error?: string; paidCount?: number; paymentIds?: string[] }> {
   try {
     const { assertPermission } = await import('@/lib/access');
@@ -616,14 +559,14 @@ export async function payVendorBills(input: {
     if (allocations.length === 0) return { ok: false, error: 'Select at least one bill with an amount.', paidCount: 0 };
 
     const user = await requireTenantContext();
-    const batch = await withTenantContext(user.tenantId, () =>
-      allocatePaymentBatch({
-        user,
-        paymentDate: date,
-        paymentAccountCode: account,
-        allocations,
-      }),
-    );
+    const batch = await allocatePaymentBatch({
+      user,
+      kind: 'payment_batch',
+      operationKey: input.operationKey,
+      paymentDate: date,
+      paymentAccountCode: account,
+      allocations,
+    });
     revalidatePaymentPaths();
     return { ok: true, paidCount: batch.paidCount, paymentIds: batch.paymentIds };
   } catch (e) {
@@ -639,82 +582,36 @@ export async function receiveCustomerPayments(input: {
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
-  idempotencyKey?: string | null;
+  idempotencyKey: string;
 }): Promise<{ ok: boolean; error?: string; paidCount?: number; paymentIds?: string[] }> {
   const started = Date.now();
-  let tenantId: string | undefined;
-  let key: string | null | undefined = input.idempotencyKey;
-  let fingerprint = '';
-  const { writeIdempotency } = await import('@/lib/idempotency');
-  const persist = async (out: { ok: boolean; error?: string; paidCount?: number; fingerprint?: string }) => {
-    if (!tenantId) return out;
-    await withTenantContext(tenantId, () => writeIdempotency(tenantId!, key, out));
-    return out;
-  };
   try {
-    const { assertPermission } = await import('@/lib/access');
     await assertPermission('sales.payments.write', 'write');
-    const { requireTenantContext } = await import('@bookone/auth');
     const user = await requireTenantContext();
-    tenantId = user.tenantId;
     const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(input.paymentDate);
     const account = z.string().min(1).max(20).parse(input.paymentAccountCode);
     const allocations = z.array(batchAllocationSchema).parse(input.allocations);
-    const { paymentFingerprintConflicts, paymentOperationFingerprint } = await import(
-      '@/lib/payment-idempotency'
-    );
-    fingerprint = paymentOperationFingerprint({
+    if (allocations.length === 0) return { ok: false, error: 'Select at least one invoice with an amount.', paidCount: 0 };
+    const batch = await allocatePaymentBatch({
+      user,
+      kind: 'receipt_batch',
+      operationKey: input.idempotencyKey,
       paymentDate: date,
       paymentAccountCode: account,
       allocations,
     });
-    const { claimIdempotency } = await import('@/lib/idempotency');
-    const claim = await withTenantContext(user.tenantId, () =>
-      claimIdempotency(user.tenantId, input.idempotencyKey),
-    );
-    if (claim.state === 'done') {
-      if (paymentFingerprintConflicts(claim.result, fingerprint)) {
-        return { ok: false, error: 'This payment key was already used for a different operation.' };
-      }
-      return claim.result as { ok: boolean; paidCount?: number };
-    }
-    if (claim.state === 'busy') return { ok: false, error: 'This payment is already running. Wait a moment.' };
-    if (allocations.length === 0) {
-      return persist({
-        ok: false,
-        error: 'Select at least one invoice with an amount.',
-        paidCount: 0,
-        fingerprint,
-      });
-    }
-
-    const batch = await withTenantContext(user.tenantId, () =>
-      allocatePaymentBatch({
-        user,
-        paymentDate: date,
-        paymentAccountCode: account,
-        allocations,
-      }),
-    );
     revalidatePaymentPaths();
-    const out = {
-      ok: true as const,
-      paidCount: batch.paidCount,
-      paymentIds: batch.paymentIds,
-      fingerprint,
-    };
-    await persist(out);
     const { logIfSlow } = await import('@/lib/ops-log');
     await logIfSlow('action:receiveCustomerPayments', started, {
       status: 'ok',
       message: String(batch.paidCount),
     });
-    return out;
+    return batch;
   } catch (e) {
     const message = userMessageForError(e, 'Receive payment failed.');
     const { logOps } = await import('@/lib/ops-log');
     await logOps({ kind: 'error', path: 'action:receiveCustomerPayments', status: 'error', message });
-    return persist({ ok: false, error: message, paidCount: 0, fingerprint: fingerprint || undefined });
+    return { ok: false, error: message, paidCount: 0 };
   }
 }
 

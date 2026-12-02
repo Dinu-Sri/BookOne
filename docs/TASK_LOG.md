@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7g: documents, receipts and payments on the posting service (v2.40.6)
+
+Moved Documents, receipts and supplier payments to ledger-core; one key per form; corrected payments can be retried.
+
 ## 2026-12-02 — CoreGuard 7f: stock on the posting service (v2.40.5)
 
 Moved opening stock, stock documents, hire stock moves, cost lots and sample catalog to ledger-core, once per form.

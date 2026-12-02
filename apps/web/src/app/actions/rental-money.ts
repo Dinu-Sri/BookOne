@@ -493,6 +493,7 @@ export async function invoiceHireCharges(input: {
     const { invoiceId } = await withTenantContext(user.tenantId, () =>
       oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_charges', request: form(input) }, async () => {
         const created = await createCommercialDocument({
+          idempotencyKey: childKey(input.operationKey, 'invoice'),
           documentType: 'sales_invoice',
           partyName: ctx.doc.partyName ?? 'Customer',
           issueDate: today,

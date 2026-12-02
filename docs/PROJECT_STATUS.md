@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7h - sales and purchase documents on ledger-core (v2.40.7)
+
+No file outside ledger-core writes to the ledger. Next: 7i, the party on control lines.
+
 ## 2026-12-02 — CoreGuard 7g: documents, receipts and payments on the posting service (v2.40.6)
 
 Step 7g done locally.

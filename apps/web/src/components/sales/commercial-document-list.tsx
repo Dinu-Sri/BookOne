@@ -1,5 +1,6 @@
 'use client';
 
+import { IdempotencyField } from '@/components/ui/form-busy';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
@@ -389,6 +390,7 @@ export function CommercialDocumentList({
     if (allowWrite && canConvert(row) && config.convertTo) {
       items.push(
         <form key="convert" action={convertDocumentAction}>
+          <IdempotencyField />
           <input type="hidden" name="sourceId" value={row.id} />
           <input type="hidden" name="targetType" value={config.convertTo} />
           <input type="hidden" name="saleChannel" value={row.saleChannel || 'local'} />

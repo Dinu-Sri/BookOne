@@ -1,5 +1,6 @@
 'use client';
 
+import { IdempotencyField } from '@/components/ui/form-busy';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
@@ -180,6 +181,7 @@ export function CommercialDocumentDetail({
           {canWrite && canApprove ? (
             <>
               <form action={approvePurchaseDocumentAction}>
+                <IdempotencyField />
                 <input type="hidden" name="documentId" value={doc.id} />
                 <Button variant="primary" type="submit" disabled={pending}>
                   Approve &amp; post
@@ -224,6 +226,7 @@ export function CommercialDocumentDetail({
           ) : null}
           {canWrite && canConvert && convertTo && !convertPanel ? (
             <form action={convertDocumentAction} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <IdempotencyField />
               <input type="hidden" name="sourceId" value={doc.id} />
               <input type="hidden" name="targetType" value={convertTo} />
               {convertNeedsSupplierNo ? (

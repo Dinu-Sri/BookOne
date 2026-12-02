@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard 7h - sales and purchase documents on ledger-core (v2.40.7)
+
+Sales, purchases, POS, returns, goods receipts, conversions and bill approval post through ledger-core; one key per form.
+
 ## 2026-12-02 — CoreGuard 7g: documents, receipts and payments on the posting service (v2.40.6)
 
 Moved Documents, receipts and supplier payments to ledger-core; one key per form; corrected payments can be retried.

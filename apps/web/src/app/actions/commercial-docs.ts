@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -53,6 +54,9 @@ import {
   cashSettledReturnStatus,
   shouldSkipHireSourceConversion,
 } from '@bookone/accounting';
+import { childKey, postOperation, recordAllocation, recordMovements, type OperationKind } from '@bookone/ledger-core';
+import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
+import { oncePerForm } from '@/lib/operation';
 import { inDimensionScope, requireTenantContext } from '@bookone/auth';
 import { postedObligationSql } from '@/lib/posted-obligations';
 import {
@@ -69,8 +73,6 @@ import {
   gte,
   lte,
   inArray,
-  journalEntries,
-  journalLines,
   parties,
   periodLocks,
   inventoryProducts,
@@ -308,6 +310,12 @@ function isPurchaseBillType(type: string) {
 function isStockInPurchaseType(type: string) {
   return isPurchaseBillType(type) || type === 'cash_purchase';
 }
+
+const OPERATION_KIND: Record<string, OperationKind> = {
+  sales_invoice: 'sales_invoice', customer_invoice: 'customer_invoice', pos_sale: 'pos_sale', sales_return: 'sales_return',
+  purchase: 'purchase_bill', import_purchase: 'purchase_bill', vendor_bill: 'purchase_bill', cash_purchase: 'cash_purchase',
+  purchase_return: 'purchase_return', goods_receipt: 'grn',
+};
 
 function postsToGl(type: string) {
   return [
@@ -587,6 +595,7 @@ async function adjustStock(params: {
   date: string;
   referenceType: string;
   referenceId: string;
+  sourceLineId: string;
   transactionId?: string | null;
   memo?: string;
   locationId?: string | null;
@@ -643,7 +652,7 @@ async function adjustStock(params: {
     });
   }
 
-  await db().insert(inventoryMovements).values({
+  await recordMovements([{
     tenantId: params.tenantId,
     userId: params.userId,
     movementType: params.movementType,
@@ -654,10 +663,11 @@ async function adjustStock(params: {
     toLocationId: params.quantityDelta > 0 ? params.locationId ?? null : null,
     referenceType: params.referenceType,
     referenceId: params.referenceId,
+    sourceLineId: params.sourceLineId,
     transactionId: params.transactionId ?? null,
     memo: params.memo ?? null,
     movementDate: params.date,
-  });
+  }]);
 }
 
 export interface CommercialDocRow {
@@ -1202,12 +1212,23 @@ export async function createCommercialDocumentWithUser(
       }
       return { ok: false as const, error };
     };
+    const postKey = parsed.idempotencyKey?.trim() ?? '';
+    // Drafts are saved again and again with the same key; only what posts or moves stock happens once per key.
+    const postsOnce = parsed.intent !== 'draft' && (postsToGl(parsed.documentType) || parsed.documentType === 'goods_receipt');
+    if (postsOnce && !postKey) return { ok: false, error: OPERATION_KEY_MESSAGE };
+    const { idempotencyKey: _key, ...request } = parsed;
+    const once = (work: () => Promise<{ ok: true; id: string }>) =>
+      postsOnce
+        ? oncePerForm({ tenantId: user.tenantId, operationKey: childKey(postKey, 'document'), kind: 'commercial_document', request }, work)
+        : db().transaction(work);
     if (parsed.intent !== 'draft') {
       const claim = await withTenantContext(user.tenantId, () =>
         claimIdempotency(user.tenantId, parsed.idempotencyKey),
       );
       if (claim.state === 'done') {
-        return claim.result as { ok: boolean; id?: string };
+        const saved = claim.result as { ok: true; id: string };
+        // Goes through the key check too: the same key with other contents is refused.
+        return postsOnce ? await withTenantContext(user.tenantId, () => once(async () => saved)) : saved;
       }
       if (claim.state === 'busy') {
         return { ok: false, error: 'This save is already running. Wait a moment.' };
@@ -1255,8 +1276,9 @@ export async function createCommercialDocumentWithUser(
 
     const needsApproval = isApBill && purchaseCfg.requireBillApproval;
 
-    const id = await withTenantContext(user.tenantId, async () => {
-      return db().transaction(async () => {
+    const documentId = parsed.existingDraftId ?? randomUUID();
+    const { id } = await withTenantContext(user.tenantId, async () => {
+      return once(async () => {
         const isLinkedReturnDoc =
           Boolean(parsed.sourceDocumentId) &&
           (parsed.documentType === 'sales_return' || parsed.documentType === 'purchase_return');
@@ -2078,6 +2100,14 @@ export async function createCommercialDocumentWithUser(
       // May be adjusted when sales return reverses VAT
       let docTaxTotal = vatTotal;
       let docTotal = total;
+      const documentAudit = () => ({
+        tableName: 'business_documents',
+        recordId: documentId,
+        newValues: { documentNumber, documentType: parsed.documentType, total: docTotal },
+        notes: postsToGl(parsed.documentType)
+          ? 'Created commercial document and posted journal.'
+          : 'Created commercial document (no journal).',
+      });
 
       const outboundTypes = ['sales_invoice', 'pos_sale', 'customer_invoice', 'purchase_return'];
       if (!asDraft && outboundTypes.includes(parsed.documentType)) {
@@ -2295,11 +2325,15 @@ export async function createCommercialDocumentWithUser(
             accountMap.get(paymentAccountCode) ??
             (await resolveAccount(user.tenantId, paymentAccountCode));
 
-          const [createdTx] = await db()
-            .insert(transactions)
-            .values({
-              tenantId: user.tenantId,
-              userId: user.id,
+          const posted = await postOperation({
+            tenantId: user.tenantId,
+            userId: user.id,
+            operationKey: childKey(postKey, 'entry'),
+            kind: OPERATION_KIND[parsed.documentType] ?? 'sales_invoice',
+            source: { kind: 'business_document', id: documentId },
+            date: parsed.issueDate,
+            partyId: party.id,
+            transaction: {
               accountingType,
               direction,
               party: party.name,
@@ -2309,7 +2343,6 @@ export async function createCommercialDocumentWithUser(
                   1000,
                 ),
               amount: postedTotal.toFixed(2),
-              currency: 'LKR',
               paymentMethod:
                 paymentAccount.code === '1000'
                   ? 'Cash'
@@ -2319,54 +2352,32 @@ export async function createCommercialDocumentWithUser(
                       ? 'Bank'
                       : 'Credit',
               paymentAccountId: paymentAccount.id,
-              date: parsed.issueDate,
-              categoryCode:
-                postingLines.find(
-                  (l) =>
-                    l.accountCode === '4000' ||
-                    l.accountCode === '4100' ||
-                    l.accountCode === '5100' ||
-                    l.accountCode.startsWith('6'),
-                )?.accountCode ?? null,
-              categoryName: null,
+              categoryCode: postingLines.find(
+                (l) =>
+                  l.accountCode === '4000' ||
+                  l.accountCode === '4100' ||
+                  l.accountCode === '5100' ||
+                  l.accountCode.startsWith('6'),
+              )?.accountCode,
               categoryConfidence: '1.00',
               categorySource: 'document',
               invoiceRef: documentNumber,
-              isAlreadySettled:
-                settled || parsed.documentType === 'pos_sale' || postGrni ? '1' : '0',
-              notes: parsed.notes ?? null,
-              brandId: dimensions.brandId,
-              locationId: dimensions.locationId,
-            })
-            .returning({ id: transactions.id });
-
-          transactionId = createdTx.id;
-          postedAt = new Date();
-
-          const [journal] = await db()
-            .insert(journalEntries)
-            .values({
-              tenantId: user.tenantId,
-              userId: user.id,
-              transactionId: createdTx.id,
-              memo: `${documentNumber} ${party.name}`,
-              entryDate: parsed.issueDate,
-              isBalanced: '1',
-              brandId: dimensions.brandId,
-              locationId: dimensions.locationId,
-            })
-            .returning({ id: journalEntries.id });
-
-          await db().insert(journalLines).values(
-            postingLines.map((pl) => ({
-              tenantId: user.tenantId,
-              journalEntryId: journal.id,
+              isAlreadySettled: settled || parsed.documentType === 'pos_sale' || postGrni,
+              notes: parsed.notes,
+              brandId: dimensions.brandId ?? undefined,
+              locationId: dimensions.locationId ?? undefined,
+            },
+            memo: `${documentNumber} ${party.name}`,
+            lines: postingLines.map((pl) => ({
               accountId: accountMap.get(pl.accountCode)!.id,
               side: pl.side,
               amount: pl.amount.toFixed(2),
               memo: pl.memo,
             })),
-          );
+            audit: documentAudit(),
+          });
+          transactionId = posted.transactionId;
+          postedAt = new Date();
         }
       }
 
@@ -2464,7 +2475,7 @@ export async function createCommercialDocumentWithUser(
       } else {
         const [inserted] = await db()
           .insert(businessDocuments)
-          .values({ tenantId: user.tenantId, ...headerValues })
+          .values({ id: documentId, tenantId: user.tenantId, ...headerValues })
           .returning({ id: businessDocuments.id });
         if (!inserted) throw new Error('Could not create document.');
         document = inserted;
@@ -2608,6 +2619,7 @@ export async function createCommercialDocumentWithUser(
               date: parsed.issueDate,
               referenceType: 'business_document',
               referenceId: document.id,
+              sourceLineId: docLine.id,
               transactionId,
               memo: documentNumber,
               locationId: dimensions.locationId,
@@ -2770,7 +2782,7 @@ export async function createCommercialDocumentWithUser(
 
             // Link settlement when both sides have transactions
             if (src.transactionId && transactionId) {
-              await db().insert(settlementAllocations).values({
+              await recordAllocation({
                 tenantId: user.tenantId,
                 paymentTransactionId: transactionId,
                 invoiceTransactionId: src.transactionId,
@@ -2781,19 +2793,12 @@ export async function createCommercialDocumentWithUser(
         }
       }
 
-      await db().insert(auditLog).values({
-        tenantId: user.tenantId,
-        userId: user.id,
-        action: 'CREATE',
-        tableName: 'business_documents',
-        recordId: document.id,
-        newValues: { documentNumber, documentType: parsed.documentType, total: docTotal },
-        notes: postsToGl(parsed.documentType)
-          ? 'Created commercial document and posted journal.'
-          : 'Created commercial document (no journal).',
-      });
+      // A posted entry already wrote this row.
+      if (!transactionId) {
+        await db().insert(auditLog).values({ tenantId: user.tenantId, userId: user.id, action: 'CREATE', ...documentAudit() });
+      }
 
-      return document.id;
+      return { ok: true as const, id: document.id };
       });
     });
     committedId = id;
@@ -3245,6 +3250,7 @@ export async function convertDocument(
     /** Override source tax profile when converting to a sales invoice. */
     invoiceKind?: 'commercial' | 'tax_invoice';
     saleChannel?: 'local' | 'export';
+    idempotencyKey?: string;
   },
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   try {
@@ -3408,6 +3414,7 @@ export async function convertDocument(
         collectAt: rentalFrom?.collectAt || undefined,
         packingNotes: rentalFrom?.packingNotes || undefined,
         invoiceTiming: rentalFrom?.invoiceTiming || undefined,
+        idempotencyKey: options?.idempotencyKey,
         lines: convertLines,
       });
 
@@ -3499,6 +3506,7 @@ export async function convertDocumentAction(formData: FormData): Promise<void> {
   const kindRaw = String(formData.get('invoiceKind') ?? '').trim();
   const channelRaw = String(formData.get('saleChannel') ?? '').trim();
   const result = await convertDocument(sourceId, targetType, {
+    idempotencyKey: String(formData.get('idempotencyKey') ?? ''),
     ...(lines ? { lines } : {}),
     supplierInvoiceNumber,
     ...(kindRaw === 'tax_invoice' || kindRaw === 'commercial'
@@ -3612,6 +3620,7 @@ export async function createReturnFromBillAction(formData: FormData): Promise<vo
     paymentAccountCode: detail.documentType === 'cash_purchase' ? '1000' : undefined,
     brandId: detail.brandId ?? null,
     locationId: detail.locationId ?? null,
+    idempotencyKey: String(formData.get('idempotencyKey') ?? ''),
     lines,
   });
   if (!result.ok) {
@@ -3697,6 +3706,7 @@ export async function convertMultipleOrdersToInvoice(formData: FormData): Promis
       purchaserTin: party?.tin ?? undefined,
       purchaserPhone: party?.phoneMobile ?? party?.phone ?? undefined,
       purchaserAddress: party?.addressLine1 ?? party?.address ?? undefined,
+      idempotencyKey: String(formData.get('idempotencyKey') ?? ''),
       lines,
     });
     if (!result.ok) throw new Error(result.error ?? 'Invoice create failed.');
@@ -4226,11 +4236,12 @@ export async function getPurchasePrintData(id: string) {
  */
 export async function approvePurchaseDocument(
   id: string,
+  operationKey: string,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const user = await requireTenantContext();
     await withTenantContext(user.tenantId, async () => {
-      return db().transaction(async () => {
+      return oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'bill_approval', request: { id } }, async () => {
       const [doc] = await db()
         .select()
         .from(businessDocuments)
@@ -4296,6 +4307,7 @@ export async function approvePurchaseDocument(
           unitCost = Number(line.unitPrice);
         }
         enriched.push({
+          id: line.id,
           productId: line.productId,
           description: line.description,
           quantity: Number(line.quantity),
@@ -4376,52 +4388,44 @@ export async function approvePurchaseDocument(
       }
       const paymentAccount = await resolveAccount(user.tenantId, '2100');
 
-      const [createdTx] = await db()
-        .insert(transactions)
-        .values({
-          tenantId: user.tenantId,
-          userId: user.id,
+      const posted = await postOperation({
+        tenantId: user.tenantId,
+        userId: user.id,
+        operationKey: childKey(operationKey, 'entry'),
+        kind: 'purchase_bill',
+        source: { kind: 'business_document', id: doc.id },
+        date: doc.issueDate,
+        partyId: party.id,
+        transaction: {
           accountingType: doc.documentType === 'import_purchase' ? 'import_purchase' : 'invoice_bill',
           direction: 'money_out',
           party: party.name,
           description: `${doc.documentNumber}: ${enriched[0]?.description ?? 'Purchase'}`.slice(0, 1000),
           amount: total.toFixed(2),
-          currency: 'LKR',
           paymentMethod: 'Credit',
           paymentAccountId: paymentAccount.id,
-          date: doc.issueDate,
           categoryCode: '6800',
-          categoryName: null,
           categoryConfidence: '1.00',
           categorySource: 'document',
           invoiceRef: doc.documentNumber,
-          isAlreadySettled: '0',
-          notes: doc.notes ?? null,
-        })
-        .returning({ id: transactions.id });
-
-      const [journal] = await db()
-        .insert(journalEntries)
-        .values({
-          tenantId: user.tenantId,
-          userId: user.id,
-          transactionId: createdTx.id,
-          memo: `${doc.documentNumber} ${party.name} (approved)`,
-          entryDate: doc.issueDate,
-          isBalanced: '1',
-        })
-        .returning({ id: journalEntries.id });
-
-      await db().insert(journalLines).values(
-        postingLines.map((pl) => ({
-          tenantId: user.tenantId,
-          journalEntryId: journal.id,
+          isAlreadySettled: false,
+          notes: doc.notes ?? undefined,
+        },
+        memo: `${doc.documentNumber} ${party.name} (approved)`,
+        lines: postingLines.map((pl) => ({
           accountId: accountMap.get(pl.accountCode)!.id,
           side: pl.side,
           amount: pl.amount.toFixed(2),
           memo: pl.memo,
         })),
-      );
+        audit: {
+          action: 'APPROVE',
+          tableName: 'business_documents',
+          recordId: doc.id,
+          newValues: { status: 'open' },
+          notes: 'Approved pending purchase bill — GL posted.',
+        },
+      });
 
       for (const line of enriched) {
         if (!line.productId || !isPhysicalProduct(line.productType)) continue;
@@ -4463,7 +4467,8 @@ export async function approvePurchaseDocument(
             date: doc.issueDate,
             referenceType: 'business_document',
             referenceId: doc.id,
-            transactionId: createdTx.id,
+            sourceLineId: line.id,
+            transactionId: posted.transactionId,
             memo: doc.documentNumber,
             locationId: doc.locationId ?? null,
           });
@@ -4514,7 +4519,7 @@ export async function approvePurchaseDocument(
         .update(businessDocuments)
         .set({
           status: 'open',
-          transactionId: createdTx.id,
+          transactionId: posted.transactionId,
           postedAt: new Date(),
           balanceDue: total.toFixed(2),
           paidAmount: '0',
@@ -4522,15 +4527,7 @@ export async function approvePurchaseDocument(
         })
         .where(eq(businessDocuments.id, doc.id));
 
-      await db().insert(auditLog).values({
-        tenantId: user.tenantId,
-        userId: user.id,
-        action: 'APPROVE',
-        tableName: 'business_documents',
-        recordId: doc.id,
-        newValues: { status: 'open', transactionId: createdTx.id },
-        notes: 'Approved pending purchase bill — GL posted.',
-      });
+      return { ok: true };
       });
     });
 
@@ -4548,7 +4545,7 @@ export async function approvePurchaseDocument(
 
 export async function approvePurchaseDocumentAction(formData: FormData): Promise<void> {
   const id = String(formData.get('documentId') ?? '');
-  const res = await approvePurchaseDocument(id);
+  const res = await approvePurchaseDocument(id, String(formData.get('idempotencyKey') ?? ''));
   const { redirect } = await import('next/navigation');
   const dest = `/purchase/purchases/${id}`;
   if (!res.ok) {

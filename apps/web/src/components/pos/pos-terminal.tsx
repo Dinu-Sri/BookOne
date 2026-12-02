@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useOperationKey } from '@/lib/use-operation-key';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   closePosShift,
@@ -68,6 +69,7 @@ export function PosTerminal({
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
+  const [operationKey, renewOperationKey] = useOperationKey();
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -766,6 +768,7 @@ export function PosTerminal({
     setError(null);
     startTransition(async () => {
       const res = await completePosSale({
+        operationKey,
         registerId,
         shiftId,
         partyName: partyName || 'Walk-in',
@@ -790,6 +793,7 @@ export function PosTerminal({
         return;
       }
 
+      renewOperationKey();
       setLastDocId(res.id);
       setCart([]);
       setPayOpen(false);
@@ -810,6 +814,7 @@ export function PosTerminal({
     setError(null);
     startTransition(async () => {
       const res = await completePosReturn({
+        operationKey,
         registerId,
         shiftId,
         sourcePosSaleId: freeReturn ? null : sourceTicket?.id ?? null,
@@ -829,6 +834,7 @@ export function PosTerminal({
         return;
       }
 
+      renewOperationKey();
       setLastDocId(res.id);
       setCart([]);
       setPayOpen(false);

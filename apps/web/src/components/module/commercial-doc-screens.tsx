@@ -140,6 +140,7 @@ export function CommercialDocList({
                           row.status !== 'void' &&
                           row.status !== 'fully_invoiced' ? (
                             <form action={convertDocumentAction}>
+                              <IdempotencyField />
                               <input type="hidden" name="sourceId" value={row.id} />
                               <input type="hidden" name="targetType" value={convertTo} />
                               <input type="hidden" name="saleChannel" value={row.saleChannel || 'local'} />

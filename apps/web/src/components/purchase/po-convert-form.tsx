@@ -1,5 +1,6 @@
 'use client';
 
+import { IdempotencyField } from '@/components/ui/form-busy';
 import { useMemo, useState } from 'react';
 import { convertDocumentAction, type PoRemainingLine } from '@/app/actions/commercial-docs';
 import { formatLKR } from '@/components/module/list-page';
@@ -70,6 +71,7 @@ export function PoConvertForm({
           </p>
         </div>
         <form action={convertDocumentAction} id="po-convert-form">
+          <IdempotencyField />
           <input type="hidden" name="sourceId" value={poId} />
           <input type="hidden" name="lineCount" value={String(openLines.length)} />
           <div className="table-wrap">

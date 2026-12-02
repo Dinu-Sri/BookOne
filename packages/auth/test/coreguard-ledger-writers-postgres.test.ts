@@ -367,6 +367,29 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     await ok(documents.payVendorBills!({ ...pay, operationKey: payKey } as never));
     expect((await documents.payVendorBills!({ ...pay, allocations: [{ documentId: open!.id, amount: 21 }], operationKey: payKey } as never)).error).toContain('already saved');
 
+    // Sales invoice, POS sale and bill approval.
+    const item = await product('ONCE-1', '10');
+    const buyer = await party('Buyer Once', 'customer');
+    const maker = await party('Maker Once', 'vendor');
+    const { createCommercialDocument, approvePurchaseDocument } = await actions('commercial-docs');
+    const invoice = {
+      documentType: 'sales_invoice', partyId: buyer, partyName: 'Buyer Once', issueDate: DAY, locationId: shop,
+      lines: [{ productId: item, description: 'Item', quantity: 1, unitPrice: 400 }],
+    };
+    let saleKey = '';
+    await twice('sales invoice', (idempotencyKey) => createCommercialDocument!({ ...invoice, idempotencyKey: (saleKey = idempotencyKey) } as never));
+    const changed = { ...invoice, lines: [{ ...invoice.lines[0], quantity: 2 }], idempotencyKey: saleKey };
+    expect((await createCommercialDocument!(changed as never)).error).toContain('already saved');
+    expect((await createCommercialDocument!(invoice as never)).error).toContain('Reload the page');
+    await twice('POS sale', (idempotencyKey) =>
+      createCommercialDocument!({ ...invoice, documentType: 'pos_sale', paymentAccountCode: '1000', posMode: 'sale', idempotencyKey } as never));
+    await sql`UPDATE purchase_settings SET require_bill_approval = '1' WHERE tenant_id = ${who.tenantId}`;
+    const waiting = await ok(createCommercialDocument!({
+      documentType: 'purchase', partyId: maker, partyName: 'Maker Once', issueDate: DAY, locationId: shop, idempotencyKey: key(),
+      lines: [{ productId: item, description: 'Item', quantity: 1, unitPrice: 250 }],
+    } as never));
+    await twice('bill approval', (operationKey) => approvePurchaseDocument!(waiting.id as never, operationKey as never));
+
     // A bank line keeps its key until the entry made from it is reversed.
     const { bankLineKey } = await import('../../../apps/web/src/lib/bank-line-key');
     const line = randomUUID();

@@ -190,6 +190,7 @@ export async function openPosShift(input: {
 }
 
 const completeSaleSchema = z.object({
+  operationKey: z.string(),
   registerId: z.string().uuid(),
   shiftId: z.string().uuid(),
   partyName: z.string().min(1).max(255).default('Walk-in'),
@@ -268,6 +269,7 @@ export async function completePosSale(
     // Brand/location auto-filled inside createCommercialDocument (POS has no brand UI).
     // Prefer register location when set.
     const result = await createCommercialDocument({
+      idempotencyKey: parsed.operationKey,
       documentType: 'pos_sale',
       partyName: parsed.partyName || 'Walk-in',
       issueDate: new Date().toISOString().slice(0, 10),
@@ -559,6 +561,7 @@ export async function lookupPosSale(query: string): Promise<{
 }
 
 const completeReturnSchema = z.object({
+  operationKey: z.string(),
   registerId: z.string().uuid(),
   shiftId: z.string().uuid(),
   sourcePosSaleId: z.string().uuid().optional().nullable(),
@@ -648,6 +651,7 @@ export async function completePosReturn(
     ].filter(Boolean);
 
     const result = await createCommercialDocument({
+      idempotencyKey: parsed.operationKey,
       documentType: 'sales_return',
       partyName: parsed.partyName || 'Walk-in',
       issueDate: new Date().toISOString().slice(0, 10),

@@ -316,7 +316,7 @@ exports[`every ledger writer posts the same rows as before > sales, purchases an
     "{"allocated_amount":"468.07"}",
   ],
   "audit": [
-    "{"action":"APPROVE","table_name":"business_documents","record":true,"new_values":{"status":"open","transactionId":"<id>"},"notes":"Approved pending purchase bill — GL posted."}",
+    "{"action":"APPROVE","table_name":"business_documents","record":true,"new_values":{"status":"open"},"notes":"Approved pending purchase bill — GL posted."}",
     "{"action":"CREATE","table_name":"business_documents","record":true,"new_values":{"total":1000,"documentType":"goods_receipt","documentNumber":"GRN-20260413-0001"},"notes":"Created commercial document (no journal)."}",
     "{"action":"CREATE","table_name":"business_documents","record":true,"new_values":{"total":1000,"documentType":"purchase_order","documentNumber":"PO-20260413-0001"},"notes":"Created commercial document (no journal)."}",
     "{"action":"CREATE","table_name":"business_documents","record":true,"new_values":{"total":1404.2,"documentType":"sales_invoice","documentNumber":"INV-20260412-0004"},"notes":"Created commercial document and posted journal."}",

@@ -180,6 +180,23 @@ export async function seedPilotCompanies(databaseUrl: string): Promise<PilotSeed
   }
 }
 
+/** Opening stock movements for seeded stock levels, so on hand = Σ movements (CG-I01). */
+export async function insertPilotOpeningStock(
+  sql: postgres.Sql,
+  input: { tenantId: string; userId: string; locationId: string; items: Array<{ productId: string; qty: string }> },
+): Promise<void> {
+  for (const item of input.items) {
+    await sql`
+      INSERT INTO inventory_movements (
+        id, tenant_id, user_id, movement_type, product_id, quantity, to_location_id, reference_type, memo, movement_date
+      ) VALUES (
+        ${randomUUID()}, ${input.tenantId}, ${input.userId}, 'adjustment', ${item.productId}, ${item.qty}, ${input.locationId},
+        'opening', 'Pilot opening stock', to_char(now(), 'YYYY-MM-DD')
+      )
+    `;
+  }
+}
+
 export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Promise<void> {
   const tenantIds = [seed.companies.alpha.tenantId, seed.companies.beta.tenantId];
   const emails = [

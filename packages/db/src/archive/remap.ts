@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AP_BALANCE_TYPES as AP_BALANCE_TYPE_LIST,
+  AR_BALANCE_TYPES as AR_BALANCE_TYPE_LIST,
+  AR_INVOICE_TYPES,
+  NON_POSTED_STATUSES,
+} from '@bookone/coreguard/src/constants';
+import {
   ARCHIVE_FORMAT,
   ARCHIVE_SCHEMA_VERSION,
   STORAGE_POINTER_KEYS,
@@ -315,7 +321,8 @@ export function trialBalanceHashFromTables(
   return sha256Hex(lines.join('\n'));
 }
 
-const INVOICE_DOC_TYPES = new Set(['sales_invoice', 'customer_invoice', 'pos_sale']);
+// CoreGuard Step 3: the backup validator and the Sentinel (CG-A01/A02/A03) share these definitions.
+const INVOICE_DOC_TYPES = new Set<string>(AR_INVOICE_TYPES);
 
 /** Golden restore helper: posted sales invoice totals from the archive tables. */
 export function invoiceTotalsFromTables(tables: Record<string, Record<string, unknown>[]>): {
@@ -345,9 +352,9 @@ export function stockOnHandFromTables(tables: Record<string, Record<string, unkn
   return qty;
 }
 
-const AR_BALANCE_TYPES = new Set(['sales_invoice', 'customer_invoice', 'pos_sale', 'sales_return']);
-const AP_BALANCE_TYPES = new Set(['vendor_bill', 'purchase', 'import_purchase', 'purchase_return']);
-const NON_POSTED_STATUS = new Set(['draft', 'void', 'rejected', 'pending_approval']);
+const AR_BALANCE_TYPES = new Set<string>(AR_BALANCE_TYPE_LIST);
+const AP_BALANCE_TYPES = new Set<string>(AP_BALANCE_TYPE_LIST);
+const NON_POSTED_STATUS = new Set<string>(NON_POSTED_STATUSES);
 
 function money(value: unknown): number {
   const n = Number(value ?? 0);

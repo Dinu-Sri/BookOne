@@ -9,6 +9,7 @@ RUN corepack enable && corepack prepare pnpm@9 --activate
 COPY pnpm-lock.yaml pnpm-workspace.yaml turbo.json package.json ./
 COPY apps/workers/package.json apps/workers/
 COPY packages/db/package.json packages/db/
+COPY packages/coreguard/package.json packages/coreguard/
 COPY packages/accounting/package.json packages/accounting/
 
 RUN pnpm install --frozen-lockfile

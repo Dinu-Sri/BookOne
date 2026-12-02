@@ -73,7 +73,8 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
-export async function createHarness(suite: string): Promise<Harness> {
+/** extraFixtures: files under fixtures/ loaded after base_real.sql and before the migrations. */
+export async function createHarness(suite: string, extraFixtures: readonly string[] = []): Promise<Harness> {
   const base = adminUrl();
   const databaseName = `cg_${suite}_test`;
   const server = open(base.toString());
@@ -96,6 +97,9 @@ export async function createHarness(suite: string): Promise<Harness> {
   const admin = open(urlFor(base, databaseName, 'admin'));
   try {
     await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/base_real.sql'), 'utf8'));
+    for (const file of extraFixtures) {
+      await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures', file), 'utf8'));
+    }
     for (let pass = 0; pass < 2; pass += 1) {
       for (const file of STEP2_MIGRATIONS) {
         await admin.unsafe(readFileSync(path.join(ROOT, 'packages/db/migrations', file), 'utf8'));

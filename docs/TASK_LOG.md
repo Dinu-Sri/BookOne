@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard Step 3: Sentinel checks and CLI (v2.37.0)
+
+18 read-only checks, each with a detector test; per-company runner; registry, ratchet and ruleset lock; `pnpm coreguard:sentinel`. The pilot now fails on any Sentinel finding. The backup validator shares the AR/AP definitions. Open: findings report on a copy of staging, CI run, BR-6 in bookone-qa. See [CHG-20261202-coreguard-step-3](changes/CHG-20261202-coreguard-step-3.md).
+
 ## 2026-11-28 — CoreGuard Step 2 complete: archive restore verified on staging (docs only)
 
 Restore into an empty ZZ-TEST company: 396 rows, ledger identical to the source and balanced, 8 bypass_log rows by the maintenance login. All Step 2 "Done when" items met. See [CHG-20261128-coreguard-step-2](changes/CHG-20261128-coreguard-step-2.md).

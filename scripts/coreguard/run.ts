@@ -11,6 +11,7 @@ import postgres from 'postgres';
 import { assertPilotTargets } from './allowlist';
 import { fixtureVersion, productSha, productVersion, schemaFingerprint } from './identity';
 import { cleanupPilotSeed, seedPilotCompanies } from './seed';
+import { runSentinel } from './sentinel-cli';
 import { seedCommerceFixture } from '../commerce/seed';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -96,6 +97,14 @@ async function main() {
   let failed: string | null = null;
   const wantBrowser = process.env.COREGUARD_PILOT_BROWSER === '1' || process.env.GITHUB_ACTIONS === 'true';
   try {
+    // CoreGuard Step 3: freshly seeded companies must have 0 Sentinel findings.
+    for (const company of [seed.companies.alpha, seed.companies.beta]) {
+      const sentinel = await runSentinel({ db: targets.databaseUrl, tenant: company.tenantId, json: false });
+      if (sentinel.findings || sentinel.errors) {
+        throw new Error(`Sentinel on ${company.name}: ${JSON.stringify(sentinel.runs.flatMap((r) => r.results.filter((x) => x.outcome === 'violations' || x.outcome === 'error')))}`);
+      }
+    }
+    console.log('SENTINEL: 0 findings on the seeded companies.');
     run(
       'pnpm',
       [

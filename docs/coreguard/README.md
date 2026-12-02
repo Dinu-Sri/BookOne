@@ -24,7 +24,12 @@ CoreGuard is BookOne's financial integrity system. It makes it impossible, or im
 
 ## Status
 
-Step 0 (Rule Zero and governance) is done in product 2.35.2. Later steps land one PR each, in order (§5).
+Steps 0–2 are merged (product 2.35.2–2.36.1). Step 3 (Sentinel checks and CLI) is in product 2.37.0; see [its record](../changes/CHG-20261202-coreguard-step-3.md) for what is open. Later steps land one PR each, in order (§5). Versions: [CHANGELOG.md](CHANGELOG.md).
+
+```
+pnpm coreguard:sentinel --db <url> (--tenant <id> | --all) [--json]   # read-only findings report
+pnpm coreguard:lock                                                  # after changing a check or guard
+```
 
 ## The earlier pilot lane
 

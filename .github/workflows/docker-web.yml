@@ -197,7 +197,7 @@ jobs:
           COA01_REQUIRE_POSTGRES: '1'
           NODE_ENV: test
 
-      - name: CoreGuard database guards and flows (Step 2, 55 cases)
+      - name: CoreGuard guards, flows and Sentinel detectors (Steps 2-3)
         run: pnpm --filter @bookone/coreguard test
         env:
           DATABASE_URL: postgres://bookone:bookone@localhost:5432/bookone_test

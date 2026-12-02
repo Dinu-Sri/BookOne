@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import type { PilotSeed } from '../coreguard/seed';
+import { insertPilotOpeningStock } from '../coreguard/seed';
 
 export type CommerceSeed = {
   tenantId: string;
@@ -50,6 +51,15 @@ export async function seedCommerceFixture(databaseUrl: string, seed: PilotSeed):
         (${randomUUID()}, ${tenantId}, ${productId}, ${locationId}, '1'),
         (${randomUUID()}, ${tenantId}, ${variantId}, ${locationId}, '2')
     `;
+    await insertPilotOpeningStock(sql, {
+      tenantId,
+      userId,
+      locationId,
+      items: [
+        { productId, qty: '1' },
+        { productId: variantId, qty: '2' },
+      ],
+    });
     const wooConnectionId = randomUUID();
     const httpConnectionId = randomUUID();
     await sql`

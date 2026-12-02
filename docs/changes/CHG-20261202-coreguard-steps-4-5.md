@@ -1,6 +1,6 @@
 # CHG-20261202-coreguard-steps-4-5 — CoreGuard worker container and Health check screen
 
-Status: implementing. Pushed directly to master (owner decision 2026-12-02). Open "Done when" items: everything that needs staging (below).
+Status: implemented, CI passed. Pushed directly to master (owner decision 2026-12-02). Open "Done when" items: everything that needs staging (below).
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02. Owner instruction: "start next step 4 and 5 together and finish them."
 - Product version and base: 2.37.3 → **2.38.0** (minor); base `de45835`.
@@ -16,8 +16,9 @@ Status: implementing. Pushed directly to master (owner decision 2026-12-02). Ope
 
 1. Run `scripts/coreguard/create-db-logins.sql` (B4): monitor, writer and lab logins.
 2. Set `COREGUARD_DATABASE_URL`, `COREGUARD_WRITER_DATABASE_URL` and `COREGUARD_LAB_DATABASE_URL` in Portainer.
-3. Make sure Portainer can pull `bookone-coreguard`. If the pull gives 401, the stack update fails: set the package to Public or add a registry login, as for the web image.
-4. Update the stack with Re-pull.
+3. Update the stack with Re-pull.
+
+`bookone-coreguard:latest` can be pulled without a login (checked 2026-12-02 after the first publish).
 
 Without the logins the `coreguard` container stops with a clear message and restarts in a loop. The web container does not depend on it.
 
@@ -71,7 +72,7 @@ Throwaway container `postgres:16-alpine`, Windows 11. Final code unless noted.
 - `pnpm lint` and `pnpm typecheck` **fail locally** on 7 known errors in generated `.next/types`; no error in source files.
 - Both images: `docker/Dockerfile.coreguard` builds and runs; for `docker/Dockerfile.web` only the `deps` stage was built, after adding the waiver copy.
 - Worker container on real logins made like `create-db-logins.sql` (non-superuser, read-only monitor): full sweep, container restart, PostgreSQL restart, healthcheck, and both refusals (missing URL, shared lab login).
-- CI: recorded after the push.
+- CI on `009cc7e` (master): Production Check run 46884089223 and Docker web image run 46884089463 passed, including the worker tests, the pilot and both image builds.
 
 ## UI/UX impact and existing-design compatibility
 

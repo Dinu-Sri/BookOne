@@ -1,6 +1,6 @@
-## 2026-12-02 — CoreGuard Step 3: checks and CLI written and tested locally (v2.37.0)
+## 2026-12-02 — CoreGuard Step 3: checks and CLI on master, CI passed (v2.37.0)
 
-Next: CI on master, the Sentinel report on a copy of staging (owner access needed), BR-6 in bookone-qa; then Step 4 (worker container). See [CHG-20261202-coreguard-step-3](changes/CHG-20261202-coreguard-step-3.md).
+Next: the Sentinel report on a copy of staging (owner access needed), BR-6 in bookone-qa; then Step 4 (worker container). See [CHG-20261202-coreguard-step-3](changes/CHG-20261202-coreguard-step-3.md).
 
 ## 2026-11-28 — CoreGuard Step 2 complete (v2.36.1)
 

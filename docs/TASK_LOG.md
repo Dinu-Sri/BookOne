@@ -1,3 +1,7 @@
+## 2026-12-02 — Opening stock location repair (v2.38.1)
+
+Migration 069 adds one transfer per product whose opening stock was saved without a location before v2.37.1. Record: CHG-20261202-opening-stock-location-repair.
+
 ## 2026-12-02 — CoreGuard Steps 4 and 5 checked on staging (v2.38.0, docs only)
 
 Worker healthy, Health check screen shows live data, a requested check took under 30 seconds. 10 CG-I01 findings from 5 older opening-stock movements without a location; not repaired. Record: CHG-20261202-coreguard-steps-4-5.

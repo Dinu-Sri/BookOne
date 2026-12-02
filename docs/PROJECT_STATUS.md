@@ -1,3 +1,7 @@
+## 2026-12-02 — Old opening stock gets its location (v2.38.1)
+
+Migration 069 repairs the 10 CG-I01 findings on staging at the next stack update. Next: recheck staging; Step 6. See [CHG-20261202-opening-stock-location-repair](changes/CHG-20261202-opening-stock-location-repair.md).
+
 ## 2026-12-02 — CoreGuard worker and Health check running on staging (v2.38.0)
 
 7 companies checked; 2 have 10 findings, all from opening stock saved without a location before v2.37.1. Next: the owner decides on repairing those rows; confirm the daily check of 2026-12-03 01:30; then Step 6. See [CHG-20261202-coreguard-steps-4-5](changes/CHG-20261202-coreguard-steps-4-5.md).

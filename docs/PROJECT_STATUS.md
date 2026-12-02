@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard gate findings on Step 7 (v2.40.9)
+
+Step 7 passes the gate. Next: Step 8.
+
 ## 2026-12-02 — CoreGuard 7i - every customer and supplier line names the party (v2.40.8)
 
 Step 7 done in code. Next: Step 8, allocations and third-party payments.

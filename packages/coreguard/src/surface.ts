@@ -13,7 +13,10 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'scripts/init-db.ts',
   'scripts/coreguard/**',
   'docker/entrypoint.sh',
+  // Gone since 7b; entries are never removed.
+  'apps/web/src/lib/post-balanced-journal.ts',
   'apps/web/src/lib/ledger-lines.ts',
+  'apps/web/src/lib/entry-party.ts',
   'apps/web/src/lib/operation.ts',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/transactions.ts',

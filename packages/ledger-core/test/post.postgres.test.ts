@@ -59,6 +59,7 @@ describe.skipIf(!runPg)('postOperation and reverseOperation', () => {
   });
 
   afterAll(async () => {
+    if (tenantId) await (await import('../../coreguard/test/clear-month-locks')).clearMonthLocks(sql, tenantId);
     await sql?.end({ timeout: 5 });
     const { pgClient } = await import('@bookone/db');
     await pgClient().end({ timeout: 5 });

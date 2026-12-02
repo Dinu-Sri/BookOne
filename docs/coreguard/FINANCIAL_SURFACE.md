@@ -6,7 +6,8 @@ Mirror of `packages/coreguard/src/surface.ts` (added in Step 3; [IMPLEMENTATION_
 packages/accounting/**              packages/ledger-core/**          packages/coreguard/**
 packages/commerce/**                packages/agent-bridge/src/**     packages/db/migrations/**
 packages/db/src/archive/**          scripts/init-db.ts               scripts/coreguard/**
-docker/entrypoint.sh                apps/web/src/lib/ledger-lines.ts
+docker/entrypoint.sh                apps/web/src/lib/post-balanced-journal.ts
+apps/web/src/lib/ledger-lines.ts    apps/web/src/lib/entry-party.ts
 apps/web/src/lib/operation.ts
 packages/db/src/schema/{accounts,transactions,journal-entries,journal-lines,business-documents,settlement-allocations,
   party-advances,opening-balances,inventory,inventory-settings,reconciliation,sales-settings,purchase-settings,

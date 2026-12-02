@@ -1,3 +1,7 @@
+## 2026-12-02 — CoreGuard gate findings on Step 7 (v2.40.9)
+
+The financial surface list keeps its old entry; month locks are cleaned up by a CoreGuard test helper.
+
 ## 2026-12-02 — CoreGuard 7i - every customer and supplier line names the party (v2.40.8)
 
 Guard G10, checks CG-A08, A11 and I06; Simple Entry, opening balances, advances and incorporation name the party.

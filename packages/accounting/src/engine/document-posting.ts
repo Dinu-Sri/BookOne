@@ -575,14 +575,15 @@ export function buildPurchaseReturnPosting(input: {
   return lines;
 }
 
-/** Stock adjustment: qty delta * cost; positive qty increases inventory asset */
+/** Stock adjustment: `totalCost` when the lots used are known, else qty delta * cost; positive qty increases inventory asset */
 export function buildStockAdjustmentPosting(input: {
   quantityDelta: number;
   unitCost: number;
+  totalCost?: number;
   expenseAccountCode?: string;
   memo?: string;
 }): PostingLine[] {
-  const amount = round2(Math.abs(input.quantityDelta) * input.unitCost);
+  const amount = round2(input.totalCost ?? Math.abs(input.quantityDelta) * input.unitCost);
   if (amount === 0) return [];
   const expense = input.expenseAccountCode ?? '6800';
   const memo = input.memo ?? 'Stock adjustment';

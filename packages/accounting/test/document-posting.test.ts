@@ -466,6 +466,11 @@ describe('vendor bill + purchase return + stock adjustment', () => {
     expect(sumSides(lines)).toEqual({ debit: 100, credit: 100 });
   });
 
+  it('posts a write-off at the exact cost of the lots used when it is given', () => {
+    const lines = buildStockAdjustmentPosting({ quantityDelta: -3, unitCost: 256.67, totalCost: 770 });
+    expect(sumSides(lines)).toEqual({ debit: 770, credit: 770 });
+  });
+
   it('posts opening stock to inventory and equity', () => {
     const lines = buildOpeningStockPosting({ quantity: 10, unitCost: 50 });
     expect(lines.find((l) => l.accountCode === '5100' && l.side === 'debit')?.amount).toBe(500);

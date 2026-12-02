@@ -1,3 +1,7 @@
+## 2026-12-02 — Stock write-offs follow FIFO cost (v2.37.2)
+
+Next: Sentinel report on a copy of staging, then Step 4 (worker container). See [CHG-20261202-writeoff-fifo-cost](changes/CHG-20261202-writeoff-fifo-cost.md).
+
 ## 2026-12-02 — CoreGuard Step 3 deployed to staging (v2.37.0); stock and document gaps fixed (v2.37.1)
 
 Staging showed `v2.37.0 · 4c41ae0`. Owner decision: use the golden answer keys now, as drafts, before accountant sign-off. Next: Sentinel report on a copy of staging, then Step 4 (worker container). See [CHG-20261202-stock-document-gaps](changes/CHG-20261202-stock-document-gaps.md).

@@ -1,3 +1,7 @@
+## 2026-12-02 — Stock write-offs post at FIFO lot cost (v2.37.2)
+
+FIFO companies: a write-off posts the exact cost of the lots used (GC-001 E12). Open: write-offs posted earlier are not corrected; sales round the lot cost per unit. See [CHG-20261202-writeoff-fifo-cost](changes/CHG-20261202-writeoff-fifo-cost.md).
+
 ## 2026-12-02 — Stock movement locations, posted legacy documents, golden keys (v2.37.1)
 
 Opening stock, adjustments and assigning unassigned stock now record their location. `createDocument` sets `posted_at`, and a sales invoice goes to receivables. The 12 golden answer keys are in the repository as drafts. Open: repair of older rows, GC-001 E12 (write-off at FIFO cost). See [CHG-20261202-stock-document-gaps](changes/CHG-20261202-stock-document-gaps.md).

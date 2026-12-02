@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -57,6 +58,7 @@ import {
   listOpenLots,
   lockProductStock,
   receiveCostLayer,
+  syncFifoMasterCost,
   transferCostLayers,
 } from '@/lib/inventory-costing';
 
@@ -1763,22 +1765,66 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
       );
     const documentNumber = `${prefix}-${compact}-${String(Number(total ?? 0) + 1).padStart(4, '0')}`;
 
+    const { getInventorySettings } = await import('@/app/actions/inventory-settings');
+    // No fallback: a guessed costing method would post a wrong amount.
+    const invCfg = await getInventorySettings();
+    const blockNeg = invCfg.negativeStockPolicy === 'block';
+    const fifo = invCfg.costingMethod === 'fifo';
+
+    const docId = randomUUID();
     let transactionId: string | null = null;
+    /** Unit cost per line of an adjustment, in line order. */
+    const adjustmentCosts: number[] = [];
 
     if (docType === 'adjustment') {
+      const adjLoc = fromLocationId || toLocationId || null;
       const postingLines = [];
+      // Lots and on-hand move together, line by line, before the journal: the lots used decide a FIFO write-off's amount.
       for (const line of lines) {
         const [product] = await db()
           .select()
           .from(inventoryProducts)
           .where(eq(inventoryProducts.id, line.productId))
           .limit(1);
-        if (!product) continue;
+        let unitCost = Number(product?.unitCost ?? 0);
+        let totalCost: number | undefined;
+        if (line.quantity > 0) {
+          await receiveCostLayer({
+            tenantId: user.tenantId,
+            productId: line.productId,
+            locationId: adjLoc,
+            qty: line.quantity,
+            unitCost,
+            date: docDate,
+            sourceType: 'adjustment',
+            sourceId: docId,
+          });
+        } else {
+          const used = await consumeCostLayers({
+            tenantId: user.tenantId,
+            productId: line.productId,
+            locationId: adjLoc,
+            qty: Math.abs(line.quantity),
+            date: docDate,
+            sourceType: 'adjustment',
+            sourceId: docId,
+            fallbackUnitCost: unitCost,
+            blockNegative: blockNeg,
+          });
+          if (fifo) ({ unitCost, totalCost } = used);
+        }
+        await applyQtyDelta(user.tenantId, line.productId, line.quantity, adjLoc, {
+          blockNegative: blockNeg,
+        });
+        // The product cost follows the lots left, as after a sale.
+        if (fifo && line.quantity < 0) await syncFifoMasterCost(user.tenantId, line.productId);
+        adjustmentCosts.push(unitCost);
         postingLines.push(
           ...buildStockAdjustmentPosting({
             quantityDelta: line.quantity,
-            unitCost: Number(product.unitCost),
-            memo: `${documentNumber} ${product.name}`,
+            unitCost,
+            totalCost,
+            memo: `${documentNumber} ${product?.name ?? ''}`.trim(),
           }),
         );
       }
@@ -1846,6 +1892,7 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
     const [doc] = await db()
       .insert(inventoryStockDocs)
       .values({
+        id: docId,
         tenantId: user.tenantId,
         userId: user.id,
         docType,
@@ -1860,19 +1907,13 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
       })
       .returning({ id: inventoryStockDocs.id });
 
-    const { getInventorySettings } = await import('@/app/actions/inventory-settings');
-    const invCfg = await getInventorySettings().catch(() => ({
-      negativeStockPolicy: 'allow' as const,
-    }));
-    const blockNeg = invCfg.negativeStockPolicy === 'block';
-
-    for (const line of lines) {
+    for (const [index, line] of lines.entries()) {
       const [product] = await db()
         .select()
         .from(inventoryProducts)
         .where(eq(inventoryProducts.id, line.productId))
         .limit(1);
-      const unitCost = Number(product?.unitCost ?? 0);
+      const unitCost = adjustmentCosts[index] ?? Number(product?.unitCost ?? 0);
 
       await db().insert(inventoryStockDocLines).values({
         tenantId: user.tenantId,
@@ -1914,33 +1955,6 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
         });
       } else {
         const adjLoc = fromLocationId || toLocationId || null;
-        if (line.quantity > 0) {
-          await receiveCostLayer({
-            tenantId: user.tenantId,
-            productId: line.productId,
-            locationId: adjLoc,
-            qty: line.quantity,
-            unitCost,
-            date: docDate,
-            sourceType: 'adjustment',
-            sourceId: doc.id,
-          });
-        } else if (line.quantity < 0) {
-          await consumeCostLayers({
-            tenantId: user.tenantId,
-            productId: line.productId,
-            locationId: adjLoc,
-            qty: Math.abs(line.quantity),
-            date: docDate,
-            sourceType: 'adjustment',
-            sourceId: doc.id,
-            fallbackUnitCost: unitCost,
-            blockNegative: blockNeg,
-          });
-        }
-        await applyQtyDelta(user.tenantId, line.productId, line.quantity, adjLoc, {
-          blockNegative: blockNeg,
-        });
         await db().insert(inventoryMovements).values({
           tenantId: user.tenantId,
           userId: user.id,

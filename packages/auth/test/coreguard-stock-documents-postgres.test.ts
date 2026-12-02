@@ -22,7 +22,9 @@ vi.mock('@/lib/dimension-scope', () => ({
   currentDimensionScope: async () => ({}),
 }));
 vi.mock('@/lib/commerce-notify', () => ({ notifyCommerce: async () => undefined }));
-vi.mock('@/app/actions/inventory-settings', () => ({ getInventorySettings: async () => ({ negativeStockPolicy: 'block' }) }));
+vi.mock('@/app/actions/inventory-settings', () => ({
+  getInventorySettings: async () => (await import('../../../apps/web/src/lib/tenant-settings')).loadInventorySettings(who.tenantId),
+}));
 vi.mock('@/app/actions/parties', () => ({
   ensureParty: async ({ name, kind }: { name: string; kind: string }) => {
     const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
@@ -92,7 +94,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     who.tenantId = seed.companies.alpha.tenantId;
     sql = postgres(databaseUrl, { max: 1 });
     await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
-    await sql`INSERT INTO inventory_settings (tenant_id, costing_method) VALUES (${who.tenantId}, 'fifo')`;
+    await sql`INSERT INTO inventory_settings (tenant_id, costing_method, negative_stock_policy) VALUES (${who.tenantId}, 'fifo', 'block')`;
   }, 60_000);
 
   afterAll(async () => {
@@ -137,6 +139,77 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     ]);
     expect(await findings()).toEqual([]);
   }, 60_000);
+
+  describe('write-off cost', () => {
+    const adjust = async (product: string, quantity: string) => {
+      const { createStockDocFromForm } = await import('../../../apps/web/src/app/actions/inventory');
+      await submit(createStockDocFromForm, {
+        docType: 'adjustment', docDate: new Date().toISOString().slice(0, 10), fromLocationId: shop, lineCount: '1',
+        line_0_productId: product, line_0_quantity: quantity,
+      });
+    };
+    const setCost = (product: string, cost: string) => sql`UPDATE inventory_products SET unit_cost = ${cost} WHERE id = ${product}`;
+    /** Journal of the product's latest write-off, with the unit cost kept on the movement and the document line. */
+    const writeOff = async (product: string) => {
+      const [m] = await sql`
+        SELECT m.transaction_id, m.unit_cost::text AS movement, l.unit_cost::text AS line
+          FROM inventory_movements m JOIN inventory_stock_doc_lines l ON l.stock_doc_id = m.reference_id
+         WHERE m.product_id = ${product} AND m.quantity < 0 ORDER BY m.created_at DESC LIMIT 1`;
+      const lines = await sql`
+        SELECT a.code, jl.side, jl.amount::text AS amount FROM journal_lines jl
+          JOIN journal_entries je ON je.id = jl.journal_entry_id JOIN accounts a ON a.id = jl.account_id
+         WHERE je.transaction_id = ${m.transaction_id} ORDER BY jl.side DESC`;
+      return { journal: lines.map((r) => `${r.side} ${r.code} ${r.amount}`), movement: m.movement, line: m.line };
+    };
+    /** Inventory in the ledger minus the value of the lots left, for the whole company. */
+    const drift = async () => {
+      const [r] = await sql`
+        SELECT ((SELECT COALESCE(SUM(CASE jl.side WHEN 'debit' THEN jl.amount ELSE -jl.amount END), 0)
+                   FROM journal_lines jl JOIN accounts a ON a.id = jl.account_id
+                  WHERE a.tenant_id = ${who.tenantId} AND a.code = '5100')
+              - (SELECT COALESCE(SUM(qty_remaining * unit_cost), 0) FROM inventory_cost_layers
+                  WHERE tenant_id = ${who.tenantId} AND voided_at IS NULL))::numeric(18,2)::text AS d`;
+      return r.d;
+    };
+    /** 1 unit at 250.00, then 10 at 260.00. */
+    const twoLots = async (sku: string) => {
+      const product = await addProduct(sku, '1', shop);
+      await setCost(product, '260.00');
+      await adjust(product, '10');
+      return product;
+    };
+
+    it('FIFO: the journal takes the cost of the lots used, to the cent (GC-001 E12)', async () => {
+      const before = await drift();
+      const product = await twoLots('WRITE-OFF');
+
+      // 1 x 250.00 + 2 x 260.00. The rounded average 256.67 x 3 would give 770.01.
+      await adjust(product, '-3');
+      expect(await writeOff(product)).toEqual({ journal: ['debit 6800 770.00', 'credit 5100 770.00'], movement: '256.67', line: '256.67' });
+
+      // E12: 5 from the 260.00 lot are 1,300.00, whatever the product's own cost says.
+      await setCost(product, '255.00');
+      await adjust(product, '-5');
+      expect(await writeOff(product)).toEqual({ journal: ['debit 6800 1300.00', 'credit 5100 1300.00'], movement: '260.00', line: '260.00' });
+
+      // The product cost follows the lots left, as it does after a sale, so the stock report agrees with the ledger.
+      const [row] = await sql`SELECT unit_cost::text AS cost FROM inventory_products WHERE id = ${product}`;
+      expect(row.cost).toBe('260.00');
+      expect(await drift()).toBe(before);
+      expect(await findings()).toEqual([]);
+    }, 60_000);
+
+    it('other costing methods still write off at the product cost', async () => {
+      const product = await twoLots('LAST-COST');
+      await sql`UPDATE inventory_settings SET costing_method = 'last' WHERE tenant_id = ${who.tenantId}`;
+      try {
+        await adjust(product, '-3');
+      } finally {
+        await sql`UPDATE inventory_settings SET costing_method = 'fifo' WHERE tenant_id = ${who.tenantId}`;
+      }
+      expect(await writeOff(product)).toEqual({ journal: ['debit 6800 780.00', 'credit 5100 780.00'], movement: '260.00', line: '260.00' });
+    }, 60_000);
+  });
 
   it.each([
     ['customer_invoice', '4000', '1300', 'debit'],

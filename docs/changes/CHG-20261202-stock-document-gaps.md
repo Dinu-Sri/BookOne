@@ -1,6 +1,6 @@
 # CHG-20261202-stock-document-gaps — stock movements carry their location; legacy documents are posted; golden keys in the repository
 
-Status: implementing. Version: 2.37.1. Committed directly to master (owner decision 2026-12-02).
+Status: done; CI passed on `0eda1e8` (Production Check and Docker web image, including the pilot). Version: 2.37.1. Committed directly to master (owner decision 2026-12-02).
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02.
 - Product version and base: 2.37.0 → **2.37.1** (patch); base `b5b0fe6`.
@@ -24,7 +24,7 @@ No screen calls `createDocument` today (`/documents` redirects to Sales invoices
 ## Not changed
 
 - **Existing rows.** Movements and documents written before this version are not repaired; the Sentinel will still report them. Repairing customer data needs the owner's decision.
-- **GC-001 E12 (write-off at FIFO cost).** From the code: the stock-adjustment journal uses the product's unit cost, while the lots are consumed at their own cost. The draft key wants the FIFO cost (1,300.00 for 5 units of the 260.00 lot). Not changed here.
+- **GC-001 E12 (write-off at FIFO cost).** From the code: the stock-adjustment journal uses the product's unit cost, while the lots are consumed at their own cost. The draft key wants the FIFO cost (1,300.00 for 5 units of the 260.00 lot). Not changed here; fixed in 2.37.2, see [CHG-20261202-writeoff-fifo-cost](CHG-20261202-writeoff-fifo-cost.md).
 
 ## Golden answer keys
 

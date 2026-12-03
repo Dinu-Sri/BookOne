@@ -141,6 +141,7 @@ export function SelectRow({
   defaultValue,
   options,
   wide = false,
+  onValue,
 }: {
   name: string;
   label: string;
@@ -148,6 +149,8 @@ export function SelectRow({
   defaultValue: string;
   options: SelectOption[];
   wide?: boolean;
+  /** For a row that appears only with some choices. */
+  onValue?: (value: string) => void;
 }) {
   const { markDirty, readOnly } = useContext(SettingsCtx);
   const [value, setValue] = useState(defaultValue);
@@ -165,6 +168,7 @@ export function SelectRow({
           disabled={readOnly}
           onChange={(v) => {
             setValue(v);
+            onValue?.(v);
             markDirty();
           }}
         />

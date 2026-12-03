@@ -28,6 +28,7 @@ export const PERMISSION_KEYS = [
   'sales.invoices.write',
   'sales.payments.read',
   'sales.payments.write',
+  'sales.third_party_refund.approve',
   'sales.aging.read',
   'sales.returns.read',
   'sales.returns.write',
@@ -238,6 +239,7 @@ export const ACTION_PERMISSIONS: {
 }[] = [
   { key: 'agent_bridge.approve', label: 'Approve inbox proposals', module: 'purchase' },
   { key: 'agent_bridge.post', label: 'Post approved inbox bills', module: 'purchase' },
+  { key: 'sales.third_party_refund.approve', label: 'Approve a refund to someone who did not pay', module: 'sales' },
   { key: 'agent_bridge.commerce_read', label: 'Read commerce catalog for mapping', module: 'company' },
   { key: 'agent_bridge.commerce_propose', label: 'Propose commerce SKU mappings', module: 'company' },
   { key: 'agent_bridge.design_read', label: 'Let assistants read print designs', module: 'company' },

@@ -36,6 +36,7 @@ import {
   withTenantContext,
 } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
+import { AttachmentRuleError, changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
 import { assertModuleWrite } from '@/lib/module-access';
 import { modulesForPlan } from '@/lib/platform-modules';
 import {
@@ -62,6 +63,7 @@ const companyProfileSchema = z.object({
   phone: z.string().max(30).optional(),
   email: z.string().email().or(z.literal('')).optional(),
   website: z.string().max(320).optional(),
+  businessSector: z.enum(['general', 'gems_jewellery', 'real_estate', 'other']).or(z.literal('')),
 });
 
 const taxProfileSchema = z.object({
@@ -127,6 +129,7 @@ export interface CompanySettingsData {
     postalCode: string | null;
     phone: string | null;
     email: string | null;
+    businessSector: string | null;
     website: string | null;
   } | null;
   tax: {
@@ -229,6 +232,7 @@ export async function getCompanySettingsData(): Promise<CompanySettingsData> {
         postalCode: companyProfiles.postalCode,
         phone: companyProfiles.phone,
         email: companyProfiles.email,
+        businessSector: companyProfiles.businessSector,
         website: companyProfiles.website,
       })
       .from(companyProfiles)
@@ -330,9 +334,14 @@ export async function saveCompanyProfile(formData: FormData): Promise<void> {
     phone: String(formData.get('phone') ?? ''),
     email: String(formData.get('email') ?? ''),
     website: String(formData.get('website') ?? ''),
+    businessSector: String(formData.get('businessSector') ?? ''),
   });
 
-  await withTenantContext(user.tenantId, async () => {
+  const refused = await withTenantContext(user.tenantId, () => db().transaction(async () => {
+    const { setting, sector } = await loadThirdPartyRules(user.tenantId);
+    // A form without the field keeps what was saved.
+    const businessSector = formData.has('businessSector') ? nullable(parsed.businessSector) : sector;
+    await changeAttachmentRule({ tenantId: user.tenantId, userId: user.id, next: { setting, sector: businessSector }, confirmed: true });
     const [existing] = await db()
       .select({ id: companyProfiles.id })
       .from(companyProfiles)
@@ -353,6 +362,7 @@ export async function saveCompanyProfile(formData: FormData): Promise<void> {
       phone: nullable(parsed.phone),
       email: nullable(parsed.email),
       website: nullable(parsed.website),
+      businessSector,
       updatedAt: new Date(),
     };
 
@@ -375,7 +385,12 @@ export async function saveCompanyProfile(formData: FormData): Promise<void> {
     } else if (tin) {
       await db().insert(taxProfiles).values({ tenantId: user.tenantId, tin });
     }
+    return null;
+  })).catch((error) => {
+    if (error instanceof AttachmentRuleError) return error.message;
+    throw error;
   });
+  if (refused) redirect(`/company/details?err=${encodeURIComponent(refused)}`);
 
   revalidatePath('/settings');
   revalidatePath('/company/details');

@@ -3,6 +3,8 @@ export function paymentOperationFingerprint(input: {
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
+  /** Left out of the text when the customer paid, so that older keys still match. */
+  paidBy?: unknown;
 }): string {
   const allocations = [...input.allocations]
     .filter((a) => Number(a.amount) > 0)
@@ -15,6 +17,7 @@ export function paymentOperationFingerprint(input: {
     paymentDate: String(input.paymentDate),
     paymentAccountCode: String(input.paymentAccountCode),
     allocations,
+    paidBy: input.paidBy,
   });
 }
 

@@ -71,6 +71,21 @@ async function resolveAccountId(code: string, tenantId?: string): Promise<string
   return account.id;
 }
 
+/** BR-3: in a VAT-registered company, money from a customer who owes nothing is an advance, not a payment. */
+async function refuseMoneyBeforeInvoice(tenantId: string, partyId: string | undefined, name: string): Promise<void> {
+  const [row] = (await db().execute(sql`
+    SELECT COALESCE((SELECT vat_registered = '1' FROM sales_settings WHERE tenant_id = ${tenantId}::uuid), false) AS vat,
+           COALESCE((SELECT SUM(CASE l.side WHEN 'debit' THEN l.amount ELSE -l.amount END)
+                       FROM journal_lines l JOIN accounts a ON a.id = l.account_id JOIN parties p ON p.id = l.party_id
+                      WHERE l.tenant_id = ${tenantId}::uuid AND a.control_role = 'ar' AND COALESCE(p.merged_into_id, p.id) = ${partyId ?? null}::uuid), 0) > 0 AS owes`)) as unknown as {
+    vat: boolean;
+    owes: boolean;
+  }[];
+  if (row!.vat && !row!.owes) {
+    throw new Error(`${name} has no unpaid invoice. Your company is VAT registered, so record this money under Advances as a customer advance.`);
+  }
+}
+
 export async function recordEntry(input: EntryInput): Promise<RecordEntryResult> {
   try {
     const parsed = entrySchema.parse(input);
@@ -188,13 +203,16 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
     const brandId = dimensions.brandId ?? undefined;
     const locationId = dimensions.locationId ?? undefined;
     const result = await withTenantContext(user.tenantId, () =>
-      db().transaction(async () => postOperation({
+      db().transaction(async () => {
+        const partyId = await partyForEntry(user.tenantId, transaction.party, [...accountIdMap.values()]);
+        if (parsed.direction === 'money_in' && parsed.moneyInType === 'customer_payment') await refuseMoneyBeforeInvoice(user.tenantId, partyId, transaction.party);
+        return postOperation({
         tenantId: user.tenantId,
         userId: user.id,
         operationKey,
         kind: 'simple_entry',
         date: transaction.date,
-        partyId: await partyForEntry(user.tenantId, transaction.party, [...accountIdMap.values()]),
+        partyId,
         transaction: {
           accountingType: transaction.accountingType,
           direction: transaction.direction,
@@ -240,7 +258,8 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
           },
           notes: `Engine inference: confidence=${transaction.category?.confidence ?? 'N/A'}, source=${transaction.category?.source ?? 'N/A'}`,
         },
-      })),
+        });
+      }),
     );
 
     revalidatePath('/');

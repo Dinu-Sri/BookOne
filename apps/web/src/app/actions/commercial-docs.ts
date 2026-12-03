@@ -101,6 +101,7 @@ import {
 } from '@/lib/tenant-settings';
 import { getInventorySettings } from '@/app/actions/inventory-settings';
 import { resolveDimensions } from '@/lib/dimensions';
+import { payersOfInvoice } from '@/lib/third-party';
 import { assertDimensionScope, columnInScope, currentDimensionScope, dimensionScopeForUser } from '@/lib/dimension-scope';
 import {
   consumeCostLayers,
@@ -1617,6 +1618,8 @@ export async function createCommercialDocumentWithUser(
         revenueAccountCode: string;
         cogsAccountCode: string;
         inventoryAccountCode: string;
+        /** From the practice catalog of a test web shop. */
+        practice: boolean;
       }> = [];
       const linkedReturn =
         Boolean(parsed.sourceDocumentId) &&
@@ -1630,6 +1633,7 @@ export async function createCommercialDocumentWithUser(
         let inventoryAccountCode = '5100';
         let taxStatus = 'unknown';
         let sku = line.sku?.trim() || '';
+        let practice = false;
         if (line.productId) {
           const [product] = await db()
             .select()
@@ -1655,6 +1659,7 @@ export async function createCommercialDocumentWithUser(
           taxStatus = String(product.taxStatus ?? 'unknown');
           if (!description) description = product.name;
           if (!sku) sku = product.sku || '';
+          practice = Boolean(product.sku?.startsWith('SAMPLE-'));
           revenueAccountCode = String(product.revenueAccountCode ?? '4000') || '4000';
           cogsAccountCode = String(product.cogsAccountCode ?? '5000') || '5000';
           inventoryAccountCode = String(product.inventoryAccountCode ?? '5100') || '5100';
@@ -1682,6 +1687,7 @@ export async function createCommercialDocumentWithUser(
           revenueAccountCode,
           cogsAccountCode,
           inventoryAccountCode,
+          practice,
         });
       }
 
@@ -2072,6 +2078,14 @@ export async function createCommercialDocumentWithUser(
         sourceDocumentType: linkedSource?.documentType ?? null,
         hasSource: Boolean(parsed.sourceDocumentId),
       });
+      if (cashRefund && parsed.documentType === 'sales_return' && parsed.sourceDocumentId) {
+        const other = (await payersOfInvoice(user.tenantId, parsed.sourceDocumentId)).find((p) => p.thirdParty);
+        if (other) {
+          throw new Error(
+            `Someone else paid this invoice (${other.name}). Save the return without a refund account, then refund from the return.`,
+          );
+        }
+      }
       const settled =
         parsed.documentType === 'pos_sale' ||
         parsed.documentType === 'cash_purchase' ||
@@ -2113,6 +2127,7 @@ export async function createCommercialDocumentWithUser(
       if (!asDraft && outboundTypes.includes(parsed.documentType)) {
         for (const line of enriched) {
           if (!line.productId || !isPhysicalProduct(line.productType) || line.quantity <= 0) continue;
+          const productCost = line.unitCost;
           const used = await consumeCostLayers({
             tenantId: user.tenantId,
             productId: line.productId,
@@ -2127,6 +2142,15 @@ export async function createCommercialDocumentWithUser(
           if (costingMethod === 'fifo') {
             line.unitCost = used.unitCost;
             line.totalCost = used.totalCost;
+          }
+          // BR-4. The practice catalog for a test web shop is made without costs on purpose.
+          const cost = costingMethod === 'fifo' ? used.totalCost : line.unitCost;
+          if (parsed.documentType !== 'purchase_return' && cost <= 0 && !line.practice) {
+            throw new Error(
+              costingMethod === 'fifo' && productCost > 0
+                ? `The stock of ${line.description} was received without a cost. Take it out and put it back in under Stock adjustments, then save the sale again.`
+                : `${line.description} has no cost, so its profit would be wrong. Set the cost on the product, then save the sale again.`,
+            );
           }
         }
       }
@@ -3952,7 +3976,8 @@ export type OpenApBill = {
   status: string;
 };
 
-export type OpenArInvoice = OpenApBill;
+/** `partyId` is the customer after merging duplicates; only the open invoice list fills it. */
+export type OpenArInvoice = OpenApBill & { partyId?: string | null };
 
 /** Open AP bills for Pay vendors (balance due > 0). */
 export async function listOpenApBills(): Promise<OpenApBill[]> {
@@ -4067,6 +4092,7 @@ export async function listOpenArInvoices(): Promise<OpenArInvoice[]> {
         id: businessDocuments.id,
         documentType: businessDocuments.documentType,
         documentNumber: businessDocuments.documentNumber,
+        partyId: sql<string | null>`COALESCE(${parties.mergedIntoId}, ${parties.id})`,
         partyName: parties.name,
         issueDate: businessDocuments.issueDate,
         dueDate: businessDocuments.dueDate,
@@ -4091,6 +4117,7 @@ export async function listOpenArInvoices(): Promise<OpenArInvoice[]> {
       id: r.id,
       documentType: r.documentType,
       documentNumber: r.documentNumber,
+      partyId: r.partyId,
       partyName: r.partyName ?? 'Unknown',
       issueDate: r.issueDate,
       dueDate: r.dueDate,
@@ -4108,7 +4135,8 @@ async function laterSettlementsByDocumentTx(
   const rows = await db()
     .select({
       invoiceTransactionId: settlementAllocations.invoiceTransactionId,
-      allocatedAmount: settlementAllocations.allocatedAmount,
+      // An undone payment counts back on the day it was undone, not on the day of the payment.
+      allocatedAmount: sql<string>`CASE WHEN ${settlementAllocations.reversesAllocationId} IS NULL THEN ${settlementAllocations.allocatedAmount} ELSE -${settlementAllocations.allocatedAmount} END`,
     })
     .from(settlementAllocations)
     .innerJoin(transactions, eq(transactions.id, settlementAllocations.paymentTransactionId))
@@ -4117,7 +4145,8 @@ async function laterSettlementsByDocumentTx(
         eq(settlementAllocations.tenantId, tenantId),
         isNull(settlementAllocations.voidedAt),
         isNull(transactions.voidedAt),
-        sql`${transactions.date} > ${asOf}`,
+        sql`CASE WHEN ${settlementAllocations.reversesAllocationId} IS NULL THEN ${transactions.date}
+                 ELSE (SELECT r.date FROM transactions r WHERE r.id = ${transactions.reversedByTransactionId}) END > ${asOf}`,
       ),
     );
   const map = new Map<string, number>();

@@ -113,6 +113,11 @@ export function formatLKR(value: number) {
   return `LKR ${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
+/** Always two decimals (UI rule book). New money text uses this one. */
+export function formatLKR2(value: number) {
+  return `LKR ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export function todayString() {
   return new Date().toISOString().slice(0, 10);
 }

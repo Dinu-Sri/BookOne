@@ -23,4 +23,6 @@ description: Credit notes, restock, and applying to the original invoice.
 
 When a return links to an **open** invoice, BookOne applies the return against that invoice’s `balanceDue` (P1 subledger).  
 
-If the invoice is already fully paid, the return creates credit on AR without reducing the invoice further — handle refunds carefully.
+If the invoice is already fully paid, the return is a credit for the customer. Open the return and use **Refund this credit** to pay it back.
+
+The refund goes to whoever paid the invoice, up to what they paid. Refunding the customer when someone else paid needs an owner or admin, a reason and a proof.

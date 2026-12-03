@@ -1,10 +1,12 @@
 import { redirect } from 'next/navigation';
 import { getCommercialDocument } from '@/app/actions/commercial-docs';
 import { listRentalJobs, type RentalJobLine } from '@/app/actions/rental-bookings';
+import { listDocumentPayments } from '@/app/actions/third-party-payments';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { RentalOpsPanel } from '@/components/inventory/rental-ops-panel';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { CommercialDocumentDetail } from '@/components/purchase/commercial-document-detail';
+import { DocumentPayments } from '@/components/sales/document-payments';
 import { jobCanWrite } from '@/lib/access';
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +25,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     redirect('/sales/invoices');
   }
 
+  const payments = await listDocumentPayments(doc.id).catch(() => []);
+
   return (
     <BookOneShell active="Sales Invoices" tenant={tenant}>
       <CommercialDocumentDetail
@@ -38,8 +42,11 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         }
         payLabel="Receive payment"
         extraPanel={
-          hireLines.length > 0 ? (
-            <RentalOpsPanel rows={hireLines} title="Event hire" compact />
+          hireLines.length > 0 || payments.length > 0 ? (
+            <div className="set-stack">
+              <DocumentPayments payments={payments} partyName={doc.partyName} />
+              {hireLines.length > 0 ? <RentalOpsPanel rows={hireLines} title="Event hire" compact /> : null}
+            </div>
           ) : null
         }
       />

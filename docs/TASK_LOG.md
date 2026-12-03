@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 8 finished (v2.42.0)
+
+Step 8: third-party payments and refunds (BR-2), advances before invoices (BR-3), missing hire items to 5150, physical sale at zero cost refused (BR-4). CHG-20261203-coreguard-step-8.
+
 ## 2026-12-03 — CoreGuard Step 8a (v2.41.0)
 
 Migration 066 (G11, allocations immutable), checks CG-A04/A09/A10/A12, allocation service in ledger-core. Waiver CGW-0001; lab default on staging matches production. CHG-20261203-coreguard-step-8.

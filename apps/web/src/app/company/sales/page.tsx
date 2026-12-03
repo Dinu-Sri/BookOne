@@ -19,8 +19,10 @@ import {
   SwitchRow,
   TextRow,
 } from '@/components/settings/settings-kit';
+import { ThirdPartySettingsRows } from '@/components/settings/third-party-settings-rows';
 import { formatDocumentNumber } from '@/lib/document-number';
 import { jobCanWrite } from '@/lib/access';
+import { sectorNeedsAttachment } from '@/lib/third-party-rules';
 
 const RESET_OPTIONS = [
   { value: 'monthly', label: 'Each month' },
@@ -50,6 +52,7 @@ export default async function CompanySalesSettingsPage() {
   let tenant;
   let settings;
   let registers;
+  let sector: string | null = null;
   let locationOptions: { id: string; name: string; code: string | null }[] = [];
   try {
     [tenant, settings, registers] = await Promise.all([
@@ -58,6 +61,7 @@ export default async function CompanySalesSettingsPage() {
       listPosRegisters(),
     ]);
     const company = await getCompanySettingsData().catch(() => null);
+    sector = company?.profile?.businessSector ?? null;
     locationOptions = (company?.locations ?? []).map((l) => ({
       id: l.id,
       name: l.name,
@@ -141,6 +145,14 @@ export default async function CompanySalesSettingsPage() {
                   help="0 lets invoices and quotations be edited any time. Otherwise Edit disappears that many days after the document date."
                   inputMode="numeric"
                   defaultValue={settings.editLockDays ?? 0}
+                />
+              </SettingsSection>
+
+              <SettingsSection title="Payments by someone else" help="For example a parent company, an insurer or a family member who pays a customer's invoice.">
+                <ThirdPartySettingsRows
+                  allowed={settings.allowThirdPartyPayments}
+                  attachment={settings.requireThirdPartyAttachment}
+                  sectorNeedsProof={sectorNeedsAttachment(sector)}
                 />
               </SettingsSection>
 

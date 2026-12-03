@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 8 finished (v2.42.0)
+
+Step 8 done in code. Next: Steps 11, 12, 9, 10.
+
 ## 2026-12-03 — CoreGuard Step 8a (v2.41.0)
 
 CoreGuard Step 8 in progress (8a done). bookone-qa rulebook 1.1.0 has BR-1 to BR-6.

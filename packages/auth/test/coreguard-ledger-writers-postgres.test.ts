@@ -183,9 +183,9 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     const post = (over: object) => ok(recordEntry!({ ...base, operationKey: key(), ...over } as never));
     const bill = await post({ direction: 'money_out' });
     await post({ direction: 'money_in', moneyInType: 'new_sale', party: 'Walk-in', description: 'Cash sale', locationId: shop });
-    await post({ direction: 'money_in', moneyInType: 'customer_payment', party: 'Nimal', description: 'Paid his invoice', invoiceRef: 'X-1' });
     await post({ direction: 'move_money', description: 'Deposit', fromAccount: { kind: 'code', value: '1000' }, toAccount: { kind: 'code', value: '1100' } });
     await post({ direction: 'invoice_bill', invoiceType: 'customer_invoice', paymentMethod: 'Credit', party: 'Nimal', description: 'Sold on credit' });
+    await post({ direction: 'money_in', moneyInType: 'customer_payment', party: 'Nimal', description: 'Paid his invoice', invoiceRef: 'X-1' });
     await post({ direction: 'invoice_bill', invoiceType: 'vendor_bill', paymentMethod: 'Credit', party: 'Supplier S', description: 'Bought on credit' });
     await ok(reverseTransactionById!(bill.transactionId as never, key() as never));
     expect(await written()).toMatchSnapshot();
@@ -380,6 +380,19 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     await ok(returnRentalLine!(back as never));
     await ok(returnRentalLine!(back as never));
     expect(await movements()).toBe(start + 4);
+    // The missing one leaves the books at its cost: expense 5150, stock lot and on-hand together, once.
+    const writeOff = await sql`
+      SELECT a.code, l.side, l.amount, e.id AS entry FROM journal_lines l JOIN journal_entries e ON e.id = l.journal_entry_id JOIN accounts a ON a.id = l.account_id
+       WHERE e.tenant_id = ${who.tenantId} AND e.id IN (SELECT x.journal_entry_id FROM journal_lines x JOIN accounts y ON y.id = x.account_id WHERE y.code = '5150') ORDER BY a.code`;
+    expect(writeOff.map((l) => [l.code, l.side, l.amount])).toEqual([['5100', 'credit', '250.00'], ['5150', 'debit', '250.00']]);
+    const [left] = await sql`
+      SELECT (SELECT sum(qty_remaining)::float FROM inventory_cost_layers WHERE product_id = ${tent} AND voided_at IS NULL) AS lots,
+             (SELECT sum(qty_on_hand)::float FROM inventory_stock_levels WHERE product_id = ${tent}) AS on_hand,
+             (SELECT transaction_id IS NOT NULL FROM inventory_movements WHERE product_id = ${tent} AND reference_type = 'rental_return') AS linked`;
+    expect({ ...left }).toEqual({ lots: 3, on_hand: 3, linked: true });
+    const { REGISTRY, runChecks } = await import('../../coreguard/src');
+    const findings = (await runChecks(sql, who.tenantId, REGISTRY.filter((c) => /^CG-I/.test(c.id)), { costingMethod: 'fifo' })).flatMap((r) => r.findings.map((f) => `${r.checkId} ${f.message} ${JSON.stringify(f.subject)}`));
+    expect(findings).toEqual([]);
 
     const documents = await actions('documents');
     const bill = { documentType: 'vendor_bill', partyName: 'Supplier Once', issueDate: DAY, description: 'Once', quantity: 1, unitPrice: 80, accountCode: '6800' };

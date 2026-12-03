@@ -132,6 +132,7 @@ async function main() {
         'test/coreguard-bank-recon-postgres.test.ts',
         'test/coreguard-stock-documents-postgres.test.ts',
         'test/coreguard-ledger-writers-postgres.test.ts',
+        'test/coreguard-third-party-postgres.test.ts',
         'test/commerce-gate.test.ts',
       ],
       extraEnv,

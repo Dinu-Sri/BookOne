@@ -1,6 +1,6 @@
 # CHG-20261202-coreguard-step-6 — CI gate, lab runner and build certificate
 
-Status: implemented; local results below, CI result added after the push. Pushed directly to master. Version: 2.39.0.
+Status: implemented; CI passed on `e29e6c0` (Production Check 46913320824, Docker web image 46913320836), local results below. Pushed directly to master. Version: 2.39.0.
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02. Owner instruction: "work on step 6,7,8 all 3 together".
 - Product version and base: 2.38.1 → **2.39.0** (minor); base `924dce1`.
@@ -58,7 +58,7 @@ CI-1   failed
   - Run 1: migrate, guards 50/50, flows 6/6, detectors 49/49 passed. Pilot failed: two publication contract tests (real, caused by my first version of `docker-web.yml`, fixed there) and two database tests at the known local 5 s limit while image builds ran at the same time.
   - Run 2: migrate, guards, flows and pilot passed. Detectors failed with `connect EADDRINUSE`, 45 passed and 4 skipped. Cause not proven; Windows local ports are likely.
   - After that, all of `@bookone/coreguard` passed, 160/160.
-- CI is the first complete lab run.
+- CI is the first complete lab run; it passed (see Status).
 
 ## UI/UX impact and existing-design compatibility
 

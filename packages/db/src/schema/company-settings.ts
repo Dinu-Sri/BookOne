@@ -25,6 +25,8 @@ export const companyProfiles = pgTable('company_profiles', {
   timezone: varchar('timezone', { length: 80 }).notNull().default('Asia/Colombo'),
   addressLine1: varchar('address_line_1', { length: 255 }),
   addressLine2: varchar('address_line_2', { length: 255 }),
+  /** general, gems_jewellery, real_estate or other; decides whether a third-party payment needs a proof (CoreGuard BR-2). */
+  businessSector: varchar('business_sector', { length: 40 }),
   city: varchar('city', { length: 120 }),
   postalCode: varchar('postal_code', { length: 40 }),
   phone: varchar('phone', { length: 30 }),

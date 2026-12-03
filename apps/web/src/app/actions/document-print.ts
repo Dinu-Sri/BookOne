@@ -351,6 +351,7 @@ export async function getReceiptPrintModel(opts: {
   customer: string;
   rows: { number: string; customer: string; amount: number }[];
   total: number;
+  notes?: string | null;
 }): Promise<DocumentPrintModel> {
   const user = await requireTenantContext();
   return withTenantContext(user.tenantId, async () => {
@@ -414,7 +415,7 @@ export async function getReceiptPrintModel(opts: {
         total: opts.total,
         words: null,
       },
-      notes: null,
+      notes: opts.notes ?? null,
     };
     return receiptWithDesign(user.tenantId, receipt, company?.tradingName ?? '');
   });

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireTenantContext } from '@bookone/auth';
 import { db, eq, salesSettings, withTenantContext } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
+import { AttachmentRuleError, changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
 
 const schema = z.object({
   vatRatePercent: z.number().min(0).max(100),
@@ -14,6 +15,9 @@ const schema = z.object({
   defaultSaleChannel: z.enum(['local', 'export']),
   defaultInvoiceKind: z.enum(['commercial', 'tax_invoice']),
   enforceCreditLimit: z.boolean(),
+  allowThirdPartyPayments: z.boolean(),
+  /** 'sector' follows the business type in Company details. */
+  requireThirdPartyAttachment: z.enum(['sector', 'yes', 'no']),
   editLockDays: z.number().int().min(0).max(3650),
   invoicePrefix: z.string().max(20).optional(),
   invoicePostfix: z.string().max(20).optional(),
@@ -33,6 +37,8 @@ export interface SalesSettingsRow {
   defaultSaleChannel: string;
   defaultInvoiceKind: string;
   enforceCreditLimit: boolean;
+  allowThirdPartyPayments: boolean;
+  requireThirdPartyAttachment: 'sector' | 'yes' | 'no';
   editLockDays: number;
   invoicePrefix: string;
   invoicePostfix: string;
@@ -52,6 +58,8 @@ const DEFAULTS: SalesSettingsRow = {
   defaultSaleChannel: 'local',
   defaultInvoiceKind: 'commercial',
   enforceCreditLimit: false,
+  allowThirdPartyPayments: true,
+  requireThirdPartyAttachment: 'sector',
   editLockDays: 0,
   invoicePrefix: 'INV',
   invoicePostfix: '',
@@ -80,6 +88,8 @@ export async function getSalesSettings(): Promise<SalesSettingsRow> {
       defaultSaleChannel: row.defaultSaleChannel,
       defaultInvoiceKind: row.defaultInvoiceKind,
       enforceCreditLimit: row.enforceCreditLimit === '1',
+      allowThirdPartyPayments: row.allowThirdPartyPayments !== '0',
+      requireThirdPartyAttachment: row.requireThirdPartyAttachment === '1' ? 'yes' : row.requireThirdPartyAttachment === '0' ? 'no' : 'sector',
       editLockDays: Number(row.editLockDays ?? 0) || 0,
       invoicePrefix: row.invoicePrefix || 'INV',
       invoicePostfix: row.invoicePostfix || '',
@@ -103,6 +113,8 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
     defaultInvoiceKind: String(formData.get('defaultInvoiceKind') ?? 'commercial'),
     enforceCreditLimit:
       formData.get('enforceCreditLimit') === 'on' || formData.get('enforceCreditLimit') === '1',
+    allowThirdPartyPayments: formData.get('allowThirdPartyPayments') === 'on',
+    requireThirdPartyAttachment: String(formData.get('requireThirdPartyAttachment') ?? 'sector'),
     editLockDays: Math.max(0, parseInt(String(formData.get('editLockDays') ?? '0'), 10) || 0),
     invoicePrefix: String(formData.get('invoicePrefix') ?? 'INV'),
     invoicePostfix: String(formData.get('invoicePostfix') ?? ''),
@@ -116,7 +128,11 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
 
   const user = await requireTenantContext();
   await requireWriteOrRedirect('company.sales_settings.write', '/company/sales');
-  await withTenantContext(user.tenantId, async () => {
+  const setting = { sector: null, yes: '1', no: '0' }[parsed.requireThirdPartyAttachment];
+  const { redirect } = await import('next/navigation');
+  const refused = await withTenantContext(user.tenantId, () => db().transaction(async () => {
+    const { sector } = await loadThirdPartyRules(user.tenantId);
+    await changeAttachmentRule({ tenantId: user.tenantId, userId: user.id, next: { setting, sector }, confirmed: formData.get('confirmNoAttachment') === 'on' });
     const [existing] = await db()
       .select({ id: salesSettings.id })
       .from(salesSettings)
@@ -132,6 +148,8 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
       defaultSaleChannel: parsed.defaultSaleChannel,
       defaultInvoiceKind: parsed.defaultInvoiceKind,
       enforceCreditLimit: parsed.enforceCreditLimit ? '1' : '0',
+      allowThirdPartyPayments: parsed.allowThirdPartyPayments ? '1' : '0',
+      requireThirdPartyAttachment: setting,
       editLockDays: parsed.editLockDays,
       invoicePrefix: (parsed.invoicePrefix ?? 'INV').trim() || 'INV',
       invoicePostfix: (parsed.invoicePostfix ?? '').trim(),
@@ -149,10 +167,14 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
     } else {
       await db().insert(salesSettings).values(values);
     }
+    return null;
+  })).catch((error) => {
+    if (error instanceof AttachmentRuleError) return error.message;
+    throw error;
   });
+  if (refused) redirect(`/company/sales?err=${encodeURIComponent(refused)}`);
 
   revalidatePath('/company/sales');
   revalidatePath('/sales/invoices');
-  const { redirect } = await import('next/navigation');
   redirect('/company/sales?flash=saved');
 }

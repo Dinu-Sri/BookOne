@@ -33,12 +33,15 @@ import {
   pgClient,
   withTenantContext,
 } from '@bookone/db';
-import { childKey, postOperation } from '@bookone/ledger-core';
+import { childKey, postOperation, type THIRD_PARTY_REASONS } from '@bookone/ledger-core';
 import { ensureParty } from '@/app/actions/parties';
 import { assertPermission } from '@/lib/access';
 import { assertDimensionScope } from '@/lib/dimension-scope';
 import { oncePerForm } from '@/lib/operation';
 import { paymentOperationFingerprint } from '@/lib/payment-idempotency';
+import { assertEligiblePaymentTender } from '@/lib/payment-tender';
+import { attachmentIdOf, loadThirdPartyRules } from '@/lib/third-party';
+import { paidByProblem, type PaidBy } from '@/lib/third-party-rules';
 
 const documentTypeSchema = z.enum(['customer_invoice', 'vendor_bill', 'sales_invoice']);
 
@@ -71,6 +74,15 @@ const allocationInputSchema = z.object({
 const batchAllocationSchema = z.object({
   documentId: z.string().uuid(),
   amount: allocationAmountSchema,
+});
+
+/** Who paid, when it was not the customer on the invoice (BR-2). */
+const paidBySchema = z.object({
+  partyId: z.string().uuid(),
+  reason: z.string().max(30).optional(),
+  reference: z.string().max(120).optional(),
+  note: z.string().max(500).optional(),
+  attachmentRef: z.string().max(500).optional(),
 });
 
 export interface DocumentRow {
@@ -122,12 +134,6 @@ async function resolveAccount(tenantId: string, code: string) {
     .limit(1);
   if (!account) throw new Error(`Account ${code} not found.`);
   return account;
-}
-
-function assertEligiblePaymentTender(account: { code: string; type: string; isActive: string }) {
-  if (account.type !== 'asset' || account.isActive !== '1' || !isLiquidTenderCode(account.code)) {
-    throw new Error('Payment must use an active cash, bank, or card account.');
-  }
 }
 
 // CoreGuard Step 2: the period check is guard G05 in the database (any posting dated in a locked month is refused).
@@ -353,7 +359,7 @@ async function lockDocumentsForUpdate(tenantId: string, documentIds: string[]): 
 
 async function allocateDocumentPaymentBody(
   user: { id: string; tenantId: string },
-  parsed: { documentId: string; paymentDate: string; paymentAccountCode: string; amount: number; operationKey: string },
+  parsed: { documentId: string; paymentDate: string; paymentAccountCode: string; amount: number; operationKey: string; paidBy?: PaidBy },
 ): Promise<string> {
   await pgClient()`
     select id from business_documents
@@ -412,7 +418,9 @@ async function allocateDocumentPaymentBody(
   assertEligiblePaymentTender(paymentAccount);
   const controlAccount = await resolveAccount(user.tenantId, isInvoice ? '1300' : '2100');
 
-  const line = { amount: parsed.amount.toFixed(2), memo: `Payment for ${document.documentNumber}` };
+  const payer = isInvoice ? await thirdPartyPayer(user.tenantId, document.partyId, parsed.paidBy) : null;
+  const description = `Payment for ${document.documentNumber}${payer ? ` by ${payer.name}` : ''}`;
+  const line = { amount: parsed.amount.toFixed(2), memo: description };
   const payment = await postOperation({
     tenantId: user.tenantId,
     userId: user.id,
@@ -424,7 +432,8 @@ async function allocateDocumentPaymentBody(
       accountingType: 'payment',
       direction: isInvoice ? 'money_in' : 'money_out',
       party: document.partyName ?? 'Unknown party',
-      description: `Payment for ${document.documentNumber}`,
+      description,
+      receiptRef: payer?.receiptRef,
       paymentMethod: paymentAccount.code === '1000' ? 'Cash' : paymentAccount.code === '1200' ? 'Card' : 'Bank',
       paymentAccountId: paymentAccount.id,
       categoryCode: controlAccount.code,
@@ -438,7 +447,7 @@ async function allocateDocumentPaymentBody(
       { ...line, side: 'debit', accountId: isInvoice ? paymentAccount.id : controlAccount.id },
       { ...line, side: 'credit', accountId: isInvoice ? controlAccount.id : paymentAccount.id },
     ],
-    allocations: [{ invoiceTransactionId: document.transactionId, amount: parsed.amount.toFixed(2) }],
+    allocations: [{ invoiceTransactionId: document.transactionId, amount: parsed.amount.toFixed(2), ...payer?.allocation }],
     audit: {
       action: 'ALLOCATE',
       tableName: 'settlement_allocations',
@@ -447,6 +456,29 @@ async function allocateDocumentPaymentBody(
     },
   });
   return payment.transactionId;
+}
+
+/** Null when the customer pays; otherwise what the allocation must say about who paid. */
+async function thirdPartyPayer(tenantId: string, customerId: string | null, paidBy: PaidBy | undefined) {
+  if (!paidBy) return null;
+  const [payer] = await db()
+    .select({ id: parties.id, name: parties.name })
+    .from(parties)
+    .where(and(eq(parties.tenantId, tenantId), eq(parties.id, paidBy.partyId), isNull(parties.voidedAt), isNull(parties.mergedIntoId)));
+  if (!payer) throw new Error('Choose who paid.');
+  const [customer] = customerId ? await db().select({ into: parties.mergedIntoId }).from(parties).where(eq(parties.id, customerId)) : [];
+  if (payer.id === (customer?.into ?? customerId)) return null;
+  const problem = paidByProblem(paidBy, await loadThirdPartyRules(tenantId));
+  if (problem) throw new Error(problem);
+  return {
+    name: payer.name,
+    receiptRef: paidBy.attachmentRef,
+    allocation: {
+      payerPartyId: payer.id,
+      thirdParty: { reason: paidBy.reason as (typeof THIRD_PARTY_REASONS)[number], reference: paidBy.reference!, note: paidBy.note },
+      attachmentId: attachmentIdOf(tenantId, paidBy.attachmentRef),
+    },
+  };
 }
 
 function revalidatePaymentPaths() {
@@ -503,9 +535,10 @@ async function allocatePaymentBatch(args: {
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
+  paidBy?: PaidBy;
 }): Promise<{ ok: true; paidCount: number; paymentIds: string[] }> {
-  const { user, kind, operationKey, allocations, paymentDate, paymentAccountCode } = args;
-  const request = paymentOperationFingerprint({ paymentDate, paymentAccountCode, allocations });
+  const { user, kind, operationKey, allocations, paymentDate, paymentAccountCode, paidBy } = args;
+  const request = paymentOperationFingerprint({ paymentDate, paymentAccountCode, allocations, paidBy });
   return withTenantContext(user.tenantId, () =>
     oncePerForm({ tenantId: user.tenantId, operationKey, kind, request }, async () => {
       await lockDocumentsForUpdate(user.tenantId, allocations.map((row) => row.documentId));
@@ -516,6 +549,7 @@ async function allocatePaymentBatch(args: {
             ...row,
             paymentDate,
             paymentAccountCode,
+            paidBy,
             operationKey: childKey(operationKey, String(index)),
           }),
         );
@@ -564,6 +598,8 @@ export async function receiveCustomerPayments(input: {
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
+  /** Someone other than the customer paid: the whole payment is from them. */
+  paidBy?: PaidBy;
   idempotencyKey: string;
 }): Promise<{ ok: boolean; error?: string; paidCount?: number; paymentIds?: string[] }> {
   const started = Date.now();
@@ -581,6 +617,7 @@ export async function receiveCustomerPayments(input: {
       paymentDate: date,
       paymentAccountCode: account,
       allocations,
+      paidBy: paidBySchema.optional().parse(input.paidBy),
     });
     revalidatePaymentPaths();
     const { logIfSlow } = await import('@/lib/ops-log');
@@ -603,6 +640,10 @@ export type PaymentPrintFacts = {
   partyName: string;
   rows: { number: string; partyName: string; amount: number }[];
   total: number;
+  /** Who handed over the money: the payer when someone else paid, else the party. */
+  receivedFrom: string;
+  /** For the customer's copy, when someone else paid. */
+  onBehalf: string[];
 };
 
 /** Load remittance/receipt rows from persisted payment allocations. Query amounts are ignored. */
@@ -637,6 +678,9 @@ export async function loadPaymentPrintFacts(paymentIds: string[]): Promise<Payme
         allocatedAmount: settlementAllocations.allocatedAmount,
         documentNumber: businessDocuments.documentNumber,
         partyName: parties.name,
+        thirdParty: settlementAllocations.thirdParty,
+        reference: settlementAllocations.thirdPartyReference,
+        payerName: sql<string>`(SELECT p.name FROM parties p WHERE p.id = ${settlementAllocations.payerPartyId})`,
       })
       .from(settlementAllocations)
       .innerJoin(
@@ -648,6 +692,9 @@ export async function loadPaymentPrintFacts(paymentIds: string[]): Promise<Payme
         and(
           eq(settlementAllocations.tenantId, user.tenantId),
           inArray(settlementAllocations.paymentTransactionId, ids),
+          // An undone payment has a reversing row for each of its rows.
+          isNull(settlementAllocations.reversesAllocationId),
+          sql`NOT EXISTS (SELECT 1 FROM settlement_allocations x WHERE x.reverses_allocation_id = ${settlementAllocations.id})`,
           isNull(settlementAllocations.voidedAt),
           isNull(businessDocuments.voidedAt),
         ),
@@ -666,12 +713,17 @@ export async function loadPaymentPrintFacts(paymentIds: string[]): Promise<Payme
         : first.accountCode || '—';
     const partyName = rows[0]?.partyName ?? first.party;
     const allSame = rows.every((r) => r.partyName === partyName);
+    const payers = [...new Set(allocs.map((a) => (a.thirdParty === '1' && a.payerName ? a.payerName : (a.partyName ?? 'Unknown'))))];
     return {
       date: first.date,
       account,
       partyName: allSame ? partyName : rows.length ? 'Multiple' : partyName,
       rows,
       total,
+      receivedFrom: payers.length > 1 ? 'Multiple' : (payers[0] ?? partyName),
+      onBehalf: [
+        ...new Set(allocs.filter((a) => a.thirdParty === '1').map((a) => `Payment received from ${a.payerName} on your behalf — ref ${a.reference}`)),
+      ],
     };
   });
 }

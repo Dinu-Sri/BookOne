@@ -1,11 +1,13 @@
 'use server';
 
-import { childKey, recordMovements } from '@bookone/ledger-core';
+import { childKey, postOperation, recordMovements } from '@bookone/ledger-core';
 import { oncePerForm } from '@/lib/operation';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import {
+  DEFAULT_CHART_OF_ACCOUNTS,
   availableQty,
+  classifiedSeedValues,
   datesOverlap,
   hireInvoiceTimingError,
   inferInvoiceStage,
@@ -18,6 +20,7 @@ import {
 } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import {
+  accounts,
   and,
   auditLog,
   businessDocuments,
@@ -40,7 +43,10 @@ import {
 } from '@bookone/db';
 import { getRentalSettings } from '@/app/actions/rental-settings';
 import { assertPermission } from '@/lib/access';
+import { consumeCostLayers, syncFifoMasterCost } from '@/lib/inventory-costing';
+import { ledgerLines, resolveAccountByCode } from '@/lib/ledger-lines';
 import { assertModuleWrite } from '@/lib/module-access';
+import { loadInventorySettings } from '@/lib/tenant-settings';
 import {
   enabledInvoiceTimings,
   MAX_RETURN_PHOTOS,
@@ -49,6 +55,8 @@ import {
   type OverlapPolicy,
   type RentalEventInput,
 } from '@/lib/rental-core';
+
+const FLEET_WRITE_OFF = '5150';
 
 async function assertRentalDispatchWrite(): Promise<void> {
   await assertPermission('rental.dispatch.write', 'write');
@@ -807,59 +815,102 @@ async function pickWarehouseLocation(
   return fallback.id;
 }
 
-async function consumeAtLocation(params: {
+/**
+ * Items that did not come back: stock lots, on-hand and the books together. Dr 5150 Rental fleet write-off / Cr 5100 Inventory,
+ * at the cost of the lots used (FIFO) or the product cost, as a stock write-off does.
+ */
+async function writeOffMissing(params: {
   tenantId: string;
   userId: string;
-  productId: string;
-  locationId: string;
+  operationKey: string;
+  line: { id: string; productId: string; locationId: string | null; documentId: string };
+  onRentId: string;
   quantity: number;
-  memo: string;
-  docDate: string;
+  date: string;
 }): Promise<void> {
-  const [level] = await db()
-    .select()
-    .from(inventoryStockLevels)
-    .where(
-      and(
-        eq(inventoryStockLevels.tenantId, params.tenantId),
-        eq(inventoryStockLevels.productId, params.productId),
-        eq(inventoryStockLevels.locationId, params.locationId),
-      ),
-    )
-    .limit(1);
-  const current = Number(level?.qtyOnHand ?? 0);
-  const next = current - params.quantity;
-  if (level) {
-    await db()
-      .update(inventoryStockLevels)
-      .set({ qtyOnHand: next.toFixed(4), updatedAt: new Date() })
-      .where(eq(inventoryStockLevels.id, level.id));
-  } else {
-    await db().insert(inventoryStockLevels).values({
-      tenantId: params.tenantId,
-      productId: params.productId,
-      locationId: params.locationId,
-      qtyOnHand: next.toFixed(4),
-    });
-  }
+  const { tenantId, userId, line, quantity, date } = params;
   const [product] = await db()
-    .select({ unitCost: inventoryProducts.unitCost })
+    .select({ name: inventoryProducts.name, unitCost: inventoryProducts.unitCost })
     .from(inventoryProducts)
-    .where(eq(inventoryProducts.id, params.productId))
+    .where(and(eq(inventoryProducts.tenantId, tenantId), eq(inventoryProducts.id, line.productId)))
     .limit(1);
+  if (!product) throw new Error('Product not found.');
+  const { costingMethod } = await loadInventorySettings(tenantId);
+  let unitCost = Number(product.unitCost ?? 0);
+  let totalCost = Math.round(unitCost * quantity * 100) / 100;
+  const used = await consumeCostLayers({
+    tenantId,
+    productId: line.productId,
+    locationId: params.onRentId,
+    qty: quantity,
+    date,
+    sourceType: 'rental_return',
+    sourceId: line.id,
+    fallbackUnitCost: unitCost,
+  });
+  if (costingMethod === 'fifo') ({ unitCost, totalCost } = used);
+
+  const onHand = and(
+    eq(inventoryStockLevels.tenantId, tenantId),
+    eq(inventoryStockLevels.productId, line.productId),
+    eq(inventoryStockLevels.locationId, params.onRentId),
+  );
+  const [level] = await db()
+    .update(inventoryStockLevels)
+    .set({ qtyOnHand: sql`${inventoryStockLevels.qtyOnHand} - ${quantity.toFixed(4)}::numeric`, updatedAt: new Date() })
+    .where(onHand)
+    .returning({ id: inventoryStockLevels.id });
+  if (!level) throw new Error('This item is not out on hire.');
+  if (costingMethod === 'fifo') await syncFifoMasterCost(tenantId, line.productId);
+
+  const memo = `Missing after hire: ${product.name}`.slice(0, 500);
+  let transactionId: string | null = null;
+  if (totalCost > 0) {
+    if (!(await resolveAccountByCode(tenantId, FLEET_WRITE_OFF))) {
+      const seed = DEFAULT_CHART_OF_ACCOUNTS.find((a) => a.code === FLEET_WRITE_OFF)!;
+      await db().insert(accounts).values({ tenantId, ...classifiedSeedValues(seed) });
+    }
+    const posted = await postOperation({
+      tenantId,
+      userId,
+      operationKey: params.operationKey,
+      kind: 'rental',
+      date,
+      transaction: {
+        accountingType: 'adjustment',
+        direction: 'move_money',
+        party: 'Inventory',
+        description: memo,
+        paymentMethod: 'Other',
+        paymentAccountId: (await resolveAccountByCode(tenantId, '5100'))!.id,
+        categoryCode: FLEET_WRITE_OFF,
+        categoryConfidence: '1.00',
+        categorySource: 'inventory',
+        locationId: line.locationId ?? undefined,
+      },
+      memo,
+      lines: await ledgerLines(tenantId, [
+        { accountCode: FLEET_WRITE_OFF, side: 'debit', amount: totalCost, memo },
+        { accountCode: '5100', side: 'credit', amount: totalCost, memo },
+      ]),
+      audit: { tableName: 'rental_booking_lines', recordId: line.id, newValues: { missingQty: quantity, cost: totalCost }, notes: memo },
+    });
+    transactionId = posted.transactionId;
+  }
   await recordMovements([{
-    tenantId: params.tenantId,
-    userId: params.userId,
+    tenantId,
+    userId,
     movementType: 'adjustment',
-    productId: params.productId,
-    quantity: (-params.quantity).toFixed(4),
-    unitCost: Number(product?.unitCost ?? 0).toFixed(2),
-    fromLocationId: params.locationId,
+    productId: line.productId,
+    quantity: (-quantity).toFixed(4),
+    unitCost: unitCost.toFixed(2),
+    fromLocationId: params.onRentId,
     toLocationId: null,
     referenceType: 'rental_return',
-    referenceId: null,
-    memo: params.memo,
-    movementDate: params.docDate,
+    referenceId: line.id,
+    transactionId,
+    memo: `Missing on return ${line.id}`,
+    movementDate: date,
   }]);
 }
 
@@ -1223,14 +1274,14 @@ export async function returnRentalLine(input: {
           if (!moved.ok) throw new Error(moved.error || 'Damaged return transfer failed.');
         }
         if (missingQty > 0) {
-          await consumeAtLocation({
+          await writeOffMissing({
             tenantId: user.tenantId,
             userId: user.id,
-            productId: line.productId,
-            locationId: onRentId,
+            operationKey: childKey(input.operationKey, 'missing'),
+            line,
+            onRentId,
             quantity: missingQty,
-            memo: `Missing on return ${line.id}`,
-            docDate: today,
+            date: today,
           });
         }
         const nextReturned = Number(line.returnedQty) + goodQty + dirtyQty;

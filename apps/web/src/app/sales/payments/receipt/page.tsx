@@ -28,9 +28,10 @@ export default async function CustomerPaymentReceiptPage({
     model = await getReceiptPrintModel({
       date: facts?.date || '',
       account: facts?.account || '',
-      customer: facts?.partyName ?? 'Customer',
+      customer: facts?.receivedFrom ?? 'Customer',
       rows,
       total: facts?.total ?? 0,
+      notes: facts?.onBehalf.join('\n') || null,
     });
   } catch {
     redirect('/login');

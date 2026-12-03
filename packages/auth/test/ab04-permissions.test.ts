@@ -137,11 +137,19 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
     expect(ACTION_PERMISSIONS.map((a) => a.key)).toEqual([
       'agent_bridge.approve',
       'agent_bridge.post',
+      'sales.third_party_refund.approve',
       'agent_bridge.commerce_read',
       'agent_bridge.commerce_propose',
       // Print designs (v2.26.0): assistants read and save drafts; approve/use/delete stay human.
       'agent_bridge.design_read',
       'agent_bridge.design_write',
     ]);
+  });
+
+  it('only an owner or an admin approves a refund to someone who did not pay (BR-2)', () => {
+    const key = 'sales.third_party_refund.approve';
+    const can = (['owner', 'admin', 'accountant', 'purchasing', 'sales', 'viewer'] as const).filter((r) => allows(role(r), key, 'write'));
+    expect(can).toEqual(['owner', 'admin']);
+    expect(templateByKey('cashier')!.grants).not.toContain(key);
   });
 });

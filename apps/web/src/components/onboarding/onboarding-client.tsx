@@ -9,6 +9,8 @@ import { SiToggle } from '@/components/ui/si-toggle';
 import { completeEntityOnboarding } from '@/app/actions/entity-onboarding';
 import { gloss, readSiGlossPreference, writeSiGlossPreference } from '@/lib/si-gloss';
 import type { CapabilityTier } from '@/lib/entity-kind';
+import { SelectField } from '@/components/ui/select-field';
+import { BUSINESS_SECTORS } from '@/lib/third-party-rules';
 
 type Bucket = 'personal' | 'sole_prop' | 'company';
 
@@ -17,6 +19,7 @@ export function OnboardingClient() {
   const [si, setSi] = useState(false);
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [soleTier, setSoleTier] = useState<CapabilityTier>('lite');
+  const [sector, setSector] = useState('general');
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
 
@@ -39,6 +42,7 @@ export function OnboardingClient() {
         const res = await completeEntityOnboarding({
           entityKind: bucket,
           capabilityTier: bucket === 'sole_prop' ? soleTier : undefined,
+          businessSector: bucket === 'personal' ? undefined : sector,
         });
         if (!res.ok) {
           setError(res.error);
@@ -122,6 +126,19 @@ export function OnboardingClient() {
               <strong>I need stock / POS</strong>
               <span>Turn on full business modules now.</span>
             </button>
+          </div>
+        ) : null}
+
+        {bucket && bucket !== 'personal' ? (
+          <div style={{ marginTop: 16, maxWidth: 420 }}>
+            <SelectField
+              id="onboard-sector"
+              label="What does the business do?"
+              value={sector}
+              onChange={setSector}
+              options={[...BUSINESS_SECTORS]}
+              help="You can change this later in Company details."
+            />
           </div>
         ) : null}
 

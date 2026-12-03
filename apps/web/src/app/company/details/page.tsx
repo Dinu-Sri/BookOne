@@ -5,7 +5,8 @@ import { createCompany, getCompanySettingsData, saveCompanyProfile, switchActive
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { TextField } from '@/components/ui/text-field';
-import { SettingsForm, SettingsSection, TextRow } from '@/components/settings/settings-kit';
+import { SelectRow, SettingsForm, SettingsSection, TextRow } from '@/components/settings/settings-kit';
+import { BUSINESS_SECTORS } from '@/lib/third-party-rules';
 
 export default async function CompanyDetailsPage() {
   let tenant;
@@ -44,6 +45,13 @@ export default async function CompanyDetailsPage() {
                 <TextRow name="tradingName" label="Trading name" help="The name customers know, if different." defaultValue={profile?.tradingName} />
                 <TextRow name="registrationNumber" label="Registration number" defaultValue={profile?.registrationNumber} />
                 <TextRow name="tin" label="TIN" help="Taxpayer number, printed on invoices and quotations." defaultValue={tax?.tin} />
+                <SelectRow
+                  name="businessSector"
+                  label="Type of business"
+                  help="Gems, jewellery and real estate companies must attach a proof when someone else pays a customer's invoice."
+                  defaultValue={profile?.businessSector ?? ''}
+                  options={[{ value: '', label: 'Not chosen' }, ...BUSINESS_SECTORS]}
+                />
               </SettingsSection>
               <SettingsSection title="Contact">
                 <TextRow name="phone" label="Phone" defaultValue={profile?.phone} />

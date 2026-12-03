@@ -1,6 +1,6 @@
 # CHG-20261202-opening-stock-location-repair — old opening stock gets its location
 
-Status: implemented; CI and the staging recheck are recorded below when known. Pushed directly to master. Version: 2.38.1.
+Status: implemented. CI passed on `924dce1` (Production Check 46908386437, Docker web image 46908386319). Staging recheck not done. Pushed directly to master. Version: 2.38.1.
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-02. Owner decision: "yes prepare the repair and ship it", after the staging check found 10 CG-I01 findings.
 - Product version and base: 2.38.0 → **2.38.1** (patch); base `65e041b`.

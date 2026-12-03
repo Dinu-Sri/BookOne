@@ -1,6 +1,6 @@
 # CHG-20261202-coreguard-step-7 — One posting service (`packages/ledger-core`)
 
-Status: in progress, see the PR table. Pushed directly to master.
+Status: implemented. CI passed on `19c2500` (Production Check 46927864059, Docker web image 46927863966). Pushed directly to master.
 
 - Author/agent and date: Claude Code (Opus 5.5), from 2026-12-02. Owner instruction: "work on step 6,7,8 all 3 together".
 - Base `e29e6c0` (2.39.0). Each part is its own commit and version.
@@ -20,6 +20,7 @@ Status: in progress, see the PR table. Pushed directly to master.
 | 7g | 2.40.6 | Customer invoices and vendor bills from Documents, receipts and supplier payments. |
 | 7h | 2.40.7 | Sales, purchases, POS, returns, goods receipts, conversions and bill approval. No file outside `packages/ledger-core` writes to the ledger (`ledgerWriterFiles` 1 → 0). |
 | 7i | 2.40.8 | Every customer, supplier and advance line names the party. Migration 065 (guard G10), checks CG-A08, A11 and I06. |
+| Fixes | 2.40.9 | Findings of the gate on Step 7. |
 
 ## Decisions and differences from the guide
 

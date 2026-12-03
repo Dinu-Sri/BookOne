@@ -21,6 +21,8 @@ import {
   type CapabilityTier,
   type EntityKind,
 } from '@/lib/entity-kind';
+import { changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
+import { BUSINESS_SECTORS } from '@/lib/third-party-rules';
 
 export type CompleteOnboardingResult = { ok: true; homePath: string } | { ok: false; error: string };
 
@@ -31,6 +33,7 @@ export async function completeEntityOnboarding(input: {
   entityKind: 'personal' | 'sole_prop' | 'company';
   capabilityTier?: CapabilityTier;
   displayName?: string;
+  businessSector?: string;
 }): Promise<CompleteOnboardingResult> {
   try {
     const user = await requireTenantContext();
@@ -66,11 +69,17 @@ export async function completeEntityOnboarding(input: {
             and(eq(companyProfiles.tenantId, user.tenantId), isNull(companyProfiles.voidedAt)),
           )
           .limit(1);
+        const businessSector = BUSINESS_SECTORS.find((s) => s.value === input.businessSector)?.value;
         if (!existing) {
           await db().insert(companyProfiles).values({
             tenantId: user.tenantId,
             legalName: name,
+            businessSector,
           });
+        } else if (businessSector) {
+          const { setting } = await loadThirdPartyRules(user.tenantId);
+          await changeAttachmentRule({ tenantId: user.tenantId, userId: user.id, next: { setting, sector: businessSector }, confirmed: true });
+          await db().update(companyProfiles).set({ businessSector, updatedAt: new Date() }).where(eq(companyProfiles.id, existing.id));
         }
       }
 

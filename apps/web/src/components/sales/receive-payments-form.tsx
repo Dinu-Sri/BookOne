@@ -5,22 +5,33 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { receiveCustomerPayments } from '@/app/actions/documents';
 import type { OpenArInvoice } from '@/app/actions/commercial-docs';
+import type { ThirdPartyFormOptions } from '@/app/actions/third-party-payments';
 import { validatePaymentAllocationBatch } from '@bookone/accounting';
-import { formatLKR, todayString } from '@/components/module/list-page';
+import { formatLKR2, todayString } from '@/components/module/list-page';
 import { AllocationAmountField } from '@/components/payments/allocation-amount-field';
+import { ProofUploadField, type Proof } from '@/components/payments/proof-upload-field';
 import { pushStatusToast } from '@/components/layout/status-toast';
-import { Button, Card } from '@/components/ui/bookone-ui';
+import { Button } from '@/components/ui/bookone-ui';
+import { DateField } from '@/components/ui/date-field';
+import { FormBackLink } from '@/components/ui/form-shell';
 import { withFormPending } from '@/components/ui/form-busy';
+import { SelectField } from '@/components/ui/select-field';
+import { TextField } from '@/components/ui/text-field';
+import { paidByProblem, THIRD_PARTY_REASON_OPTIONS } from '@/lib/third-party-rules';
 import { useOperationKey } from '@/lib/use-operation-key';
 
 export function ReceivePaymentsForm({
   invoices,
   paymentAccounts,
   preselectId,
+  thirdParty,
+  canRecordAdvance,
 }: {
   invoices: OpenArInvoice[];
   paymentAccounts: { code: string; name: string }[];
   preselectId?: string | null;
+  thirdParty: ThirdPartyFormOptions;
+  canRecordAdvance: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -29,6 +40,11 @@ export function ReceivePaymentsForm({
   const [accountCode, setAccountCode] = useState(
     paymentAccounts.find((a) => a.code === '1100')?.code ?? paymentAccounts[0]?.code ?? '1100',
   );
+  const [payerId, setPayerId] = useState('');
+  const [reason, setReason] = useState('');
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [proof, setProof] = useState<Proof | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const inv of invoices) {
@@ -58,7 +74,14 @@ export function ReceivePaymentsForm({
     [invoices, selected, amounts],
   );
   const totalReceive = batch.total;
-  const fieldError = batch.hasFieldError;
+
+  const payer = thirdParty.people.find((p) => p.id === payerId);
+  const onBehalfOf = payer
+    ? [...new Set(invoices.filter((inv) => selected[inv.id] && inv.partyId !== payer.id).map((inv) => inv.partyName))]
+    : [];
+  const paidBy = payer
+    ? { partyId: payer.id, ...(onBehalfOf.length ? { reason, reference: reference.trim(), note: note.trim() || undefined, attachmentRef: proof?.key } : {}) }
+    : undefined;
 
   function toggle(id: string, balance: number) {
     setSelected((prev) => {
@@ -69,13 +92,15 @@ export function ReceivePaymentsForm({
   }
 
   function submit() {
-    if (!batch.canSubmit) {
-      pushStatusToast({
-        kind: 'error',
-        message: batch.hasFieldError
-          ? 'Correct the highlighted amounts before recording the payment.'
-          : 'Select at least one invoice and enter an amount.',
-      });
+    const problem = !batch.canSubmit
+      ? batch.hasFieldError
+        ? 'Correct the highlighted amounts before recording the payment.'
+        : 'Select at least one invoice and enter an amount.'
+      : onBehalfOf.length && paidBy
+        ? paidByProblem(paidBy, thirdParty.rules)
+        : null;
+    if (problem) {
+      pushStatusToast({ kind: 'error', message: problem });
       return;
     }
     const allocations = batch.validAllocations;
@@ -86,6 +111,7 @@ export function ReceivePaymentsForm({
           paymentDate,
           paymentAccountCode: accountCode,
           allocations,
+          paidBy,
           idempotencyKey,
         });
         if (!res.ok) {
@@ -104,151 +130,180 @@ export function ReceivePaymentsForm({
     });
   }
 
+  const advanceOnly = thirdParty.rules.vatRegistered;
+
   return (
-    <div className="workspace party-workspace">
+    <div className="workspace ux-page">
       <div className="party-form-top">
-        <Link href="/sales/payments" className="party-back-btn">
-          <span className="party-back-arrow" aria-hidden>
-            ←
-          </span>
-          <span>
-            <strong>Back</strong>
-            <small>Receive payments</small>
-          </span>
-        </Link>
+        <FormBackLink href="/sales/payments" parent="Receive payments" />
       </div>
-
-      <Card>
-        <div className="card-body" style={{ display: 'grid', gap: 16 }}>
-          <div className="doc-form-header" style={{ margin: 0 }}>
-            <div className="field">
-              <label>Payment date *</label>
-              <input
-                className="input"
-                type="date"
-                value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                required
-              />
-            </div>
-            <div className="field field-span-2">
-              <label>Deposit to account *</label>
-              <select
-                className="input"
-                value={accountCode}
-                onChange={(e) => setAccountCode(e.target.value)}
-              >
-                {paymentAccounts.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} — {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <header className="ux-head">
+        <div className="ux-head-text">
+          <div>
+            <h1 className="page-title">Receive payment</h1>
+            <p>Record money that pays one or more invoices.</p>
           </div>
-
-          {invoices.length === 0 ? (
-            <div className="empty-state" style={{ padding: 20 }}>
-              <h3>No open invoices</h3>
-              <p>All invoices are paid, or none have been posted yet.</p>
-              <div style={{ marginTop: 12 }}>
-                <Link href="/sales/invoices/new">
-                  <Button variant="primary" type="button">
-                    New invoice
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 40 }} />
-                    <th>Invoice</th>
-                    <th>Customer</th>
-                    <th>Date</th>
-                    <th>Due</th>
-                    <th>Balance</th>
-                    <th>Amount received</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((inv) => (
-                    <tr key={inv.id}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(selected[inv.id])}
-                          onChange={() => toggle(inv.id, inv.balanceDue)}
-                          aria-label={`Select ${inv.documentNumber}`}
-                        />
-                      </td>
-                      <td>
-                        <Link href={`/sales/invoices/${inv.id}`}>
-                          <strong>{inv.documentNumber}</strong>
-                        </Link>
-                      </td>
-                      <td>{inv.partyName}</td>
-                      <td>{inv.issueDate}</td>
-                      <td>{inv.dueDate || '—'}</td>
-                      <td>{formatLKR(inv.balanceDue)}</td>
-                      <td>
-                        <AllocationAmountField
-                          id={`receive-${inv.id}`}
-                          label={`Amount received for ${inv.documentNumber}`}
-                          value={amounts[inv.id] ?? ''}
-                          balanceDue={inv.balanceDue}
-                          selected={Boolean(selected[inv.id])}
-                          onChange={(next) => setAmounts((prev) => ({ ...prev, [inv.id]: next }))}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 12,
-            }}
-          >
-            <div>
-              <strong>Total received: {formatLKR(totalReceive)}</strong>
-              {fieldError ? (
-                <p className="form-error" role="alert" style={{ margin: '4px 0 0', fontSize: 12 }}>
-                  Correct the highlighted amounts. Preview and submit use the same valid rows.
-                </p>
-              ) : null}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Link href="/sales/payments">
-                <Button variant="secondary" type="button">
-                  Cancel
-                </Button>
-              </Link>
-              <Button
-                variant="primary"
-                type="button"
-                disabled={pending || !batch.canSubmit}
-                onClick={submit}
-              >
-                {pending ? 'Posting…' : 'Record payment'}
-              </Button>
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-soft)' }}>
-            Posts Dr bank/cash · Cr Accounts Receivable 1300 for each selected invoice (up to balance
-            due). Same pattern as QuickBooks “Receive payment”.
-          </p>
         </div>
-      </Card>
+        {invoices.length > 0 ? (
+          <div className="ux-head-actions">
+            <strong>Total received: {formatLKR2(totalReceive)}</strong>
+            <Link href="/sales/payments">
+              <Button variant="secondary" type="button">
+                Cancel
+              </Button>
+            </Link>
+            <Button variant="primary" type="button" disabled={pending || !batch.canSubmit} onClick={submit}>
+              {pending ? 'Saving…' : 'Record payment'}
+            </Button>
+          </div>
+        ) : null}
+      </header>
+
+      <div className="ux-split">
+        <div className="ux-main set-stack">
+          {invoices.length === 0 ? (
+            <section className="ux-card">
+              <div className="ux-empty">
+                <h2>No unpaid invoices</h2>
+                <p>
+                  {advanceOnly
+                    ? 'Money from a customer before you invoice them is an advance. Record it under Advances, then apply it to the invoice later.'
+                    : 'All invoices are paid, or none have been posted yet.'}
+                </p>
+                {advanceOnly && canRecordAdvance ? (
+                  <Link href="/advances">
+                    <Button variant="primary" type="button">
+                      Record as advance
+                    </Button>
+                  </Link>
+                ) : advanceOnly ? null : (
+                  <Link href="/sales/invoices/new">
+                    <Button variant="primary" type="button">
+                      New invoice
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="ux-card" aria-label="Payment">
+                <div className="ux-card-body pay-grid is-first">
+                  <DateField id="payment-date" label="Payment date" value={paymentDate} onChange={setPaymentDate} required />
+                  <SelectField
+                    id="payment-account"
+                    label="Money went into"
+                    value={accountCode}
+                    onChange={setAccountCode}
+                    options={paymentAccounts.map((a) => ({ value: a.code, label: `${a.name} (${a.code})` }))}
+                    required
+                  />
+                  {thirdParty.rules.allowed ? (
+                    <SelectField
+                      id="payment-payer"
+                      label="Paid by"
+                      value={payerId}
+                      onChange={setPayerId}
+                      options={[{ value: '', label: 'The customer on the invoice' }, ...thirdParty.people.map((p) => ({ value: p.id, label: p.name }))]}
+                      searchable
+                    />
+                  ) : null}
+                </div>
+              </section>
+
+              {onBehalfOf.length ? (
+                <section className="ux-card" aria-labelledby="on-behalf-title">
+                  <header className="ux-card-head">
+                    <div>
+                      <h2 id="on-behalf-title">Paid on behalf of {onBehalfOf.join(', ')}</h2>
+                      <p className="set-card-sub">The invoice stays in the customer&apos;s name. A later refund goes back to {payer!.name}.</p>
+                    </div>
+                  </header>
+                  <div className="ux-card-body pay-grid">
+                    <SelectField
+                      id="payer-reason"
+                      label={`Who is ${payer!.name}?`}
+                      value={reason}
+                      onChange={setReason}
+                      options={[...THIRD_PARTY_REASON_OPTIONS]}
+                      placeholder="Choose a reason"
+                      required
+                    />
+                    <TextField id="payer-reference" label="Reference" help="The payer's payment or letter number." value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} required />
+                    <TextField id="payer-note" label="Note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} required={reason === 'other'} />
+                    <ProofUploadField id="payer-proof" label="Proof" required={thirdParty.rules.attachmentRequired} value={proof} onChange={setProof} />
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="ux-card" aria-label="Unpaid invoices">
+                <div className="table-wrap">
+                  <table className="table pay-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 40 }} aria-label="Select" />
+                        <th>Invoice</th>
+                        <th>Balance</th>
+                        <th>Amount received</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoices.map((inv) => (
+                        <tr key={inv.id}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(selected[inv.id])}
+                              onChange={() => toggle(inv.id, inv.balanceDue)}
+                              aria-label={`Select ${inv.documentNumber}`}
+                            />
+                          </td>
+                          <td>
+                            <Link href={`/sales/invoices/${inv.id}`}>
+                              <strong>{inv.documentNumber}</strong>
+                            </Link>
+                            <div className="pay-sub">
+                              {inv.partyName} · {inv.issueDate}
+                              {inv.dueDate ? ` · due ${inv.dueDate}` : ''}
+                            </div>
+                          </td>
+                          <td>{formatLKR2(inv.balanceDue)}</td>
+                          <td>
+                            <AllocationAmountField
+                              id={`receive-${inv.id}`}
+                              label={`Amount received for ${inv.documentNumber}`}
+                              value={amounts[inv.id] ?? ''}
+                              balanceDue={inv.balanceDue}
+                              selected={Boolean(selected[inv.id])}
+                              onChange={(next) => setAmounts((prev) => ({ ...prev, [inv.id]: next }))}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {batch.hasFieldError ? (
+                  <p className="form-error ux-card-body" role="alert">
+                    Correct the highlighted amounts. Preview and submit use the same valid rows.
+                  </p>
+                ) : null}
+              </section>
+            </>
+          )}
+        </div>
+
+        <aside className="ux-guide" aria-label="About receiving payments">
+          <h2>Good to know</h2>
+          <p>Tick each invoice the money pays. You can enter less than the balance; the rest stays open.</p>
+          {thirdParty.rules.allowed ? <p>If someone else pays, such as a parent company or an insurer, choose them under Paid by.</p> : null}
+          {advanceOnly && canRecordAdvance && invoices.length > 0 ? (
+            <p>
+              Money from a customer with no unpaid invoice is an advance. <Link href="/advances">Record as advance</Link>
+            </p>
+          ) : null}
+        </aside>
+      </div>
     </div>
   );
 }

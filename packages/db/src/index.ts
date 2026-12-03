@@ -1,4 +1,5 @@
 export * from './db';
+export * from './platform-db';
 export * from './helpers';
 export * from './schema';
 export * from './archive';

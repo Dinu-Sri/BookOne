@@ -10,7 +10,7 @@ const env = (name: string) => process.env[name] ?? '';
 const owner = { email: env('COREGUARD_BROWSER_OWNER_EMAIL'), password: env('COREGUARD_BROWSER_OWNER_PASSWORD') };
 const viewer = { email: env('COREGUARD_BROWSER_VIEWER_EMAIL'), password: env('COREGUARD_BROWSER_VIEWER_PASSWORD') };
 const tenantId = env('COREGUARD_BROWSER_TENANT_A');
-const databaseUrl = env('DATABASE_URL');
+const databaseUrl = env('COREGUARD_ADMIN_DATABASE_URL') || env('DATABASE_URL');
 const waiverFile = path.resolve(__dirname, '../../../docs/coreguard/waivers/CGW-9999.md');
 const HOME = '/control-room/health-check';
 

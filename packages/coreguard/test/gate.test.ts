@@ -31,11 +31,11 @@ const ratchet = (patch: Partial<Ratchet>) => ({ 'packages/coreguard/ratchet.json
 const waiver = (expires: string, subject = 'G02') => `- Applies to: ${subject}\n- Reason: test\n- Approved by: Owner, 2026-12-01\n- Expires: ${expires}\n`;
 
 describe('CoreGuard gate', () => {
-  it('a clean change passes every rule; CI-12 is not applicable yet', () => {
+  it('a clean change passes every rule', () => {
     const r = run({ 'docs/readme.md': 'x' });
     expect(r.failed).toEqual([]);
     expect(r.results).toHaveLength(12);
-    expect(r.results.at(-1)).toMatchObject({ rule: 'CI-12', outcome: 'not_applicable' });
+    expect(r.results.at(-1)).toMatchObject({ rule: 'CI-12', outcome: 'passed' });
   });
 
   it('CI-1: the financial surface needs an impact section naming an existing id', () => {
@@ -108,5 +108,16 @@ describe('CoreGuard gate', () => {
     expect(run({ 'apps/web/src/new.ts': 'sql`DELETE FROM period_locks`' }).failed).toEqual(['CI-9']);
     expect(run({ 'docker/docker-compose.prod.yml': '      - COREGUARD_LAB_ENABLED=${COREGUARD_LAB_ENABLED:-1}\n' }).failed).toEqual(['CI-10']);
     expect(run({ 'packages/ledger-core/src/money.ts': 'const a = Number(x)' }).failed).toEqual(['CI-11']);
+  });
+
+  it('CI-12: every use of the platform login is listed, with the number of calls', () => {
+    const list = (rows: string) => ({ 'docs/coreguard/PLATFORM_DB_ALLOWLIST.md': `| File | Calls | Why |\n|---|---|---|\n${rows}` });
+    const two = { 'apps/web/src/new.ts': 'platformDb().select(); platformSql()`x`' };
+    expect(run(two).failed).toEqual(['CI-12']);
+    expect(run({ ...two, ...list('| `apps/web/src/new.ts` | 2 | x |\n') }).failed).toEqual([]);
+    expect(run({ ...two, ...list('| `apps/web/src/new.ts` | 1 | x |\n') }).problems).toMatch(/2 uses.*lists 1/);
+    expect(run(list('| `apps/web/src/gone.ts` | 1 | x |\n')).failed).toEqual(['CI-12']);
+    expect(run({ 'apps/web/src/new.ts': 'process.env.PLATFORM_DATABASE_URL' }).failed).toEqual(['CI-12']);
+    expect(run({ 'apps/web/src/new.test.ts': 'platformDb()' }).failed).toEqual([]);
   });
 });

@@ -50,6 +50,9 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       # CoreGuard maintenance login (bookone_maintenance): archive restore only. Guide §4.6, owner action B4.
       - MAINTENANCE_DATABASE_URL=${MAINTENANCE_DATABASE_URL:-}
+      # Guide Step 12 (docs/coreguard/DATABASE_LOGINS.md). Empty = DATABASE_URL is used for everything, as before.
+      - PLATFORM_DATABASE_URL=${PLATFORM_DATABASE_URL:-}
+      - MIGRATION_DATABASE_URL=${MIGRATION_DATABASE_URL:-}
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}

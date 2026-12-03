@@ -14,6 +14,7 @@ import {
   isNull,
   parties,
   taxProfiles,
+  platformDb,
   withTenantContext,
 } from '@bookone/db';
 import { resolveActiveStyleSnapshot } from '@/app/actions/document-styles';
@@ -326,7 +327,8 @@ export async function getDocumentPrintModel(
 export async function getPublicPrintModel(token: string): Promise<DocumentPrintModel | null> {
   const clean = token.trim();
   if (!clean) return null;
-  const [hit] = await db()
+  // The link's token is the key: the company is not known before this lookup.
+  const [hit] = await platformDb()
     .select({ id: businessDocuments.id, tenantId: businessDocuments.tenantId })
     .from(businessDocuments)
     .where(and(eq(businessDocuments.publicToken, clean), isNull(businessDocuments.voidedAt)))

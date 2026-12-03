@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { COREGUARD_VERSION, MANIFEST_TRIGGERS, checkById } from '@bookone/coreguard';
 import ratchet from '@bookone/coreguard/ratchet.json';
-import { db, sql } from '@bookone/db';
+import { platformDb, sql } from '@bookone/db';
 import {
   GUARD_WORDS,
   companyStatus,
@@ -19,7 +19,7 @@ import {
 
 type Row = Record<string, unknown>;
 async function rows(query: ReturnType<typeof sql>): Promise<Row[]> {
-  return (await db().execute(query)) as unknown as Row[];
+  return (await platformDb().execute(query)) as unknown as Row[];
 }
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const str = (v: unknown) => (v == null ? '' : String(v));

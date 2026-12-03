@@ -528,11 +528,8 @@ export async function createTeamMember(formData: FormData) {
       return { ok: false as const, error: 'Only the owner can add another owner.' };
     }
 
-    const [already] = await db()
-      .select({ id: users.id })
-      .from(users)
-      .where(sql`lower(${users.email}) = ${email} and ${users.voidedAt} is null`)
-      .limit(1);
+    // Also finds people of other companies, whose rows this company cannot read.
+    const [already] = (await db().execute(sql`SELECT id FROM bookone_lookup_user_by_email(${email})`)) as unknown as unknown[];
     if (already) return { ok: false as const, error: 'That email is already in BookOne. Use an invite link instead.' };
 
     const [{ total: live }] = await db()

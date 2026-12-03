@@ -28,7 +28,7 @@ vi.mock('@/app/actions/purchase-settings', () => ({
 }));
 vi.mock('@/app/actions/parties', () => ({
   ensureParty: async (input: { name: string; kind?: string; isVendor?: boolean }, actor?: { tenantId: string }) => {
-    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const sql = postgres((process.env.COREGUARD_ADMIN_DATABASE_URL ?? process.env.DATABASE_URL)!, { max: 1 });
     const tenantId = actor?.tenantId ?? who.tenantId;
     const { name, kind = input.isVendor ? 'vendor' : 'customer' } = input;
     try {

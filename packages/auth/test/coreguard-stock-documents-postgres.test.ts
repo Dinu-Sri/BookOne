@@ -28,7 +28,7 @@ vi.mock('@/app/actions/inventory-settings', () => ({
 }));
 vi.mock('@/app/actions/parties', () => ({
   ensureParty: async ({ name, kind }: { name: string; kind: string }) => {
-    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const sql = postgres((process.env.COREGUARD_ADMIN_DATABASE_URL ?? process.env.DATABASE_URL)!, { max: 1 });
     try {
       await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
       const [row] = await sql`INSERT INTO parties (tenant_id, name, kind) VALUES (${who.tenantId}, ${name}, ${kind}) RETURNING id, name`;

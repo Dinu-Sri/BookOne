@@ -13,6 +13,7 @@ import {
   desc,
   and,
   isNull,
+  platformDb,
   sql,
   tenantMemberships,
   tenants,
@@ -179,7 +180,7 @@ function mapCatalogRow(row: Record<string, unknown>): PlatformCompanyRow {
 }
 
 async function loadAllCatalogRows(): Promise<PlatformCompanyRow[]> {
-  const result = await db().execute(sql`
+  const result = await platformDb().execute(sql`
     SELECT id, name, slug, plan, environment, status, entity_kind, capability_tier, modules, created_at, user_count
     FROM public.bookone_platform_list_tenants()
   `);
@@ -187,7 +188,7 @@ async function loadAllCatalogRows(): Promise<PlatformCompanyRow[]> {
 }
 
 async function loadAllUserRows(): Promise<PlatformUserRow[]> {
-  const result = await db().execute(sql`
+  const result = await platformDb().execute(sql`
     SELECT id, email, name, role, tenant_id, tenant_name, tenant_slug, entity_kind, capability_tier, tenant_status, created_at
     FROM public.bookone_platform_list_users()
   `);
@@ -217,7 +218,7 @@ async function loadAllUserRows(): Promise<PlatformUserRow[]> {
 }
 
 async function lookupUserIdByEmail(email: string): Promise<string | null> {
-  const result = await db().execute(sql`
+  const result = await platformDb().execute(sql`
     SELECT id FROM public.bookone_lookup_user_by_email(${email})
   `);
   const id = textField(executeRows(result)[0] ?? {}, 'id', 'id');
@@ -228,7 +229,7 @@ async function uniqueTenantSlug(base: string): Promise<string> {
   const safeBase = slugify(base) || 'company';
   for (let i = 0; i < 30; i += 1) {
     const candidate = i === 0 ? safeBase : `${safeBase}-${i + 1}`;
-    const result = await db().execute(sql`
+    const result = await platformDb().execute(sql`
       SELECT public.bookone_platform_slug_exists(${candidate}) AS taken
     `);
     const taken = isTruthyFlag(executeRows(result)[0]?.taken);
@@ -244,7 +245,7 @@ async function writeAudit(opts: {
   summary?: string;
   meta?: Record<string, unknown>;
 }) {
-  await db().insert(platformAuditEvents).values({
+  await platformDb().insert(platformAuditEvents).values({
     actorUserId: opts.actorUserId,
     targetTenantId: opts.targetTenantId ?? null,
     action: opts.action,
@@ -622,7 +623,7 @@ export async function setPlatformCompanyStatusFromForm(formData: FormData): Prom
 export async function listPlatformAudit(limit = 50): Promise<PlatformAuditRow[]> {
   await requirePlatformAdmin();
 
-  const rows = await db()
+  const rows = await platformDb()
     .select({
       id: platformAuditEvents.id,
       action: platformAuditEvents.action,

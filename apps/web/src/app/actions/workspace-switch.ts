@@ -4,9 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { requireTenantContext } from '@bookone/auth';
 import {
   and,
-  db,
   eq,
   isNull,
+  platformDb,
   tenantMemberships,
   tenants,
   users,
@@ -37,7 +37,7 @@ export type WorkspaceOption = {
 export async function listMyWorkspaces(): Promise<WorkspaceOption[]> {
   const user = await requireTenantContext();
 
-  const rows = await db()
+  const rows = await platformDb()
     .select({
       tenantId: tenants.id,
       name: tenants.name,
@@ -84,7 +84,7 @@ export async function switchWorkspace(tenantId: string): Promise<
     const user = await requireTenantContext();
     if (!tenantId) return { ok: false, error: 'Missing workspace.' };
 
-    const [membership] = await db()
+    const [membership] = await platformDb()
       .select({
         id: tenantMemberships.id,
         entityKind: tenants.entityKind,
@@ -107,7 +107,7 @@ export async function switchWorkspace(tenantId: string): Promise<
       return { ok: false, error: 'You do not have access to that workspace.' };
     }
 
-    await db().update(users).set({ tenantId, activeTenantId: tenantId, updatedAt: new Date() }).where(eq(users.id, user.id));
+    await platformDb().update(users).set({ tenantId, activeTenantId: tenantId, updatedAt: new Date() }).where(eq(users.id, user.id));
 
     const entityKind = parseEntityKind(membership.entityKind);
     const homePath = homePathForEntity(entityKind, membership.capabilityTier);

@@ -33,6 +33,7 @@ import {
   tenants,
   transactions,
   users,
+  platformDb,
   withTenantContext,
 } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
@@ -929,11 +930,11 @@ export async function createCompany(formData: FormData): Promise<void> {
     baseCurrency: String(formData.get('baseCurrency') ?? 'LKR'),
   });
 
-  const [slugExists] = await db().select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, parsed.slug)).limit(1);
+  const [slugExists] = await platformDb().select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, parsed.slug)).limit(1);
   if (slugExists) throw new Error('Company slug already exists.');
 
   let createdId: string | null = null;
-  await db().transaction(async (tx) => {
+  await platformDb().transaction(async (tx) => {
     const [createdTenant] = await tx
       .insert(tenants)
       .values({
@@ -1016,7 +1017,7 @@ export async function switchActiveCompany(formData: FormData): Promise<void> {
   const tenantId = String(formData.get('tenantId') ?? '');
   if (!tenantId) return;
 
-  const [membership] = await db()
+  const [membership] = await platformDb()
     .select({ id: tenantMemberships.id })
     .from(tenantMemberships)
     .where(
@@ -1031,6 +1032,6 @@ export async function switchActiveCompany(formData: FormData): Promise<void> {
 
   if (!membership) throw new Error('You do not have access to this company.');
 
-  await db().update(users).set({ tenantId, activeTenantId: tenantId, updatedAt: new Date() }).where(eq(users.id, user.id));
+  await platformDb().update(users).set({ tenantId, activeTenantId: tenantId, updatedAt: new Date() }).where(eq(users.id, user.id));
   redirect('/login?switched=1');
 }

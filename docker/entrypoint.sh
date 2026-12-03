@@ -46,5 +46,8 @@ if ! pnpm exec tsx scripts/init-db.ts 2>&1; then
   echo "Check the FAILED: line above. Additive features (styles, lots) may be incomplete until that SQL is fixed."
 fi
 
+# The owner login is for the two steps above only; the web app never gets it (guide Step 12).
+unset MIGRATION_DATABASE_URL
+
 echo "[3/3] Starting BookOne web..."
 exec pnpm --dir apps/web exec next start -H 0.0.0.0 -p 3100

@@ -4,9 +4,10 @@ import { randomBytes } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { organization } from 'better-auth/plugins';
 import { Pool } from 'pg';
+import { platformDatabaseUrl } from '@bookone/db';
 import { sendAuthEmail } from './email';
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = platformDatabaseUrl();
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;

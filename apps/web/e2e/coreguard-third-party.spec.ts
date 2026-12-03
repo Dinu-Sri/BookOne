@@ -7,7 +7,7 @@ import { login } from './login';
 const env = (name: string) => process.env[name] ?? '';
 const owner = { email: env('COREGUARD_BROWSER_OWNER_EMAIL'), password: env('COREGUARD_BROWSER_OWNER_PASSWORD') };
 const tenantId = env('COREGUARD_BROWSER_TENANT_A');
-const databaseUrl = env('DATABASE_URL');
+const databaseUrl = env('COREGUARD_ADMIN_DATABASE_URL') || env('DATABASE_URL');
 const shots = env('THIRD_PARTY_SHOTS');
 const SIZES = [[1920, 860], [1366, 768], [768, 1024]] as const;
 

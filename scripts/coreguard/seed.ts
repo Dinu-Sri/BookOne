@@ -318,13 +318,15 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM tenant_membership_roles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_role_permissions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_teams WHERE tenant_id = ${tenantId}`;
+        await sql`DELETE FROM tax_profiles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_memberships WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_roles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM company_profiles WHERE tenant_id = ${tenantId}`;
         await sql`UPDATE users SET active_tenant_id = NULL WHERE active_tenant_id = ${tenantId}`;
-        await sql`DELETE FROM users WHERE tenant_id = ${tenantId}`;
-        await sql`DELETE FROM tenants WHERE id = ${tenantId}`;
       }
+      // Last: a person of one company can have rows in another one.
+      await sql`DELETE FROM users WHERE tenant_id = ANY(${tenantIds})`;
+      await sql`DELETE FROM tenants WHERE id = ANY(${tenantIds})`;
       if (emails.length) {
         await sql`DELETE FROM auth_accounts WHERE "userId" IN (SELECT id FROM auth_users WHERE email IN ${sql(emails)})`;
         await sql`DELETE FROM auth_sessions WHERE "userId" IN (SELECT id FROM auth_users WHERE email IN ${sql(emails)})`;

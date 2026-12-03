@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireTenantContext } from '@bookone/auth';
-import { db, platformAuditEvents, sql } from '@bookone/db';
+import { platformAuditEvents, platformDb, sql } from '@bookone/db';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { getCompanyHealth, getFinding, usableWaivers } from '@/lib/coreguard-health';
 import { isPlatformAdmin } from '@/lib/platform-admin';
@@ -28,7 +28,7 @@ async function admin(): Promise<string | null> {
 }
 
 async function audit(actorUserId: string, action: string, summary: string, targetTenantId: string | null) {
-  await db().insert(platformAuditEvents).values({ actorUserId, action, summary, targetTenantId });
+  await platformDb().insert(platformAuditEvents).values({ actorUserId, action, summary, targetTenantId });
   revalidatePath('/control-room/health-check', 'layout');
 }
 
@@ -38,7 +38,7 @@ export async function requestCheck(tenantId: string | null): Promise<Result> {
   if (!userId) return REFUSED;
   if (tenantId !== null && !(await getCompanyHealth(tenantId))) return { ok: false, error: 'This company no longer exists.' };
   const scope = tenantId ? 'tenant' : 'all';
-  const added = (await db().execute(sql`
+  const added = (await platformDb().execute(sql`
     INSERT INTO coreguard.run_requests (scope, tenant_id, requested_by)
     SELECT ${scope}, ${tenantId}::uuid, ${userId}::uuid
      WHERE NOT EXISTS (SELECT 1 FROM coreguard.run_requests WHERE scope = ${scope} AND tenant_id IS NOT DISTINCT FROM ${tenantId}::uuid AND picked_at IS NULL)
@@ -56,7 +56,7 @@ export async function acknowledgeFinding(findingId: string, note: string): Promi
   if (!text) return { ok: false, error: 'Write who is looking at it, or what you found.' };
   if (text.length > 1000) return { ok: false, error: 'Keep the note under 1,000 characters.' };
   if (!UUID.test(findingId)) return GONE;
-  const found = (await db().execute(sql`
+  const found = (await platformDb().execute(sql`
     UPDATE coreguard.findings SET acknowledged_by = ${userId}::uuid, acknowledged_at = now(), acknowledge_note = ${text}
      WHERE id = ${findingId}::uuid AND status <> 'resolved' RETURNING check_id, tenant_id`)) as unknown as Array<{ check_id: string; tenant_id: string | null }>;
   if (!found[0]) return GONE;
@@ -72,7 +72,7 @@ export async function linkWaiver(findingId: string, waiverId: string): Promise<R
   if (!found) return GONE;
   const waiver = usableWaivers(found.finding.checkId).find((w) => w.id === waiverId);
   if (!waiver) return { ok: false, error: 'That waiver does not cover this finding, or it has expired.' };
-  const updated = (await db().execute(sql`
+  const updated = (await platformDb().execute(sql`
     UPDATE coreguard.findings SET status = 'waived', waiver_id = ${waiver.id}, waiver_expires = ${waiver.expires}::date
      WHERE id = ${findingId}::uuid AND status = 'open' RETURNING id`)) as unknown as unknown[];
   if (!updated.length) return { ok: false, error: 'Only an open finding can be waived.' };

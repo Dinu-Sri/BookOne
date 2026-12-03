@@ -7,7 +7,7 @@ const ownerEmail = process.env.COREGUARD_BROWSER_OWNER_EMAIL ?? '';
 const ownerPassword = process.env.COREGUARD_BROWSER_OWNER_PASSWORD ?? '';
 const viewerEmail = process.env.COREGUARD_BROWSER_VIEWER_EMAIL ?? '';
 const viewerPassword = process.env.COREGUARD_BROWSER_VIEWER_PASSWORD ?? '';
-const databaseUrl = process.env.DATABASE_URL ?? '';
+const databaseUrl = process.env.COREGUARD_ADMIN_DATABASE_URL ?? process.env.DATABASE_URL ?? '';
 
 test.skip(!ownerEmail || !ownerPassword || !databaseUrl, 'BLOCKED: browser seed env is missing.');
 

@@ -25,6 +25,7 @@ import {
   tenants,
   transactions,
   users,
+  platformDb,
   withTenantContext,
 } from '@bookone/db';
 import {
@@ -53,7 +54,7 @@ async function uniqueTenantSlug(base: string): Promise<string> {
   const safeBase = slugify(base) || 'company';
   for (let i = 0; i < 30; i += 1) {
     const candidate = i === 0 ? safeBase : `${safeBase}-${i + 1}`;
-    const [existing] = await db()
+    const [existing] = await platformDb()
       .select({ id: tenants.id })
       .from(tenants)
       .where(eq(tenants.slug, candidate))
@@ -122,7 +123,7 @@ export async function upgradePersonalToSoleLite(input?: {
 }): Promise<LifecycleResult> {
   try {
     const user = await requireTenantContext();
-    const [t] = await db()
+    const [t] = await withTenantContext(user.tenantId, () => db()
       .select({
         id: tenants.id,
         name: tenants.name,
@@ -130,7 +131,7 @@ export async function upgradePersonalToSoleLite(input?: {
       })
       .from(tenants)
       .where(eq(tenants.id, user.tenantId))
-      .limit(1);
+      .limit(1));
     if (!t) return { ok: false, error: 'Workspace not found.' };
 
     const kind = parseEntityKind(t.entityKind);
@@ -186,7 +187,7 @@ export async function upgradePersonalToSoleLite(input?: {
 export async function upgradeSoleLiteToFull(): Promise<LifecycleResult> {
   try {
     const user = await requireTenantContext();
-    const [t] = await db()
+    const [t] = await withTenantContext(user.tenantId, () => db()
       .select({
         id: tenants.id,
         entityKind: tenants.entityKind,
@@ -194,7 +195,7 @@ export async function upgradeSoleLiteToFull(): Promise<LifecycleResult> {
       })
       .from(tenants)
       .where(eq(tenants.id, user.tenantId))
-      .limit(1);
+      .limit(1));
     if (!t) return { ok: false, error: 'Workspace not found.' };
 
     const kind = parseEntityKind(t.entityKind);
@@ -248,7 +249,7 @@ export async function upgradeSoleLiteToFull(): Promise<LifecycleResult> {
 export async function downgradeSoleFullToLite(): Promise<LifecycleResult> {
   try {
     const user = await requireTenantContext();
-    const [t] = await db()
+    const [t] = await withTenantContext(user.tenantId, () => db()
       .select({
         id: tenants.id,
         entityKind: tenants.entityKind,
@@ -256,7 +257,7 @@ export async function downgradeSoleFullToLite(): Promise<LifecycleResult> {
       })
       .from(tenants)
       .where(eq(tenants.id, user.tenantId))
-      .limit(1);
+      .limit(1));
     if (!t) return { ok: false, error: 'Workspace not found.' };
 
     const kind = parseEntityKind(t.entityKind);
@@ -398,7 +399,7 @@ export async function incorporateSoleToCompany(input: {
     const user = await requireTenantContext();
     const soleTenantId = user.tenantId;
 
-    const [sole] = await db()
+    const [sole] = await withTenantContext(user.tenantId, () => db()
       .select({
         id: tenants.id,
         name: tenants.name,
@@ -407,7 +408,7 @@ export async function incorporateSoleToCompany(input: {
       })
       .from(tenants)
       .where(eq(tenants.id, soleTenantId))
-      .limit(1);
+      .limit(1));
 
     if (!sole) return { ok: false, error: 'Workspace not found.' };
     const kind = parseEntityKind(sole.entityKind);
@@ -429,9 +430,8 @@ export async function incorporateSoleToCompany(input: {
     // Capture business balances while still on sole tenant context
     const balances = await businessDomainBalances(soleTenantId);
 
-    // Create company tenant + seed outside sole RLS if needed — use super-style inserts
-    // withTenantContext for each tenant
-    const newTenantId = await db().transaction(async (tx) => {
+    // Two companies and the user change together, so this step uses the platform login; the books follow in the new company's context.
+    const newTenantId = await platformDb().transaction(async (tx) => {
       const [company] = await tx
         .insert(tenants)
         .values({
@@ -660,7 +660,7 @@ export async function getLifecycleOptions(): Promise<{
   tenantStatus: string;
 }> {
   const user = await requireTenantContext();
-  const [t] = await db()
+  const [t] = await withTenantContext(user.tenantId, () => db()
     .select({
       name: tenants.name,
       entityKind: tenants.entityKind,
@@ -669,7 +669,7 @@ export async function getLifecycleOptions(): Promise<{
     })
     .from(tenants)
     .where(eq(tenants.id, user.tenantId))
-    .limit(1);
+    .limit(1));
 
   const entityKind = parseEntityKind(t?.entityKind);
   const capabilityTier =

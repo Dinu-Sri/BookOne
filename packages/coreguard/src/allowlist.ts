@@ -76,7 +76,9 @@ export function assertPilotTargets(env: NodeJS.ProcessEnv = process.env): {
   databaseUrl: string;
   databaseName: string;
 } {
-  const databaseUrl = env.DATABASE_URL ?? '';
+  // The app under test may run on a restricted login (guide Step 12): the seed and direct SQL then use the admin URL.
+  if (env.COREGUARD_ADMIN_DATABASE_URL) assertDisposableDatabaseUrl(env.DATABASE_URL ?? '');
+  const databaseUrl = env.COREGUARD_ADMIN_DATABASE_URL ?? env.DATABASE_URL ?? '';
   const parsed = assertDisposableDatabaseUrl(databaseUrl);
   assertDisposableStorage({ endpoint: env.S3_ENDPOINT, bucket: env.S3_BUCKET });
   assertDisposableAppUrl(env.AUTH_URL ?? env.BETTER_AUTH_URL);

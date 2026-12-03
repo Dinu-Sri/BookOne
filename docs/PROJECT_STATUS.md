@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 12: separate database logins (v2.44.0)
+
+CoreGuard Step 12 done in code. Staging needs the owner's SQL and passwords (docs/coreguard/DATABASE_LOGINS.md); until then CG-P03 stays red there. Next: Step 9 (golden replay), then Step 10.
+
 ## 2026-12-03 — CoreGuard Step 11: hash chain, remaining checks, exact stock costs (v2.43.0)
 
 Step 11 done: hash chain and all 43 checks. Stock lots and the inventory account now agree after discounts, freight, bills at another price and returns. Next: Step 12, then 9 and 10.

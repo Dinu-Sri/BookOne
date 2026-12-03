@@ -695,6 +695,10 @@ const EMPTY_BACKUP_STATUS: ArchiveBackupStatus = {
 };
 
 export async function getArchiveBackupStatus(tenantId: string): Promise<ArchiveBackupStatus> {
+  return withTenantContext(tenantId, () => readArchiveBackupStatus(tenantId));
+}
+
+async function readArchiveBackupStatus(tenantId: string): Promise<ArchiveBackupStatus> {
   try {
     const [exportRow] = await db()
       .select({ createdAt: auditLog.createdAt })

@@ -7,7 +7,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 
-const DATABASE_URL = process.env.DATABASE_URL;
+// The schema updates run on the owner login when the stack has one (guide Step 12); the app itself uses DATABASE_URL.
+const DATABASE_URL = process.env.MIGRATION_DATABASE_URL?.trim() || process.env.DATABASE_URL;
 if (!DATABASE_URL) {
   console.error('ERROR: DATABASE_URL is not set.');
   process.exit(1);
@@ -70,7 +71,7 @@ async function init() {
   }
   // CG-P03 judges the login the web app uses. Only its name is stored.
   try {
-    const login = decodeURIComponent(new URL(DATABASE_URL!).username);
+    const login = decodeURIComponent(new URL(process.env.DATABASE_URL || DATABASE_URL!).username);
     await sql`INSERT INTO coreguard.app_logins (kind, login_role) VALUES ('web', ${login})
               ON CONFLICT (kind) DO UPDATE SET login_role = EXCLUDED.login_role, seen_at = now()`;
   } catch (e) {

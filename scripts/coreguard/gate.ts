@@ -105,6 +105,9 @@ const LEDGER_ALLOWED = /^(packages\/(ledger-core|coreguard)\/|packages\/db\/src\
 const MAINTENANCE_ALLOWED =
   /^(packages\/db\/migrations\/06\d_coreguard_.*\.sql|packages\/db\/src\/maintenance-db\.ts|packages\/db\/src\/archive\/restore\.ts|scripts\/coreguard\/.*|packages\/coreguard\/test\/.*|apps\/coreguard\/(src\/lab|test)\/.*)$/;
 
+const PLATFORM_LIST = 'docs/coreguard/PLATFORM_DB_ALLOWLIST.md';
+const PLATFORM_ALLOWED = /^(packages\/db\/src\/platform-db\.ts|scripts\/coreguard\/.*)$/;
+
 export function evaluateGate(input: GateInput): RuleResult[] {
   const { head, base, files, changed } = input;
   const results: RuleResult[] = [];
@@ -229,7 +232,20 @@ export function evaluateGate(input: GateInput): RuleResult[] {
       .flatMap((f) => [...new Set(text(f).match(/\bparseFloat\(|\bNumber\(|\btoFixed\(|\bMath\.round\(/g) ?? [])].map((m) => `${f} uses ${m}).`)),
   );
 
-  results.push({ rule: 'CI-12', outcome: 'not_applicable', problems: ['Starts with Step 12.'] });
+  {
+    // Every use of the login that passes row-level security is listed, with the number of uses, so a new one is always a decision.
+    const listed = new Map([...(text(PLATFORM_LIST) ?? '').matchAll(/^\| `([^`]+)` \| (\d+) \|/gm)].map((m) => [m[1]!, Number(m[2])]));
+    const used = new Map(
+      files
+        .filter((f) => /^(apps|packages|scripts)\//.test(f) && isCode(f) && !isTest(f) && !PLATFORM_ALLOWED.test(f))
+        .map((f): [string, number] => [f, (text(f).match(/\bplatform(Db|Sql|DatabaseUrl)\(\)|\bPLATFORM_DATABASE_URL\b/g) ?? []).length])
+        .filter(([, n]) => n > 0),
+    );
+    rule('CI-12', [
+      ...[...used].filter(([f, n]) => listed.get(f) !== n).map(([f, n]) => `${f} has ${n} uses of the platform login; ${PLATFORM_LIST} lists ${listed.get(f) ?? 0}.`),
+      ...[...listed.keys()].filter((f) => !used.has(f)).map((f) => `${PLATFORM_LIST} lists ${f}, which does not use the platform login.`),
+    ]);
+  }
   return results;
 }
 

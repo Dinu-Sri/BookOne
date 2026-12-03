@@ -32,7 +32,7 @@ vi.mock('@/app/actions/purchase-settings', () => ({
 }));
 vi.mock('@/app/actions/parties', () => ({
   ensureParty: async (input: { name: string }) => {
-    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const sql = postgres((process.env.COREGUARD_ADMIN_DATABASE_URL ?? process.env.DATABASE_URL)!, { max: 1 });
     try {
       await sql`SELECT set_config('app.current_tenant_id', ${who.tenantId}, false)`;
       return (await sql`SELECT id, name FROM parties WHERE tenant_id = ${who.tenantId} AND name = ${input.name}`)[0];

@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import postgres from 'postgres';
 import { assertPilotTargets } from './allowlist';
+import { createAppLogins } from './app-logins';
 import { fixtureVersion, productSha, productVersion, schemaFingerprint } from './identity';
 import { cleanupPilotSeed, seedPilotCompanies } from './seed';
 import { runSentinel } from './sentinel-cli';
@@ -64,6 +65,13 @@ async function main() {
   }
   run('npx', ['tsx', 'scripts/init-db.ts'], { DATABASE_URL: targets.databaseUrl });
 
+  // Guide Step 12: from here the app runs on its restricted login, the seed and direct SQL on the admin login.
+  // The schema updates run once more on the owner login, as a start of the web container does.
+  const logins = await createAppLogins(targets.databaseUrl);
+  const appUrls = { DATABASE_URL: logins.appUrl, PLATFORM_DATABASE_URL: logins.platformUrl };
+  run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], { ...appUrls, MIGRATION_DATABASE_URL: logins.ownerUrl });
+  run('npx', ['tsx', 'scripts/init-db.ts'], { ...appUrls, MIGRATION_DATABASE_URL: logins.ownerUrl });
+
   const seed = await seedPilotCompanies(targets.databaseUrl);
   const commerce = await seedCommerceFixture(targets.databaseUrl, seed);
   const manifestPath = path.join(ROOT, '.local', 'coreguard-run.json');
@@ -76,7 +84,9 @@ async function main() {
   console.log('Seeded commerce SKU-1 last-unit fixture');
 
   const extraEnv: NodeJS.ProcessEnv = {
-    DATABASE_URL: targets.databaseUrl,
+    ...appUrls,
+    COREGUARD_ADMIN_DATABASE_URL: targets.databaseUrl,
+    MAINTENANCE_DATABASE_URL: process.env.MAINTENANCE_DATABASE_URL || targets.databaseUrl,
     COREGUARD_PILOT: '1',
     COREGUARD_REQUIRE_POSTGRES: '1',
     COREGUARD_BROWSER_OWNER_EMAIL: seed.companies.alpha.owner.email,
@@ -128,6 +138,8 @@ async function main() {
         'run',
         'test/coreguard-allowlist.test.ts',
         'test/coreguard-custom-bank-contract.test.ts',
+        'test/coreguard-app-login-postgres.test.ts',
+        'test/coreguard-platform-paths-postgres.test.ts',
         'test/coreguard-custom-bank-postgres.test.ts',
         'test/coreguard-bank-recon-postgres.test.ts',
         'test/coreguard-stock-documents-postgres.test.ts',

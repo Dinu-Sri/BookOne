@@ -25,6 +25,9 @@ import config from '../drizzle.config';
 import * as schema from '../src/schema';
 import { filterAdditive, summarizeSkipped } from '../src/push-filter';
 
+/** The owner login when the stack has one (guide Step 12). */
+const databaseUrl = () => process.env.MIGRATION_DATABASE_URL?.trim() || process.env.DATABASE_URL;
+
 function tablesFilterArgs(): string[] {
   const filters = config.tablesFilter;
   const list = typeof filters === 'string' ? [filters] : filters ? [...filters] : [];
@@ -52,7 +55,7 @@ function pullSnapshot(url: string): Record<string, unknown> {
 }
 
 async function main() {
-  const url = process.env.DATABASE_URL;
+  const url = databaseUrl();
   if (!url) throw new Error('DATABASE_URL is not set.');
 
   const prev = pullSnapshot(url);
@@ -94,6 +97,6 @@ async function main() {
 
 main().catch((error) => {
   const message = error instanceof Error ? error.message : String(error);
-  console.error('[push-additive] failed:', message.split(process.env.DATABASE_URL ?? '\u0000').join('<DATABASE_URL>'));
+  console.error('[push-additive] failed:', message.split(databaseUrl() ?? '\u0000').join('<DATABASE_URL>'));
   process.exit(1);
 });

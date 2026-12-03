@@ -3,7 +3,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { compare } from 'bcryptjs';
 import { hashPassword } from 'better-auth/crypto';
-import { and, db, eq, isNull, pgClient, users } from '@bookone/db';
+import { and, eq, isNull, platformDb, platformSql, users } from '@bookone/db';
 
 export interface LegacyLoginMigrationResult {
   ok: boolean;
@@ -14,7 +14,7 @@ export async function migrateLegacyCredentials(email: string, password: string):
   const normalizedEmail = email.toLowerCase().trim();
   if (!normalizedEmail || !password) return { ok: false, error: 'Email and password are required.' };
 
-  const [legacyUser] = await db()
+  const [legacyUser] = await platformDb()
     .select({
       id: users.id,
       email: users.email,
@@ -39,18 +39,18 @@ export async function migrateLegacyCredentials(email: string, password: string):
     return { ok: false, error: 'Invalid email or password.' };
   }
 
-  const authRows = await pgClient()`
+  const authRows = await platformSql()`
     SELECT id FROM auth_users WHERE lower(email) = ${normalizedEmail} LIMIT 1
   `;
   const authUserId = authRows[0]?.id ? String(authRows[0].id) : randomUUID();
 
   if (authRows.length === 0) {
-    await pgClient()`
+    await platformSql()`
       INSERT INTO auth_users (id, name, email, "emailVerified", "createdAt", "updatedAt")
       VALUES (${authUserId}, ${legacyUser.name}, ${normalizedEmail}, TRUE, NOW(), NOW())
     `;
   } else {
-    await pgClient()`
+    await platformSql()`
       UPDATE auth_users
       SET name = COALESCE(NULLIF(name, ''), ${legacyUser.name}),
           "emailVerified" = TRUE,
@@ -59,7 +59,7 @@ export async function migrateLegacyCredentials(email: string, password: string):
     `;
   }
 
-  const credentialRows = await pgClient()`
+  const credentialRows = await platformSql()`
     SELECT id FROM auth_accounts
     WHERE "userId" = ${authUserId} AND "providerId" = 'credential'
     LIMIT 1
@@ -67,12 +67,12 @@ export async function migrateLegacyCredentials(email: string, password: string):
   const betterAuthPassword = await hashPassword(password);
 
   if (credentialRows.length === 0) {
-    await pgClient()`
+    await platformSql()`
       INSERT INTO auth_accounts (id, "userId", "accountId", "providerId", password, "createdAt", "updatedAt")
       VALUES (${randomUUID()}, ${authUserId}, ${authUserId}, 'credential', ${betterAuthPassword}, NOW(), NOW())
     `;
   } else {
-    await pgClient()`
+    await platformSql()`
       UPDATE auth_accounts
       SET password = ${betterAuthPassword}, "updatedAt" = NOW()
       WHERE id = ${String(credentialRows[0]!.id)}

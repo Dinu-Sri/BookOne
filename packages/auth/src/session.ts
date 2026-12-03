@@ -9,6 +9,7 @@ import {
   db,
   eq,
   isNull,
+  platformDb,
   sql,
   tenantMemberships,
   tenantRoles,
@@ -53,7 +54,7 @@ async function uniqueTenantSlug(base: string): Promise<string> {
   const safeBase = slugify(base) || 'company';
   for (let i = 0; i < 20; i += 1) {
     const candidate = i === 0 ? safeBase : `${safeBase}-${i + 1}`;
-    const [existing] = await db().select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, candidate)).limit(1);
+    const [existing] = await platformDb().select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, candidate)).limit(1);
     if (!existing) return candidate;
   }
   return `${safeBase}-${Date.now()}`;
@@ -189,7 +190,7 @@ async function ensureBookOneUser(email: string, name: string): Promise<SessionUs
   const slug = await uniqueTenantSlug(tenantName);
   const coa = chartOfAccountsForEntity('personal');
 
-  const created = await db().transaction(async (tx) => {
+  const created = await platformDb().transaction(async (tx) => {
     const [tenant] = await tx
       .insert(tenants)
       .values({
@@ -303,6 +304,7 @@ function optionalField(row: Record<string, unknown>, snake: string, camel: strin
   return String(value);
 }
 
+/** A lookup that fails must fail the sign-in: "not found" would make a second workspace for an existing person. */
 async function findBookOneUser(normalizedEmail: string): Promise<{
   id: string;
   email: string;
@@ -312,28 +314,24 @@ async function findBookOneUser(normalizedEmail: string): Promise<{
   role: string;
   voidedAt: Date | null;
 } | null> {
-  try {
-    const result = await db().execute(sql`
-      SELECT id, email, name, tenant_id, active_tenant_id, role, voided_at
-      FROM bookone_lookup_user_by_email(${normalizedEmail})
-    `);
-    const row = lookupRow(result);
-    if (!row) return null;
-    const tenantId = textField(row, 'tenant_id', 'tenantId');
-    if (!tenantId) return null;
-    const voidedRaw = row.voided_at ?? row.voidedAt ?? null;
-    return {
-      id: textField(row, 'id', 'id'),
-      email: textField(row, 'email', 'email'),
-      name: textField(row, 'name', 'name'),
-      tenantId,
-      activeTenantId: optionalField(row, 'active_tenant_id', 'activeTenantId') || tenantId,
-      role: textField(row, 'role', 'role'),
-      voidedAt: voidedRaw ? new Date(String(voidedRaw)) : null,
-    };
-  } catch {
-    return null;
-  }
+  const result = await db().execute(sql`
+    SELECT id, email, name, tenant_id, active_tenant_id, role, voided_at
+    FROM bookone_lookup_user_by_email(${normalizedEmail})
+  `);
+  const row = lookupRow(result);
+  if (!row) return null;
+  const tenantId = textField(row, 'tenant_id', 'tenantId');
+  if (!tenantId) return null;
+  const voidedRaw = row.voided_at ?? row.voidedAt ?? null;
+  return {
+    id: textField(row, 'id', 'id'),
+    email: textField(row, 'email', 'email'),
+    name: textField(row, 'name', 'name'),
+    tenantId,
+    activeTenantId: optionalField(row, 'active_tenant_id', 'activeTenantId') || tenantId,
+    role: textField(row, 'role', 'role'),
+    voidedAt: voidedRaw ? new Date(String(voidedRaw)) : null,
+  };
 }
 
 export const getSession = cache(async function getSession(): Promise<Session | null> {

@@ -68,7 +68,7 @@ Throwaway container `postgres:16-alpine`, Windows 11.
 - `pnpm coreguard:pilot` with the browser lane, empty database, fresh web build: passed. Sentinel 0 findings on the seeded companies; Playwright 10 of 10.
 - Earlier runs of this pilot failed and were fixed, not waived: CG-I03 on the pilot seed, CG-I03 on 6 of 43 writer tests (the stock-cost faults above), and the bank browser test that counted the seed's new entry.
 - Ledger writer snapshots: two changed, each difference reviewed by hand against the table above.
-- Gate, CI and image: added after the push.
+- Gate passed. CI of `6808b23` failed: the lab found CG-P03 on its own migration test (superuser login, three tables without row-level security). No image was published for v2.43.0. Fixed by Step 12 (CHG-20261203-coreguard-step-12).
 - QA cases: none exist for these checks (bookone-qa).
 
 ## CoreGuard impact (required when the diff touches the financial surface)

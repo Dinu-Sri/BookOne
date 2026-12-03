@@ -10,7 +10,7 @@ const oracle = independentBankReconOracle(fixture);
 const ownerEmail = process.env.COREGUARD_BROWSER_OWNER_EMAIL ?? '';
 const ownerPassword = process.env.COREGUARD_BROWSER_OWNER_PASSWORD ?? '';
 const tenantId = process.env.COREGUARD_BROWSER_TENANT_A ?? '';
-const databaseUrl = process.env.DATABASE_URL ?? '';
+const databaseUrl = process.env.COREGUARD_ADMIN_DATABASE_URL ?? process.env.DATABASE_URL ?? '';
 /** Journals of the company before this flow: the entry for its opening stock. */
 let before = 0;
 const isoCsv = path.resolve(__dirname, '../../../docs/coreguard/fixtures/bank-recon', fixture.statement.isoFile);

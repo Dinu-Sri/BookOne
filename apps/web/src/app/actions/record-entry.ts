@@ -53,16 +53,14 @@ function isUniqueViolation(error: unknown): boolean {
   return false;
 }
 
-async function resolveAccountId(code: string, tenantId?: string): Promise<string> {
-  const [account] = await db()
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(
-      tenantId
-        ? and(eq(accounts.code, code), eq(accounts.tenantId, tenantId), isNull(accounts.voidedAt))
-        : and(eq(accounts.code, code), isNull(accounts.voidedAt)),
-    )
-    .limit(1);
+async function resolveAccountId(code: string, tenantId: string): Promise<string> {
+  const [account] = await withTenantContext(tenantId, () =>
+    db()
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.code, code), eq(accounts.tenantId, tenantId), isNull(accounts.voidedAt)))
+      .limit(1),
+  );
 
   if (!account) {
     throw new Error(`Account code ${code} not found in chart of accounts.`);

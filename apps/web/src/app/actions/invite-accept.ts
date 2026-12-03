@@ -7,15 +7,16 @@ import { getAuthIdentity, INVITE_COOKIE, seedJobsForTenant } from '@bookone/auth
 import {
   and,
   auditLog,
-  db,
   eq,
   isNull,
+  platformDb,
   sql,
   tenantInvites,
   tenantMemberships,
   tenantRoles,
   tenants,
   users,
+  withTenantContext,
 } from '@bookone/db';
 import { homePathForEntity, parseEntityKind } from '@/lib/entity-kind';
 
@@ -25,7 +26,7 @@ function hashToken(token: string) {
 
 export async function peekInvite(token: string): Promise<{ ok: boolean; company?: string; email?: string; error?: string }> {
   const hashed = hashToken(token);
-  const [row] = await db()
+  const [row] = await platformDb()
     .select({
       id: tenantInvites.id,
       tenantId: tenantInvites.tenantId,
@@ -42,7 +43,7 @@ export async function peekInvite(token: string): Promise<{ ok: boolean; company?
   }
   const jar = await cookies();
   jar.set(INVITE_COOKIE, token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 7 * 24 * 60 * 60 });
-  const [tenant] = await db().select({ name: tenants.name }).from(tenants).where(eq(tenants.id, row.tenantId)).limit(1);
+  const [tenant] = await platformDb().select({ name: tenants.name }).from(tenants).where(eq(tenants.id, row.tenantId)).limit(1);
   return { ok: true, company: tenant?.name, email: row.email };
 }
 
@@ -53,7 +54,7 @@ export async function acceptInvite(): Promise<{ ok: boolean; error?: string; hom
   const token = jar.get(INVITE_COOKIE)?.value;
   if (!token) return { ok: false, error: 'This invite is not valid.' };
   const hashed = hashToken(token);
-  const [invite] = await db()
+  const [invite] = await platformDb()
     .select()
     .from(tenantInvites)
     .where(and(eq(tenantInvites.tokenHash, hashed), isNull(tenantInvites.voidedAt)))
@@ -65,20 +66,20 @@ export async function acceptInvite(): Promise<{ ok: boolean; error?: string; hom
     return { ok: false, error: 'This invite is not valid.' };
   }
 
-  const [job] = await db()
+  const [job] = await platformDb()
     .select({ id: tenantRoles.id, slug: tenantRoles.slug })
     .from(tenantRoles)
     .where(eq(tenantRoles.id, invite.roleId))
     .limit(1);
 
-  const [existing] = await db()
+  const [existing] = await platformDb()
     .select({ id: users.id, voidedAt: users.voidedAt })
     .from(users)
     .where(sql`lower(${users.email}) = ${identity.email} and ${users.voidedAt} is null`)
     .limit(1);
 
   let userId = existing?.id;
-  await db().transaction(async (tx) => {
+  await platformDb().transaction(async (tx) => {
     if (!userId) {
       const [created] = await tx
         .insert(users)
@@ -138,8 +139,8 @@ export async function acceptInvite(): Promise<{ ok: boolean; error?: string; hom
   });
 
   jar.set(INVITE_COOKIE, '', { path: '/', maxAge: 0 });
-  await seedJobsForTenant(invite.tenantId);
-  const [tenant] = await db()
+  await withTenantContext(invite.tenantId, () => seedJobsForTenant(invite.tenantId));
+  const [tenant] = await platformDb()
     .select({ entityKind: tenants.entityKind, capabilityTier: tenants.capabilityTier })
     .from(tenants)
     .where(eq(tenants.id, invite.tenantId))

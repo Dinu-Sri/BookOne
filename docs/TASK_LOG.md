@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 12: separate database logins (v2.44.0)
+
+The app runs on a login that cannot change posted history or turn off company separation (bookone_app); start-up work that needs more uses the owner, platform or maintenance login. Every use of the platform login is on an allowlist the gate checks (CI-12). Migration 071 adds the missing company policies. Also fixes the CI of v2.43.0 (CG-P03). Evidence in CHG-20261203-coreguard-step-12.
+
 ## 2026-12-03 — CoreGuard Step 11: hash chain, remaining checks, exact stock costs (v2.43.0)
 
 Guard G08 (hash chain), the 18 remaining checks (43 in total), and six stock-cost faults the checks found. CHG-20261203-coreguard-step-11.

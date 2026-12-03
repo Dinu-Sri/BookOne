@@ -1,6 +1,6 @@
 'use server';
 
-import { db, accounts, eq, and, isNull, asc } from '@bookone/db';
+import { db, accounts, eq, and, isNull, asc, withTenantContext } from '@bookone/db';
 import { requireTenantContext } from '@bookone/auth';
 
 export interface AccountOption {
@@ -19,7 +19,7 @@ export interface AccountOption {
 export async function getActiveAccounts(): Promise<AccountOption[]> {
   const user = await requireTenantContext();
 
-  const rows = await db()
+  return withTenantContext(user.tenantId, () => db()
     .select({
       id: accounts.id,
       code: accounts.code,
@@ -29,7 +29,5 @@ export async function getActiveAccounts(): Promise<AccountOption[]> {
     })
     .from(accounts)
     .where(and(eq(accounts.tenantId, user.tenantId), isNull(accounts.voidedAt)))
-    .orderBy(asc(accounts.code));
-
-  return rows;
+    .orderBy(asc(accounts.code)));
 }

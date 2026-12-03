@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
 import { assertDisposableDatabaseUrl } from '../../../../scripts/coreguard/allowlist';
+import { createAppLogins } from '../../../../scripts/coreguard/app-logins';
 import { runSentinel } from '../../../../scripts/coreguard/sentinel-cli';
 import { loadIdentity } from '../config';
 import { certificateProblems, suiteFromVitest, type Certificate, type GateReport, type Suite } from './certificate';
@@ -33,7 +34,10 @@ function vitest(name: string, filters: string[]): Suite {
   return suiteFromVitest(name, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null);
 }
 
-/** Fresh database: push-additive, every migration twice, then CG-P01/P02 must find nothing. */
+/**
+ * Fresh database: push-additive and every migration as the first start does them, then the Step 12 logins, then everything again
+ * on the owner login as later starts do. The platform checks must find nothing.
+ */
 async function migrate(baseUrl: string): Promise<Suite> {
   const name = 'cg_lab_migrate_test';
   const url = new URL(baseUrl);
@@ -45,13 +49,16 @@ async function migrate(baseUrl: string): Promise<Suite> {
     const env = { DATABASE_URL: url.toString() };
     const ok =
       run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], env) &&
-      run('npx', ['tsx', 'scripts/init-db.ts'], env) &&
       run('npx', ['tsx', 'scripts/init-db.ts'], env);
     if (!ok) return { name: 'migrate', outcome: 'failed', detail: 'A migration step failed.' };
+    const logins = await createAppLogins(url.toString());
+    const later = { DATABASE_URL: logins.appUrl, MIGRATION_DATABASE_URL: logins.ownerUrl };
+    const again = run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], later) && run('npx', ['tsx', 'scripts/init-db.ts'], later);
+    if (!again) return { name: 'migrate', outcome: 'failed', detail: 'A migration step failed.' };
     const { findings, errors } = await runSentinel({ db: url.toString(), tenant: null, json: false });
     return findings || errors
       ? { name: 'migrate', outcome: 'failed', detail: `${findings} findings and ${errors} errors after the migrations.` }
-      : { name: 'migrate', outcome: 'passed', detail: 'Fresh schema, migrations twice, CG-P01 and CG-P02 clean.' };
+      : { name: 'migrate', outcome: 'passed', detail: 'Fresh schema, migrations twice (the second time on the owner login), platform checks clean.' };
   } catch (error) {
     return { name: 'migrate', outcome: 'failed', detail: error instanceof Error ? error.message : String(error) };
   } finally {

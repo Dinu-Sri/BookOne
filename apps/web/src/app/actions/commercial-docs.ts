@@ -55,6 +55,7 @@ import {
   purchaseReturnRefundCashAccount,
   cashSettledReturnStatus,
   shouldSkipHireSourceConversion,
+  vatOn,
 } from '@bookone/accounting';
 import { childKey, postOperation, allocate, recordMovements, type OperationKind } from '@bookone/ledger-core';
 import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
@@ -1957,10 +1958,18 @@ export async function createCommercialDocumentWithUser(
 
       const vatBase =
         appliesSalesVat && !linkedSource ? taxableNet : supplyExVat;
-      const vatTotal =
-        effectiveVatRate > 0
-          ? Math.round(((vatBase * effectiveVatRate) / 100) * 100) / 100
-          : 0;
+      let vatTotal = effectiveVatRate > 0 ? vatOn(vatBase, effectiveVatRate) : 0;
+      let returnVatRate = effectiveVatRate;
+      if (linkedSource && vatTotal > 0) {
+        // Each return rounds its own VAT, so together they can miss the VAT of the original by some cents. The last one takes exactly what is left.
+        const left = Math.round((Number(linkedSource.taxTotal) - linkedPrior.alreadyReturnedTotal + linkedPrior.alreadyReturnedNet) * 100) / 100;
+        const last = Math.abs(supplyExVat + linkedPrior.alreadyReturnedNet - Number(linkedSource.subtotal)) < 0.005;
+        const cents = Math.round(Math.abs(vatTotal - left) * 100);
+        if (left >= 0 && cents > 0 && cents <= linkedPrior.priorReturnLines.length + 1 && (last || vatTotal > left)) {
+          vatTotal = left;
+          returnVatRate = (vatTotal / supplyExVat) * 100;
+        }
+      }
       // Document total includes landed extras + VAT (landed not VAT'd for simplicity)
       const total = Math.round((supplyExVat + landedExtra + vatTotal) * 100) / 100;
 
@@ -2232,7 +2241,6 @@ export async function createCommercialDocumentWithUser(
           paymentAccountCode = '5100';
           postedTotal = grnInvAmt;
         } else if (parsed.documentType === 'sales_return') {
-          const returnVatRate = effectiveVatRate;
           const built = buildSalesReturnPosting({
             lines: saleLines,
             headerDiscount,
@@ -2321,7 +2329,7 @@ export async function createCommercialDocumentWithUser(
             expenseAccountCode: expenseCode,
             isInventoryPurchase: enriched.some((l) => isPhysicalProduct(l.productType)),
             memo: documentNumber,
-            vatRatePercent: effectiveVatRate,
+            vatRatePercent: returnVatRate,
             refundCashAccountCode: refundCash,
             lineBuckets: scaledBuckets,
             inventoryCost:

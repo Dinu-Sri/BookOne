@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildStockAdjustmentPosting, buildVendorBillPosting, inferCategory, onInventoryAccounts } from '../src';
+import { buildCashPurchasePosting, buildSalesInvoicePosting, buildStockAdjustmentPosting, buildVendorBillPosting, expectedPurchaseVat, inferCategory, onInventoryAccounts, vatOn } from '../src';
 
 /** Faults the golden companies found (CoreGuard Step 9). */
 describe('a category the company made itself', () => {
@@ -15,6 +15,28 @@ describe('cents', () => {
       total: 100, expenseAccountCode: '6800', lineBuckets: [33.33, 33.33, 33.33].map((amount) => ({ amount, isInventory: false, expenseAccountCode: '6100' })),
     });
     expect(lines.map((l) => [l.accountCode, l.side, l.amount])).toEqual([['6100', 'debit', 100], ['2100', 'credit', 100]]);
+  });
+});
+
+describe('VAT that ends on half a cent (found by property P01)', () => {
+  it('is rounded up, whatever the computer makes of the decimals', () => {
+    const vat = (lines: { accountCode: string; amount: number }[], code: string) => lines.find((l) => l.accountCode === code)?.amount;
+    // 46.75 × 18 % is 8.415.
+    expect(vat(buildCashPurchasePosting({ total: 46.75, expenseAccountCode: '6100', paymentAccountCode: '1000', vatRatePercent: 18 }), '2300')).toBe(8.42);
+    expect(vat(buildVendorBillPosting({ total: 46.75, expenseAccountCode: '6100', vatRatePercent: 18 }), '2300')).toBe(8.42);
+    const sale = buildSalesInvoicePosting({ lines: [{ description: 'x', quantity: 17, unitPrice: 2.75, unitCost: 0, productType: 'service' }], vatRatePercent: 18 });
+    expect(sale.vatTotal).toBe(8.42);
+    expect(expectedPurchaseVat({ net: 46.75, invoiceKind: 'tax_invoice', vatRegistered: true, ratePercent: 18 }).vatAmount).toBe(8.42);
+  });
+  it('is exact for every amount at the usual rates', () => {
+    const wrong: string[] = [];
+    for (const [rate, basis] of [[8, 800n], [12.5, 1250n], [15, 1500n], [18, 1800n], [18.75, 1875n]] as const) {
+      for (let cents = 1; cents < 200_000; cents += 7) {
+        const right = Number((BigInt(cents) * basis + 5000n) / 10000n) / 100;
+        if (vatOn(cents / 100, rate) !== right) wrong.push(`${cents} at ${rate}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 

@@ -24,7 +24,7 @@ import { documentHasRentalLines, EventHireFields } from '@/components/sales/even
 import { Button } from '@/components/ui/bookone-ui';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { DiscountPicker, type DiscountPick } from '@/components/sales/discount-picker';
-import { hydrateDraftLineState } from '@bookone/accounting';
+import { hydrateDraftLineState, vatOn } from '@bookone/accounting';
 
 type PartyOpt = { id: string; name: string; code: string | null };
 type OrderOpt = { id: string; documentNumber: string; partyName: string; total: number; status: string };
@@ -445,7 +445,7 @@ export function InvoiceDocumentForm({
                   <strong>
                     LKR{' '}
                     {money(
-                      Math.round(((computed.total * settings.vatRatePercent) / 100) * 100) / 100,
+                      vatOn(computed.total, settings.vatRatePercent),
                     )}
                   </strong>
                 </div>
@@ -456,7 +456,7 @@ export function InvoiceDocumentForm({
                     {money(
                       Math.round(
                         (computed.total +
-                          Math.round(((computed.total * settings.vatRatePercent) / 100) * 100) / 100) *
+                          vatOn(computed.total, settings.vatRatePercent)) *
                           100,
                       ) / 100,
                     )}

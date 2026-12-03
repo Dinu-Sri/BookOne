@@ -41,6 +41,15 @@ export function centsToNumber(cents: bigint): number {
   return Number(centsToString(cents));
 }
 
+/**
+ * VAT on a net amount, half a cent up. Works on whole cents, because 46.75 * 18 / 100 is 8.41499… for the computer and would lose a cent.
+ * `toFixed` removes the noise of a rate that is not exact itself.
+ */
+export function vatOn(net: number, ratePercent: number): number {
+  const cents = Math.round(net * 100);
+  return Math.round(Number(((cents * ratePercent) / 100).toFixed(4))) / 100;
+}
+
 export type MoneyLine = { side: 'debit' | 'credit' | string; amount: string | number };
 
 /** Σdebits and Σcredits in exact cents. Every line amount must itself be an exact 2-decimal value. */

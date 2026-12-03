@@ -3,6 +3,7 @@
  * on posted tax invoices. Quotes and sales orders store an intended tax profile
  * only; they do not post VAT. Commercial invoices do not post output VAT.
  */
+import { vatOn } from '../money';
 
 export const INELIGIBLE_TAX_INVOICE_MESSAGE =
   'Tax invoices require VAT registration in Sales Settings. No document was posted.';
@@ -109,7 +110,7 @@ export function expectedInvoiceVat(args: {
     args.invoiceKind === 'tax_invoice'
       ? salesOutputVatRatePercent(args)
       : 0;
-  const vatAmount = Math.round(((Math.max(0, args.net) * vatRate) / 100) * 100) / 100;
+  const vatAmount = vatOn(Math.max(0, args.net), vatRate);
   return {
     vatRate,
     vatAmount,

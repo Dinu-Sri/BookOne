@@ -31,7 +31,7 @@ import {
   publishPosDisplay,
 } from '@/lib/pos/customer-display-channel';
 import { createQuickProduct } from '@/app/actions/inventory';
-import { posLinkedReturnPreview, posPrintEffects, posPrintModeLabel } from '@bookone/accounting';
+import { posLinkedReturnPreview, posPrintEffects, posPrintModeLabel, vatOn } from '@bookone/accounting';
 
 import { askConfirm } from '@/components/ui/ask';
 type CartLine = {
@@ -267,7 +267,7 @@ export function PosTerminal({
   const vat =
     linkedReturnPreview?.kind === 'ok'
       ? linkedReturnPreview.vat
-      : Math.round(((net * vatRate) / 100) * 100) / 100;
+      : vatOn(net, vatRate);
   const total =
     linkedReturnPreview?.kind === 'ok'
       ? linkedReturnPreview.total

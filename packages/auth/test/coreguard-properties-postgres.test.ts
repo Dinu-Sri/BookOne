@@ -8,13 +8,14 @@ import { Oracle, type Books, type Command } from '../../coreguard/src/golden/ora
  * Guide Step 10, properties P01 to P13: random commands through the real actions, compared with an independent model.
  * Every run is one database transaction that is rolled back, so runs cannot disturb each other and a failing run can be made smaller.
  * COREGUARD_PROPERTY_RUNS and COREGUARD_PROPERTY_SEED change the number of runs and the seed; a failure prints the seed.
+ * COREGUARD_PROPERTY_PATH (printed as `path`) starts at the failing run; use it with -t and the seed.
  * COREGUARD_PROPERTY_SHRINK=1 looks for the smallest failing run.
  */
 const runPg = process.env.COREGUARD_PILOT === '1';
 const numRuns = Number(process.env.COREGUARD_PROPERTY_RUNS || 200);
 const seed = Number(process.env.COREGUARD_PROPERTY_SEED || 20261203);
 /** Making a failing run smaller repeats it many times, so it is only done when asked for. */
-const config = { numRuns, seed, endOnFailure: process.env.COREGUARD_PROPERTY_SHRINK !== '1' } as const;
+const config = { numRuns, seed, endOnFailure: process.env.COREGUARD_PROPERTY_SHRINK !== '1', ...(process.env.COREGUARD_PROPERTY_PATH ? { path: process.env.COREGUARD_PROPERTY_PATH } : {}) } as const;
 
 const who = vi.hoisted(() => ({ email: '' }));
 vi.mock('server-only', () => ({}));
@@ -433,6 +434,25 @@ describe.skipIf(!runPg)('properties', () => {
       { ...config, numRuns: numRuns * 10 },
     );
   });
+
+  // 18 % of 2.75 is 0.495: two returns of 0.50 are one cent more than the 0.99 of the invoice. 18 % of 2.80 is 0.504: one cent less than 1.01.
+  it.each([['sales_return', 2.75], ['purchase_return', 2.75], ['sales_return', 2.8], ['purchase_return', 2.8]] as const)('P06 %s at %s: the last of several returns is never refused for a cent of VAT, and the balance ends at zero', async (returnType, unitPrice) => {
+    await inRun(async () => {
+      const { createCommercialDocument } = await actions('commercial-docs');
+      const sale = returnType === 'sales_return';
+      const body = (documentType: string, quantity: number, sourceDocumentId?: string) =>
+        ({
+          idempotencyKey: randomUUID(), documentType, sourceDocumentId, partyName: sale ? 'Customer 0' : 'Supplier 0', issueDate: DAY, invoiceKind: 'tax_invoice', supplierInvoiceNumber: 'S-9',
+          lines: [{ description: 'Service', quantity, unitPrice, accountCode: sale ? '4000' : '6100' }],
+        }) as never;
+      const source = await createCommercialDocument!(body(sale ? 'sales_invoice' : 'purchase', 2));
+      expect(source).toMatchObject({ ok: true });
+      for (let i = 0; i < 2; i++) expect(await createCommercialDocument!(body(returnType, 1, source.id))).toMatchObject({ ok: true });
+      const b = await books();
+      expect([b.receivable[0], b.payable[0], b.ledger['2200'] ?? 0, b.ledger['2300'] ?? 0]).toEqual([0, 0, 0, 0]);
+      expect(await findings()).toEqual([]);
+    });
+  }, 120_000);
 
   property('P08, P13: repeating any command with its own key, at any later moment, changes nothing', async () => {
     await fc.assert(

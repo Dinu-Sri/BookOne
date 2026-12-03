@@ -4,6 +4,7 @@
  * not book shop sales without VAT, and BookOne cannot guess whether a shop price
  * includes VAT, so anything it cannot reconcile is held for review.
  */
+import { vatOn } from '@bookone/accounting';
 export type CommerceTaxDecision =
   | { kind: 'commercial' }
   | { kind: 'tax_invoice' }
@@ -37,7 +38,7 @@ export function commerceTaxDecision(args: {
     };
   }
   const base = Math.max(0, args.linesNet - args.headerDiscount);
-  const expected = round2((base * args.ratePercent) / 100);
+  const expected = vatOn(base, args.ratePercent);
   const tolerance = 0.01 + 0.005 * Math.max(1, args.lineCount);
   if (Math.abs(expected - tax) <= tolerance) return { kind: 'tax_invoice' };
   return {

@@ -1,3 +1,7 @@
+## 2026-12-03 — Exact VAT cents (found by property P01) (v2.45.1)
+
+v2.45.0 has no image because property P01 found the VAT fault; v2.45.1 fixes it.
+
 ## 2026-12-03 — CoreGuard Steps 9 and 10: golden replay, property and mutation tests (v2.45.0)
 
 Steps 9 and 10 are implemented. Open golden differences and waivers: CHG-20261203-coreguard-step-9. First ledger-core and checks mutation report: next record.

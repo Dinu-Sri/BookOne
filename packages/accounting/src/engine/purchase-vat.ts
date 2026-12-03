@@ -3,6 +3,7 @@
  * on posted purchase bills, cash purchases, and purchase returns. Purchase orders
  * and GRNs store an intended claim only; they do not post input VAT.
  */
+import { vatOn } from '../money';
 
 export const INELIGIBLE_INPUT_VAT_MESSAGE =
   'Claiming input VAT requires VAT registration in Sales Settings. No document was posted.';
@@ -70,7 +71,7 @@ export function expectedPurchaseVat(args: {
   ratePercent: number;
 }): { vatRate: number; vatAmount: number; invoiceTotal: number } {
   const vatRate = args.invoiceKind === 'tax_invoice' ? purchaseInputVatRatePercent(args) : 0;
-  const vatAmount = Math.round(((Math.max(0, args.net) * vatRate) / 100) * 100) / 100;
+  const vatAmount = vatOn(Math.max(0, args.net), vatRate);
   return {
     vatRate,
     vatAmount,

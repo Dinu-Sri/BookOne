@@ -1,3 +1,7 @@
+## 2026-12-03 — Exact VAT cents (found by property P01) (v2.45.1)
+
+VAT that ends on half a cent is rounded up everywhere; the last return of an invoice takes exactly the VAT that is left. First full mutation report recorded.
+
 ## 2026-12-03 — CoreGuard Steps 9 and 10: golden replay, property and mutation tests (v2.45.0)
 
 The 12 golden companies run through the real actions and are compared to the cent; properties P01-P13 against an independent model; weekly mutation tests. Fixed: own inventory accounts on purchases, 1-cent differences on multi-line documents, date and accounts when applying an advance.

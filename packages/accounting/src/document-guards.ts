@@ -2,6 +2,7 @@
  * Pure remaining-qty, discount, and as-of helpers for commercial documents.
  * Independent of Next.js / DB so the expected examples can be unit-tested.
  */
+import { vatOn } from './money';
 
 export function documentLineKey(productId: string | null | undefined, description: string): string {
   return `${productId ?? ''}|${description.trim().toLowerCase()}`;
@@ -202,7 +203,7 @@ export function linkedReturnPreviewTotals(
   );
   const vat =
     vatRatePercent > 0
-      ? Math.round(((residual.total * vatRatePercent) / 100) * 100) / 100
+      ? vatOn(residual.total, vatRatePercent)
       : 0;
   return {
     subtotal: residual.lineNet,
@@ -505,7 +506,7 @@ export function linkedReturnDocumentTotals(
   const out = prorateLinkedReturn(sourceLines, sourceHeaderDiscount, returnLines, prior);
   const vat =
     vatRatePercent > 0
-      ? Math.round(((out.total * vatRatePercent) / 100) * 100) / 100
+      ? vatOn(out.total, vatRatePercent)
       : 0;
   return {
     subtotal: out.lineNet,

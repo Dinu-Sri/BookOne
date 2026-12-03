@@ -1,4 +1,4 @@
-import { centsToNumber, centsToString, sideTotalsCents } from '../money';
+import { centsToNumber, centsToString, sideTotalsCents, vatOn } from '../money';
 /**
  * Pure journal builders for Sales / Purchase / Inventory documents.
  * Used for accounting accuracy tests without DB coupling.
@@ -134,7 +134,7 @@ export function buildSalesInvoicePosting(input: {
   }
 
   const netTotal = round2(Math.max(0, gross - lineDiscounts - headerDiscount));
-  const vatTotal = round2((netTotal * vatRate) / 100);
+  const vatTotal = vatOn(netTotal, vatRate);
   const grandTotal = round2(netTotal + vatTotal);
   const settleCode = input.settledCashAccountCode ?? null;
   const controlCode = settleCode ?? '1300';
@@ -240,7 +240,7 @@ export function buildSalesReturnPosting(input: {
   }
 
   const netTotal = round2(Math.max(0, lineNetSum - headerDiscount));
-  const vatTotal = round2((netTotal * vatRate) / 100);
+  const vatTotal = vatOn(netTotal, vatRate);
   const grandTotal = round2(netTotal + vatTotal);
   const controlCode = input.refundCashAccountCode ?? '1300';
   const vatCode = input.outputVatAccountCode ?? '2200';
@@ -435,7 +435,7 @@ export function buildVendorBillPosting(input: {
   const goods = round2(input.total);
   const landed = round2(Math.max(0, input.landedExtra ?? 0));
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
-  const vatTotal = round2((goods * vatRate) / 100);
+  const vatTotal = vatOn(goods, vatRate);
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Vendor bill';
 
@@ -483,7 +483,7 @@ export function buildCashPurchasePosting(input: {
   const goods = round2(input.total);
   const landed = round2(Math.max(0, input.landedExtra ?? 0));
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
-  const vatTotal = round2((goods * vatRate) / 100);
+  const vatTotal = vatOn(goods, vatRate);
   const payCode = input.paymentAccountCode || '1000';
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Cash purchase';
@@ -539,7 +539,7 @@ export function buildPurchaseReturnPosting(input: {
 }): PostingLine[] {
   const goods = round2(input.total);
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
-  const vatTotal = round2((goods * vatRate) / 100);
+  const vatTotal = vatOn(goods, vatRate);
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Purchase return';
   const settleCode = input.refundCashAccountCode?.trim() || '2100';

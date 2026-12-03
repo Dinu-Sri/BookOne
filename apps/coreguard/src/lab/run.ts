@@ -12,10 +12,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
 import { assertDisposableDatabaseUrl } from '../../../../scripts/coreguard/allowlist';
-import { createAppLogins } from '../../../../scripts/coreguard/app-logins';
+import { createAppLogins, testEnv } from '../../../../scripts/coreguard/app-logins';
 import { runSentinel } from '../../../../scripts/coreguard/sentinel-cli';
 import { loadIdentity } from '../config';
-import { certificateProblems, suiteFromVitest, type Certificate, type GateReport, type Suite } from './certificate';
+import { certificateProblems, goldenSuites, suiteFromVitest, type Certificate, type GateReport, type GoldenReport, type Suite } from './certificate';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const work = mkdtempSync(path.join(tmpdir(), 'coreguard-lab-'));
@@ -26,12 +26,24 @@ function run(command: string, args: string[], env: Record<string, string> = {}):
   return result.status === 0;
 }
 
-function vitest(name: string, filters: string[]): Suite {
+function vitest(name: string, filters: string[], pkg = '@bookone/coreguard', env: Record<string, string> = {}): Suite {
   const out = path.join(work, `${name}.json`);
-  run('pnpm', ['--filter', '@bookone/coreguard', 'exec', 'vitest', 'run', ...filters, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`], {
+  run('pnpm', ['--filter', pkg, 'exec', 'vitest', 'run', ...filters, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`], {
     COREGUARD_REQUIRE_POSTGRES: '1',
+    ...env,
   });
   return suiteFromVitest(name, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null);
+}
+
+/** The 12 golden companies through the real actions, on the restricted login of Step 12. The pilot has migrated this database. */
+async function golden(baseUrl: string): Promise<[Suite, Suite]> {
+  const logins = await createAppLogins(baseUrl);
+  const report = path.join(work, 'golden-report.json');
+  const suite = vitest('golden', ['test/coreguard-golden-postgres.test.ts'], '@bookone/auth', {
+    ...testEnv(baseUrl, logins),
+    GOLDEN_REPORT: report,
+  });
+  return goldenSuites(suite, existsSync(report) ? (JSON.parse(readFileSync(report, 'utf8')) as GoldenReport) : null);
 }
 
 /**
@@ -85,9 +97,8 @@ async function main(): Promise<void> {
       ? { name: 'pilot', outcome: 'passed' }
       : { name: 'pilot', outcome: 'failed' },
     { name: 'browser', outcome: 'blocked', detail: 'Runs in the AgentBridge CoreGuard job of the image workflow, which the images also need.' },
-    { name: 'golden', outcome: 'blocked', detail: 'The replay is not built yet (Step 9).' },
-    { name: 'restore-agreement', outcome: 'blocked', detail: 'Needs exported golden data (Step 9).' },
-    { name: 'properties', outcome: 'blocked', detail: 'Not written yet (Step 10).' },
+    ...(await golden(databaseUrl)),
+    { name: 'properties', outcome: 'blocked', detail: 'Run in the CoreGuard properties jobs of the image workflow, 200 runs each, which the images also need.' },
   ];
 
   console.log('\nCoreGuard lab');

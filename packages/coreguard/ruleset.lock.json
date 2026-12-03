@@ -1,5 +1,5 @@
 {
-  "coreguardVersion": "2.5.0",
+  "coreguardVersion": "2.6.0",
   "rulesetHash": "77f62892a71add44427a3967f155b3f074db1e01e5e3d99192ce6d5786415c38",
   "sourceHash": "216b1bdd598a5e66abc8d0d779d13d9832cb693790d41c5915dd49079432ac07",
   "checks": {

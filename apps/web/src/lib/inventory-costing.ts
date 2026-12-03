@@ -316,9 +316,11 @@ export async function settleReceivedGoods(opts: {
   billType: string;
   fifo: boolean;
   lines: Array<{ productId?: string | null; quantity: number; value: number; unitCost: number }>;
-}): Promise<{ clear: number; toCogs: number; matched: number[] }> {
+}): Promise<{ clear: number; toCogs: number; matched: number[]; settled: number[] }> {
   const matchedQty = opts.lines.map(() => 0);
-  const none = { clear: 0, toCogs: 0, matched: matchedQty };
+  /** Per line: how much of its value is on the goods-received and cost-of-sales lines, not on an inventory account. */
+  const settled = opts.lines.map(() => 0);
+  const none = { clear: 0, toCogs: 0, matched: matchedQty, settled };
   if (!opts.sourceDocumentId) return none;
   const receipts = (await db().execute(sql`
     SELECT g.id, COALESCE(g.source_document_id, g.id) AS root, t.id IS NOT NULL AS has_entry
@@ -373,7 +375,9 @@ export async function settleReceivedGoods(opts: {
     const valueOf = (qty: number) => round2((state.value * qty) / state.received);
     const receivedValue = round2(valueOf(state.unbilled) - valueOf(round4(state.unbilled - matched)));
     state.unbilled = round4(state.unbilled - matched);
+    const clearedBefore = clear;
     clear = round2(clear + receivedValue * state.withEntry);
+    settled[index] = round2(clear - clearedBefore);
     if (!opts.fifo) continue;
 
     const billedValue = matched === line.quantity ? round2(line.value) : round2(matched * line.unitCost);
@@ -411,10 +415,12 @@ export async function settleReceivedGoods(opts: {
       }
       left = round4(left - take);
     }
-    toCogs = round2(toCogs + billedValue - receivedValue - toStock);
+    const lineToCogs = round2(billedValue - receivedValue - toStock);
+    toCogs = round2(toCogs + lineToCogs);
+    settled[index] = round2(settled[index]! + lineToCogs);
     await syncFifoMasterCost(opts.tenantId, line.productId);
   }
-  return { clear, toCogs, matched: matchedQty };
+  return { clear, toCogs, matched: matchedQty, settled };
 }
 
 export async function syncFifoMasterCost(tenantId: string, productId: string): Promise<void> {

@@ -244,7 +244,7 @@ function revalidateInventory() {
 
 async function resolveAccount(tenantId: string, code: string) {
   const [account] = await db()
-    .select({ id: accounts.id, code: accounts.code })
+    .select({ id: accounts.id, code: accounts.code, type: accounts.type })
     .from(accounts)
     .where(and(eq(accounts.tenantId, tenantId), eq(accounts.code, code), isNull(accounts.voidedAt)))
     .limit(1);
@@ -1246,6 +1246,7 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
           const glLines = buildOpeningStockPosting({
             quantity: parsed.openingQty,
             unitCost: parsed.unitCost,
+            inventoryAccountCode: parsed.inventoryAccountCode || '5100',
             memo: `Opening stock ${parsed.sku}`,
           });
           if (glLines.length > 0) {
@@ -1656,6 +1657,7 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
   const notes = String(formData.get('notes') ?? '');
   const fromLocationId = String(formData.get('fromLocationId') ?? '') || null;
   const toLocationId = String(formData.get('toLocationId') ?? '') || null;
+  const expenseAccountCode = String(formData.get('accountCode') ?? '') || '6800';
   const lineCount = Number(formData.get('lineCount') ?? 1);
 
   const lines: { productId: string; quantity: number }[] = [];
@@ -1668,8 +1670,9 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
 
   const user = await requireTenantContext();
   const operationKey = String(formData.get('idempotencyKey') ?? '');
-  const request = { docType, docDate, reason, notes, fromLocationId, toLocationId, lines };
+  const request = { docType, docDate, reason, notes, fromLocationId, toLocationId, expenseAccountCode, lines };
   await withTenantContext(user.tenantId, async () => {
+    if (docType === 'adjustment' && (await resolveAccount(user.tenantId, expenseAccountCode)).type !== 'expense') throw new Error('Choose an expense account for the stock difference.');
     await oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'stock_document', request }, async () => {
     await assertDimensionScope({ locationId: fromLocationId ?? toLocationId });
     if (fromLocationId) {
@@ -1780,6 +1783,8 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
             quantityDelta: line.quantity,
             unitCost,
             totalCost,
+            expenseAccountCode,
+            inventoryAccountCode: product?.inventoryAccountCode || '5100',
             memo: `${documentNumber} ${product?.name ?? ''}`.trim(),
           }),
         );

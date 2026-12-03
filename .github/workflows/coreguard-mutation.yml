@@ -1,0 +1,81 @@
+# Guide Step 10: do the tests notice when the money code is changed? Weekly, report only: it blocks nothing.
+name: CoreGuard mutation
+
+on:
+  schedule:
+    - cron: '30 20 * * 6'
+  workflow_dispatch:
+
+jobs:
+  mutation:
+    name: Mutation ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ledger-core, accounting, coreguard]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bookone
+          POSTGRES_PASSWORD: bookone
+          POSTGRES_DB: bookone_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: '9'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate the test database
+        run: |
+          pnpm --dir packages/db exec tsx scripts/push-additive.ts
+          npx tsx scripts/init-db.ts
+        env:
+          DATABASE_URL: postgres://bookone:bookone@localhost:5432/bookone_test
+
+      - name: Mutation tests
+        run: |
+          set -o pipefail
+          cd packages/${{ matrix.package }}
+          pnpm exec stryker run | tee mutation.log
+          tail -n 60 mutation.log >> "$GITHUB_STEP_SUMMARY"
+        env:
+          DATABASE_URL: postgres://bookone:bookone@localhost:5432/bookone_test
+          AUTH_SECRET: test-secret-for-ci-only
+          MAINTENANCE_DATABASE_URL: postgres://bookone:bookone@localhost:5432/bookone_test
+          COREGUARD_PILOT: '1'
+          COREGUARD_REQUIRE_POSTGRES: '1'
+          NODE_ENV: test
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-${{ matrix.package }}
+          path: packages/${{ matrix.package }}/reports
+          if-no-files-found: warn

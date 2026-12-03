@@ -1,6 +1,6 @@
 /** A certificate is only given for a commit whose suites and gate really passed. No database needed. */
 import { describe, expect, it } from 'vitest';
-import { certificateProblems, readCertificate, suiteFromVitest } from '../src/lab/certificate';
+import { certificateProblems, goldenSuites, readCertificate, suiteFromVitest } from '../src/lab/certificate';
 import { goodCertificate } from './certificate-fixture';
 
 const SHA = 'a'.repeat(40);
@@ -41,5 +41,25 @@ describe('certificate', () => {
     expect(readCertificate(JSON.stringify(good), SHA).productVersion).toBe('2.39.0');
     expect(() => readCertificate(JSON.stringify(good), 'b'.repeat(40))).toThrow(/is for build aaaaaaa/);
     expect(() => readCertificate(JSON.stringify({ ...good, rulesetHash: '' }), SHA)).toThrow(/incomplete/);
+  });
+});
+
+describe('the golden suites (guide Step 9)', () => {
+  const run = { name: 'golden', outcome: 'passed' as const, passed: 12, failed: 0, skipped: 0 };
+  const company = { code: 'GC-001', key: 'draft' as const, passed: 40, knownGaps: 2, openGaps: 0, waiting: 1 };
+  const restore = [{ code: 'GC-001', archive: true, sentinel: true }];
+
+  it('pass only without undecided differences, and keep the counts per company', () => {
+    expect(goldenSuites(run, { companies: [company], restore })).toMatchObject([
+      { name: 'golden', outcome: 'passed', companies: [company] },
+      { name: 'restore-agreement', outcome: 'passed', passed: 1 },
+    ]);
+    expect(goldenSuites(run, { companies: [{ ...company, openGaps: 3 }], restore })[0]).toMatchObject({ outcome: 'blocked', detail: expect.stringContaining('3 events') });
+  });
+
+  it('a failed replay or a missing report is never a pass', () => {
+    expect(goldenSuites({ ...run, outcome: 'failed' }, { companies: [company], restore: [] }).map((s) => s.outcome)).toEqual(['failed', 'failed']);
+    expect(goldenSuites(run, null).map((s) => s.outcome)).toEqual(['blocked', 'blocked']);
+    expect(goldenSuites(run, { companies: [company], restore: [{ code: 'GC-001', archive: true, sentinel: false }] })[1]).toMatchObject({ outcome: 'failed' });
   });
 });

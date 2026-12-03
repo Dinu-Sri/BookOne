@@ -68,3 +68,7 @@ old-project/
 # Written by CI (pnpm coreguard:lab), never committed
 coreguard-certificate.json
 coreguard-gate.json
+
+# StrykerJS (mutation tests)
+.stryker-tmp/
+packages/*/reports/

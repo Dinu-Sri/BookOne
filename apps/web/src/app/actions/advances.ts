@@ -13,6 +13,7 @@ import {
   moneyAmount,
   staffAdvanceExpenseLines,
   staffAdvanceIssueLines,
+  isSpendableCashCode,
   staffAdvanceReturnLines,
   supplierAdvanceApplyLines,
   supplierAdvanceIssueLines,
@@ -298,6 +299,10 @@ export async function applyPartyAdvance(input: {
   documentId?: string;
   expenseCode?: string;
   kind: 'apply' | 'refund' | 'expense_settle' | 'return_cash';
+  /** When it happened. Without one: the day of the advance. */
+  date?: string;
+  /** Where returned or refunded money goes. Without one: the account the advance used. */
+  cashCode?: string;
   expectedVersion: number;
   operationKey: string;
 }): Promise<AdvanceActionResult<{ remaining: number }>> {
@@ -341,12 +346,16 @@ export async function applyPartyAdvance(input: {
         .from(parties)
         .where(eq(parties.id, advance.partyId))
         .limit(1);
-      const [cash] = await db()
+      const date = input.date || advance.issuedOn;
+      if (date < advance.issuedOn) return { ok: false, error: `This advance is from ${advance.issuedOn}. Choose that day or a later one.` };
+      const [original] = await db()
         .select({ code: accounts.code })
         .from(accounts)
         .where(eq(accounts.id, advance.cashAccountId))
         .limit(1);
-      const cashCode = cash?.code || '1000';
+      const cashCode = input.cashCode || original?.code || '1000';
+      const cash = await resolveAccountByCode(user.tenantId, cashCode);
+      if (!cash || (input.cashCode && !isSpendableCashCode(cashCode))) return { ok: false, error: `Cash/bank account ${cashCode} was not found.` };
       let document: { id: string; partyId: string; balanceDue: string; paidAmount: string; transactionId: string | null; documentType: string } | null = null;
       if (input.kind === 'apply' && input.documentId) {
         const [doc] = await db()
@@ -401,7 +410,7 @@ export async function applyPartyAdvance(input: {
           userId: user.id,
           operationKey: childKey(operationKey, 'entry'),
           kind: 'advance_settlement',
-          date: advance.issuedOn,
+          date,
           partyId: advance.partyId,
           transaction: {
             accountingType: 'transfer',
@@ -409,7 +418,7 @@ export async function applyPartyAdvance(input: {
             party: party?.name || 'Advance',
             description,
             paymentMethod: 'Bank',
-            paymentAccountId: advance.cashAccountId,
+            paymentAccountId: cash.id,
           },
           memo: description,
           lines: await ledgerLines(user.tenantId, lines),

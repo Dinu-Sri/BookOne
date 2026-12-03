@@ -40,12 +40,14 @@ export function AdvancesPanel({
   parties,
   documents,
   cashAccounts,
+  expenseAccounts,
   canWrite,
 }: {
   advances: AdvanceRow[];
   parties: PartyOption[];
   documents: DocumentOption[];
   cashAccounts: CashOption[];
+  expenseAccounts: CashOption[];
   canWrite: boolean;
 }) {
   const router = useRouter();
@@ -57,6 +59,9 @@ export function AdvancesPanel({
   const [applyId, setApplyId] = useState('');
   const [applyAmount, setApplyAmount] = useState('');
   const [applyKind, setApplyKind] = useState<'apply' | 'refund' | 'expense_settle' | 'return_cash'>('apply');
+  const [applyDate, setApplyDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [expenseCode, setExpenseCode] = useState(expenseAccounts.some((a) => a.code === '6800') ? '6800' : (expenseAccounts[0]?.code ?? ''));
+  const [applyCash, setApplyCash] = useState(cashAccounts[0]?.code ?? '');
   const [documentId, setDocumentId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -75,6 +80,7 @@ export function AdvancesPanel({
   );
 
   const selectedAdvance = advances.find((row) => row.id === applyId);
+  const movesMoney = applyKind === 'refund' || applyKind === 'return_cash';
 
   useEffect(() => {
     if (!filteredParties.some((p) => p.id === partyId)) {
@@ -151,6 +157,9 @@ export function AdvancesPanel({
           amount: Number(applyAmount),
           kind: applyKind,
           documentId: applyKind === 'apply' ? documentId || undefined : undefined,
+          date: applyDate,
+          expenseCode: applyKind === 'expense_settle' ? expenseCode : undefined,
+          cashCode: movesMoney ? applyCash : undefined,
           expectedVersion: current?.version ?? 1,
           operationKey: applyKey,
         });
@@ -356,6 +365,27 @@ export function AdvancesPanel({
                             label: `${doc.documentNumber} · due ${doc.balanceDue.toFixed(2)}`,
                           }))}
                           emptyReason="No eligible open invoice or bill for this party. Staff advances cannot apply to documents."
+                        />
+                      ) : null}
+                      <DateField id="adv-apply-date" label="Date" value={applyDate} onChange={setApplyDate} required />
+                      {applyKind === 'expense_settle' ? (
+                        <SelectField
+                          id="adv-apply-expense"
+                          label="Expense account"
+                          value={expenseCode}
+                          onChange={setExpenseCode}
+                          options={expenseAccounts.map((row) => ({ value: row.code, label: `${row.name} (${row.code})` }))}
+                          help="What the staff member spent the money on."
+                        />
+                      ) : null}
+                      {movesMoney ? (
+                        <SelectField
+                          id="adv-apply-cash"
+                          label={applyKind === 'refund' && selectedAdvance.kind === 'customer' ? 'Paid from' : 'Received in'}
+                          value={applyCash}
+                          onChange={setApplyCash}
+                          options={cashAccounts.map((row) => ({ value: row.code, label: `${row.name} (${row.code})` }))}
+                          emptyReason="No spendable cash or bank accounts are available."
                         />
                       ) : null}
                       <AmountField

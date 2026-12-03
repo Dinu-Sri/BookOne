@@ -40,6 +40,9 @@ export default async function AdvancesPage() {
         parties={people}
         documents={documents}
         cashAccounts={cashAccounts}
+        expenseAccounts={accounts
+          .filter((row) => row.type === 'expense' && row.isActive !== '0' && row.isGroup !== '1')
+          .map((row) => ({ code: row.code, name: row.name }))}
         canWrite={canWrite}
       />
     </BookOneShell>

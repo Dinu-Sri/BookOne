@@ -97,6 +97,7 @@ export {
   purchaseLineCosts,
   buildGrnPosting,
   buildStockAdjustmentPosting,
+  onInventoryAccounts,
   buildOpeningStockPosting,
   sumSides,
   formatVatPercent,

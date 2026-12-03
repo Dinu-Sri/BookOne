@@ -17,6 +17,7 @@
     "coreguard:pilot": "npx tsx scripts/coreguard/run.ts",
     "coreguard:sentinel": "npx tsx scripts/coreguard/sentinel-cli.ts",
     "coreguard:gate": "npx tsx scripts/coreguard/gate.ts",
+    "coreguard:properties": "npx tsx scripts/coreguard/properties.ts",
     "coreguard:lab": "npx tsx apps/coreguard/src/lab/run.ts",
     "coreguard:lock": "npx tsx scripts/coreguard/lock.ts",
     "clean": "turbo clean"

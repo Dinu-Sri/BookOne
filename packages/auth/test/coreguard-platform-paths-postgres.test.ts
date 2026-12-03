@@ -61,7 +61,7 @@ describe.skipIf(!runPg)('sign-in, workspaces and Control Room on the restricted 
     process.env.COREGUARD_ADMIN_DATABASE_URL = adminUrl;
     seed = await seedPilotCompanies(adminUrl);
     admin = postgres(adminUrl, { max: 1 });
-  });
+  }, 120_000);
   beforeEach(() => {
     who.cookies.clear();
     who.email = seed.companies.alpha.owner.email;

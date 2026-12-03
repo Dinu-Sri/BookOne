@@ -12,6 +12,7 @@ import {
   buildPurchaseReturnPosting,
   purchaseLineCosts,
   buildGrnPosting,
+  onInventoryAccounts,
   isPhysicalProduct,
   isRentalProduct,
   isLiquidTenderCode,
@@ -408,6 +409,14 @@ async function resolveAccount(tenantId: string, code: string) {
     .limit(1);
   if (!account) throw new Error(`Account ${code} not found.`);
   return account;
+}
+
+/** What a purchase puts on the inventory account of each product (`values`: per line). */
+function goodsShares(lines: ReadonlyArray<{ productType: string; inventoryAccountCode: string; accountCode?: string }>, values: readonly number[]) {
+  return lines.flatMap((l, i) => {
+    const code = isPhysicalProduct(l.productType) ? l.inventoryAccountCode : l.accountCode;
+    return isPhysicalProduct(l.productType) || code === '5100' ? [[code!, values[i]!] as const] : [];
+  });
 }
 
 function assertEligibleDocumentTender(account: { code: string; type: string; isActive: string }) {
@@ -1802,8 +1811,10 @@ export async function createCommercialDocumentWithUser(
         }
       }
 
-      let subtotal = enriched.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
-      let lineDiscountSum = enriched.reduce((s, l) => s + l.discountAmount, 0);
+      // Each line is rounded to the cent first, as in the journal and on the printed document (found by property P06).
+      const toCents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+      let subtotal = enriched.reduce((s, l) => s + toCents(l.quantity * l.unitPrice), 0);
+      let lineDiscountSum = enriched.reduce((s, l) => s + toCents(l.discountAmount), 0);
       let headerDiscount = parsed.headerDiscount ?? 0;
 
       for (const line of enriched) {
@@ -2194,6 +2205,7 @@ export async function createCommercialDocumentWithUser(
           enriched[i]!.receivedQty = qty;
         });
         const grniClearAmount = settledGoods.clear;
+        const billShares = goodsShares(enriched, enriched.map((l, i) => (isPhysicalProduct(l.productType) ? (purchaseCosts[i]?.value ?? 0) - settledGoods.settled[i]! : scaledBuckets[i]!.amount)));
 
         if (postGrni) {
           const grnInvAmt = Math.round(
@@ -2208,10 +2220,13 @@ export async function createCommercialDocumentWithUser(
             'liability',
             'credit',
           );
-          postingLines = buildGrnPosting({
-            inventoryAmount: grnInvAmt,
-            memo: documentNumber,
-          });
+          postingLines = onInventoryAccounts(
+            buildGrnPosting({
+              inventoryAmount: grnInvAmt,
+              memo: documentNumber,
+            }),
+            enriched.filter((l) => isPhysicalProduct(l.productType)).map((l) => [l.inventoryAccountCode, Math.max(0, l.quantity * l.unitCost)] as const),
+          );
           accountingType = 'goods_receipt';
           direction = 'move_money';
           paymentAccountCode = '5100';
@@ -2257,6 +2272,7 @@ export async function createCommercialDocumentWithUser(
             grniClearAmount,
             priceToCogs: settledGoods.toCogs,
           });
+          postingLines = onInventoryAccounts(postingLines, billShares);
           accountingType = 'purchase';
           direction = 'money_out';
           paymentAccountCode = payCode;
@@ -2287,6 +2303,7 @@ export async function createCommercialDocumentWithUser(
             grniClearAmount,
             priceToCogs: settledGoods.toCogs,
           });
+          postingLines = onInventoryAccounts(postingLines, billShares);
           accountingType = parsed.documentType === 'import_purchase' ? 'import_purchase' : 'invoice_bill';
           direction = 'money_out';
           paymentAccountCode = '2100';
@@ -2312,6 +2329,10 @@ export async function createCommercialDocumentWithUser(
                 ? enriched.reduce((s, l) => s + (isPhysicalProduct(l.productType) ? (l.totalCost ?? l.quantity * l.unitCost) : 0), 0)
                 : undefined,
           });
+          postingLines = onInventoryAccounts(
+            postingLines,
+            goodsShares(enriched, enriched.map((l, i) => -(isPhysicalProduct(l.productType) && costingMethod === 'fifo' ? (l.totalCost ?? l.quantity * l.unitCost) : scaledBuckets[i]!.amount))),
+          );
           accountingType = 'purchase_return';
           direction = 'money_in';
           paymentAccountCode = refundCash ?? '2100';
@@ -4279,6 +4300,7 @@ export async function approvePurchaseDocument(
       const enriched = [];
       for (const line of lines) {
         let productType = 'service';
+        let inventoryAccountCode = '5100';
         if (line.productId) {
           const [product] = await db()
             .select()
@@ -4294,6 +4316,7 @@ export async function approvePurchaseDocument(
           if (!product) {
             throw new Error(PRODUCT_NOT_IN_COMPANY);
           }
+          inventoryAccountCode = product.inventoryAccountCode || '5100';
           productType = product.productType === 'stocked' ? 'physical' : product.productType;
         }
         const [account] = line.accountId ? await db().select({ code: accounts.code }).from(accounts).where(eq(accounts.id, line.accountId)).limit(1) : [];
@@ -4308,6 +4331,7 @@ export async function approvePurchaseDocument(
           productType,
           lineTotal: Number(line.lineTotal),
           accountCode: account?.code,
+          inventoryAccountCode,
         });
       }
 
@@ -4368,7 +4392,7 @@ export async function approvePurchaseDocument(
         );
       }
 
-      const postingLines = buildVendorBillPosting({
+      const postingLines = onInventoryAccounts(buildVendorBillPosting({
         total: supplyExVat,
         expenseAccountCode: expenseCode,
         memo: doc.documentNumber,
@@ -4378,7 +4402,7 @@ export async function approvePurchaseDocument(
         lineBuckets: scaledBuckets,
         grniClearAmount,
         priceToCogs: settledGoods.toCogs,
-      });
+      }), goodsShares(enriched, enriched.map((l, i) => (isPhysicalProduct(l.productType) ? purchaseCosts[i]!.value - settledGoods.settled[i]! : scaledBuckets[i]!.amount))));
 
       const accountMap = new Map<string, { id: string; code: string; name: string }>();
       for (const pl of postingLines) {

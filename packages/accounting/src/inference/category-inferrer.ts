@@ -177,6 +177,9 @@ export function inferCategory(
   if (categoryOverride) {
     const account = chart[categoryOverride] ?? ACCOUNTS_BY_CODE[categoryOverride] ?? null;
     if (account) return inference(account, 1, 'override');
+    // An account the company made itself. The caller resolves the code in the company's chart, and refuses one that is not there.
+    const income = direction === 'money_in';
+    return inference({ code: categoryOverride, name: categoryOverride, type: income ? 'revenue' : 'expense', normalSide: income ? 'credit' : 'debit' }, 1, 'override');
   }
 
   const haystack = `${description} ${party}`.trim();

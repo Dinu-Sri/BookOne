@@ -62,6 +62,15 @@ function loginsFor(adminUrl: string): AppLogins {
   return { names: NAMES, ownerUrl: as(NAMES.owner), appUrl: as(NAMES.app), platformUrl: as(NAMES.platform) };
 }
 
+/** The settings for tests that run the real actions on the restricted login. */
+export const testEnv = (adminUrl: string, logins: AppLogins): Record<string, string> => ({
+  DATABASE_URL: logins.appUrl,
+  PLATFORM_DATABASE_URL: logins.platformUrl,
+  COREGUARD_ADMIN_DATABASE_URL: adminUrl,
+  MAINTENANCE_DATABASE_URL: adminUrl,
+  COREGUARD_PILOT: '1',
+});
+
 if (/app-logins\.ts$/.test(process.argv[1] ?? '')) {
   createAppLogins(process.env.DATABASE_URL ?? '')
     .then((l) => console.log(`DATABASE_URL=${l.appUrl}\nPLATFORM_DATABASE_URL=${l.platformUrl}\nMIGRATION_DATABASE_URL=${l.ownerUrl}`))

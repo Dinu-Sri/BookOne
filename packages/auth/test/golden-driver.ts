@@ -1,0 +1,423 @@
+import { randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
+import { vi } from 'vitest';
+import type { Golden, GoldenEvent } from '../../coreguard/src/golden/dsl';
+import type { ReportFigures } from '../../coreguard/src/golden/probe';
+import type { DriverResult, GoldenDriver } from '../../coreguard/src/golden/replay';
+
+/** Enters the events of a golden company through the actions behind BookOne's screens (guide Step 9). */
+
+const actions = (name: string) => import(`../../../apps/web/src/app/actions/${name}.ts`) as Promise<Record<string, (...args: never[]) => Promise<any>>>;
+
+type Inputs = Record<string, any>;
+const rupees = (cents: number) => cents / 100;
+const done: DriverResult = { status: 'done' };
+const refused = (reason: string): DriverResult => ({ status: 'refused', reason });
+
+/** What the person who counts types in. The key gives these only in the summary text. */
+const COUNTS: Record<string, { location: string; lines: Record<string, number> }> = {
+  'GC-005 E19': { location: 'ST', lines: { 'EB-01': -1 } },
+  'GC-009 E07': { location: 'KIT', lines: { VEG: -10 } },
+  'GC-010 E08': { location: 'YARD', lines: { 'CEM-50': -5 } },
+  'GC-011 E07': { location: 'SHOP', lines: { CARROT: -1765, FISH: -800 } },
+};
+
+export interface CompanyDriver extends GoldenDriver {
+  setup(): Promise<void>;
+  reports(from: string, to: string): Promise<ReportFigures>;
+}
+
+export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantId: string; userId: string }): CompanyDriver {
+  const { golden, sql, tenantId, userId } = input;
+  const { company } = golden.scenario;
+  const products = new Map<string, string>();
+  const places = new Map<string, string>();
+  const people = new Map<string, string>();
+  /** Document number of the key → what BookOne made of it. */
+  const docs = new Map<string, { id: string; transactionId?: string }>();
+  const entries = new Map<string, string>();
+  const product = (sku: string) => company.products.find((p) => p.sku === sku)!;
+
+  const result = (r: any): DriverResult => ((r?.ok ?? r?.success) ? done : refused(String(r?.error ?? JSON.stringify(r))));
+  const form = (values: Record<string, string>) => {
+    const data = new FormData();
+    for (const [k, v] of Object.entries(values)) data.set(k, v);
+    return data as never;
+  };
+  /** Form actions end in a redirect, or throw what the user sees. */
+  const submit = async (run: Promise<any>): Promise<DriverResult> => {
+    try {
+      const r = await run;
+      return r?.ok === false ? refused(r.error) : done;
+    } catch (e: any) {
+      return String(e?.digest).startsWith('NEXT_REDIRECT') ? done : refused(String(e?.message ?? e));
+    }
+  };
+  const all = async (...steps: (() => Promise<DriverResult>)[]): Promise<DriverResult> => {
+    for (const step of steps) {
+      const r = await step();
+      if (r.status !== 'done') return r;
+    }
+    return done;
+  };
+  const doc = (number: string) => {
+    const found = docs.get(number);
+    if (!found) throw new Error(`The replay has no document ${number}.`);
+    return found;
+  };
+
+  const newProduct = async (sku: string, opening?: { location: string; qty: string; unitCost: number }) => {
+    const p = product(sku);
+    // The key names the account, or only what kind of goods it is (the chart then has an account of that name).
+    const account = /account (\d{4})/i.exec(p.note)?.[1] ?? company.accounts.find((a) => p.note && a.name.toLowerCase().startsWith(`${p.note.toLowerCase()}s`))?.code;
+    const r = await submit(
+      (await actions('inventory')).createProductFromForm!(
+        form({
+          idempotencyKey: randomUUID(), sku, name: p.name, productType: 'physical', unit: p.unit, sellable: 'on', purchasable: 'on',
+          taxStatus: /exempt/i.test(p.vat) ? 'exempt' : 'standard',
+          ...(account ? { inventoryAccountCode: account } : {}),
+          ...(opening ? { unitCost: String(rupees(opening.unitCost)), openingQty: opening.qty, openingLocationId: places.get(opening.location)! } : {}),
+        }),
+      ),
+    );
+    if (r.status === 'done') products.set(sku, String((await sql`SELECT id FROM inventory_products WHERE tenant_id = ${tenantId} AND sku = ${sku}`)[0]!.id));
+    return r;
+  };
+
+  const commercial = async (number: string, body: Inputs): Promise<DriverResult> => {
+    const r = await (await actions('commercial-docs')).createCommercialDocument!({ idempotencyKey: randomUUID(), ...body } as never);
+    if (r.ok) docs.set(number, { id: r.id, transactionId: String((await sql`SELECT transaction_id FROM business_documents WHERE id = ${r.id}`)[0]!.transaction_id) });
+    return result(r);
+  };
+  const header = (e: GoldenEvent, documentType: string) => {
+    const i = e.inputs;
+    const due = i.termsDays ? new Date(Date.parse(`${e.date}T00:00:00Z`) + i.termsDays * 86_400_000).toISOString().slice(0, 10) : undefined;
+    return {
+      documentType, partyName: i.party, issueDate: e.date, ...(due ? { dueDate: due } : {}),
+      // Where the key names no place, the user's screen still asks for one when the company has places.
+      locationId: places.get(i.location ?? (i.lines as Inputs[]).find((l) => l.location)?.location) ?? [...places.values()][0] ?? null,
+    };
+  };
+
+  const sale = (e: GoldenEvent, documentType: 'sales_invoice' | 'pos_sale', paymentAccountCode?: string) => {
+    const lines: Inputs[] = [];
+    for (const l of e.inputs.lines as Inputs[]) {
+      // A negative line in the key is a discount on the line before it: BookOne has a discount field instead.
+      if (l.unitPrice < 0) lines[lines.length - 1]!.discountAmount = -rupees(l.unitPrice);
+      else {
+        lines.push({
+          productId: l.product ? products.get(l.product) : null, description: l.description ?? l.product, quantity: Number(l.qty), unitPrice: rupees(l.unitPrice),
+          ...(l.product ? {} : { accountCode: l.revenueAccount }),
+        });
+      }
+    }
+    return commercial(e.inputs.document ?? e.id, {
+      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), lines,
+    });
+  };
+
+  const purchase = (e: GoldenEvent, documentType: 'purchase' | 'cash_purchase' | 'goods_receipt') => {
+    const i = e.inputs;
+    const goods = (i.lines as Inputs[]).filter((l) => !l.charge);
+    const taxed = documentType !== 'goods_receipt' && company.vatRegistered && i.inputVatClaim !== 'none' && goods.every((l) => (l.vatCategory ?? 'std') === 'std');
+    const charges = (i.lines as Inputs[]).filter((l) => l.charge).reduce((s, l) => s + l.amount, 0);
+    // BookOne adds no VAT to freight on a purchase (open difference): the VAT is claimed with a second entry.
+    const freightVat = taxed && charges ? (charges * i.vatRateBp) / 10_000 : 0;
+    const post = () => commercial(i.document, {
+      ...header(e, documentType),
+      supplierInvoiceNumber: i.supplierInvoice ?? i.document,
+      invoiceKind: taxed ? 'tax_invoice' : 'commercial',
+      ...(i.paidFrom ? { paymentAccountCode: i.paidFrom } : {}),
+      ...(i.grn ? { sourceDocumentId: doc(i.grn).id } : {}),
+      ...(charges ? { freightAmount: rupees(charges) } : {}),
+      lines: goods.map((l) => ({
+        productId: l.product ? products.get(l.product) : null, description: l.description ?? l.service ?? l.product, quantity: Number(l.qty ?? 1),
+        unitPrice: rupees(l.unitPrice ?? l.unitCost ?? l.amount), ...(l.product ? {} : { accountCode: l.account ?? l.expenseAccount }),
+      })),
+    });
+    return freightVat ? all(post, () => spend(e, i.paidFrom, '2300', freightVat)) : post();
+  };
+
+  const entry = async (e: GoldenEvent, account: string, body: Inputs): Promise<DriverResult> => {
+    const r = await (await actions('record-entry')).recordEntry!({
+      operationKey: randomUUID(), currency: 'LKR', party: 'Various', description: e.summary, date: e.date,
+      paymentMethod: account === '1000' ? 'Cash' : account.startsWith('12') ? 'Card' : 'Bank', paymentAccount: { kind: 'code', value: account }, ...body,
+    } as never);
+    if (r.success) entries.set(e.id, r.transactionId);
+    return result(r);
+  };
+  const move = (e: GoldenEvent, from: string, to: string, cents: number) =>
+    entry(e, to, { direction: 'move_money', amount: rupees(cents), fromAccount: { kind: 'code', value: from }, toAccount: { kind: 'code', value: to } });
+  const spend = (e: GoldenEvent, from: string, category: string, cents: number, party?: string) =>
+    entry(e, from, { direction: 'money_out', amount: rupees(cents), categoryOverride: category, ...(party ? { party } : {}) });
+
+  /** Entries the key gives only as lines: out of one account, into one or more others. */
+  const byLines = (e: GoldenEvent) => {
+    const lines = e.inputs.lines as Inputs[];
+    const [from, ...more] = lines.filter((l) => l.side === 'C');
+    if (!from || more.length) throw new Error(`${e.id}: expected one credit line.`);
+    return all(
+      ...lines.filter((l) => l.side === 'D').map((l) => () => (/^1[012]/.test(l.account) ? move(e, from.account, l.account, l.amount) : spend(e, from.account, l.account, l.amount))),
+    );
+  };
+
+  const adjust = async (e: GoldenEvent, location: string, lines: Record<string, number>, reason: string, account: string) => {
+    const rows = Object.entries(lines);
+    return submit(
+      (await actions('inventory')).createStockDocFromForm!(
+        form({
+          idempotencyKey: randomUUID(), docType: 'adjustment', docDate: e.date, reason, fromLocationId: places.get(location)!, lineCount: String(rows.length), accountCode: account,
+          ...Object.fromEntries(rows.flatMap(([sku, qty], n) => [[`line_${n}_productId`, products.get(sku)!], [`line_${n}_quantity`, String(qty)]])),
+        }),
+      ),
+    );
+  };
+
+  const allocateMore = async (from: string, invoice: string, cents: number): Promise<DriverResult> => {
+    const { allocateOperation } = await import('../../ledger-core/src');
+    const { withTenantContext } = await import('@bookone/db');
+    try {
+      await withTenantContext(tenantId, () =>
+        allocateOperation({
+          tenantId, userId, operationKey: randomUUID(), paymentTransactionId: doc(from).transactionId!, invoiceTransactionId: doc(invoice).transactionId!, amount: rupees(cents).toFixed(2),
+        }),
+      );
+      return done;
+    } catch (error) {
+      return refused(String((error as Error).message));
+    }
+  };
+
+  const receipt = async (e: GoldenEvent): Promise<DriverResult> => {
+    const i = e.inputs;
+    const rows = i.allocations as Inputs[];
+    const onAccount = () => entry(e, i.account, { direction: 'money_in', moneyInType: 'customer_payment', amount: rupees(i.amount), party: i.party });
+    if (!rows.length) return onAccount();
+    if (rows.reduce((s, a) => s + a.amount, 0) < i.amount) {
+      // The money first, then a part of it against the invoice.
+      return all(onAccount, () => {
+        docs.set(i.document, { id: '', transactionId: entries.get(e.id) });
+        return allocateMore(i.document, rows[0]!.invoice, rows[0]!.amount);
+      });
+    }
+    return result(
+      await (await actions('documents')).receiveCustomerPayments!({
+        // The same key means the same form; the key of the scenario may be short.
+        paymentDate: e.date, paymentAccountCode: i.account, idempotencyKey: i.operationKey === undefined ? randomUUID() : i.operationKey ? `golden-replay-${i.operationKey}` : '',
+        allocations: rows.map((a) => ({ documentId: doc(a.invoice ?? a.document).id, amount: rupees(a.amount) })),
+        ...(i.payer ? { paidBy: { partyId: people.get(i.payer), reason: i.thirdParty?.reason, reference: i.thirdParty?.reference, note: i.thirdParty?.note } } : {}),
+      } as never),
+    );
+  };
+
+  const newAdvance = async (e: GoldenEvent, kind: 'customer' | 'staff'): Promise<DriverResult> => {
+    const i = e.inputs;
+    const r = await (await actions('advances')).issuePartyAdvance!({
+      kind, partyId: people.get(i.party), amount: rupees(i.amount), date: e.date, cashCode: i.account, taxable: Boolean(i.vatInclusive), idempotencyKey: randomUUID(),
+    } as never);
+    if (r.ok) docs.set(i.document, { id: r.data.id });
+    return result(r);
+  };
+  const useAdvance = async (e: GoldenEvent, number: string, body: Inputs): Promise<DriverResult> => {
+    const advances = await actions('advances');
+    const now = (await advances.listPartyAdvances!()).find((a: Inputs) => a.id === doc(number).id);
+    return result(await advances.applyPartyAdvance!({ advanceId: now.id, expectedVersion: now.version, operationKey: randomUUID(), date: e.date, ...body } as never));
+  };
+
+  /** A hire deposit hangs on an order with hire dates; the key only says "deposit". */
+  const hireOrder = async (party: string, date: string) => {
+    if (docs.has('hire order')) return doc('hire order').id;
+    const made = await submit(
+      (await actions('inventory')).createProductFromForm!(form({ idempotencyKey: randomUUID(), sku: 'HIRE', name: 'Hire chairs', productType: 'rental', unit: 'each', sellable: 'on', openingQty: '0' })),
+    );
+    if (made.status !== 'done') throw new Error(made.reason);
+    const id = String((await sql`SELECT id FROM inventory_products WHERE tenant_id = ${tenantId} AND sku = 'HIRE'`)[0]!.id);
+    const order = await commercial('hire order', {
+      documentType: 'sales_order', partyName: party, issueDate: date, hireFrom: '2026-04-20', hireTo: '2026-04-20', confirmOverlap: true, overlapOverrideReason: 'Golden replay',
+      lines: [{ productId: id, description: 'Chair hire', quantity: 1, unitPrice: 150 }],
+    });
+    if (order.status !== 'done') throw new Error(order.reason);
+    return doc('hire order').id;
+  };
+
+  const perform: Record<string, (e: GoldenEvent) => Promise<DriverResult>> = {
+    opening_balances: async (e) =>
+      result(
+        await (await actions('opening-balances')).postOpeningBalances!({
+          effectiveDate: e.date, operationKey: randomUUID(),
+          lines: (e.inputs.lines as Inputs[]).map((l) => ({
+            accountCode: l.account, debit: rupees(l.debit ?? (l.side === 'D' ? l.amount : 0)), credit: rupees(l.credit ?? (l.side === 'C' ? l.amount : 0)),
+          })),
+        } as never),
+      ),
+    opening_stock: (e) => newProduct(e.inputs.product, e.inputs as never),
+    move_money: (e) => move(e, e.inputs.fromAccount, e.inputs.toAccount, e.inputs.amount),
+    owner_drawings: (e) => spend(e, e.inputs.account, '3100', e.inputs.amount),
+    simple_entry: (e) => {
+      const i = e.inputs;
+      if (i.lines) return byLines(e);
+      return i.direction === 'money_out'
+        ? spend(e, i.account, i.category, i.amount, i.party)
+        : entry(e, i.account, { direction: 'money_in', moneyInType: 'new_sale', amount: rupees(i.amount), categoryOverride: i.category });
+    },
+    payroll_payment: async (e) => byLines(e),
+    bank_charge: async (e) => byLines(e),
+    cash_count: async (e) => byLines(e),
+    bank_reconciliation: async (e) => {
+      const i = e.inputs;
+      if (i.lines) return byLines(e);
+      if (i.create) return spend(e, i.bankAccount, i.create.account, i.create.amount);
+      return all(
+        () => move(e, i.match.clearingAccount, i.bankAccount, i.statementLine.amount),
+        () => spend(e, i.match.clearingAccount, i.match.feeAccount, i.match.fee),
+      );
+    },
+    import_vat: (e) => spend(e, '1100', '2300', (e.inputs.cifValue * e.inputs.vatRateBp) / 10_000),
+    reversal: async (e) => result(await (await actions('record-entry')).reverseTransactionById!(entries.get(e.inputs.reverses) as never, randomUUID() as never)),
+    purchase_bill: (e) => purchase(e, 'purchase'),
+    cash_purchase: (e) => purchase(e, 'cash_purchase'),
+    goods_received_note: (e) => purchase(e, 'goods_receipt'),
+    sales_invoice: (e) => sale(e, 'sales_invoice'),
+    pos_sale: (e) => {
+      // BookOne's sale takes one account; the rest of a split payment is moved to its own account.
+      const [first, ...rest] = e.inputs.payment as Inputs[];
+      return all(() => sale(e, 'pos_sale', first!.account), ...rest.map((p) => () => move(e, first!.account, p.account, p.amount)));
+    },
+    sales_return: (e) => {
+      const i = e.inputs;
+      return commercial(i.document, {
+        ...header(e, 'sales_return'), sourceDocumentId: doc(i.invoice).id, invoiceKind: 'tax_invoice', ...(i.refundFrom ? { paymentAccountCode: i.refundFrom } : {}),
+        lines: (i.lines as Inputs[]).map((l) => ({ productId: l.product ? products.get(l.product) : null, description: l.description ?? l.product, quantity: Number(l.qty), unitPrice: rupees(l.unitPrice) })),
+      });
+    },
+    purchase_return: (e) => {
+      const i = e.inputs;
+      return commercial(i.document, {
+        ...header(e, 'purchase_return'), sourceDocumentId: doc(i.bill).id, supplierInvoiceNumber: i.supplierCreditNote, invoiceKind: 'tax_invoice',
+        lines: (i.lines as Inputs[]).map((l) => ({ productId: products.get(l.product), description: l.product, quantity: Number(l.qty), unitPrice: rupees(l.unitPrice) })),
+      });
+    },
+    stock_transfer: async (e) =>
+      result(
+        await (await actions('inventory')).createStockTransfer!({
+          docDate: e.date, fromLocationId: places.get(e.inputs.fromLocation), toLocationId: places.get(e.inputs.toLocation), operationKey: randomUUID(),
+          lines: (e.inputs.lines as Inputs[]).map((l) => ({ productId: products.get(l.product), quantity: Number(l.qty) })),
+        } as never),
+      ),
+    stock_adjustment: (e) => {
+      const i = e.inputs;
+      const count = COUNTS[`${company.code} ${e.id}`];
+      return count
+        ? adjust(e, count.location, count.lines, e.summary.slice(0, 120), i.lines[0].account)
+        : adjust(e, i.location, Object.fromEntries((i.lines as Inputs[]).map((l) => [l.product, Number(l.qtyDelta)])), i.reason, i.expenseAccount);
+    },
+    customer_receipt: receipt,
+    allocation: (e) => allocateMore(e.inputs.receipt, e.inputs.invoice, e.inputs.amount),
+    supplier_payment: async (e) =>
+      result(
+        await (await actions('documents')).payVendorBills!({
+          paymentDate: e.date, paymentAccountCode: e.inputs.account, operationKey: randomUUID(),
+          allocations: (e.inputs.allocations as Inputs[]).map((a) => ({ documentId: doc(a.bill ?? a.document).id, amount: rupees(a.amount) })),
+        } as never),
+      ),
+    customer_refund: async (e) =>
+      result(
+        await (await actions('third-party-payments')).refundCustomerCredit!({
+          creditNoteId: doc(e.inputs.creditNote).id, payeePartyId: people.get(e.inputs.payee), amount: rupees(e.inputs.amount), date: e.date,
+          paymentAccountCode: e.inputs.account, operationKey: randomUUID(),
+        } as never),
+      ),
+    customer_advance: (e) => newAdvance(e, 'customer'),
+    staff_advance: (e) => newAdvance(e, 'staff'),
+    apply_advance: (e) => useAdvance(e, e.inputs.advance, { kind: 'apply', amount: rupees(e.inputs.amount), documentId: doc(e.inputs.invoice).id }),
+    staff_advance_settlement: (e) => {
+      const i = e.inputs;
+      return all(
+        ...(i.expenses as Inputs[]).map((x) => () => useAdvance(e, i.advance, { kind: 'expense_settle', amount: rupees(x.amount), expenseCode: x.account })),
+        () => useAdvance(e, i.advance, { kind: 'return_cash', amount: rupees(i.cashReturned.amount), cashCode: i.cashReturned.account }),
+      );
+    },
+    customer_deposit: async (e) =>
+      result(
+        await (await actions('rental-money')).collectRentalDeposit!({
+          documentId: await hireOrder(e.inputs.party, e.date), amount: rupees(e.inputs.amount), paymentAccountCode: e.inputs.account, operationKey: randomUUID(),
+        } as never),
+      ),
+    deposit_refund: async (e) =>
+      result(
+        await (await actions('rental-money')).refundRentalDeposit!({
+          documentId: doc('hire order').id, amount: rupees(e.inputs.amount ?? e.inputs.lines[0].amount), paymentAccountCode: '1100', operationKey: randomUUID(),
+        } as never),
+      ),
+    close_period: async (e) => result(await (await actions('period-close')).closeMonth!(e.inputs.period as never)),
+    reopen_period: async (e) => result(await (await actions('period-close')).reopenMonth!(e.inputs.period as never, e.inputs.reason as never)),
+  };
+  // Goods thrown away and goods missing at a count are stock adjustments in BookOne.
+  perform.wastage = perform.stock_adjustment!;
+  perform.stock_count = perform.stock_adjustment!;
+
+  return {
+    async setup() {
+      const { classifiedSeedValues } = await import('@bookone/accounting');
+      await sql`SELECT set_config('app.current_tenant_id', ${tenantId}, false)`;
+      await sql`UPDATE tenants SET modules = ${sql.json({ sales: true, purchase: true, inventory: true, pos: true, rental: true, hr: true })} WHERE id = ${tenantId}`;
+      // GC-001 sells a product without stock on purpose: its refusal must be about the cost.
+      await sql`INSERT INTO inventory_settings (tenant_id, costing_method, negative_stock_policy) VALUES (${tenantId}, 'fifo', ${company.code === 'GC-001' ? 'allow' : 'block'})`;
+      await sql`INSERT INTO purchase_settings (tenant_id, post_grni_on_receipt) VALUES (${tenantId}, '1')`;
+      await sql`INSERT INTO sales_settings (tenant_id, vat_registered, vat_rate_percent) VALUES (${tenantId}, ${company.vatRegistered ? '1' : '0'}, '18')`;
+      for (const a of company.accounts) {
+        if ((await sql`SELECT 1 FROM accounts WHERE tenant_id = ${tenantId} AND code = ${a.code}`).length) continue;
+        const s = classifiedSeedValues(a);
+        await sql`INSERT INTO accounts (tenant_id, code, name, type, normal_side, subtype, purpose, is_group, is_system, is_contra, cash_flow_class, liquidity, reconcilable, control_role, is_active, version)
+          VALUES (${tenantId}, ${s.code}, ${s.name}, ${s.type}, ${s.normalSide}, ${s.subtype}, ${s.purpose}, '0', '0', ${s.isContra}, ${s.cashFlowClass}, ${s.liquidity}, ${s.reconcilable}, ${s.controlRole}, '1', 1)`;
+      }
+      for (const l of company.locations) {
+        places.set(l.code, String((await sql`INSERT INTO locations (tenant_id, name, location_type) VALUES (${tenantId}, ${l.code}, 'shop') RETURNING id`)[0]!.id));
+      }
+      for (const p of company.parties) {
+        people.set(
+          p.id,
+          String(
+            (
+              await sql`INSERT INTO parties (tenant_id, name, kind, is_customer, is_vendor)
+                VALUES (${tenantId}, ${p.id}, ${p.kind === 'supplier' ? 'vendor' : p.kind}, ${p.kind === 'customer' ? '1' : '0'}, ${p.kind === 'supplier' ? '1' : '0'}) RETURNING id`
+            )[0]!.id,
+          ),
+        );
+      }
+      const opened = new Set(golden.scenario.events.filter((e) => e.type === 'opening_stock').map((e) => e.inputs.product));
+      for (const p of company.products) {
+        if (opened.has(p.sku) || !/^[A-Z0-9-]+$/.test(p.sku)) continue;
+        const r = await newProduct(p.sku);
+        if (r.status !== 'done') throw new Error(`${p.sku}: ${r.reason}`);
+      }
+    },
+
+    async perform(event) {
+      const run = perform[event.type];
+      if (!run) return refused(`BookOne has no screen for "${event.type}".`);
+      vi.setSystemTime(new Date(`${event.performedOn}T06:00:00Z`));
+      return run(event);
+    },
+
+    async reports(from, to) {
+      const period = `${from}_${to}`;
+      const cents = (n: number) => Math.round(n * 100);
+      const pack = await (await actions('financial-statements')).getFinancialStatements!(period as never);
+      const line = (s: { lines: { key: string; amount: number }[] }, key: string) => cents(s.lines.find((l) => l.key === key)?.amount ?? 0);
+      const { vat } = await (await actions('workspace')).getReports!(period as never);
+      const aging = await actions('commercial-docs');
+      return {
+        'profit for the month': line(pack.profitOrLoss, 'profit_for_period'),
+        'total assets': line(pack.financialPosition, 'total_assets'),
+        'total equity': line(pack.financialPosition, 'total_equity'),
+        'closing cash': line(pack.cashFlows, 'closing_cash'),
+        'net cash from operating activities': line(pack.cashFlows, 'net_operating'),
+        'output VAT': cents(vat.outputVat),
+        'input VAT': cents(vat.inputVat),
+        'customer balances': cents((await aging.getArAgingSummary!(to as never)).grandTotal),
+        'supplier balances': cents((await aging.getApAgingSummary!(to as never)).grandTotal),
+      };
+    },
+  };
+}

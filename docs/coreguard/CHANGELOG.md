@@ -2,6 +2,13 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.6.0
+
+- Golden replay (Step 9): the 12 golden companies run through the real actions and are compared with their answer keys to the cent, by CoreGuard's own SQL and by BookOne's own reports. Lab suites `golden` and `restore-agreement` are real. Ratchet: the 7 companies without an open difference. All keys are still drafts without the accountant's signature.
+- Properties P01 to P13 (Step 10) against an independent integer-cent model (`src/golden/oracle.ts`), 200 runs each in the image workflow, with a fixed seed. Ratchet: all 13, 200 runs.
+- Weekly mutation tests, report only. `mutationScore` stays empty for the first 4 weeks.
+- No check or guard changed.
+
 ## 2.5.0
 
 - Guard G08 (migration `067_coreguard_hash_chain.sql`, Step 11): every posted entry is sealed in a hash chain per company. Differences from Appendix A, all stricter: a deleted entry is reported, the web app may not run the backfill, the first start seals the entries that exist already, and an amount that is not a number can be sealed (and is found by CG-L01).

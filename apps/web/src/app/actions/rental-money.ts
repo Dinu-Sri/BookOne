@@ -96,7 +96,9 @@ async function postBalanced(params: {
   operationKey: string;
 }): Promise<void> {
   const amount = centsToString(toCents(params.amount));
-  const line = { amount, memo: params.description };
+  const deposits = await accountByCode(params.tenantId, '2400');
+  // The deposit line names the customer it belongs to; ledger-core names the party on receivables itself.
+  const line = (accountId: string) => ({ accountId, amount, memo: params.description, partyId: accountId === deposits.id ? (params.partyId ?? undefined) : undefined });
   await postOperation({
     tenantId: params.tenantId,
     userId: params.userId,
@@ -119,8 +121,8 @@ async function postBalanced(params: {
     },
     memo: params.description,
     lines: [
-      { ...line, accountId: params.debitAccountId, side: 'debit' },
-      { ...line, accountId: params.creditAccountId, side: 'credit' },
+      { ...line(params.debitAccountId), side: 'debit' },
+      { ...line(params.creditAccountId), side: 'credit' },
     ],
     audit: { tableName: 'transactions', notes: params.description },
   });

@@ -293,6 +293,15 @@ export function purchaseLineCosts(
   });
 }
 
+/** Each bucket is rounded on its own; the cents that leaves (at most one per bucket) go to the largest, so the entry equals the document. */
+function exactBuckets(buckets: PurchaseLineBucket[] | undefined, total: number): PurchaseLineBucket[] {
+  if (!buckets?.length) return [];
+  const rest = round2(total - buckets.reduce((s, b) => s + round2(Math.max(0, b.amount)), 0));
+  if (rest === 0 || Math.abs(rest) > round2(buckets.length / 100)) return buckets;
+  const largest = buckets.reduce((a, b) => (b.amount > a.amount ? b : a));
+  return buckets.map((b) => (b === largest ? { ...b, amount: round2(b.amount + rest) } : b));
+}
+
 /** `clear`: the value the goods were received at. `toCogs`: the part of a price difference that belongs to goods already sold. */
 function splitInventoryDebits(invTotal: number, clear: number, toCogs: number, memo: string): PostingLine[] {
   const out: PostingLine[] = [];
@@ -332,7 +341,7 @@ function buildPurchaseDebits(input: {
   if (input.lineBuckets && input.lineBuckets.length > 0) {
     let inv = 0;
     const expMap = new Map<string, number>();
-    for (const b of input.lineBuckets) {
+    for (const b of exactBuckets(input.lineBuckets, goods)) {
       const amt = round2(Math.max(0, b.amount));
       if (amt <= 0) continue;
       if (b.isInventory) inv = round2(inv + amt);
@@ -541,7 +550,7 @@ export function buildPurchaseReturnPosting(input: {
   if (input.lineBuckets && input.lineBuckets.length > 0) {
     let inv = 0;
     const expMap = new Map<string, number>();
-    for (const b of input.lineBuckets) {
+    for (const b of exactBuckets(input.lineBuckets, goods)) {
       const amt = round2(Math.max(0, b.amount));
       if (amt <= 0) continue;
       if (b.isInventory) inv = round2(inv + amt);
@@ -583,27 +592,50 @@ export function buildPurchaseReturnPosting(input: {
   return lines;
 }
 
+/**
+ * The builders above put goods on 5100; this moves them to the inventory accounts of the products, so a purchase and the sale that follows use the
+ * same account. `shares`: debit per account (negative for goods that leave). Cents that do not divide go to the largest share.
+ */
+export function onInventoryAccounts(lines: PostingLine[], shares: ReadonlyArray<readonly [string, number]>): PostingLine[] {
+  if (shares.every(([code]) => code === '5100')) return lines;
+  const goods = lines.filter((l) => l.accountCode === '5100');
+  const byAccount = new Map<string, number>();
+  for (const [code, amount] of shares) byAccount.set(code, round2((byAccount.get(code) ?? 0) + amount));
+  const [largest] = [...byAccount].reduce((a, b) => (Math.abs(b[1]) > Math.abs(a[1]) ? b : a));
+  const rest = round2(signedTotal(goods) - [...byAccount.values()].reduce((s, v) => s + v, 0));
+  byAccount.set(largest, round2(byAccount.get(largest)! + rest));
+  const memo = goods[0]?.memo ?? lines[0]?.memo ?? 'Inventory';
+  const out = lines.filter((l) => l.accountCode !== '5100');
+  for (const [accountCode, amount] of byAccount) {
+    if (amount !== 0) out.push({ accountCode, side: amount > 0 ? 'debit' : 'credit', amount: Math.abs(amount), memo });
+  }
+  assertBalanced(out);
+  return out;
+}
+
 /** Stock adjustment: `totalCost` when the lots used are known, else qty delta * cost; positive qty increases inventory asset */
 export function buildStockAdjustmentPosting(input: {
   quantityDelta: number;
   unitCost: number;
   totalCost?: number;
   expenseAccountCode?: string;
+  inventoryAccountCode?: string;
   memo?: string;
 }): PostingLine[] {
   const amount = round2(input.totalCost ?? Math.abs(input.quantityDelta) * input.unitCost);
   if (amount === 0) return [];
   const expense = input.expenseAccountCode ?? '6800';
+  const inventory = input.inventoryAccountCode ?? '5100';
   const memo = input.memo ?? 'Stock adjustment';
   const increase = input.quantityDelta > 0;
   const lines: PostingLine[] = increase
     ? [
-        { accountCode: '5100', side: 'debit', amount, memo },
+        { accountCode: inventory, side: 'debit', amount, memo },
         { accountCode: expense, side: 'credit', amount, memo },
       ]
     : [
         { accountCode: expense, side: 'debit', amount, memo },
-        { accountCode: '5100', side: 'credit', amount, memo },
+        { accountCode: inventory, side: 'credit', amount, memo },
       ];
   assertBalanced(lines);
   return lines;
@@ -617,6 +649,7 @@ export function buildOpeningStockPosting(input: {
   quantity: number;
   unitCost: number;
   equityAccountCode?: string;
+  inventoryAccountCode?: string;
   memo?: string;
 }): PostingLine[] {
   const amount = round2(Math.abs(input.quantity) * input.unitCost);
@@ -624,7 +657,7 @@ export function buildOpeningStockPosting(input: {
   const equity = input.equityAccountCode ?? '3000';
   const memo = input.memo ?? 'Opening stock';
   const lines: PostingLine[] = [
-    { accountCode: '5100', side: 'debit', amount, memo },
+    { accountCode: input.inventoryAccountCode ?? '5100', side: 'debit', amount, memo },
     { accountCode: equity, side: 'credit', amount, memo },
   ];
   assertBalanced(lines);

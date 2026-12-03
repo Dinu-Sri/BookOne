@@ -1,6 +1,8 @@
 /** Registry, ratchet, ruleset lock and financial surface (guide Step 3, §6.2, §6.5, §6.6). No database needed. */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { goldenCodes } from '../src/golden/dsl';
+import { GOLDEN_GAPS } from '../src/golden/gaps';
 import { describe, expect, it } from 'vitest';
 import { REGISTRY, validateRegistry } from '../src/registry';
 import { buildRulesetLock } from '../src/ruleset-lock';
@@ -126,9 +128,10 @@ describe('version, lock and ratchet', () => {
       tolerancesCents: {},
       guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11'],
       ledgerWriterFiles: writers.length,
-      goldenScenarios: [],
-      properties: [],
-      propertyRunsCi: 0,
+      // The companies without a difference that has no waiver.
+      goldenScenarios: goldenCodes().filter((code) => !GOLDEN_GAPS.some((g) => g.code === code && !g.waiver)),
+      properties: Array.from({ length: 13 }, (_, i) => `P${String(i + 1).padStart(2, '0')}`),
+      propertyRunsCi: 200,
       mutationScore: null,
       financialSurfaceEntries: FINANCIAL_SURFACE.length,
     });

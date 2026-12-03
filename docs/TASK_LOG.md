@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Steps 9 and 10: golden replay, property and mutation tests (v2.45.0)
+
+The 12 golden companies run through the real actions and are compared to the cent; properties P01-P13 against an independent model; weekly mutation tests. Fixed: own inventory accounts on purchases, 1-cent differences on multi-line documents, date and accounts when applying an advance.
+
 ## 2026-12-03 — CoreGuard Step 12: separate database logins (v2.44.0)
 
 The app runs on a login that cannot change posted history or turn off company separation (bookone_app); start-up work that needs more uses the owner, platform or maintenance login. Every use of the platform login is on an allowlist the gate checks (CI-12). Migration 071 adds the missing company policies. Also fixes the CI of v2.43.0 (CG-P03). Evidence in CHG-20261203-coreguard-step-12.

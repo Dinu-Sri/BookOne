@@ -92,8 +92,8 @@ function Overview({ data, activity }: { data: HealthOverview; activity: Activity
             Golden companies <span>{data.golden.length}</span>
           </summary>
           <p className="ux-muted">
-            Practice companies with an answer key. BookOne&apos;s results will be compared with the key, to the cent. The replay is not built yet, so
-            nothing has been compared.
+            Practice companies with an answer key. Before a build is published, BookOne does every event of these companies and the books are compared with
+            the key, to the cent.
           </p>
           <div className="table-wrap">
             <table className="table cg-table">
@@ -110,7 +110,9 @@ function Overview({ data, activity }: { data: HealthOverview; activity: Activity
                     <td>
                       {g.name} ({g.code})
                     </td>
-                    <td>{g.events} · not run yet</td>
+                    <td>
+                      {g.events} · {g.result ?? 'not run for this build'}
+                    </td>
                     <td>
                       <Badge tone={g.signedBy ? 'success' : 'warning'}>{g.signedBy ? `Signed by ${g.signedBy}` : 'Draft — pending CA sign-off'}</Badge>
                     </td>

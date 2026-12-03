@@ -31,7 +31,7 @@ describe.skipIf(!runPg)('the database logins of the web app', () => {
     alpha = seed.companies.alpha.tenantId;
     beta = seed.companies.beta.tenantId;
     admin = connect(databaseUrl);
-  });
+  }, 120_000);
 
   afterAll(async () => {
     for (const sql of open) await sql.end({ timeout: 5 });

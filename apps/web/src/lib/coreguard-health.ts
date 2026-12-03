@@ -238,6 +238,23 @@ export function usableWaivers(checkId: string): Waiver[] {
   }
 }
 
+/** What the build's replay found, by company code. Empty when this build has no certificate. */
+function goldenResults(value: unknown): Map<string, string> {
+  const suite = Array.isArray(value) ? (value as Row[]).find((s) => s.name === 'golden') : undefined;
+  const companies = Array.isArray(suite?.companies) ? (suite.companies as Row[]) : [];
+  return new Map(
+    companies.map((c) => [
+      str(c.code),
+      [
+        `${Number(c.passed)} passed`,
+        ...(Number(c.knownGaps) ? [`${Number(c.knownGaps)} approved differences`] : []),
+        ...(Number(c.openGaps) ? [`${Number(c.openGaps)} differences to decide`] : []),
+        ...(Number(c.waiting) ? [`${Number(c.waiting)} waiting for a module`] : []),
+      ].join(', '),
+    ]),
+  );
+}
+
 function certificateSuites(value: unknown): Array<{ name: string; outcome: string; passed: number | null; detail: string }> {
   return Array.isArray(value)
     ? (value as Row[]).map((s) => ({ name: str(s.name), outcome: str(s.outcome), passed: typeof s.passed === 'number' ? s.passed : null, detail: str(s.detail) }))
@@ -269,6 +286,7 @@ export async function getHealthOverview() {
     SELECT worker_id, product_version, product_sha, coreguard_version, last_beat_at, info,
            extract(epoch FROM now() - last_beat_at)::int AS age FROM coreguard.heartbeats ORDER BY last_beat_at DESC LIMIT 5`);
   const queue = new Map((await rows(sql`SELECT status, count(*)::int AS n FROM coreguard.jobs GROUP BY status`)).map((r) => [str(r.status), Number(r.n)]));
+  const results = goldenResults(facts!.certificate_suites);
   return {
     status: overallStatus(
       list.map((c) => c.status),
@@ -294,7 +312,7 @@ export async function getHealthOverview() {
     waiverExpires: facts!.waiver_expires ? str(facts!.waiver_expires) : null,
     ledgerWriterFiles: ratchet.ledgerWriterFiles,
     coreguardVersion: COREGUARD_VERSION,
-    golden: goldenCompanies(),
+    golden: goldenCompanies().map((g) => ({ ...g, result: results.get(g.code) ?? null })),
     workers: workers.map((w) => ({
       id: str(w.worker_id),
       build: `${w.product_version} · ${str(w.product_sha).slice(0, 7)}`,

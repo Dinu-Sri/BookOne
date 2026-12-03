@@ -68,6 +68,14 @@ async function init() {
       }
     }
   }
+  // CG-P03 judges the login the web app uses. Only its name is stored.
+  try {
+    const login = decodeURIComponent(new URL(DATABASE_URL!).username);
+    await sql`INSERT INTO coreguard.app_logins (kind, login_role) VALUES ('web', ${login})
+              ON CONFLICT (kind) DO UPDATE SET login_role = EXCLUDED.login_role, seen_at = now()`;
+  } catch (e) {
+    console.warn('Could not record the web login for CG-P03:', e instanceof Error ? e.message : 'unknown error');
+  }
   await sql.end();
 
   console.log('Migrations complete (no seed data).');

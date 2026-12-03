@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import { amountToCents, independentBankReconOracle, loadBankReconFixture } from '../../../scripts/coreguard/fixture';
 import { accountBalances, journalCount, openLedger, seedBankReconLedger } from '../../../scripts/coreguard/ledger';
+import { login } from './login';
 
 const fixture = loadBankReconFixture();
 const oracle = independentBankReconOracle(fixture);
@@ -10,17 +11,11 @@ const ownerEmail = process.env.COREGUARD_BROWSER_OWNER_EMAIL ?? '';
 const ownerPassword = process.env.COREGUARD_BROWSER_OWNER_PASSWORD ?? '';
 const tenantId = process.env.COREGUARD_BROWSER_TENANT_A ?? '';
 const databaseUrl = process.env.DATABASE_URL ?? '';
+/** Journals of the company before this flow: the entry for its opening stock. */
+let before = 0;
 const isoCsv = path.resolve(__dirname, '../../../docs/coreguard/fixtures/bank-recon', fixture.statement.isoFile);
 
 test.skip(!ownerEmail || !ownerPassword || !databaseUrl || !tenantId, 'BLOCKED: browser seed env is missing.');
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(email);
-  await page.getByTestId('login-password').fill(password);
-  await page.getByTestId('login-submit').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
-}
 
 async function pickSelect(page: Page, label: string, query: string) {
   const combo = page.getByRole('combobox', { name: label });
@@ -48,9 +43,10 @@ test('ISO import matches existing entries without journals, then finishes after 
     `;
     ownerId = user?.id ?? '';
     expect(ownerId).toBeTruthy();
+    before = await journalCount(sql, tenantId);
     await seedBankReconLedger(sql, tenantId, ownerId, fixture);
     expect(amountToCents((await accountBalances(sql, tenantId))[fixture.bank.code] ?? 0)).toBe(oracle.afterSeed.bank);
-    expect(await journalCount(sql, tenantId)).toBe(oracle.afterSeed.journals);
+    expect((await journalCount(sql, tenantId)) - before).toBe(oracle.afterSeed.journals);
   } finally {
     await sql.end({ timeout: 5 });
   }
@@ -79,7 +75,7 @@ test('ISO import matches existing entries without journals, then finishes after 
 
   const afterImport = openLedger(databaseUrl);
   try {
-    expect(await journalCount(afterImport, tenantId)).toBe(oracle.afterImportMatch.journals);
+    expect((await journalCount(afterImport, tenantId)) - before).toBe(oracle.afterImportMatch.journals);
   } finally {
     await afterImport.end({ timeout: 5 });
   }
@@ -120,7 +116,7 @@ test('ISO import matches existing entries without journals, then finishes after 
 
   const afterMatch = openLedger(databaseUrl);
   try {
-    expect(await journalCount(afterMatch, tenantId)).toBe(oracle.afterImportMatch.journals);
+    expect((await journalCount(afterMatch, tenantId)) - before).toBe(oracle.afterImportMatch.journals);
   } finally {
     await afterMatch.end({ timeout: 5 });
   }
@@ -150,7 +146,7 @@ test('ISO import matches existing entries without journals, then finishes after 
     expect(amountToCents((await accountBalances(afterFinish, tenantId))[fixture.bank.code] ?? 0)).toBe(
       oracle.afterFeeAndWaiting.bank,
     );
-    expect(await journalCount(afterFinish, tenantId)).toBe(oracle.afterFeeAndWaiting.journals);
+    expect((await journalCount(afterFinish, tenantId)) - before).toBe(oracle.afterFeeAndWaiting.journals);
   } finally {
     await afterFinish.end({ timeout: 5 });
   }

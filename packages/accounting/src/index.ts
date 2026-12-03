@@ -94,6 +94,7 @@ export {
   buildVendorBillPosting,
   buildCashPurchasePosting,
   buildPurchaseReturnPosting,
+  purchaseLineCosts,
   buildGrnPosting,
   buildStockAdjustmentPosting,
   buildOpeningStockPosting,

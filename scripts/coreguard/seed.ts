@@ -182,21 +182,43 @@ export async function seedPilotCompanies(databaseUrl: string): Promise<PilotSeed
   }
 }
 
-/** Opening stock movements for seeded stock levels, so on hand = Σ movements (CG-I01). */
+/** Opening stock for seeded stock levels: movements (CG-I01) and the ledger entry for their value (CG-I03). */
 export async function insertPilotOpeningStock(
   sql: postgres.Sql,
   input: { tenantId: string; userId: string; locationId: string; items: Array<{ productId: string; qty: string }> },
 ): Promise<void> {
-  for (const item of input.items) {
-    await sql`
-      INSERT INTO inventory_movements (
-        id, tenant_id, user_id, movement_type, product_id, quantity, to_location_id, reference_type, memo, movement_date
-      ) VALUES (
-        ${randomUUID()}, ${input.tenantId}, ${input.userId}, 'adjustment', ${item.productId}, ${item.qty}, ${input.locationId},
-        'opening', 'Pilot opening stock', to_char(now(), 'YYYY-MM-DD')
-      )
-    `;
-  }
+  const transactionId = randomUUID();
+  const journalId = randomUUID();
+  await sql.begin(async (tx) => {
+    for (const item of input.items) {
+      await tx`
+        INSERT INTO inventory_movements (
+          id, tenant_id, user_id, movement_type, product_id, quantity, unit_cost, to_location_id, reference_type, memo, movement_date
+        ) SELECT ${randomUUID()}::uuid, ${input.tenantId}::uuid, ${input.userId}::uuid, 'adjustment', p.id, ${item.qty}::numeric, p.unit_cost, ${input.locationId}::uuid,
+                 'opening', 'Pilot opening stock', to_char(now(), 'YYYY-MM-DD')
+            FROM inventory_products p WHERE p.id = ${item.productId}
+      `;
+    }
+    const [value] = await tx<{ amount: string }[]>`
+      SELECT SUM(quantity * unit_cost)::numeric(14,2)::text AS amount FROM inventory_movements
+       WHERE tenant_id = ${input.tenantId} AND reference_type = 'opening' AND memo = 'Pilot opening stock'`;
+    const account = async (code: string) =>
+      (await tx<{ id: string }[]>`SELECT id FROM accounts WHERE tenant_id = ${input.tenantId} AND code = ${code}`)[0]!.id;
+    const stock = await account('5100');
+    await tx`
+      INSERT INTO transactions (id, tenant_id, user_id, accounting_type, direction, party, description, amount, currency, payment_method, payment_account_id, date, is_already_settled)
+      VALUES (${transactionId}, ${input.tenantId}, ${input.userId}, 'adjustment', 'move_money', 'Opening stock', 'Pilot opening stock', ${value!.amount}, 'LKR', 'journal', ${stock}, to_char(now(), 'YYYY-MM-DD'), '1')`;
+    await tx`
+      INSERT INTO journal_entries (id, tenant_id, user_id, transaction_id, memo, entry_date, is_balanced)
+      VALUES (${journalId}, ${input.tenantId}, ${input.userId}, ${transactionId}, 'Pilot opening stock', to_char(now(), 'YYYY-MM-DD'), '1')`;
+    await tx`
+      INSERT INTO journal_lines (id, tenant_id, journal_entry_id, account_id, side, amount)
+      VALUES (${randomUUID()}, ${input.tenantId}, ${journalId}, ${stock}, 'debit', ${value!.amount}),
+             (${randomUUID()}, ${input.tenantId}, ${journalId}, ${await account('3000')}, 'credit', ${value!.amount})`;
+    await tx`
+      INSERT INTO audit_log (id, tenant_id, user_id, action, table_name, record_id)
+      VALUES (${randomUUID()}, ${input.tenantId}, ${input.userId}, 'CREATE', 'transactions', ${transactionId})`;
+  });
 }
 
 export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Promise<void> {

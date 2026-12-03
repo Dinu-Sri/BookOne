@@ -22,3 +22,24 @@ CREATE TABLE sales_settings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tena
 CREATE TABLE company_profiles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL UNIQUE);
 CREATE TABLE audit_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, user_id uuid NOT NULL, action varchar(50) NOT NULL,
   table_name varchar(100) NOT NULL, record_id uuid NOT NULL, new_values jsonb, notes text, created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE party_advance_allocations ADD COLUMN kind varchar(20) NOT NULL DEFAULT 'apply';
+ALTER TABLE party_advance_allocations ADD COLUMN amount numeric(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE business_document_lines ADD COLUMN product_id uuid;
+ALTER TABLE business_document_lines ADD COLUMN quantity numeric(18,4) NOT NULL DEFAULT 1;
+ALTER TABLE business_document_lines ADD COLUMN unit_cost numeric(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE inventory_cost_layers ADD COLUMN source_type varchar(40);
+CREATE TABLE inventory_products (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, sku varchar(80) NOT NULL, name varchar(255) NOT NULL DEFAULT '',
+  product_type varchar(20) NOT NULL DEFAULT 'physical', unit_cost numeric(18,2) NOT NULL DEFAULT 0, inventory_account_code varchar(20) NOT NULL DEFAULT '5100',
+  voided_at timestamptz);
+CREATE TABLE opening_balance_runs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, status varchar(20) NOT NULL DEFAULT 'posted',
+  debit_total numeric(18,2) NOT NULL DEFAULT 0, credit_total numeric(18,2) NOT NULL DEFAULT 0, source_transaction_id uuid, source_journal_id uuid, voided_at timestamptz);
+CREATE TABLE opening_balance_lines (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, run_id uuid NOT NULL, account_id uuid NOT NULL,
+  debit numeric(18,2) NOT NULL DEFAULT 0, credit numeric(18,2) NOT NULL DEFAULT 0);
+-- Row-level security is on for every company table (CG-P03). The policy lets all rows through: these suites test the checks, not RLS.
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT c.table_name AS t FROM information_schema.columns c JOIN information_schema.tables x USING (table_schema, table_name)
+            WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id' AND x.table_type = 'BASE TABLE' LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', r.t);
+    EXECUTE format('CREATE POLICY cg_test_all ON %I USING (true) WITH CHECK (true)', r.t);
+  END LOOP;
+END $$;

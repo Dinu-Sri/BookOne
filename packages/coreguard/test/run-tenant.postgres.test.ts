@@ -52,7 +52,8 @@ describe.skipIf(!runPostgres)('Sentinel run for one company', () => {
 
   it('passes every platform check on a complete schema', async () => {
     const results = await runChecks(monitor, null, REGISTRY.filter((check) => check.scope === 'platform'));
-    expect(results.map((r) => r.outcome)).toEqual(['passed', 'passed']);
+    expect(results.filter((r) => r.outcome !== 'passed')).toEqual([]);
+    expect(results.map((r) => r.checkId).sort()).toEqual(['CG-L06', 'CG-P01', 'CG-P02', 'CG-P03', 'CG-P04', 'CG-P05']);
   });
 
   it('records a defect as an open finding, keeps it through a failed check, and resolves it once fixed', async () => {

@@ -166,7 +166,7 @@ describe.skipIf(!runPostgres)('CoreGuard worker', () => {
       expect(await one(`SELECT status FROM coreguard.jobs WHERE id = ${id}`)).toBe(expected);
     }
     await admin.unsafe(`UPDATE coreguard.jobs SET payload = '{}'`);
-    expect((await freshnessFindings(ctx)).p05.map((f) => f.subject.kind)).toContain('dead_job');
+    expect((await freshnessFindings(ctx)).p05.findings.map((f) => f.subject.kind)).toContain('dead_job');
   });
 
   it('a job left running by an earlier boot runs again, but a running job of this boot does not', async () => {

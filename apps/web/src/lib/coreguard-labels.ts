@@ -62,6 +62,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G05: 'Entries in a closed month',
   G06: 'Invalid dates and amounts',
   G07: 'Transactions without a journal',
+  G08: 'Nothing: it seals each entry, so a later change is found',
   G09: 'Lines added after an entry was posted',
   G10: 'Customer, supplier or advance lines that name nobody',
   G11: 'Payments for someone else without payer, reason and reference',

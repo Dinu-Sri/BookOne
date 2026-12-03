@@ -20,7 +20,7 @@ function filesUnder(dir: string): string[] {
   });
 }
 
-/** Step 3 checks and severities, typed in from the guide's §6.2 table. */
+/** Every check and severity, typed in from the guide's §6.2 table. */
 const GUIDE: Record<string, string> = {
   'CG-L01': 'critical',
   'CG-L02': 'critical',
@@ -47,6 +47,24 @@ const GUIDE: Record<string, string> = {
   'CG-I02': 'critical',
   'CG-P01': 'critical',
   'CG-P02': 'critical',
+  'CG-L06': 'critical',
+  'CG-L09': 'high',
+  'CG-L11': 'warning',
+  'CG-L12': 'warning',
+  'CG-L13': 'critical',
+  'CG-S02': 'high',
+  'CG-S04': 'high',
+  'CG-A05': 'high',
+  'CG-A06': 'high',
+  'CG-A07': 'warning',
+  'CG-I03': 'high',
+  'CG-I04': 'warning',
+  'CG-I05': 'high',
+  'CG-T01': 'high',
+  'CG-T02': 'high',
+  'CG-P03': 'high',
+  'CG-P04': 'warning',
+  'CG-P05': 'high',
 };
 
 const detectorIds = readdirSync(path.join(__dirname, 'detectors'))
@@ -58,7 +76,7 @@ describe('check registry', () => {
     expect(validateRegistry(REGISTRY, detectorIds)).toEqual([]);
   });
 
-  it('has exactly the checks of Steps 3, 7 and 8 with the severities of the guide', () => {
+  it('has exactly the checks of the guide with the severities of the guide', () => {
     expect(Object.fromEntries(REGISTRY.map((c) => [c.id, c.severity]))).toEqual(GUIDE);
   });
 
@@ -106,7 +124,7 @@ describe('version, lock and ratchet', () => {
       checks: REGISTRY.length,
       severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G09', 'G10', 'G11'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11'],
       ledgerWriterFiles: writers.length,
       goldenScenarios: [],
       properties: [],

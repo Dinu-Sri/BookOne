@@ -10,6 +10,7 @@ import {
   buildVendorBillPosting,
   buildCashPurchasePosting,
   buildPurchaseReturnPosting,
+  purchaseLineCosts,
   buildGrnPosting,
   isPhysicalProduct,
   isRentalProduct,
@@ -107,6 +108,8 @@ import {
   consumeCostLayers,
   lockProductStock,
   receiveCostLayer,
+  restoreSaleLots,
+  settleReceivedGoods,
   syncFifoMasterCost,
 } from '@/lib/inventory-costing';
 import {
@@ -458,54 +461,6 @@ function weightedAverageUnitCost(
   if (qtyBefore <= 0.00005) return Math.round(unitCostIn * 100) / 100;
   const total = qtyBefore * costBefore + qtyIn * unitCostIn;
   return Math.round((total / (qtyBefore + qtyIn)) * 100) / 100;
-}
-
-/**
- * Inventory value already capitalised via GRNI that this bill should clear (Dr 2150).
- * Pro-rates line totals by received qty when billing a PO with partial GRN.
- */
-async function computeGrniClearAmount(
-  tenantId: string,
-  sourceDocumentId: string | null | undefined,
-  lines: {
-    productId?: string | null;
-    description: string;
-    quantity: number;
-    lineTotal: number;
-    productType: string;
-  }[],
-  postGrni: boolean,
-): Promise<number> {
-  if (!postGrni || !sourceDocumentId) return 0;
-  const [src] = await db()
-    .select({ id: businessDocuments.id, documentType: businessDocuments.documentType })
-    .from(businessDocuments)
-    .where(
-      and(
-        eq(businessDocuments.tenantId, tenantId),
-        eq(businessDocuments.id, sourceDocumentId),
-        isNull(businessDocuments.voidedAt),
-      ),
-    )
-    .limit(1);
-  if (!src) return 0;
-
-  let clear = 0;
-  if (src.documentType === 'goods_receipt') {
-    for (const l of lines) {
-      if (isPhysicalProduct(l.productType)) clear += Math.max(0, l.lineTotal);
-    }
-  } else if (src.documentType === 'purchase_order') {
-    const received = await receivedQtyByLineKey(tenantId, src.id);
-    for (const l of lines) {
-      if (!isPhysicalProduct(l.productType)) continue;
-      const rec = received.get(lineMatchKey(l.productId, l.description)) ?? 0;
-      if (rec <= 0 || l.quantity <= 0) continue;
-      const share = Math.min(1, rec / l.quantity);
-      clear += Math.max(0, l.lineTotal) * share;
-    }
-  }
-  return Math.round(clear * 100) / 100;
 }
 
 // CoreGuard Step 2: the period check is guard G05 in the database (any posting dated in a locked month is refused).
@@ -1607,6 +1562,10 @@ export async function createCommercialDocumentWithUser(
         unitCost: number;
         /** FIFO: exact cost of the lots used, once consumed. */
         totalCost?: number;
+        /** Quantity of a purchase line that a goods receipt already put in stock. */
+        receivedQty?: number;
+        /** FIFO sales return: the lots of the sale are back, no new lot is needed. */
+        lotsRestored?: boolean;
         discountAmount: number;
         discountType?: 'percent' | 'fixed';
         discountValue?: number;
@@ -1733,21 +1692,6 @@ export async function createCommercialDocumentWithUser(
           confirmTimingOverride: Boolean(parsed.confirmTimingOverride),
         });
         if (timing) rentalEvent.invoiceTiming = timing;
-      }
-
-      // Allocate landed extras into unit cost for inventory purchases (value-weighted)
-      if (
-        (parsed.documentType === 'import_purchase' ||
-          parsed.documentType === 'purchase' ||
-          parsed.documentType === 'cash_purchase') &&
-        landedExtra > 0
-      ) {
-        const goodsBase = enriched.reduce((s, l) => s + l.lineTotal, 0) || 1;
-        for (const l of enriched) {
-          const share = (l.lineTotal / goodsBase) * landedExtra;
-          const perUnit = l.quantity > 0 ? share / l.quantity : 0;
-          l.unitCost = Math.round((l.unitCost + perUnit) * 100) / 100;
-        }
       }
 
       type LinkedSourceLine = {
@@ -1909,6 +1853,15 @@ export async function createCommercialDocumentWithUser(
       if (linkedProrated) {
         supplyExVat = linkedProrated.total;
       }
+      // What each line costs after discounts and landed extras, the same split as the journal.
+      const purchaseCosts = isStockInPurchaseType(parsed.documentType)
+        ? purchaseLineCosts(
+            enriched.map((l) => ({ lineTotal: l.lineTotal, quantity: l.quantity, isInventory: isPhysicalProduct(l.productType) })),
+            supplyExVat,
+            landedExtra,
+          )
+        : [];
+      for (const [i, cost] of purchaseCosts.entries()) enriched[i]!.unitCost = cost.unitCost;
       const isSalesInvoiceType = parsed.documentType === 'sales_invoice';
       const isPosSale = parsed.documentType === 'pos_sale';
       const skipSourceConversion = shouldSkipHireSourceConversion({
@@ -2124,6 +2077,37 @@ export async function createCommercialDocumentWithUser(
       });
 
       const outboundTypes = ['sales_invoice', 'pos_sale', 'customer_invoice', 'purchase_return'];
+      // A purchase return takes the goods of its own bill: lots of the bill, or of the receipts it billed.
+      const returnLotSources =
+        parsed.documentType === 'purchase_return' && parsed.sourceDocumentId
+          ? [
+              parsed.sourceDocumentId,
+              ...(
+                await pgClient()`
+                  select g.id from business_documents b join business_documents g
+                    on g.tenant_id = b.tenant_id and g.document_type = 'goods_receipt' and g.voided_at is null
+                   and (g.id = b.source_document_id or g.source_document_id = b.source_document_id)
+                   where b.id = ${parsed.sourceDocumentId}::uuid and b.tenant_id = ${user.tenantId}::uuid`
+              ).map((g) => String(g.id)),
+            ]
+          : undefined;
+      if (costingMethod === 'fifo' && parsed.documentType === 'sales_return' && parsed.sourceDocumentId) {
+        for (const line of enriched) {
+          if (!line.productId || !isPhysicalProduct(line.productType) || line.quantity <= 0) continue;
+          const back = await restoreSaleLots({
+            tenantId: user.tenantId,
+            productId: line.productId,
+            locationId: dimensions.locationId,
+            qty: line.quantity,
+            saleId: parsed.sourceDocumentId,
+            returnId: documentId,
+          });
+          if (!back) continue;
+          line.unitCost = back.unitCost;
+          line.totalCost = back.totalCost;
+          line.lotsRestored = true;
+        }
+      }
       if (!asDraft && outboundTypes.includes(parsed.documentType)) {
         for (const line of enriched) {
           if (!line.productId || !isPhysicalProduct(line.productType) || line.quantity <= 0) continue;
@@ -2135,9 +2119,10 @@ export async function createCommercialDocumentWithUser(
             qty: line.quantity,
             date: parsed.issueDate,
             sourceType: parsed.documentType,
-            sourceId: null,
+            sourceId: documentId,
             fallbackUnitCost: line.unitCost,
             blockNegative,
+            preferSourceIds: returnLotSources,
           });
           if (costingMethod === 'fifo') {
             line.unitCost = used.unitCost;
@@ -2192,12 +2177,23 @@ export async function createCommercialDocumentWithUser(
           amount: Math.round(((b.amount / bucketSum) * supplyExVat) * 100) / 100,
         }));
 
-        const grniClearAmount = await computeGrniClearAmount(
-          user.tenantId,
-          parsed.sourceDocumentId,
-          enriched,
-          purchaseCfg.postGrniOnReceipt,
-        );
+        const settledGoods = await settleReceivedGoods({
+          tenantId: user.tenantId,
+          sourceDocumentId: isStockInPurchaseType(parsed.documentType) ? parsed.sourceDocumentId : null,
+          billId: documentId,
+          billType: parsed.documentType,
+          fifo: costingMethod === 'fifo',
+          lines: enriched.map((l, i) => ({
+            productId: isPhysicalProduct(l.productType) ? l.productId : null,
+            quantity: l.quantity,
+            value: purchaseCosts[i]?.value ?? 0,
+            unitCost: l.unitCost,
+          })),
+        });
+        settledGoods.matched.forEach((qty, i) => {
+          enriched[i]!.receivedQty = qty;
+        });
+        const grniClearAmount = settledGoods.clear;
 
         if (postGrni) {
           const grnInvAmt = Math.round(
@@ -2259,6 +2255,7 @@ export async function createCommercialDocumentWithUser(
             landedExtra,
             lineBuckets: scaledBuckets,
             grniClearAmount,
+            priceToCogs: settledGoods.toCogs,
           });
           accountingType = 'purchase';
           direction = 'money_out';
@@ -2288,6 +2285,7 @@ export async function createCommercialDocumentWithUser(
             landedExtra,
             lineBuckets: scaledBuckets,
             grniClearAmount,
+            priceToCogs: settledGoods.toCogs,
           });
           accountingType = parsed.documentType === 'import_purchase' ? 'import_purchase' : 'invoice_bill';
           direction = 'money_out';
@@ -2309,6 +2307,10 @@ export async function createCommercialDocumentWithUser(
             vatRatePercent: effectiveVatRate,
             refundCashAccountCode: refundCash,
             lineBuckets: scaledBuckets,
+            inventoryCost:
+              costingMethod === 'fifo'
+                ? enriched.reduce((s, l) => s + (isPhysicalProduct(l.productType) ? (l.totalCost ?? l.quantity * l.unitCost) : 0), 0)
+                : undefined,
           });
           accountingType = 'purchase_return';
           direction = 'money_in';
@@ -2570,34 +2572,8 @@ export async function createCommercialDocumentWithUser(
             if (isPurchaseReturn) delta = -line.quantity;
             if (isGrn) delta = line.quantity;
             if (isPurchase) {
-              // Avoid double stock: GRN already put inventory away
-              let stockQty = line.quantity;
-              if (parsed.sourceDocumentId) {
-                const [src] = await db()
-                  .select({
-                    id: businessDocuments.id,
-                    documentType: businessDocuments.documentType,
-                  })
-                  .from(businessDocuments)
-                  .where(
-                    and(
-                      eq(businessDocuments.tenantId, user.tenantId),
-                      eq(businessDocuments.id, parsed.sourceDocumentId),
-                    ),
-                  )
-                  .limit(1);
-                if (src?.documentType === 'goods_receipt') {
-                  stockQty = 0;
-                } else if (src?.documentType === 'purchase_order') {
-                  const received = await receivedQtyByLineKey(user.tenantId, src.id);
-                  const rec = received.get(lineMatchKey(line.productId, line.description)) ?? 0;
-                  if (rec > 0) {
-                    // Stock only qty not already received (partial GRN support)
-                    stockQty = Math.max(0, Math.round((line.quantity - rec) * 10000) / 10000);
-                  }
-                }
-              }
-              delta = stockQty;
+              // Goods receipts already put this part in stock.
+              delta = Math.max(0, Math.round((line.quantity - (line.receivedQty ?? 0)) * 10000) / 10000);
             }
           }
           if (delta !== 0) {
@@ -2650,7 +2626,7 @@ export async function createCommercialDocumentWithUser(
               blockNegative: blockNegative && delta < 0,
             });
 
-            if (delta > 0) {
+            if (delta > 0 && !line.lotsRestored) {
               await receiveCostLayer({
                 tenantId: user.tenantId,
                 productId: line.productId,
@@ -4303,7 +4279,6 @@ export async function approvePurchaseDocument(
       const enriched = [];
       for (const line of lines) {
         let productType = 'service';
-        let unitCost = Number(line.unitCost);
         if (line.productId) {
           const [product] = await db()
             .select()
@@ -4320,19 +4295,19 @@ export async function approvePurchaseDocument(
             throw new Error(PRODUCT_NOT_IN_COMPANY);
           }
           productType = product.productType === 'stocked' ? 'physical' : product.productType;
-          unitCost = Number(line.unitPrice);
         }
+        const [account] = line.accountId ? await db().select({ code: accounts.code }).from(accounts).where(eq(accounts.id, line.accountId)).limit(1) : [];
         enriched.push({
           id: line.id,
           productId: line.productId,
           description: line.description,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
-          unitCost,
+          unitCost: 0,
           discountAmount: Number(line.discountAmount),
           productType,
           lineTotal: Number(line.lineTotal),
-          accountCode: undefined as string | undefined,
+          accountCode: account?.code,
         });
       }
 
@@ -4340,13 +4315,16 @@ export async function approvePurchaseDocument(
       const freightAmount = Number(doc.freightAmount ?? 0);
       const dutyAmount = Number(doc.dutyAmount ?? 0);
       const otherCharges = Number(doc.otherCharges ?? 0);
-      const landedExtra =
-        doc.documentType === 'import_purchase'
-          ? Math.round((freightAmount + dutyAmount + otherCharges) * 100) / 100
-          : 0;
+      const landedExtra = Math.round((freightAmount + dutyAmount + otherCharges) * 100) / 100;
+      const purchaseCosts = purchaseLineCosts(
+        enriched.map((l) => ({ lineTotal: l.lineTotal, quantity: l.quantity, isInventory: isPhysicalProduct(l.productType) })),
+        supplyExVat,
+        landedExtra,
+      );
+      for (const [i, cost] of purchaseCosts.entries()) enriched[i]!.unitCost = cost.unitCost;
       const vatRate = Number(doc.vatRate ?? 0);
       const total = Number(doc.total);
-      const expenseCode = '6800';
+      const expenseCode = enriched[0]?.accountCode || '6800';
       const forceInventory =
         doc.documentType === 'import_purchase' ||
         enriched.some((l) => isPhysicalProduct(l.productType));
@@ -4354,7 +4332,7 @@ export async function approvePurchaseDocument(
       const lineBuckets = enriched.map((l) => ({
         amount: Math.max(0, l.lineTotal),
         isInventory: isPhysicalProduct(l.productType),
-        expenseAccountCode: '6800',
+        expenseAccountCode: l.accountCode || '6800',
       }));
       const bucketSum = lineBuckets.reduce((s, b) => s + b.amount, 0) || 1;
       const scaledBuckets = lineBuckets.map((b) => ({
@@ -4362,19 +4340,24 @@ export async function approvePurchaseDocument(
         amount: Math.round(((b.amount / bucketSum) * supplyExVat) * 100) / 100,
       }));
 
-      const purchaseCfg = await getPurchaseSettings().catch(() => ({
-        postGrniOnReceipt: false,
-      }));
       const invCfg = await getInventorySettings().catch(() => ({
         negativeStockPolicy: 'allow' as const,
         costingMethod: 'last' as const,
       }));
-      const grniClearAmount = await computeGrniClearAmount(
-        user.tenantId,
-        doc.sourceDocumentId,
-        enriched,
-        !!purchaseCfg.postGrniOnReceipt,
-      );
+      const settledGoods = await settleReceivedGoods({
+        tenantId: user.tenantId,
+        sourceDocumentId: doc.sourceDocumentId,
+        billId: doc.id,
+        billType: doc.documentType,
+        fifo: invCfg.costingMethod === 'fifo',
+        lines: enriched.map((l, i) => ({
+          productId: isPhysicalProduct(l.productType) ? l.productId : null,
+          quantity: l.quantity,
+          value: purchaseCosts[i]!.value,
+          unitCost: l.unitCost,
+        })),
+      });
+      const grniClearAmount = settledGoods.clear;
       if (grniClearAmount > 0) {
         await ensureSystemAccount(
           user.tenantId,
@@ -4394,6 +4377,7 @@ export async function approvePurchaseDocument(
         landedExtra,
         lineBuckets: scaledBuckets,
         grniClearAmount,
+        priceToCogs: settledGoods.toCogs,
       });
 
       const accountMap = new Map<string, { id: string; code: string; name: string }>();
@@ -4443,24 +4427,9 @@ export async function approvePurchaseDocument(
         },
       });
 
-      for (const line of enriched) {
+      for (const [index, line] of enriched.entries()) {
         if (!line.productId || !isPhysicalProduct(line.productType)) continue;
-        let stockQty = line.quantity;
-        if (doc.sourceDocumentId) {
-          const [src] = await db()
-            .select({ documentType: businessDocuments.documentType, id: businessDocuments.id })
-            .from(businessDocuments)
-            .where(eq(businessDocuments.id, doc.sourceDocumentId))
-            .limit(1);
-          if (src?.documentType === 'goods_receipt') stockQty = 0;
-          else if (src?.documentType === 'purchase_order') {
-            const received = await receivedQtyByLineKey(user.tenantId, src.id);
-            const rec = received.get(lineMatchKey(line.productId, line.description)) ?? 0;
-            if (rec > 0) {
-              stockQty = Math.max(0, Math.round((line.quantity - rec) * 10000) / 10000);
-            }
-          }
-        }
+        const stockQty = Math.max(0, Math.round((line.quantity - settledGoods.matched[index]!) * 10000) / 10000);
         if (stockQty !== 0) {
           let qtyBefore = 0;
           let costBefore = 0;

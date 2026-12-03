@@ -2,6 +2,12 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.5.0
+
+- Guard G08 (migration `067_coreguard_hash_chain.sql`, Step 11): every posted entry is sealed in a hash chain per company. Differences from Appendix A, all stricter: a deleted entry is reported, the web app may not run the backfill, the first start seals the entries that exist already, and an amount that is not a number can be sealed (and is found by CG-L01).
+- Migration `070_coreguard_platform_checks.sql`: `coreguard.app_logins` and `coreguard.cross_company_refs()`.
+- New checks at revision 1, each with a detector: CG-L06, L09, L11, L12, L13, S02, S04, A05, A06, A07, I03, I04, I05, T01, T02, P03, P04, P05. CG-P05 was code in the worker; it is a registry check now, with the same findings. All 43 checks of the guide exist.
+
 ## 2.4.0
 
 - Migration `066_coreguard_allocations.sql` (Step 8): guard G11 (an allocation names its operation, payer and debtor; third-party payments need reason and reference), guard G04 for allocations (undo is a reversing row), `cg_allocation_once`, and the Step 8 columns.

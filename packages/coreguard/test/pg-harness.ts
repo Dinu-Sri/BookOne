@@ -24,7 +24,9 @@ export const STEP2_MIGRATIONS = [
   '064_coreguard_operations.sql',
   '065_coreguard_party_guard.sql',
   '066_coreguard_allocations.sql',
+  '067_coreguard_hash_chain.sql',
   '068_coreguard_housekeeping.sql',
+  '070_coreguard_platform_checks.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

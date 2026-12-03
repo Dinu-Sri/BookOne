@@ -1,6 +1,6 @@
 # CHG-20261203-coreguard-step-8 — Allocations and third-party payments
 
-Status: implemented; CI result added after the push. Pushed directly to master (owner decision 2026-12-02).
+Status: implemented; no image from `0a03024` (see CI below). Pushed directly to master (owner decision 2026-12-02).
 
 - Author/agent and date: Claude Code (Opus 5.5), 2026-12-03. Owner instructions: "work on step 6,7,8 all 3 together" and "agree to all" (2026-12-03).
 - Product version and base: 2.40.9 → 2.41.x; base `19c2500`.
@@ -80,7 +80,7 @@ Throwaway container `postgres:16-alpine`, Windows 11.
 
 - `@bookone/ledger-core` 23/23, `accounting` 320/320, `db` 5/5, `agent-bridge` 167/167, `coreguard-worker` 28/28, `auth` 305/305, `coreguard` 195/195. Run before the last layout change of the invoice table.
 - `pnpm coreguard:pilot` with the browser lane on a fresh database: PASS. Sentinel 0 findings, browser 10/10. The first run failed: three database tests passed the 5 s limit on this busy machine (no wrong value); `packages/auth/vitest.config.ts` now allows 60 s, as most of these tests already did.
-- CI: added after the push.
+- CI on `0a03024`: Production Check [47043372579](https://github.com/Dinu-Sri/BookOne/actions/runs/47043372579) passed. Docker web image [47043372530](https://github.com/Dinu-Sri/BookOne/actions/runs/47043372530) **failed**: one browser test (`coreguard-bank-recon.spec.ts`) opened a page while the sign-in was still loading another one. 9 of 10 passed. So no image of v2.42.0 was published; the next version carries it. Fixed in CHG-20261203-coreguard-step-11 (`apps/web/e2e/login.ts`).
 
 ## CoreGuard impact (required when the diff touches the financial surface)
 

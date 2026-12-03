@@ -1,7 +1,6 @@
 /**
  * CoreGuard flows — Appendix B Part 2: C1, C2, C3, C4, G10, G11 and the five A5 cases,
- * ported from coreguard-implementation-pack/test/run_flows.sh.
- * The hash chain follows with 067 (Step 11).
+ * the hash chain (G08), ported from coreguard-implementation-pack/test/run_flows.sh.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, runPostgres, type Harness } from './pg-harness';
@@ -25,7 +24,7 @@ const post = (n: string, date: string, amount: number, doc?: string) =>
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe.skipIf(!runPostgres)('CoreGuard flows on 060–066 (C1–C4, G10, G11, A5)', () => {
+describe.skipIf(!runPostgres)('CoreGuard flows on 060–069 (C1–C4, G08, G10, G11, A5)', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -235,6 +234,36 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–066 (C1–C4, G10, G11, 
     });
     it('deleting an allocation refused', async () => {
       expect(await h.exec('app', 'DELETE FROM settlement_allocations')).toContain('COREGUARD G04: allocations cannot be deleted');
+    });
+  });
+
+  describe('G08 hash chain', () => {
+    const problems = () => h.scalar('admin', `select coalesce(string_agg(problem, ', ' order by problem), 'none') from coreguard.verify_chain('${T}')`);
+    const replica = (text: string) => h.exec('admin', `SET session_replication_role = replica; ${text}`);
+
+    it('the chain verifies clean after the backfill', async () => {
+      expect(await h.exec('admin', `SELECT coreguard.backfill_chain('${T}')`)).toBeNull();
+      expect(await problems()).toBe('none');
+    });
+    it('a new posting is chained by itself, and the chain is still clean', async () => {
+      expect(await h.exec('app', `BEGIN; ${post('30', '2026-06-01', 55)} COMMIT;`)).toBeNull();
+      expect(await h.scalar('admin', `select count(*) from coreguard.ledger_chain where journal_entry_id = 'c0000000-0000-0000-0000-000000000130'`)).toBe('1');
+      expect(await problems()).toBe('none');
+    });
+    it('a superuser edit with the triggers off is detected', async () => {
+      expect(await replica(`UPDATE journal_lines SET amount = 66 WHERE journal_entry_id = 'c0000000-0000-0000-0000-000000000130'`)).toBeNull();
+      expect(await problems()).toBe('entry changed after commit');
+      expect(await replica(`UPDATE journal_lines SET amount = 55 WHERE journal_entry_id = 'c0000000-0000-0000-0000-000000000130'`)).toBeNull();
+      expect(await problems()).toBe('none');
+    });
+    it('an entry written with the triggers off is detected', async () => {
+      expect(await replica(post('31', '2026-01-15', 7))).toBeNull();
+      expect(await problems()).toBe('entry missing from chain (written with triggers off?)');
+    });
+    it('a deleted entry is detected (not in the guide), and the app login cannot hide anything with a backfill', async () => {
+      await replica(`DELETE FROM journal_lines WHERE journal_entry_id = 'c0000000-0000-0000-0000-000000000130'; DELETE FROM journal_entries WHERE id = 'c0000000-0000-0000-0000-000000000130'`);
+      expect(await problems()).toContain('entry deleted after commit');
+      expect(await h.exec('app', `SELECT coreguard.backfill_chain('${T}')`)).toContain('permission denied');
     });
   });
 

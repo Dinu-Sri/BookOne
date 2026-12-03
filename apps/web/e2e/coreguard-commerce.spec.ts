@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { proveCatalogStockOrder } from '../../../scripts/commerce/http-client';
+import { login } from './login';
 
 const ownerEmail = process.env.COREGUARD_BROWSER_OWNER_EMAIL ?? '';
 const ownerPassword = process.env.COREGUARD_BROWSER_OWNER_PASSWORD ?? '';
@@ -10,14 +11,6 @@ const wooToken = process.env.COREGUARD_COMMERCE_WOO_TOKEN ?? '';
 const base = `${process.env.AUTH_URL ?? 'http://127.0.0.1:3000'}/api/commerce/v1`;
 
 test.skip(!ownerEmail || !httpToken, 'BLOCKED: commerce seed env is missing.');
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(email);
-  await page.getByTestId('login-password').fill(password);
-  await page.getByTestId('login-submit').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
-}
 
 test('Commerce settings support keyboard tabs and invalidate an edited mapping preview', async ({ page }) => {
   // CI diagnostics: browser errors and requests still open when a form stays busy.

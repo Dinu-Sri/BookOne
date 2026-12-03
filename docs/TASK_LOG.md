@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 11: hash chain, remaining checks, exact stock costs (v2.43.0)
+
+Guard G08 (hash chain), the 18 remaining checks (43 in total), and six stock-cost faults the checks found. CHG-20261203-coreguard-step-11.
+
 ## 2026-12-03 — CoreGuard Step 8 finished (v2.42.0)
 
 Step 8: third-party payments and refunds (BR-2), advances before invoices (BR-3), missing hire items to 5150, physical sale at zero cost refused (BR-4). CHG-20261203-coreguard-step-8.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadCustomBankFixture, centsToAmount } from '../../../scripts/coreguard/fixture';
+import { login } from './login';
 
 const fixture = loadCustomBankFixture();
 const ownerEmail = process.env.COREGUARD_BROWSER_OWNER_EMAIL ?? '';
@@ -9,14 +10,6 @@ const viewerPassword = process.env.COREGUARD_BROWSER_VIEWER_PASSWORD ?? '';
 const databaseUrl = process.env.DATABASE_URL ?? '';
 
 test.skip(!ownerEmail || !ownerPassword || !databaseUrl, 'BLOCKED: browser seed env is missing.');
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(email);
-  await page.getByTestId('login-password').fill(password);
-  await page.getByTestId('login-submit').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
-}
 
 async function pickSelect(page: Page, label: string, query: string) {
   const combo = page.getByRole('combobox', { name: label });

@@ -4,7 +4,7 @@
  * coreguard.record_check_result(), so they resolve by themselves. A dead worker cannot report itself: the Health
  * check screen also reads the heartbeat age.
  */
-import { fingerprint, recordRun, type CheckResult, type FindingRow } from '@bookone/coreguard';
+import { checkById, fingerprint, recordRun, runChecks, type CheckResult, type FindingRow } from '@bookone/coreguard';
 import type { Ctx } from '../db';
 import { enqueue } from './queue';
 import { startRun } from './runs';
@@ -19,37 +19,13 @@ const finding = (check: string, key: string, subject: Record<string, unknown>, m
   revision: 1,
 });
 
-export async function freshnessFindings(ctx: Ctx): Promise<{ p05: FindingRow[]; runtime: FindingRow[]; unchecked: string[] }> {
-  const p05: FindingRow[] = [];
-  const unchecked: string[] = [];
-  const history = await ctx.writer`
-    SELECT COALESCE(t.tenant_id, j.tenant_id) AS tenant_id, t.ok_at > now() - interval '26 hours' AS fresh,
-           t.ok_at IS NOT NULL AS ever, j.first_job < now() - interval '26 hours' AS overdue, j.tenant_id IS NOT NULL AS has_job
-      FROM (SELECT tr.tenant_id, max(tr.finished_at) AS ok_at FROM coreguard.tenant_runs tr JOIN coreguard.runs r ON r.id = tr.run_id
-             WHERE r.kind IN ('sentinel_full', 'sentinel_tenant') AND tr.status <> 'check_failed' AND tr.checks_error = 0
-             GROUP BY tr.tenant_id) t
-      FULL JOIN (SELECT (payload->>'tenantId')::uuid AS tenant_id, min(created_at) AS first_job FROM coreguard.jobs
-                  WHERE kind = 'sentinel-tenant' GROUP BY 1) j ON j.tenant_id = t.tenant_id`;
-  const byTenant = new Map(history.map((r) => [String(r.tenant_id), r]));
-  for (const id of await listTenants(ctx)) {
-    const h = byTenant.get(id);
-    if (h?.fresh) continue;
-    if (h?.ever || h?.overdue) {
-      p05.push(finding('CG-P05', `stale:${id}`, { kind: 'stale_company', tenantId: id }, 'A company has not had a complete check in the last 26 hours.'));
-    } else if (!h?.has_job) {
-      unchecked.push(id);
-    }
-  }
-  const dead = await ctx.writer`
-    SELECT d.id, d.kind FROM coreguard.jobs d
-     WHERE d.status = 'dead' AND NOT EXISTS (
-       SELECT 1 FROM coreguard.jobs n WHERE n.kind = d.kind AND n.status = 'done' AND n.id > d.id
-          AND n.payload->>'tenantId' IS NOT DISTINCT FROM d.payload->>'tenantId')`;
-  for (const d of dead) {
-    p05.push(finding('CG-P05', `dead:${d.id}`, { kind: 'dead_job', jobId: String(d.id), job: String(d.kind) }, `A ${d.kind} job failed every time and was given up.`));
-  }
-  const [beat] = await ctx.writer`SELECT max(last_beat_at) < now() - interval '2 minutes' AS stale FROM coreguard.heartbeats`;
-  if (beat?.stale) p05.push(finding('CG-P05', 'heartbeat', { kind: 'heartbeat' }, 'The CoreGuard worker has not reported for more than 2 minutes.'));
+export async function freshnessFindings(ctx: Ctx): Promise<{ p05: CheckResult; runtime: FindingRow[]; unchecked: string[] }> {
+  // The same check as guards-presence runs, so both agree and a finding does not open and close between them.
+  const [p05] = await runChecks(ctx.monitor, null, [checkById('CG-P05')!]);
+  // Companies that never had a check and have none waiting.
+  const asked = new Set((await ctx.writer`SELECT DISTINCT payload->>'tenantId' AS id FROM coreguard.jobs WHERE kind = 'sentinel-tenant'`).map((r) => String(r.id)));
+  const checked = new Set((await ctx.writer`SELECT DISTINCT tenant_id AS id FROM coreguard.tenant_runs`).map((r) => String(r.id)));
+  const unchecked = (await listTenants(ctx)).filter((id) => !asked.has(id) && !checked.has(id));
 
   const stuck = await ctx.writer`
     SELECT tenant_id, check_id FROM (
@@ -65,7 +41,7 @@ export async function freshnessFindings(ctx: Ctx): Promise<{ p05: FindingRow[]; 
       `Check ${r.check_id} could not run five times in a row.`,
     ),
   );
-  return { p05, runtime, unchecked };
+  return { p05: p05!, runtime, unchecked };
 }
 
 export async function freshness(ctx: Ctx): Promise<void> {
@@ -78,7 +54,7 @@ export async function freshness(ctx: Ctx): Promise<void> {
     }
   }
   const [open] = await ctx.writer`SELECT 1 FROM coreguard.findings WHERE check_id IN ('CG-P05', 'CG-RUNTIME-ERROR') AND status <> 'resolved' LIMIT 1`;
-  if (!open && !p05.length && !runtime.length) return;
+  if (!open && p05.outcome === 'passed' && !runtime.length) return;
   const runId = await startRun(ctx.writer, ctx.identity, 'guards', 'schedule');
   const result = (checkId: string, findings: FindingRow[]): CheckResult => ({
     checkId,
@@ -87,6 +63,6 @@ export async function freshness(ctx: Ctx): Promise<void> {
     findings,
     durationMs: 0,
   });
-  await recordRun(ctx.writer, runId, null, [result('CG-P05', p05), result('CG-RUNTIME-ERROR', runtime)], { startedAt: new Date() });
+  await recordRun(ctx.writer, runId, null, [p05, result('CG-RUNTIME-ERROR', runtime)], { startedAt: new Date() });
   await ctx.writer`UPDATE coreguard.runs SET status = 'finished', finished_at = now() WHERE id = ${runId}`;
 }

@@ -2,8 +2,9 @@
 import { randomUUID } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import postgres from 'postgres';
+import { login } from './login';
 
 const env = (name: string) => process.env[name] ?? '';
 const owner = { email: env('COREGUARD_BROWSER_OWNER_EMAIL'), password: env('COREGUARD_BROWSER_OWNER_PASSWORD') };
@@ -14,14 +15,6 @@ const waiverFile = path.resolve(__dirname, '../../../docs/coreguard/waivers/CGW-
 const HOME = '/control-room/health-check';
 
 test.skip(!owner.email || !viewer.email || !databaseUrl || !tenantId, 'BLOCKED: browser seed env is missing.');
-
-async function login(page: Page, who: { email: string; password: string }) {
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(who.email);
-  await page.getByTestId('login-password').fill(who.password);
-  await page.getByTestId('login-submit').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
-}
 
 let sql: postgres.Sql;
 let role = '';
@@ -56,7 +49,7 @@ test.afterAll(async () => {
 });
 
 test('a person who is not a super admin is sent home from every Health check page', async ({ page }) => {
-  await login(page, viewer);
+  await login(page, viewer.email, viewer.password);
   for (const path of [HOME, `${HOME}/companies/${tenantId}`, `${HOME}/findings/${randomUUID()}`]) {
     await page.goto(path);
     expect(new URL(page.url()).pathname).not.toContain('/control-room');
@@ -69,7 +62,7 @@ test('a super admin follows a finding: red, acknowledged and still red, rechecke
   await recordCheck([
     { fp: `e2e-${tenantId}`, revision: 1, severity: 'critical', difference_cents: 5000, subject: { control: 'ap' }, message: 'AP control LKR 500.00 ≠ open supplier documents LKR 450.00.' },
   ]);
-  await login(page, owner);
+  await login(page, owner.email, owner.password);
   await page.goto(HOME);
   await expect(page.getByTestId('cg-overall')).toHaveText('Books disagree');
   const row = page.getByRole('row').filter({ has: page.locator(`a[href$="${tenantId}"]`) });

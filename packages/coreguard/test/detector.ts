@@ -30,7 +30,9 @@ export async function createSentinelHarness(suite: string): Promise<Harness> {
   await must(
     h,
     'admin',
-    `INSERT INTO coreguard.migration_runs(boot_id,file,outcome) VALUES ('00000000-0000-0000-0000-000000000001','062_coreguard_guards.sql','applied')`,
+    `INSERT INTO coreguard.migration_runs(boot_id,file,outcome) VALUES ('00000000-0000-0000-0000-000000000001','062_coreguard_guards.sql','applied'),
+       ('00000000-0000-0000-0000-000000000001','064_coreguard_operations.sql','applied');
+     INSERT INTO coreguard.app_logins(kind,login_role) VALUES ('web','cg_test_app')`,
   );
   return h;
 }

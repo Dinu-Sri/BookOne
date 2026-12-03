@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
+import { login } from './login';
 
 const env = (name: string) => process.env[name] ?? '';
 const owner = { email: env('COREGUARD_BROWSER_OWNER_EMAIL'), password: env('COREGUARD_BROWSER_OWNER_PASSWORD') };
@@ -39,14 +40,6 @@ async function document(id: string, type: 'sales_invoice' | 'sales_return', numb
   });
 }
 
-async function login(page: Page) {
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(owner.email);
-  await page.getByTestId('login-password').fill(owner.password);
-  await page.getByTestId('login-submit').click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
-}
-
 /** No sideways scroll at the three sizes of the UI rule book. */
 async function fits(page: Page, name: string) {
   for (const [width, height] of SIZES) {
@@ -74,7 +67,7 @@ test.afterAll(async () => {
 });
 
 test('a parent company pays, the invoice says so, and the credit is refunded to the parent', async ({ page }) => {
-  await login(page);
+  await login(page, owner.email, owner.password);
   await page.goto(`/sales/payments/new?documentId=${invoice}`);
   await expect(page.getByText(/Paid on behalf of/)).toHaveCount(0);
   await choose(page, /^Paid by/, parent.name);
@@ -115,7 +108,7 @@ test('a parent company pays, the invoice says so, and the credit is refunded to 
 });
 
 test('company settings: the confirmation to stop asking for a proof shows only when it is needed', async ({ page }) => {
-  await login(page);
+  await login(page, owner.email, owner.password);
   await page.goto('/company/details');
   await choose(page, /^Type of business/, 'Gems and jewellery');
   await fits(page, 'company-details');

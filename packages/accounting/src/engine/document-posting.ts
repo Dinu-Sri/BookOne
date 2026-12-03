@@ -218,7 +218,7 @@ export function buildSalesReturnPosting(input: {
     const lineNet = round2(line.quantity * line.unitPrice - (line.discountAmount ?? 0));
     lineNetSum = round2(lineNetSum + lineNet);
     if (isPhysicalProduct(line.productType) && line.quantity > 0) {
-      const cogs = round2(line.quantity * line.unitCost);
+      const cogs = round2(line.totalCost ?? line.quantity * line.unitCost);
       cogsTotal = round2(cogsTotal + cogs);
       if (cogs > 0) {
         cogsLines.push(
@@ -274,29 +274,39 @@ export function buildSalesReturnPosting(input: {
   return { netTotal, vatTotal, grandTotal, cogsTotal, lines };
 }
 
-function splitInventoryDebits(
-  invTotal: number,
-  grniClearAmount: number | undefined,
-  memo: string,
-): PostingLine[] {
-  const inv = round2(Math.max(0, invTotal));
-  if (inv <= 0) return [];
-  const clear = round2(Math.min(Math.max(0, grniClearAmount ?? 0), inv));
-  const fresh = round2(inv - clear);
-  const debits: PostingLine[] = [];
-  if (clear > 0) {
-    debits.push({
-      accountCode: '2150',
-      side: 'debit',
-      amount: clear,
-      memo: `${memo} · clear GRNI`,
-    });
-  }
-  if (fresh > 0) {
-    debits.push({ accountCode: '5100', side: 'debit', amount: fresh, memo });
-  }
-  return debits;
+/**
+ * What each purchase line costs, in total and per unit: its share of the net after the header discount, plus, for goods, its share of freight,
+ * duty and other charges. Services carry no freight when the bill has goods, as in the journal.
+ */
+export function purchaseLineCosts(
+  lines: ReadonlyArray<{ lineTotal: number; quantity: number; isInventory: boolean }>,
+  supplyExVat: number,
+  landedExtra: number,
+): Array<{ value: number; unitCost: number }> {
+  const all = lines.reduce((s, l) => s + Math.max(0, l.lineTotal), 0) || 1;
+  const goods = lines.reduce((s, l) => s + (l.isInventory ? Math.max(0, l.lineTotal) : 0), 0);
+  return lines.map((l) => {
+    const total = Math.max(0, l.lineTotal);
+    const landed = l.isInventory && goods > 0 ? (total / goods) * landedExtra : 0;
+    const value = (total / all) * supplyExVat + landed;
+    return { value: round2(value), unitCost: l.quantity > 0 ? round2(value / l.quantity) : 0 };
+  });
 }
+
+/** `clear`: the value the goods were received at. `toCogs`: the part of a price difference that belongs to goods already sold. */
+function splitInventoryDebits(invTotal: number, clear: number, toCogs: number, memo: string): PostingLine[] {
+  const out: PostingLine[] = [];
+  const add = (accountCode: string, amount: number, text: string) => {
+    const amt = round2(amount);
+    if (amt !== 0) out.push({ accountCode, side: amt > 0 ? 'debit' : 'credit', amount: Math.abs(amt), memo: text });
+  };
+  add('2150', clear, `${memo} · clear GRNI`);
+  add('5100', invTotal - clear - toCogs, memo);
+  add('5000', toCogs, `${memo} · price difference of goods already sold`);
+  return out;
+}
+
+const signedTotal = (lines: PostingLine[]) => round2(lines.reduce((s, l) => s + (l.side === 'debit' ? l.amount : -l.amount), 0));
 
 function buildPurchaseDebits(input: {
   goodsTotal: number;
@@ -310,10 +320,13 @@ function buildPurchaseDebits(input: {
    * On the bill this portion Dr 2150 (clear liability) instead of Dr 5100 again.
    */
   grniClearAmount?: number;
-}): { debits: PostingLine[]; inventoryDebit: number; expenseDebit: number } {
+  priceToCogs?: number;
+}): PostingLine[] {
   const goods = round2(input.goodsTotal);
   const landed = round2(Math.max(0, input.landedExtra));
   const memo = input.memo;
+  const clear = round2(Math.max(0, input.grniClearAmount ?? 0));
+  const toCogs = round2(input.priceToCogs ?? 0);
 
   // Mixed-line path: per-line inventory vs expense
   if (input.lineBuckets && input.lineBuckets.length > 0) {
@@ -336,7 +349,7 @@ function buildPurchaseDebits(input: {
         expMap.set(code, round2((expMap.get(code) ?? 0) + landed));
       }
     }
-    const debits: PostingLine[] = [...splitInventoryDebits(inv, input.grniClearAmount, memo)];
+    const debits: PostingLine[] = inv > 0 ? splitInventoryDebits(inv, clear, toCogs, memo) : [];
     for (const [code, amt] of expMap) {
       if (amt > 0) debits.push({ accountCode: code, side: 'debit', amount: amt, memo });
     }
@@ -348,37 +361,16 @@ function buildPurchaseDebits(input: {
         memo,
       });
     }
-    const expenseDebit = round2(
-      debits
-        .filter((d) => d.accountCode !== '5100' && d.accountCode !== '2150')
-        .reduce((s, d) => s + d.amount, 0),
-    );
-    const inventoryDebit = round2(
-      debits
-        .filter((d) => d.accountCode === '5100' || d.accountCode === '2150')
-        .reduce((s, d) => s + d.amount, 0),
-    );
-    return { debits, inventoryDebit, expenseDebit };
+    return debits;
   }
 
   // Legacy all-or-nothing
   const base = round2(goods + landed);
   if (input.isInventoryPurchase) {
-    const debits = splitInventoryDebits(base, input.grniClearAmount, memo);
-    return {
-      debits:
-        debits.length > 0
-          ? debits
-          : [{ accountCode: '5100', side: 'debit', amount: base, memo }],
-      inventoryDebit: base,
-      expenseDebit: 0,
-    };
+    const debits = base > 0 ? splitInventoryDebits(base, clear, toCogs, memo) : [];
+    return debits.length > 0 ? debits : [{ accountCode: '5100', side: 'debit', amount: base, memo }];
   }
-  return {
-    debits: [{ accountCode: input.expenseAccountCode || '6800', side: 'debit', amount: base, memo }],
-    inventoryDebit: 0,
-    expenseDebit: base,
-  };
+  return [{ accountCode: input.expenseAccountCode || '6800', side: 'debit', amount: base, memo }];
 }
 
 /**
@@ -428,6 +420,8 @@ export function buildVendorBillPosting(input: {
   lineBuckets?: PurchaseLineBucket[];
   /** Inventory value already on GRNI — Dr 2150 instead of 5100 for that portion */
   grniClearAmount?: number;
+  /** Price difference against the receipt that belongs to goods already sold (signed) */
+  priceToCogs?: number;
 }): PostingLine[] {
   const goods = round2(input.total);
   const landed = round2(Math.max(0, input.landedExtra ?? 0));
@@ -436,17 +430,18 @@ export function buildVendorBillPosting(input: {
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Vendor bill';
 
-  const { debits } = buildPurchaseDebits({
+  const debits = buildPurchaseDebits({
     goodsTotal: goods,
     landedExtra: landed,
     expenseAccountCode: input.expenseAccountCode,
     isInventoryPurchase: input.isInventoryPurchase,
     lineBuckets: input.lineBuckets,
     grniClearAmount: input.grniClearAmount,
+    priceToCogs: input.priceToCogs,
     memo,
   });
 
-  const baseDebit = round2(debits.reduce((s, d) => s + d.amount, 0));
+  const baseDebit = signedTotal(debits);
   const apTotal = round2(baseDebit + vatTotal);
   const lines: PostingLine[] = [...debits];
   if (vatTotal > 0) {
@@ -474,6 +469,7 @@ export function buildCashPurchasePosting(input: {
   landedExtra?: number;
   lineBuckets?: PurchaseLineBucket[];
   grniClearAmount?: number;
+  priceToCogs?: number;
 }): PostingLine[] {
   const goods = round2(input.total);
   const landed = round2(Math.max(0, input.landedExtra ?? 0));
@@ -483,17 +479,18 @@ export function buildCashPurchasePosting(input: {
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Cash purchase';
 
-  const { debits } = buildPurchaseDebits({
+  const debits = buildPurchaseDebits({
     goodsTotal: goods,
     landedExtra: landed,
     expenseAccountCode: input.expenseAccountCode,
     isInventoryPurchase: input.isInventoryPurchase,
     lineBuckets: input.lineBuckets,
     grniClearAmount: input.grniClearAmount,
+    priceToCogs: input.priceToCogs,
     memo,
   });
 
-  const baseDebit = round2(debits.reduce((s, d) => s + d.amount, 0));
+  const baseDebit = signedTotal(debits);
   const payTotal = round2(baseDebit + vatTotal);
   const lines: PostingLine[] = [...debits];
   if (vatTotal > 0) {
@@ -528,6 +525,8 @@ export function buildPurchaseReturnPosting(input: {
    */
   refundCashAccountCode?: string | null;
   lineBuckets?: PurchaseLineBucket[];
+  /** FIFO: exact cost of the lots that leave. The rest of the supplier's credit goes to cost of sales. */
+  inventoryCost?: number;
 }): PostingLine[] {
   const goods = round2(input.total);
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
@@ -551,7 +550,14 @@ export function buildPurchaseReturnPosting(input: {
         expMap.set(code, round2((expMap.get(code) ?? 0) + amt));
       }
     }
-    if (inv > 0) creditLines.push({ accountCode: '5100', side: 'credit', amount: inv, memo });
+    if (inv > 0) {
+      const cost = round2(input.inventoryCost ?? inv);
+      const gain = round2(inv - cost);
+      if (cost > 0) creditLines.push({ accountCode: '5100', side: 'credit', amount: cost, memo });
+      if (gain !== 0) {
+        creditLines.push({ accountCode: '5000', side: gain > 0 ? 'credit' : 'debit', amount: Math.abs(gain), memo: `${memo} · cost difference` });
+      }
+    }
     for (const [code, amt] of expMap) {
       if (amt > 0) creditLines.push({ accountCode: code, side: 'credit', amount: amt, memo });
     }

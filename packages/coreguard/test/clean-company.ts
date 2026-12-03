@@ -7,6 +7,7 @@
  *   Feb  receipt      Dr bank 400 / Cr AR 400, allocated to the invoice (paid 400, due 780)
  *   Feb  credit note  Dr sales 100 / Cr AR 100 (not applied, 100 open)   → AR control 680 = 780 − 100
  *   Feb  import bill  Dr inventory 500 / Cr AP 500 (goods 450 + freight 50)
+ *   Feb  cost of sale Dr COGS 50 / Cr inventory 50 (the lot cost)
  *   Stock: +10 at L1, 4 moved L1 → L2, −1 at L2 → on hand 6 and 3; FIFO lots 6 of 10 and 3 of 4
  */
 import { randomUUID } from 'node:crypto';
@@ -57,6 +58,7 @@ export function postingSql(
       VALUES ('${posting.tx}','${c.tenant}','${c.user}',100,'${c.accounts['1100']}','${date}',${opts.reverses ? `'${opts.reverses}'` : 'NULL'},${at});
     INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date,created_at)
       VALUES ('${posting.entry}','${c.tenant}','${c.user}','${posting.tx}','${date}',${at});
+    INSERT INTO audit_log(tenant_id,user_id,action,table_name,record_id,created_at) VALUES ('${c.tenant}','${c.user}','CREATE','transactions','${posting.tx}',${at});
     INSERT INTO journal_lines(id,tenant_id,journal_entry_id,account_id,side,amount,party_id,created_at) VALUES ${lines
       .map(([code, side, amount], i) => `('${posting.lines[i]}','${c.tenant}','${posting.entry}','${c.accounts[code]}','${side}',${amount},${party(code)},${at})`)
       .join(',')};`;
@@ -71,6 +73,7 @@ const CHART: Array<[code: string, type: string, side: string, role: string | nul
   ['2400', 'liability', 'credit', 'customer_advance'],
   ['3000', 'equity', 'credit', 'equity'],
   ['4000', 'revenue', 'credit', 'sales'],
+  ['5000', 'expense', 'debit', 'cogs'],
   ['5100', 'asset', 'debit', 'inventory'],
 ];
 
@@ -84,6 +87,7 @@ export async function seedCleanCompany(h: Harness): Promise<Company> {
   const receipt = postingSql(base, '2026-02-10', [['1100', 'debit', '400'], ['1300', 'credit', '400']]);
   const creditNote = postingSql(base, '2026-02-12', [['4000', 'debit', '100'], ['1300', 'credit', '100']]);
   const bill = postingSql(base, '2026-02-15', [['5100', 'debit', '500'], ['2100', 'credit', '500']]);
+  const cogs = postingSql(base, '2026-02-17', [['5000', 'debit', '50'], ['5100', 'credit', '50']]);
   const c: Company = {
     ...base,
     capital: capital.posting,
@@ -140,10 +144,12 @@ export async function seedCleanCompany(h: Harness): Promise<Company> {
      ${bill.sql}
      ${doc(c.docs.bill, bill.posting.tx, 'import_purchase', 'IMP-1', { subtotal: 450, freight: 50, total: 500, due: 500 })}
      ${docLine(id(), c.docs.bill, 450)}
-     INSERT INTO inventory_movements(tenant_id,movement_type,product_id,quantity,from_location_id,to_location_id,movement_date) VALUES
-       ('${t}','purchase','${c.product}',10,NULL,'${c.L1}','2026-02-15'),
-       ('${t}','transfer','${c.product}',4,'${c.L1}','${c.L2}','2026-02-16'),
-       ('${t}','sale','${c.product}',-1,'${c.L2}',NULL,'2026-02-17');
+     ${cogs.sql}
+     INSERT INTO inventory_products(id,tenant_id,sku,unit_cost) VALUES ('${c.product}','${t}','P-1',50);
+     INSERT INTO inventory_movements(tenant_id,movement_type,product_id,quantity,from_location_id,to_location_id,movement_date,unit_cost) VALUES
+       ('${t}','purchase','${c.product}',10,NULL,'${c.L1}','2026-02-15',50),
+       ('${t}','transfer','${c.product}',4,'${c.L1}','${c.L2}','2026-02-16',50),
+       ('${t}','sale','${c.product}',-1,'${c.L2}',NULL,'2026-02-17',50);
      INSERT INTO inventory_stock_levels(tenant_id,product_id,location_id,qty_on_hand) VALUES
        ('${t}','${c.product}','${c.L1}',6),('${t}','${c.product}','${c.L2}',3);
      INSERT INTO inventory_cost_layers(id,tenant_id,product_id,location_id,qty_received,qty_remaining,unit_cost,received_on) VALUES

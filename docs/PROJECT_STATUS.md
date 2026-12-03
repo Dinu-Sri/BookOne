@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 11: hash chain, remaining checks, exact stock costs (v2.43.0)
+
+Step 11 done: hash chain and all 43 checks. Stock lots and the inventory account now agree after discounts, freight, bills at another price and returns. Next: Step 12, then 9 and 10.
+
 ## 2026-12-03 — CoreGuard Step 8 finished (v2.42.0)
 
 Step 8 done in code. Next: Steps 11, 12, 9, 10.

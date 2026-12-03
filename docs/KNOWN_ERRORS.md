@@ -19,6 +19,7 @@
 | G05 | Entry or stock movement dated in a locked month; ledger write not in READ COMMITTED; close/reopen outside `coreguard.lock_period`/`unlock_period` rules | This month is closed. Reopen it (with a reason) or use an open date. |
 | G06 | Invalid ISO date, flag not `0`/`1`, NaN or non-positive amount | An amount, date or side in this entry is not valid, so nothing was saved. |
 | G07 | Transaction saved without a journal entry (checked at COMMIT) | This entry could not be saved completely, so nothing was saved. Please try again. |
+| G08 | Never refuses: it adds a hash of every posted entry to the company's chain (Step 11, migration 067). A broken chain is finding CG-L13 | (no message) |
 | G09 | Lines added to an entry (or an entry to a transaction) outside the DB transaction that created it | This entry could not be saved completely, so nothing was saved. Please try again. |
 | G10 | Control-account line (`ar`, `ap`, advances) without a party (from Step 7, migration 065) | Choose the customer, supplier or staff member for this entry. |
 | G11 | Allocation where payer ≠ debtor without a flagged third-party payment (from Step 8, migration 066) | This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference. |

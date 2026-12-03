@@ -142,6 +142,78 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     expect(await findings()).toEqual([]);
   }, 60_000);
 
+  it('BR-4: a physical product without a cost is not sold; services are', async () => {
+    const { createCommercialDocument } = await import('../../../apps/web/src/app/actions/commercial-docs');
+    const { createStockDocFromForm } = await import('../../../apps/web/src/app/actions/inventory');
+    const sell = (documentType: string, productId: string) =>
+      createCommercialDocument({
+        documentType, partyName: 'Customer Cost', issueDate: new Date().toISOString().slice(0, 10), locationId: shop, paymentAccountCode: documentType === 'pos_sale' ? '1000' : undefined,
+        idempotencyKey: randomUUID(), lines: [{ productId, description: 'NO-COST', quantity: 1, unitPrice: 400 }],
+      } as Parameters<typeof createCommercialDocument>[0]);
+    const product = await addProduct('NO-COST', '0', shop);
+    await sql`UPDATE inventory_products SET unit_cost = 0 WHERE id = ${product}`;
+    await submit(createStockDocFromForm, {
+      docType: 'adjustment', docDate: new Date().toISOString().slice(0, 10), fromLocationId: shop, lineCount: '1', line_0_productId: product, line_0_quantity: '5',
+    });
+    const count = async () => (await sql`SELECT (SELECT count(*) FROM transactions WHERE tenant_id = ${who.tenantId}) || '/' || (SELECT count(*) FROM business_documents WHERE tenant_id = ${who.tenantId}) || '/' || (SELECT count(*) FROM inventory_movements WHERE tenant_id = ${who.tenantId}) AS n`)[0]!.n;
+    const before = await count();
+    for (const type of ['sales_invoice', 'pos_sale']) {
+      const refused = await sell(type, product);
+      expect(refused, type).toMatchObject({ ok: false });
+      expect(refused.error).toMatch(/NO-COST has no cost/);
+    }
+    expect(await count()).toBe(before);
+    await sql`UPDATE inventory_products SET unit_cost = 250 WHERE id = ${product}`;
+    expect((await sell('sales_invoice', product)).error, 'FIFO uses the lots, which still have no cost').toMatch(/Stock adjustments/);
+    expect((await sql`SELECT sum(qty_remaining)::float AS q FROM inventory_cost_layers WHERE product_id = ${product}`)[0]!.q).toBe(5);
+    await sql`UPDATE inventory_products SET product_type = 'service' WHERE id = ${product}`;
+    const service = await sell('sales_invoice', product);
+    await sql`UPDATE inventory_products SET product_type = 'physical' WHERE id = ${product}`;
+    expect(service).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it.each([
+    ['purchase', undefined, '2100'],
+    ['cash_purchase', '1000', '1000'],
+  ])('BR-5: a mixed %s puts goods 600 in stock and the repair 100 in expense', async (documentType, paymentAccountCode, credit) => {
+    const { createCommercialDocument } = await import('../../../apps/web/src/app/actions/commercial-docs');
+    const sku = `MIXED-${documentType}`;
+    const product = await addProduct(sku, '0', shop);
+    const made = await createCommercialDocument({
+      documentType, partyName: 'Supplier Mixed', issueDate: new Date().toISOString().slice(0, 10), locationId: shop, paymentAccountCode, idempotencyKey: randomUUID(),
+      lines: [{ productId: product, description: sku, quantity: 2, unitPrice: 300 }, { description: 'Repair', quantity: 1, unitPrice: 100, accountCode: '6800' }],
+    } as Parameters<typeof createCommercialDocument>[0]);
+    expect(made).toMatchObject({ ok: true });
+    const rows = await sql`
+      SELECT a.code, jl.side, jl.amount::text AS amount FROM business_documents bd JOIN journal_entries je ON je.transaction_id = bd.transaction_id
+        JOIN journal_lines jl ON jl.journal_entry_id = je.id JOIN accounts a ON a.id = jl.account_id WHERE bd.id = ${made.id!} ORDER BY jl.side DESC, a.code`;
+    expect(rows.map((r) => `${r.side} ${r.code} ${r.amount}`)).toEqual(['debit 5100 600.00', 'debit 6800 100.00', `credit ${credit} 700.00`]);
+    expect((await sql`SELECT sum(qty_remaining * unit_cost)::float AS v FROM inventory_cost_layers WHERE product_id = ${product}`)[0]!.v).toBe(600);
+    expect(await findings()).toEqual([]);
+  }, 60_000);
+
+  it.each([
+    ['customer_invoice', '4000', '1300', 'debit'],
+    ['sales_invoice', '4000', '1300', 'debit'],
+    ['vendor_bill', '6800', '2100', 'credit'],
+  ] as const)('%s from createDocument is posted and on the right control account', async (documentType, accountCode, control, side) => {
+    const { createDocument } = await import('../../../apps/web/src/app/actions/documents');
+    expect(
+      await createDocument({ operationKey: randomUUID(),
+        documentType, partyName: `Party ${documentType}`, issueDate: '2026-04-12', description: 'Goods', quantity: 1, unitPrice: 500, accountCode,
+      }),
+    ).toEqual({ ok: true });
+    const rows = await sql`
+      SELECT bd.posted_at IS NOT NULL AS posted, jl.side FROM business_documents bd
+        JOIN journal_entries je ON je.transaction_id = bd.transaction_id
+        JOIN journal_lines jl ON jl.journal_entry_id = je.id
+        JOIN accounts a ON a.id = jl.account_id AND a.code = ${control}
+        JOIN parties p ON p.id = bd.party_id AND p.name = ${`Party ${documentType}`}
+       WHERE bd.tenant_id = ${who.tenantId} AND bd.document_type = ${documentType}`;
+    expect(rows.map((r) => ({ ...r }))).toEqual([{ posted: true, side }]);
+    expect(await findings()).toEqual([]);
+  }, 60_000);
+
   describe('write-off cost', () => {
     const adjust = async (product: string, quantity: string) => {
       const { createStockDocFromForm } = await import('../../../apps/web/src/app/actions/inventory');
@@ -229,80 +301,12 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
         await sql`UPDATE inventory_settings SET costing_method = 'fifo' WHERE tenant_id = ${who.tenantId}`;
       }
       expect(await writeOff(product)).toEqual({ journal: ['debit 6800 780.00', 'credit 5100 780.00'], movement: '260.00', line: '260.00' });
+      // Back to FIFO: the ledger gave up 780.00, the lots 770.00. Changing the method with stock on hand leaves that difference, and the Sentinel names it.
+      const found = await findings();
+      expect(found.map((f) => f.slice(0, 6)), found.join(' | ')).toEqual(['CG-I03']);
+      expect(await drift()).toBe('-10.00');
     }, 60_000);
   });
-
-  it('BR-4: a physical product without a cost is not sold; services are', async () => {
-    const { createCommercialDocument } = await import('../../../apps/web/src/app/actions/commercial-docs');
-    const { createStockDocFromForm } = await import('../../../apps/web/src/app/actions/inventory');
-    const sell = (documentType: string, productId: string) =>
-      createCommercialDocument({
-        documentType, partyName: 'Customer Cost', issueDate: new Date().toISOString().slice(0, 10), locationId: shop, paymentAccountCode: documentType === 'pos_sale' ? '1000' : undefined,
-        idempotencyKey: randomUUID(), lines: [{ productId, description: 'NO-COST', quantity: 1, unitPrice: 400 }],
-      } as Parameters<typeof createCommercialDocument>[0]);
-    const product = await addProduct('NO-COST', '0', shop);
-    await sql`UPDATE inventory_products SET unit_cost = 0 WHERE id = ${product}`;
-    await submit(createStockDocFromForm, {
-      docType: 'adjustment', docDate: new Date().toISOString().slice(0, 10), fromLocationId: shop, lineCount: '1', line_0_productId: product, line_0_quantity: '5',
-    });
-    const count = async () => (await sql`SELECT (SELECT count(*) FROM transactions WHERE tenant_id = ${who.tenantId}) || '/' || (SELECT count(*) FROM business_documents WHERE tenant_id = ${who.tenantId}) || '/' || (SELECT count(*) FROM inventory_movements WHERE tenant_id = ${who.tenantId}) AS n`)[0]!.n;
-    const before = await count();
-    for (const type of ['sales_invoice', 'pos_sale']) {
-      const refused = await sell(type, product);
-      expect(refused, type).toMatchObject({ ok: false });
-      expect(refused.error).toMatch(/NO-COST has no cost/);
-    }
-    expect(await count()).toBe(before);
-    await sql`UPDATE inventory_products SET unit_cost = 250 WHERE id = ${product}`;
-    expect((await sell('sales_invoice', product)).error, 'FIFO uses the lots, which still have no cost').toMatch(/Stock adjustments/);
-    expect((await sql`SELECT sum(qty_remaining)::float AS q FROM inventory_cost_layers WHERE product_id = ${product}`)[0]!.q).toBe(5);
-    await sql`UPDATE inventory_products SET product_type = 'service' WHERE id = ${product}`;
-    const service = await sell('sales_invoice', product);
-    await sql`UPDATE inventory_products SET product_type = 'physical' WHERE id = ${product}`;
-    expect(service).toMatchObject({ ok: true });
-  }, 60_000);
-
-  it.each([
-    ['purchase', undefined, '2100'],
-    ['cash_purchase', '1000', '1000'],
-  ])('BR-5: a mixed %s puts goods 600 in stock and the repair 100 in expense', async (documentType, paymentAccountCode, credit) => {
-    const { createCommercialDocument } = await import('../../../apps/web/src/app/actions/commercial-docs');
-    const sku = `MIXED-${documentType}`;
-    const product = await addProduct(sku, '0', shop);
-    const made = await createCommercialDocument({
-      documentType, partyName: 'Supplier Mixed', issueDate: new Date().toISOString().slice(0, 10), locationId: shop, paymentAccountCode, idempotencyKey: randomUUID(),
-      lines: [{ productId: product, description: sku, quantity: 2, unitPrice: 300 }, { description: 'Repair', quantity: 1, unitPrice: 100, accountCode: '6800' }],
-    } as Parameters<typeof createCommercialDocument>[0]);
-    expect(made).toMatchObject({ ok: true });
-    const rows = await sql`
-      SELECT a.code, jl.side, jl.amount::text AS amount FROM business_documents bd JOIN journal_entries je ON je.transaction_id = bd.transaction_id
-        JOIN journal_lines jl ON jl.journal_entry_id = je.id JOIN accounts a ON a.id = jl.account_id WHERE bd.id = ${made.id!} ORDER BY jl.side DESC, a.code`;
-    expect(rows.map((r) => `${r.side} ${r.code} ${r.amount}`)).toEqual(['debit 5100 600.00', 'debit 6800 100.00', `credit ${credit} 700.00`]);
-    expect((await sql`SELECT sum(qty_remaining * unit_cost)::float AS v FROM inventory_cost_layers WHERE product_id = ${product}`)[0]!.v).toBe(600);
-    expect(await findings()).toEqual([]);
-  }, 60_000);
-
-  it.each([
-    ['customer_invoice', '4000', '1300', 'debit'],
-    ['sales_invoice', '4000', '1300', 'debit'],
-    ['vendor_bill', '6800', '2100', 'credit'],
-  ] as const)('%s from createDocument is posted and on the right control account', async (documentType, accountCode, control, side) => {
-    const { createDocument } = await import('../../../apps/web/src/app/actions/documents');
-    expect(
-      await createDocument({ operationKey: randomUUID(),
-        documentType, partyName: `Party ${documentType}`, issueDate: '2026-04-12', description: 'Goods', quantity: 1, unitPrice: 500, accountCode,
-      }),
-    ).toEqual({ ok: true });
-    const rows = await sql`
-      SELECT bd.posted_at IS NOT NULL AS posted, jl.side FROM business_documents bd
-        JOIN journal_entries je ON je.transaction_id = bd.transaction_id
-        JOIN journal_lines jl ON jl.journal_entry_id = je.id
-        JOIN accounts a ON a.id = jl.account_id AND a.code = ${control}
-        JOIN parties p ON p.id = bd.party_id AND p.name = ${`Party ${documentType}`}
-       WHERE bd.tenant_id = ${who.tenantId} AND bd.document_type = ${documentType}`;
-    expect(rows.map((r) => ({ ...r }))).toEqual([{ posted: true, side }]);
-    expect(await findings()).toEqual([]);
-  }, 60_000);
 
   // Last: negative stock has no lot, so CG-I02 reports this product from the start; only CG-I01 is asserted.
   it('assigning negative unassigned stock is a transfer out of the location', async () => {

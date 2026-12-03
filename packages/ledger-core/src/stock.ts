@@ -1,9 +1,8 @@
 /**
- * Stock and settlement rows that are not part of one journal entry: transfers, lots and allocations written next to a
- * document. They run inside the caller's transaction, so they commit with the rest of the action or not at all.
+ * Stock rows that are not part of one journal entry: transfers and lots written next to a document. They run inside the caller's transaction, so they commit with the rest of the action or not at all.
  */
 import {
-  db, inventoryCostLayerConsumptions, inventoryCostLayers, inventoryMovements, settlementAllocations,
+  db, inventoryCostLayerConsumptions, inventoryCostLayers, inventoryMovements,
 } from '@bookone/db';
 import { ValidationError, toLedgerError } from './errors';
 import { toCents, toQuantity } from './money';
@@ -29,9 +28,4 @@ export async function recordCostLayer(row: typeof inventoryCostLayers.$inferInse
 
 export async function recordCostConsumption(row: typeof inventoryCostLayerConsumptions.$inferInsert): Promise<void> {
   await guarded(() => db().insert(inventoryCostLayerConsumptions).values(row));
-}
-
-export async function recordAllocation(row: typeof settlementAllocations.$inferInsert): Promise<void> {
-  if (toCents(row.allocatedAmount) <= 0n) throw new ValidationError('An allocation needs an amount.');
-  await guarded(() => db().insert(settlementAllocations).values(row));
 }

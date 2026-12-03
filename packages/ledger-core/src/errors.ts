@@ -23,6 +23,7 @@ export function toLedgerError(error: unknown): unknown {
     if (/^COREGUARD G05:/.test(message)) return new PeriodLockedError(message, { cause: error });
     if (/^COREGUARD G\d\d:/.test(message)) return new GuardError(message, { cause: error });
     if (constraint === 'cg_post_once_live') return new GuardError('This document is already posted.', { cause: error });
+    if (constraint === 'cg_allocation_once') return new GuardError('This payment is already matched to this document.', { cause: error });
     if (constraint === 'cg_movement_once') return new GuardError('This document line has already moved stock.', { cause: error });
   }
   return error;

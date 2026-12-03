@@ -4,7 +4,7 @@ import { controlSql } from './shared';
 
 export const CG_A01 = defineCheck({
   id: 'CG-A01',
-  revision: 1,
+  revision: 2, // a receipt or payment may have a part that is not allocated yet
   title: 'Accounts receivable control ≠ open customer documents',
   explain: 'What customers owe in the ledger does not match the open balances of posted sales invoices and credit notes.',
   remediation: 'Compare the AR control account with the AR aging; look for invoices paid or changed without a journal, and AR posted without a document.',

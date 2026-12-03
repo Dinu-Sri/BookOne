@@ -130,8 +130,8 @@ export async function seedCleanCompany(h: Harness): Promise<Company> {
     h,
     'app',
     `BEGIN; ${invoice.sql} ${receipt.sql}
-     INSERT INTO settlement_allocations(id,tenant_id,payment_transaction_id,invoice_transaction_id,allocated_amount)
-       VALUES ('${c.allocation}','${t}','${receipt.posting.tx}','${invoice.posting.tx}',400);
+     INSERT INTO settlement_allocations(id,tenant_id,payment_transaction_id,invoice_transaction_id,allocated_amount,operation_key,payer_party_id,debtor_party_id)
+       VALUES ('${c.allocation}','${t}','${receipt.posting.tx}','${invoice.posting.tx}',400,'clean-allocation-0001','${c.customer}','${c.customer}');
      ${doc(c.docs.invoice, invoice.posting.tx, 'sales_invoice', 'INV-1', { subtotal: 1000, discount: 50, tax: 180, total: 1180, paid: 400, due: 780 })}
      ${docLine(c.invoiceLine, c.docs.invoice, 1050)}
      ${creditNote.sql}

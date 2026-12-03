@@ -1,11 +1,15 @@
 {
-  "checks": 21,
+  "checks": 25,
   "severities": {
     "CG-A01": "critical",
     "CG-A02": "critical",
     "CG-A03": "high",
+    "CG-A04": "high",
     "CG-A08": "critical",
+    "CG-A09": "high",
+    "CG-A10": "high",
     "CG-A11": "critical",
+    "CG-A12": "high",
     "CG-I01": "critical",
     "CG-I02": "critical",
     "CG-I06": "critical",
@@ -33,7 +37,8 @@
     "G06",
     "G07",
     "G09",
-    "G10"
+    "G10",
+    "G11"
   ],
   "ledgerWriterFiles": 0,
   "goldenScenarios": [],

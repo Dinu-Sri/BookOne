@@ -54,7 +54,7 @@ import {
   cashSettledReturnStatus,
   shouldSkipHireSourceConversion,
 } from '@bookone/accounting';
-import { childKey, postOperation, recordAllocation, recordMovements, type OperationKind } from '@bookone/ledger-core';
+import { childKey, postOperation, allocate, recordMovements, type OperationKind } from '@bookone/ledger-core';
 import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
 import { oncePerForm } from '@/lib/operation';
 import { inDimensionScope, requireTenantContext } from '@bookone/auth';
@@ -2753,21 +2753,9 @@ export async function createCommercialDocumentWithUser(
             ),
           )
           .limit(1);
-        if (src) {
+        if (src?.transactionId && transactionId) {
           const applyAmt = Math.min(Number(src.balanceDue), docTotal);
           if (applyAmt > 0.005) {
-            const newPaid = Number(src.paidAmount) + applyAmt;
-            const newBal = Math.max(0, Number(src.total) - newPaid);
-            await db()
-              .update(businessDocuments)
-              .set({
-                paidAmount: newPaid.toFixed(2),
-                balanceDue: newBal.toFixed(2),
-                status: newBal <= 0.005 ? 'paid' : 'partial',
-                updatedAt: new Date(),
-              })
-              .where(eq(businessDocuments.id, src.id));
-
             // Close applied portion on the return / credit note
             const retBal = Math.max(0, docTotal - applyAmt);
             await db()
@@ -2780,15 +2768,14 @@ export async function createCommercialDocumentWithUser(
               })
               .where(eq(businessDocuments.id, document.id));
 
-            // Link settlement when both sides have transactions
-            if (src.transactionId && transactionId) {
-              await recordAllocation({
-                tenantId: user.tenantId,
-                paymentTransactionId: transactionId,
-                invoiceTransactionId: src.transactionId,
-                allocatedAmount: applyAmt.toFixed(2),
-              });
-            }
+            // Settles the source document too.
+            await allocate({
+              tenantId: user.tenantId,
+              operationKey: childKey(postKey!, 'allocation'),
+              paymentTransactionId: transactionId,
+              invoiceTransactionId: src.transactionId,
+              amount: applyAmt.toFixed(2),
+            });
           }
         }
       }

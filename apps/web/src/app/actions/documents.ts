@@ -33,7 +33,7 @@ import {
   pgClient,
   withTenantContext,
 } from '@bookone/db';
-import { childKey, postOperation, recordAllocation } from '@bookone/ledger-core';
+import { childKey, postOperation } from '@bookone/ledger-core';
 import { ensureParty } from '@/app/actions/parties';
 import { assertPermission } from '@/lib/access';
 import { assertDimensionScope } from '@/lib/dimension-scope';
@@ -438,6 +438,7 @@ async function allocateDocumentPaymentBody(
       { ...line, side: 'debit', accountId: isInvoice ? paymentAccount.id : controlAccount.id },
       { ...line, side: 'credit', accountId: isInvoice ? controlAccount.id : paymentAccount.id },
     ],
+    allocations: [{ invoiceTransactionId: document.transactionId, amount: parsed.amount.toFixed(2) }],
     audit: {
       action: 'ALLOCATE',
       tableName: 'settlement_allocations',
@@ -445,25 +446,6 @@ async function allocateDocumentPaymentBody(
       notes: 'Allocated payment to AR/AP document.',
     },
   });
-  await recordAllocation({
-    tenantId: user.tenantId,
-    paymentTransactionId: payment.transactionId,
-    invoiceTransactionId: document.transactionId,
-    allocatedAmount: parsed.amount.toFixed(2),
-  });
-
-  const newPaid = Number(document.paidAmount) + parsed.amount;
-  const newBalance = Math.max(0, Number(document.total) - newPaid);
-  await db()
-    .update(businessDocuments)
-    .set({
-      paidAmount: newPaid.toFixed(2),
-      balanceDue: newBalance.toFixed(2),
-      status: newBalance <= 0.005 ? 'paid' : 'partial',
-      updatedAt: new Date(),
-    })
-    .where(and(eq(businessDocuments.tenantId, user.tenantId), eq(businessDocuments.id, document.id)));
-
   return payment.transactionId;
 }
 

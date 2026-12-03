@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 8a (v2.41.0)
+
+Migration 066 (G11, allocations immutable), checks CG-A04/A09/A10/A12, allocation service in ledger-core. Waiver CGW-0001; lab default on staging matches production. CHG-20261203-coreguard-step-8.
+
 ## 2026-12-02 — CoreGuard gate findings on Step 7 (v2.40.9)
 
 The financial surface list keeps its old entry; month locks are cleaned up by a CoreGuard test helper.

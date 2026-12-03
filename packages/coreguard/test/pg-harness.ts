@@ -23,6 +23,7 @@ export const STEP2_MIGRATIONS = [
   '063_coreguard_functions.sql',
   '064_coreguard_operations.sql',
   '065_coreguard_party_guard.sql',
+  '066_coreguard_allocations.sql',
   '068_coreguard_housekeeping.sql',
 ];
 

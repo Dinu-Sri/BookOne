@@ -4,7 +4,7 @@ import { controlSql } from './shared';
 
 export const CG_A02 = defineCheck({
   id: 'CG-A02',
-  revision: 1,
+  revision: 2, // a receipt or payment may have a part that is not allocated yet
   title: 'Accounts payable control ≠ open supplier documents',
   explain: 'What the company owes suppliers in the ledger does not match the open balances of posted bills and supplier credits.',
   remediation: 'Compare the AP control account with the AP aging; look for bills paid or changed without a journal.',

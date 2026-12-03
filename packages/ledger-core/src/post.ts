@@ -1,6 +1,7 @@
 /** postOperation and reverseOperation (guide Step 7): one database transaction per user action, in READ COMMITTED. */
 import { createHash } from 'node:crypto';
 import { accounts, and, auditLog, db, desc, eq, inArray, inventoryMovements, isNull, journalEntries, journalLines, parties, sql, transactions } from '@bookone/db';
+import { allocate, assertNoAllocationsTo, reverseAllocations, type AllocationInput, type AllocationResult } from './allocations';
 import { GuardError, OperationKeyRequiredError, UnbalancedError, ValidationError, toLedgerError } from './errors';
 import { requestHash } from './hash';
 import { fromCents, toCents, toQuantity } from './money';
@@ -36,6 +37,8 @@ export interface PostOperationInput {
     productId: string; movementType: string; quantity: string; unitCost?: string; fromLocationId?: string; toLocationId?: string;
     referenceType: string; referenceId: string; sourceLineId: string;
   }>;
+  /** Invoices, bills or credit notes this entry settles. The rest of a receipt can be allocated later. */
+  allocations?: AllocationInput[];
   audit: { tableName: string; recordId?: string; newValues?: unknown; action?: string; notes?: string };
 }
 
@@ -168,12 +171,31 @@ export async function postOperation(input: PostOperationInput): Promise<PostResu
         })),
       );
     }
+    for (const [index, row] of (input.allocations ?? []).entries()) {
+      await allocate({ ...row, tenantId, paymentTransactionId: transactionId, operationKey: index ? childKey(input.operationKey, `allocation ${index}`) : input.operationKey });
+    }
     await tx.insert(auditLog).values({
       tenantId, userId, action: input.audit.action ?? 'CREATE', tableName: input.audit.tableName,
       recordId: input.audit.recordId ?? transactionId, newValues: input.audit.newValues ?? null, notes: input.audit.notes,
     });
     return { transactionId, journalId };
   });
+}
+
+/** Allocates more of an existing receipt or payment (BR-1). No journal: the money is already on the customer or supplier. */
+export async function allocateOperation(
+  input: AllocationInput & { tenantId: string; userId: string; operationKey: string; paymentTransactionId: string },
+): Promise<AllocationResult & { replayed: boolean }> {
+  const { operationKey, ...request } = input;
+  const { result, replayed } = await runOperation({ tenantId: input.tenantId, operationKey, kind: 'allocation', request }, async () => {
+    const done = await allocate(input);
+    await db().insert(auditLog).values({
+      tenantId: input.tenantId, userId: input.userId, action: 'ALLOCATE', tableName: 'settlement_allocations', recordId: done.allocationId,
+      newValues: { paymentTransactionId: input.paymentTransactionId, amount: input.amount }, notes: 'Allocated more of an existing payment.',
+    });
+    return done;
+  });
+  return { ...result, replayed };
 }
 
 /** Posts the mirror of an entry and links both. The original is never changed otherwise, and its document can then be posted again. */
@@ -194,6 +216,8 @@ export async function reverseOperation(input: {
     if (!original) throw new ValidationError('Original transaction not found.');
     if (original.reversedByTransactionId) throw new ValidationError('This transaction already has a reversing entry.');
     if (original.reversesTransactionId) throw new ValidationError('A reversing entry cannot be reversed again.');
+    await assertNoAllocationsTo(tenantId, originalId);
+    await reverseAllocations({ tenantId, userId, operationKey: input.operationKey, paymentTransactionId: originalId });
     const [entry] = await tx
       .select()
       .from(journalEntries)

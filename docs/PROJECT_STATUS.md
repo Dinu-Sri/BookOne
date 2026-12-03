@@ -1,3 +1,7 @@
+## 2026-12-03 — CoreGuard Step 8a (v2.41.0)
+
+CoreGuard Step 8 in progress (8a done). bookone-qa rulebook 1.1.0 has BR-1 to BR-6.
+
 ## 2026-12-02 — CoreGuard gate findings on Step 7 (v2.40.9)
 
 Step 7 passes the gate. Next: Step 8.

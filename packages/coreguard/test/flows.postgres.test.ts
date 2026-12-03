@@ -1,7 +1,7 @@
 /**
- * CoreGuard flows — Appendix B Part 2: C1, C2, C3, C4, G10 and the five A5 cases,
+ * CoreGuard flows — Appendix B Part 2: C1, C2, C3, C4, G10, G11 and the five A5 cases,
  * ported from coreguard-implementation-pack/test/run_flows.sh.
- * G11 with 066 (Step 8), the hash chain with 067 (Step 11).
+ * The hash chain follows with 067 (Step 11).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, runPostgres, type Harness } from './pg-harness';
@@ -12,6 +12,7 @@ const BANK = 'a0000000-0000-0000-0000-000000001100';
 const SALES = 'a0000000-0000-0000-0000-000000004000';
 const AR = 'a0000000-0000-0000-0000-000000001300';
 const P1 = 'd0000000-0000-0000-0000-000000000001';
+const P2 = 'd0000000-0000-0000-0000-000000000002';
 const b = 'b0000000-0000-0000-0000-0000000001';
 const R1 = 'a5000000-0000-0000-0000-000000000001';
 const R2 = 'a5000000-0000-0000-0000-000000000002';
@@ -24,7 +25,7 @@ const post = (n: string, date: string, amount: number, doc?: string) =>
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe.skipIf(!runPostgres)('CoreGuard flows on 060–065 (C1–C4, G10, A5)', () => {
+describe.skipIf(!runPostgres)('CoreGuard flows on 060–066 (C1–C4, G10, G11, A5)', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -33,7 +34,7 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–065 (C1–C4, G10, A5)',
       'admin',
       `INSERT INTO users VALUES ('${U}');
        INSERT INTO tenants(id,name) VALUES ('${T}','T1');
-       INSERT INTO parties(id,tenant_id,name) VALUES ('${P1}','${T}','P1');
+       INSERT INTO parties(id,tenant_id,name) VALUES ('${P1}','${T}','P1'),('${P2}','${T}','P2');
        INSERT INTO accounts(id,tenant_id,code,name,type,normal_side,control_role,is_group,is_active) VALUES
         ('${BANK}','${T}','1100','Bank','asset','debit','bank','0','1'),
         ('${AR}','${T}','1300','AR','asset','debit','ar','0','1'),
@@ -191,6 +192,49 @@ describe.skipIf(!runPostgres)('CoreGuard flows on 060–065 (C1–C4, G10, A5)',
       ).toBeNull();
       expect(await post('24', '2026-05-09', ['debit', 'credit'], 'NULL', `'${b}23'`), 'same side is not a reversal').toContain('COREGUARD G10');
       expect(await post('25', '2026-05-09', ['credit', 'debit'], 'NULL', `'${b}23'`)).toBeNull();
+    });
+  });
+
+  describe('G11 allocations and third-party payments', () => {
+    const allocate = (amount: number, key: string | null, payer: string, debtor: string, flag = '0', reason: string | null = null, reference: string | null = null, note: string | null = null) => {
+      const q = (v: string | null) => (v === null ? 'NULL' : `'${v}'`);
+      return h.exec(
+        'app',
+        `INSERT INTO settlement_allocations(tenant_id,payment_transaction_id,invoice_transaction_id,allocated_amount,operation_key,payer_party_id,debtor_party_id,third_party,third_party_reason,third_party_reference,third_party_note)
+         VALUES ('${T}','${b}10','${b}13',${amount},${q(key)},'${payer}','${debtor}','${flag}',${q(reason)},${q(reference)},${q(note)})`,
+      );
+    };
+    const key = (n: number) => `op-alloc-0000000000${n}`;
+
+    it('same-party allocation ok', async () => {
+      expect(await allocate(40, key(1), P1, P1)).toBeNull();
+    });
+    it('same payment and invoice, new operation ok (D10)', async () => {
+      expect(await allocate(30.8, key(2), P1, P1)).toBeNull();
+    });
+    it('same operation key twice refused', async () => {
+      expect(await allocate(1, key(2), P1, P1)).toContain('cg_allocation_once');
+    });
+    it('payer and debtor differ without the flag: refused', async () => {
+      expect(await allocate(5, key(3), P2, P1)).toContain('COREGUARD G11: payer and debtor differ');
+    });
+    it('third party without a reference refused', async () => {
+      expect(await allocate(5, key(4), P2, P1, '1', 'parent_company')).toContain('COREGUARD G11: third-party payment needs');
+    });
+    it("third party with reason 'other' and no note refused", async () => {
+      expect(await allocate(5, key(5), P2, P1, '1', 'other', 'REM-1')).toContain('COREGUARD G11: third-party payment needs');
+    });
+    it('third party with reason and reference ok', async () => {
+      expect(await allocate(5, key(6), P2, P1, '1', 'parent_company', 'REM-778')).toBeNull();
+    });
+    it('allocation without an operation key refused', async () => {
+      expect(await allocate(5, null, P1, P1)).toContain('COREGUARD G11: allocation needs an operation key');
+    });
+    it('changing an allocation refused', async () => {
+      expect(await h.exec('app', `UPDATE settlement_allocations SET allocated_amount=1 WHERE operation_key='${key(1)}'`)).toContain('COREGUARD G04: allocation');
+    });
+    it('deleting an allocation refused', async () => {
+      expect(await h.exec('app', 'DELETE FROM settlement_allocations')).toContain('COREGUARD G04: allocations cannot be deleted');
     });
   });
 

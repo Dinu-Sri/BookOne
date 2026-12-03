@@ -2,7 +2,7 @@ import { defineCheck, s } from '../define';
 import { centsOf, lkr } from '../../money';
 import { AP_BILL_TYPES, AP_CREDIT_TYPES, AR_CREDIT_TYPES, AR_INVOICE_TYPES, sqlTextArray } from '../../constants';
 import { LIVE_LINES_CTE } from '../../sql/live';
-import { POSTED_DOC } from './shared';
+import { POSTED_DOC, unappliedCte } from './shared';
 
 /**
  * Lines from before guard G10 have no party: theirs is read from the document or advance the entry belongs to. Where there is
@@ -15,7 +15,7 @@ const openSum = (invoice: readonly string[], credit: readonly string[]) =>
 
 export const CG_A08 = defineCheck({
   id: 'CG-A08',
-  revision: 1,
+  revision: 2, // a receipt or payment may have a part that is not allocated yet
   title: 'One customer, supplier or staff member: ledger ≠ open documents and advances',
   explain: 'The balance of one party in the ledger is not what their open invoices, bills or advances say. The company total can still look right when an amount sits on the wrong party.',
   remediation: 'Open the party statement and compare it with the open documents; look for a payment or entry booked on another party.',
@@ -42,10 +42,16 @@ named AS (
            WHERE aa.tenant_id = $1 AND aa.transaction_id IN (c.tx, c.rev) LIMIT 1)) AS party_id
     FROM control c
 ),
+${unappliedCte('ar')},
+${unappliedCte('ap').replace('unapplied AS', 'unapplied_ap AS')},
 open_items AS (
   SELECT 'ar' AS role, bd.party_id, ${openSum(AR_INVOICE_TYPES, AR_CREDIT_TYPES)} AS v FROM business_documents bd WHERE ${POSTED_DOC} GROUP BY bd.party_id
   UNION ALL
   SELECT 'ap', bd.party_id, ${openSum(AP_BILL_TYPES, AP_CREDIT_TYPES)} FROM business_documents bd WHERE ${POSTED_DOC} GROUP BY bd.party_id
+  UNION ALL
+  SELECT 'ar', u.party_id, -u.v FROM unapplied u
+  UNION ALL
+  SELECT 'ap', u.party_id, -u.v FROM unapplied_ap u
   UNION ALL
   SELECT pa.kind || '_advance', pa.party_id,
          pa.issued_amount - pa.applied_amount - pa.refunded_amount - pa.expense_settled_amount - pa.returned_cash_amount

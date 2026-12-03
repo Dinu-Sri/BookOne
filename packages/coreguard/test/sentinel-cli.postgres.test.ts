@@ -44,7 +44,7 @@ describe.skipIf(!runPostgres)('sentinel CLI run', () => {
     await must(h, 'app', `UPDATE business_documents SET paid_amount = 50, balance_due = 450 WHERE id = '${bad.docs.bill}'`);
     const all = await runSentinel({ db, tenant: null, json: false });
     const hits = all.runs.flatMap((r) => r.results.flatMap((x) => x.findings.map(() => `${r.tenantId} ${x.checkId}`)));
-    expect(hits).toEqual([`${bad.tenant} CG-A02`, `${bad.tenant} CG-A08`]);
+    expect(hits).toEqual([`${bad.tenant} CG-A02`, `${bad.tenant} CG-A08`, `${bad.tenant} CG-A12`]);
     expect((await runSentinel({ db, tenant: good.tenant, json: false })).findings).toBe(0);
     expect(await h.scalar('admin', 'SELECT (SELECT count(*) FROM coreguard.findings) + (SELECT count(*) FROM coreguard.check_results)')).toBe('0');
   });

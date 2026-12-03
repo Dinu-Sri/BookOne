@@ -64,7 +64,7 @@ These are decided. Do not reopen them.
 | D11 | Customer/supplier on ledger lines | Lines on control accounts (`ar`, `ap`, `customer_advance`, `supplier_advance`, `staff_advance`) carry `party_id`, and it can't be changed after posting. |
 | D12 | Maintenance bypass | Only archive restore and CoreGuard cleanup, using a **separate database login** (`bookone_maintenance`) and `SET LOCAL bookone.ledger_maintenance = '<reason>'`. Every use is logged. |
 | D13 | Database logins | Separate logins: web app, maintenance, CoreGuard monitor (read), CoreGuard writer, CoreGuard lab. The lab login can't connect to the main database. |
-| D14 | Lab location | Lab runs in CI and in the staging `coreguard` container. In the production compose file it is off (`COREGUARD_LAB_ENABLED` default `0`). |
+| D14 | Lab location | Lab runs in CI and in the staging `coreguard` container. In the production compose file it is off (`COREGUARD_LAB_ENABLED` default `0`). **Changed by the owner 2026-12-03:** the lab runs in CI only, and staging has the same default (`0`) as production. |
 | D15 | Findings | CoreGuard flags; it never fixes data. Status comes only from check results. Acknowledging a finding never turns a company green. Only a successful recheck clears it. |
 | D16 | Queue | CoreGuard jobs use a Postgres job table, not Redis/BullMQ. |
 | D17 | Zero-cost physical sale | Refused at posting ("Set a cost for this product before selling it"). |

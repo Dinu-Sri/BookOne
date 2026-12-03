@@ -36,8 +36,12 @@ const GUIDE: Record<string, string> = {
   'CG-A01': 'critical',
   'CG-A02': 'critical',
   'CG-A03': 'high',
+  'CG-A04': 'high',
   'CG-A08': 'critical',
+  'CG-A09': 'high',
+  'CG-A10': 'high',
   'CG-A11': 'critical',
+  'CG-A12': 'high',
   'CG-I06': 'critical',
   'CG-I01': 'critical',
   'CG-I02': 'critical',
@@ -54,7 +58,7 @@ describe('check registry', () => {
     expect(validateRegistry(REGISTRY, detectorIds)).toEqual([]);
   });
 
-  it('has exactly the checks of Steps 3 and 7 with the severities of the guide', () => {
+  it('has exactly the checks of Steps 3, 7 and 8 with the severities of the guide', () => {
     expect(Object.fromEntries(REGISTRY.map((c) => [c.id, c.severity]))).toEqual(GUIDE);
   });
 
@@ -102,7 +106,7 @@ describe('version, lock and ratchet', () => {
       checks: REGISTRY.length,
       severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G09', 'G10'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G09', 'G10', 'G11'],
       ledgerWriterFiles: writers.length,
       goldenScenarios: [],
       properties: [],

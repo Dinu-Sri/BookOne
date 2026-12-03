@@ -2,6 +2,12 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.4.0
+
+- Migration `066_coreguard_allocations.sql` (Step 8): guard G11 (an allocation names its operation, payer and debtor; third-party payments need reason and reference), guard G04 for allocations (undo is a reversing row), `cg_allocation_once`, and the Step 8 columns.
+- New checks at revision 1, each with a detector: CG-A04, CG-A09, CG-A10 (moved from Step 7), CG-A12.
+- CG-A01, CG-A02 and CG-A08 revision 2: the part of a receipt or payment that is not allocated yet counts as an open item. Only payments with allocations written since G11, and never below zero, so they report everything they did before.
+
 ## 2.3.0
 
 - Guard G10 (migration `065_coreguard_party_guard.sql`): lines on customer, supplier and advance control accounts name the party. Difference from Appendix A: the reversal of an entry from before the guard may mirror it without a party (Step 7i, product 2.40.8).

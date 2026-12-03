@@ -36,7 +36,7 @@ import {
   inArray,
 } from '@bookone/db';
 import { assertPermission } from '@/lib/access';
-import { childKey, postOperation, recordAllocation } from '@bookone/ledger-core';
+import { childKey, postOperation, allocate } from '@bookone/ledger-core';
 import { ledgerLines, resolveAccountByCode } from '@/lib/ledger-lines';
 import { oncePerForm } from '@/lib/operation';
 
@@ -444,25 +444,14 @@ export async function applyPartyAdvance(input: {
         // Throw, not return: the journal above must roll back with the stale advance.
         if (!updated) throw new Error('This advance changed since you opened it. Reload and try again.');
         if (document && input.kind === 'apply') {
-          const paid = moneyAmount(Number(document.paidAmount) + amount);
-          const due = moneyAmount(Number(document.balanceDue) - amount);
-          await db()
-            .update(businessDocuments)
-            .set({
-              paidAmount: paid.toFixed(2),
-              balanceDue: due.toFixed(2),
-              status: due < 0.005 ? 'paid' : 'partial',
-              updatedAt: sql`NOW()`,
-            })
-            .where(eq(businessDocuments.id, document.id));
-          if (document.transactionId) {
-            await recordAllocation({
-              tenantId: user.tenantId,
-              paymentTransactionId: posted.transactionId,
-              invoiceTransactionId: document.transactionId,
-              allocatedAmount: amount.toFixed(2),
-            });
-          }
+          if (!document.transactionId) throw new Error('This document is not posted, so an advance cannot be applied to it.');
+          await allocate({
+            tenantId: user.tenantId,
+            operationKey: childKey(operationKey, 'allocation'),
+            paymentTransactionId: posted.transactionId,
+            invoiceTransactionId: document.transactionId,
+            amount: amount.toFixed(2),
+          });
         }
       });
       revalidatePath('/advances');

@@ -14,6 +14,11 @@ export const salesSettings = pgTable('sales_settings', {
   defaultInvoiceKind: varchar('default_invoice_kind', { length: 20 }).notNull().default('commercial'),
   /** When '1', block sales invoices that would exceed party creditLimit */
   enforceCreditLimit: varchar('enforce_credit_limit', { length: 1 }).notNull().default('0'),
+  /** '1' = someone else may pay a customer's invoice (CoreGuard BR-2). */
+  allowThirdPartyPayments: varchar('allow_third_party_payments', { length: 1 }).notNull().default('1'),
+  /** Empty follows the business sector: on for gems_jewellery and real_estate. */
+  requireThirdPartyAttachment: varchar('require_third_party_attachment', { length: 1 }),
+  thirdPartyAttachmentSince: timestamp('third_party_attachment_since', { withTimezone: true }),
   /** 0 = edit anytime. Otherwise lock invoice/quote edits after this many days. */
   editLockDays: integer('edit_lock_days').notNull().default(0),
   invoicePrefix: varchar('invoice_prefix', { length: 20 }).notNull().default('INV'),

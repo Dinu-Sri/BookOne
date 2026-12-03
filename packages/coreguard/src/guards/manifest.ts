@@ -1,6 +1,6 @@
 /**
- * Database objects CoreGuard expects (from Appendix A migrations 060–065 and 068). CG-P01 reports any that are missing
- * or disabled. Later steps append their migrations' objects (066, 067). Never remove an entry (guide §4.7).
+ * Database objects CoreGuard expects (from Appendix A migrations 060–066 and 068). CG-P01 reports any that are missing
+ * or disabled. Later steps append their migrations' objects (067). Never remove an entry (guide §4.7).
  */
 export type ManifestTrigger = { name: string; table: string; migration: string };
 export type ManifestFunction = { name: string; migration: string };
@@ -29,6 +29,8 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g06_movements', 'inventory_movements'),
   t('cg_g06_allocations', 'settlement_allocations'),
   t('cg_g06_documents', 'business_documents'),
+  t('cg_g04_allocations', 'settlement_allocations', '066'),
+  t('cg_g11_allocations', 'settlement_allocations', '066'),
   t('cg_g07_transactions', 'transactions'),
   t('cg_g09_seal_entries', 'journal_entries'),
   t('cg_g09_seal_transactions', 'transactions'),
@@ -63,6 +65,8 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('tenant_status', '063'),
   f('claim_operation', '064'),
   f('trg_g10_party_on_control', '065'),
+  f('trg_g04_allocations', '066'),
+  f('trg_g11_third_party', '066'),
   f('expire_waivers', '068'),
   f('apply_retention', '068'),
 ];
@@ -90,4 +94,5 @@ export const MANIFEST_INDEXES: readonly ManifestIndex[] = [
   i('cg_period_locks_active_uidx', 'period_locks', '061'),
   i('cg_post_once_live', 'transactions', '064'),
   i('cg_movement_once', 'inventory_movements', '064'),
+  i('cg_allocation_once', 'settlement_allocations', '066'),
 ];

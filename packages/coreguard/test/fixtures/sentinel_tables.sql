@@ -17,3 +17,8 @@ CREATE TABLE party_advances (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tena
   source_transaction_id uuid, voided_at timestamptz);
 CREATE TABLE party_advance_allocations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, advance_id uuid NOT NULL,
   transaction_id uuid, voided_at timestamptz);
+ALTER TABLE business_documents ADD COLUMN source_document_id uuid;
+CREATE TABLE sales_settings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL UNIQUE);
+CREATE TABLE company_profiles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL UNIQUE);
+CREATE TABLE audit_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, user_id uuid NOT NULL, action varchar(50) NOT NULL,
+  table_name varchar(100) NOT NULL, record_id uuid NOT NULL, new_values jsonb, notes text, created_at timestamptz NOT NULL DEFAULT now());

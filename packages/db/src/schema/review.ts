@@ -3,7 +3,7 @@ import { users } from './users';
 
 /**
  * Expert certification of the golden companies (docs/EXPERT_CERTIFICATION_DESIGN.md §5).
- * Platform level: no company data and no tenant_id. Reached through platformDb() only.
+ * Platform level: no company data and no tenant_id. Reached through the platform login only.
  * Decisions, citations, resolutions, CA answers and sign-offs are append only (guard G12, migration 073).
  */
 export const reviewExperts = pgTable(

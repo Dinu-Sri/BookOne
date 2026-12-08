@@ -3,6 +3,7 @@
  * Independent of Next.js / DB so the expected examples can be unit-tested.
  */
 import { vatOn } from './money';
+import { salesDocumentPostsOutputVat, salesOutputVatRatePercent } from './engine/sales-vat';
 
 export function documentLineKey(productId: string | null | undefined, description: string): string {
   return `${productId ?? ''}|${description.trim().toLowerCase()}`;
@@ -104,11 +105,48 @@ export function returnLinesForQtyCheck(
     }));
 }
 
-/** Total of a credit note made of amount lines: a credit note for a tax invoice takes back the invoice's VAT too. */
-export function amountCreditNoteTotal(args: { net: number; linked: boolean; vatRatePercent: number }): { vat: number; total: number } {
+/** Total of a credit note footer: a credit note for a tax invoice takes back VAT too, as the server posts it. */
+export function amountCreditNoteTotal(args: { net: number; withVat: boolean; vatRatePercent: number }): { vat: number; total: number } {
   const net = Math.round(args.net * 100) / 100;
-  const vat = args.linked && args.vatRatePercent > 0 ? vatOn(net, args.vatRatePercent) : 0;
+  const vat = args.withVat && args.vatRatePercent > 0 ? vatOn(net, args.vatRatePercent) : 0;
   return { vat, total: Math.round((net + vat) * 100) / 100 };
+}
+
+/**
+ * VAT rate of a sales credit note: the rate of the invoice it is linked to, otherwise the company rate when it is a
+ * credit note for a tax invoice (the server's rule in createCommercialDocument).
+ */
+export function creditNoteVatRate(args: {
+  linkedVatRatePercent: number | null;
+  invoiceKind: string;
+  vatRegistered: boolean;
+  saleChannel: string;
+  domesticRatePercent: number;
+  exportRatePercent?: number;
+}): number {
+  if (args.linkedVatRatePercent != null) return Math.max(0, args.linkedVatRatePercent);
+  if (!salesDocumentPostsOutputVat({ documentType: 'sales_return', invoiceKind: args.invoiceKind })) return 0;
+  return salesOutputVatRatePercent({
+    vatRegistered: args.vatRegistered,
+    saleChannel: args.saleChannel,
+    domesticRatePercent: args.domesticRatePercent,
+    exportRatePercent: args.exportRatePercent ?? 0,
+  });
+}
+
+/** Contra-income account for settlement discounts on credit notes; created on first use if the chart lacks it. */
+export const DISCOUNTS_ALLOWED_ACCOUNT = { code: '4060', name: 'Discounts allowed', type: 'revenue', normalSide: 'debit' } as const;
+
+/** Accounts a credit note line with no product can post to: sales returns first, then discounts allowed, then the income accounts. */
+export function creditNoteAccountOptions(
+  incomeAccounts: readonly { code: string; name: string }[],
+): { code: string; name: string }[] {
+  const discounts = incomeAccounts.find((a) => a.code === DISCOUNTS_ALLOWED_ACCOUNT.code);
+  return [
+    { code: '4100', name: 'Sales returns' },
+    { code: DISCOUNTS_ALLOWED_ACCOUNT.code, name: discounts?.name ?? DISCOUNTS_ALLOWED_ACCOUNT.name },
+    ...incomeAccounts.filter((a) => a.code !== '4100' && a.code !== DISCOUNTS_ALLOWED_ACCOUNT.code),
+  ];
 }
 
 export function returnValueExceeded(

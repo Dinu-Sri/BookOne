@@ -162,6 +162,7 @@ Controls still come from the registry (`SelectField`, `DateField`, `TextField`, 
 - [ ] Nothing posted, published or approved without a person
 - [ ] No browser pop-ups (alert / confirm / prompt); long forms keep Save visible
 - [ ] Checked at 1920, 1366×768 and tablet 768×1024; work screens do not page-scroll at 1366×768
+- [ ] Layout looked at in every UI test (owner rule 2026-12-08): nothing misaligned, no text or buttons overlapping (toasts, sticky bars and dialogs included), nothing cut off or pressed against a screen or card edge. Each one found is a finding and is fixed in the same work, not left as "minor"
 - [ ] Registry controls only; test ids and accessible names kept or migrated in the same commit
 
 ## Applying this to legacy screens

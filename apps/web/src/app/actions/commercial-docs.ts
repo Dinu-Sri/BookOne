@@ -56,6 +56,7 @@ import {
   cashSettledReturnStatus,
   shouldSkipHireSourceConversion,
   vatOn,
+  DISCOUNTS_ALLOWED_ACCOUNT,
 } from '@bookone/accounting';
 import { childKey, postOperation, allocate, recordMovements, type OperationKind } from '@bookone/ledger-core';
 import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
@@ -2197,7 +2198,16 @@ export async function createCommercialDocumentWithUser(
         }));
         for (const l of saleLines) {
           if (!l.returnAccountCode) continue;
-          const account = await resolveAccount(user.tenantId, l.returnAccountCode);
+          const account =
+            l.returnAccountCode === DISCOUNTS_ALLOWED_ACCOUNT.code
+              ? await ensureSystemAccount(
+                  user.tenantId,
+                  DISCOUNTS_ALLOWED_ACCOUNT.code,
+                  DISCOUNTS_ALLOWED_ACCOUNT.name,
+                  DISCOUNTS_ALLOWED_ACCOUNT.type,
+                  DISCOUNTS_ALLOWED_ACCOUNT.normalSide,
+                )
+              : await resolveAccount(user.tenantId, l.returnAccountCode);
           if (account.type !== 'revenue' && account.type !== 'expense') {
             throw new Error(`A credit note line can go to an income or expense account, not ${account.code} ${account.name}.`);
           }

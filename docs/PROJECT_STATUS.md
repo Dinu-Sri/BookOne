@@ -1,3 +1,7 @@
+## 2026-12-03 — VAT on unlinked credit notes, discounts allowed, POS layout (v2.46.2)
+
+v2.46.2: credit note VAT choice, discounts allowed, POS layout fix. Next: expert certification (v2.47.0).
+
 ## 2026-12-03 — Staging check of v2.46.0 and two screen fixes (v2.46.1)
 
 v2.46.1: freight fields on Purchases and Cash purchases; linked amount credit notes save and show VAT. Next: expert certification (v2.47.0).

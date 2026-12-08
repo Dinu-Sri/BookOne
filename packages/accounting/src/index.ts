@@ -313,6 +313,9 @@ export {
   validatePaymentAllocationBatch,
   returnLinesForQtyCheck,
   amountCreditNoteTotal,
+  creditNoteVatRate,
+  creditNoteAccountOptions,
+  DISCOUNTS_ALLOWED_ACCOUNT,
 } from './document-guards';
 export type {
   QtyLine,

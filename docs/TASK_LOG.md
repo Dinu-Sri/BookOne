@@ -1,3 +1,7 @@
+## 2026-12-03 — VAT on unlinked credit notes, discounts allowed, POS layout (v2.46.2)
+
+Fixed the three items left by the v2.46.0 staging check: POS payment box no longer under the status message; unlinked credit notes can take back VAT; 4060 Discounts allowed offered and created on first use. UI rule book: every UI test checks layout.
+
 ## 2026-12-03 — Staging check of v2.46.0 and two screen fixes (v2.46.1)
 
 Staging check of v2.46.0 in Chrome: 6 of 8 features pass. Fixed F1 (no freight field on local purchases) and F2 (linked credit note with an amount line refused by the screen). Added expert certification and assets module designs and the next-work order.

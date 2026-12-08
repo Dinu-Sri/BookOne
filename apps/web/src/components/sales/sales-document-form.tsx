@@ -13,6 +13,8 @@ import {
 } from '@/app/actions/commercial-docs';
 import {
   amountCreditNoteTotal,
+  creditNoteAccountOptions,
+  creditNoteVatRate,
   expectedInvoiceVat,
   linkedReturnPrefillQuantities,
   linkedReturnPreviewDisplay,
@@ -294,6 +296,8 @@ export function SalesDocumentForm({
           remainingQty: preview.remainingQty,
           subtotal: 0,
           discountAmt: 0,
+          vat: 0,
+          vatRate: 0,
           total: 0,
         };
       }
@@ -301,6 +305,8 @@ export function SalesDocumentForm({
         invalidQuantity: false as const,
         subtotal: preview.subtotal,
         discountAmt: preview.headerDiscount,
+        vat: 0,
+        vatRate: 0,
         total: preview.total,
       };
     }
@@ -326,11 +332,17 @@ export function SalesDocumentForm({
     }
     discountAmt = Math.min(Math.max(0, discountAmt), subtotal);
     const net = Math.round((subtotal - discountAmt) * 100) / 100;
+    if (!isReturn) return { invalidQuantity: false as const, subtotal, discountAmt, vat: 0, vatRate: 0, total: net };
     // A credit note for a tax invoice takes back its VAT too, as the server posts it.
-    const total = amountLines
-      ? amountCreditNoteTotal({ net, linked: Boolean(sourceInvoiceId), vatRatePercent: sourceVatRate || 0 }).total
-      : net;
-    return { invalidQuantity: false as const, subtotal, discountAmt, total };
+    const vatRate = creditNoteVatRate({
+      linkedVatRatePercent: sourceInvoiceId ? sourceVatRate || 0 : null,
+      invoiceKind,
+      vatRegistered: Boolean(settings?.vatRegistered),
+      saleChannel,
+      domesticRatePercent: settings?.vatRatePercent ?? 18,
+    });
+    const withVat = amountCreditNoteTotal({ net, withVat: vatRate > 0, vatRatePercent: vatRate });
+    return { invalidQuantity: false as const, subtotal, discountAmt, vat: withVat.vat, vatRate, total: withVat.total };
   }, [
     lines,
     headerDiscount,
@@ -348,6 +360,9 @@ export function SalesDocumentForm({
     priorReturnLines,
     isReturn,
     creditAccount,
+    invoiceKind,
+    saleChannel,
+    settings,
   ]);
 
   return (
@@ -568,17 +583,27 @@ export function SalesDocumentForm({
               ) : null}
             </div>
           ) : null}
-          {isReturn && creditAccounts && creditAccounts.length > 0 ? (
+          {isReturn && !sourceInvoiceId && settings?.vatRegistered ? (
+            <SelectField
+              id="return-vat-kind"
+              label="VAT on this credit note"
+              value={invoiceKind}
+              onChange={setInvoiceKind}
+              options={[
+                { value: 'tax_invoice', label: `Takes back VAT at ${settings.vatRatePercent ?? 18} % (for a tax invoice)` },
+                { value: 'commercial', label: 'No VAT (for a commercial invoice)' },
+              ]}
+              help="To take back the exact VAT of an invoice, find the invoice above instead."
+            />
+          ) : null}
+          {isReturn && creditAccounts ? (
             <SelectField
               id="return-line-account"
               label="Account for lines with no product"
               value={creditAccount}
               onChange={setCreditAccount}
-              options={[
-                { value: '4100', label: '4100 — Sales returns' },
-                ...creditAccounts.filter((a) => a.code !== '4100').map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` })),
-              ]}
-              help="Goods coming back use sales returns. A settlement discount can go to discounts allowed."
+              options={creditNoteAccountOptions(creditAccounts).map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` }))}
+              help="Goods coming back use sales returns. A settlement discount goes to discounts allowed (added to your chart the first time)."
             />
           ) : null}
           <BrandLocationFields
@@ -627,6 +652,12 @@ export function SalesDocumentForm({
                   <span>Discount</span>
                   <strong>LKR {money(computed.discountAmt)}</strong>
                 </div>
+                {isReturn && computed.vat > 0 ? (
+                  <div className="doc-totals-row">
+                    <span>VAT taken back ({computed.vatRate}%)</span>
+                    <strong>LKR {money(computed.vat)}</strong>
+                  </div>
+                ) : null}
                 <div className="doc-totals-row is-total">
                   <span>Total</span>
                   <strong>LKR {money(computed.total)}</strong>

@@ -1,3 +1,7 @@
+## 2026-12-08 — Expert reviews staging fixes (v2.47.3)
+
+Staging check of Control Room → Expert reviews: sign-off only when a company is ready, invite and library forms full width (they were clipped in the side column), tab strip no longer shows a scrollbar (also on company tabs).
+
 ## 2026-12-08 — CoreGuard gate record for the v2.47.1 CI fix (v2.47.2)
 
 The CI gate (CI-1) needs a change record with a CoreGuard impact section in the same diff as a migration edit. Added the v2.47.1 note to CHG-20261208-expert-certification.

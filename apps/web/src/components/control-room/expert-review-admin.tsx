@@ -84,24 +84,22 @@ export function InviteExpertForm() {
         <span>They get a sign-in link and a one-time password</span>
       </div>
       <div className="ux-card-body">
-        <div className="review-grid2">
+        <div className="review-grid3">
           <TextField id="inv-email" label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
           <SelectField id="inv-validity" label="Temporary password works for" value={validity} onChange={setValidity} options={VALIDITY_OPTIONS} />
-        </div>
-        <div className="review-cite" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', background: 'none', border: 0, padding: 0 }}>
-          <TextField
-            id="inv-password"
-            label="Temporary password"
-            required
-            minLength={12}
-            autoComplete="off"
-            help="At least 12 characters. It works once; the expert then sets their own."
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <Button onClick={suggest} style={{ alignSelf: 'start', marginTop: 24 }}>
-            Suggest one
-          </Button>
+          <div className="review-inline">
+            <TextField
+              id="inv-password"
+              label="Temporary password"
+              required
+              minLength={12}
+              autoComplete="off"
+              help="At least 12 characters. It works once; the expert then sets their own."
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <Button onClick={suggest}>Suggest one</Button>
+          </div>
         </div>
         <Feedback error={error} ok={ok} />
         {sent && !sent.emailSent ? (
@@ -192,7 +190,7 @@ export function AddSourceForm({ storage }: { storage: boolean }) {
         <span>Experts cite these and can download them</span>
       </div>
       <div className="ux-card-body">
-        <div className="review-grid2">
+        <div className="review-grid3">
           <TextField id="src-title" name="title" label="Title" required placeholder="LKAS 2 Inventories" />
           <TextField id="src-issuer" name="issuer" label="Issued by" placeholder="CA Sri Lanka, Inland Revenue" />
           <TextField id="src-version" name="versionLabel" label="Version" placeholder="2024 edition, amended by Act No. 4 of 2025" />

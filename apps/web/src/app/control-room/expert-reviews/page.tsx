@@ -105,7 +105,9 @@ async function Companies() {
                 <td>
                   <Badge tone={c.signedOff ? 'success' : STATUS_WORDS[c.status].tone}>{c.signedOff ? 'Signed off' : STATUS_WORDS[c.status].label}</Badge>
                 </td>
-                <td style={{ textAlign: 'right' }}>{c.signedOff ? null : <SignOffButton code={c.code} ready={c.counts.certified === c.events} />}</td>
+                <td style={{ textAlign: 'right' }}>
+                  {!c.signedOff && c.counts.certified === c.events && c.caAnswered >= c.caTotal ? <SignOffButton code={c.code} ready /> : null}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -118,7 +120,8 @@ async function Companies() {
 async function Experts() {
   const people = await expertList();
   return (
-    <div className="ux-split">
+    <div className="ux-main">
+      <InviteExpertForm />
       <section className="ux-card" aria-label="Experts">
         <div className="ux-card-head">
           <h2>Experts</h2>
@@ -157,7 +160,6 @@ async function Experts() {
           </p>
         )}
       </section>
-      <InviteExpertForm />
     </div>
   );
 }
@@ -165,7 +167,8 @@ async function Experts() {
 async function Library() {
   const sources = await librarySources(true);
   return (
-    <div className="ux-split">
+    <div className="ux-main">
+      <AddSourceForm storage={storageReady()} />
       <section className="ux-card" aria-label="Standards">
         <div className="ux-card-head">
           <h2>Standards library</h2>
@@ -202,7 +205,6 @@ async function Library() {
           </p>
         )}
       </section>
-      <AddSourceForm storage={storageReady()} />
     </div>
   );
 }

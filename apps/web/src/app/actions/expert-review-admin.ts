@@ -17,7 +17,7 @@ import {
   reviewSources,
 } from '@bookone/db';
 import { getTenantInfo } from '@/app/actions/workspace';
-import { companyEventStatuses, expertCards, goldenCompany } from '@/lib/golden-review';
+import { companyEventStatuses, expertCards, goldenCompany, reviewOverview } from '@/lib/golden-review';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 import { publicOrigin } from '@/lib/public-origin';
 import { endAllReviewSessions } from '@/lib/review-session';
@@ -235,6 +235,9 @@ export async function signOffAnswerKey(code: string): Promise<Result> {
   if (!company) return { ok: false, error: 'This company no longer exists.' };
   const statuses = (await companyEventStatuses(company.code)) ?? [];
   if (statuses.some((s) => s.status !== 'certified')) return { ok: false, error: 'Every event must be certified first.' };
+  const overview = (await reviewOverview()).find((c) => c.code === company.code);
+  if (overview?.status !== 'certified') return { ok: false, error: 'Every question for the CA must be answered first.' };
+  if (overview.signedOff) return { ok: false, error: 'This version of the answer key is already signed off.' };
   const { createHash } = await import('node:crypto');
   const keyHash = createHash('sha256')
     .update(company.events.map((e) => e.fingerprint).join('|'))

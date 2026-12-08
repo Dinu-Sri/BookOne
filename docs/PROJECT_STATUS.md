@@ -1,3 +1,7 @@
+## 2026-12-08 — Expert reviews staging fixes (v2.47.3)
+
+v2.47.3: staging fixes for Expert reviews. Next: recheck on staging, then the roadmap (cheques, WHT, Assets).
+
 ## 2026-12-08 — CoreGuard gate record for the v2.47.1 CI fix (v2.47.2)
 
 v2.47.2: CI gate record for the v2.47.1 fix. Next: check Control Room → Expert reviews on staging.

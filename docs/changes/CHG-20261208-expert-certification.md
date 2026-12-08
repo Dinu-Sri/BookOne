@@ -42,7 +42,7 @@ New tables only (`review_experts`, `review_invites`, `review_sessions`, `review_
 - [x] Registry controls only (SelectField, TextField, TextAreaField, DateField, FormBackLink, Button, Badge); file input as on the other upload screens
 - [x] Client writes use `withFormPending`
 - [x] Layout looked at (owner rule 2026-12-08), local dev server on the test database at 1366×768 and tablet: the review pages had no gap between the page heading and the first card (`.ux-page` only spaces children inside `.workspace`); fixed with `.review-body` grid spacing. Financial year showed "[object Object]"; fixed with a test. Nested input values showed as raw JSON; fixed. No overlaps or edge-hugging controls found on login, companies, company, event, questions and profile.
-- [ ] Control Room → Expert reviews at 1920, 1366×768 and tablet: to be checked on staging (the local test database did not keep a sign-up, so no local super admin)
+- [x] Control Room → Expert reviews checked on staging (v2.47.2 · 8d90fae, Chrome 1920 wide): three findings fixed in v2.47.3, see Staging check below. Recheck of the fixes after the v2.47.3 image is published.
 
 Shared consumers: `.ux-*` classes unchanged; new `.review-*` classes are used only by these screens. `sendAuthEmail` is now exported from `@bookone/auth` (unchanged behaviour). The Health check page gains one link; its other actions are unchanged.
 
@@ -54,6 +54,16 @@ Shared consumers: `.ux-*` classes unchanged; new `.review-*` classes are used on
 - Tests first: `golden-review.test.ts` (27: fingerprints, status, invites, lock-out, decision and set-up rules, the 12 companies and 334 events, readable financial year), `review-g12.postgres.test.ts` (19: insert allowed, update and delete refused with G12 on all five tables, expert and library tables editable, company login sees nothing, maintenance can clean up, migration re-runs), `push-snapshot-filter.test.ts` (db).
 
 - v2.47.1 and v2.47.2 (CI fix): the 073 migration comment was reworded so the push-filter test no longer reads it as a table; no SQL statement changed, guard G12 and the row-level security are as above. The auth guard-message test now includes G12.
+
+## Staging check (v2.47.2, 2026-12-08)
+
+On https://bookone.clossyan.com, signed in as the owner. All four tabs load (migration 073 ran on start). Added "ZZ-TEST LKAS 2 Inventories" (link) to the library: listed, admin "Open" redirects to the link, an unknown id gives 404, `/review` without a reviewer session goes to sign-in. "Suggest one" fills a 16-character password. No invitation was sent (it would email a real address).
+
+| Finding | Fix (v2.47.3) |
+|---|---|
+| "Sign off" shown on all 12 companies and looked clickable although none can be signed off | Shown only when every event is certified and every CA question answered; the action checks the same, and refuses a second sign-off of the same key version |
+| The invite and library forms sat in the 300 px side column: titles wrapped, placeholders cut, the date field and file picker ran past the card edge, and with a row in the list the form was clipped on its left | Forms full width above their lists, fields in three columns (two below 1100 px, one below 700 px) |
+| The tab strip showed a vertical scrollbar (the active underline sat 1 px below the strip) | `.ux-tabs` draws its line inside the strip and hides vertical overflow; shared with the company settings tabs, which had the same 1 px overflow |
 
 ## Evidence
 

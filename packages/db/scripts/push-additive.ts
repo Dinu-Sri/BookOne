@@ -23,7 +23,7 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { Pool } from 'pg';
 import config from '../drizzle.config';
 import * as schema from '../src/schema';
-import { filterAdditive, summarizeSkipped } from '../src/push-filter';
+import { filterAdditive, summarizeSkipped, withoutFilteredTables } from '../src/push-filter';
 
 /** The owner login when the stack has one (guide Step 12). */
 const databaseUrl = () => process.env.MIGRATION_DATABASE_URL?.trim() || process.env.DATABASE_URL;
@@ -58,7 +58,11 @@ async function main() {
   const url = databaseUrl();
   if (!url) throw new Error('DATABASE_URL is not set.');
 
-  const prev = pullSnapshot(url);
+  const filters = config.tablesFilter;
+  const prev = withoutFilteredTables(
+    pullSnapshot(url) as { tables?: Record<string, { name?: string }> },
+    typeof filters === 'string' ? [filters] : filters ? [...filters] : [],
+  ) as Record<string, unknown>;
   const cur = generateDrizzleJson(schema as Record<string, unknown>, String(prev.id ?? ''));
   const statements = await generateMigration(
     prev as Parameters<typeof generateMigration>[0],

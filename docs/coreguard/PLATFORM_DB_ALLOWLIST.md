@@ -13,10 +13,15 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/app/actions/coreguard.ts` | 4 | Health check: asks for checks, notes and waivers on findings of any company (super admin only). |
 | `apps/web/src/app/actions/document-print.ts` | 1 | A shared document link: finds the company of the link's secret token. The document itself is read in that company. |
 | `apps/web/src/app/actions/entity-lifecycle.ts` | 2 | Incorporation: a free name for the new company, then the new company, its owner and the archived one in one transaction. |
+| `apps/web/src/app/actions/expert-review-admin.ts` | 10 | Expert review of the golden companies: invites, standards library, disputes and sign-offs. Platform tables, no company data (super admin only). |
 | `apps/web/src/app/actions/invite-accept.ts` | 7 | Accepting an invite: the person does not belong to the company yet. |
 | `apps/web/src/app/actions/platform.ts` | 6 | Control Room lists, audit history and new companies (super admin only). |
+| `apps/web/src/app/actions/review-portal.ts` | 5 | Expert review: a reviewer signs in and records decisions. Reviewers are not company users; platform tables only. |
 | `apps/web/src/app/actions/workspace-switch.ts` | 3 | A person's own companies, and opening another one. |
+| `apps/web/src/app/review/library/[id]/file/route.ts` | 1 | Expert review: a standard from the library, for a signed-in reviewer or the super admin. |
 | `apps/web/src/lib/coreguard-health.ts` | 1 | Health check screens (super admin only). |
+| `apps/web/src/lib/golden-review.ts` | 11 | Expert review screens: decisions, experts and library (platform tables, no company data). |
+| `apps/web/src/lib/review-session.ts` | 4 | Reviewer sessions: their own cookie and table, apart from company sign-in. |
 | `packages/auth/src/auth.ts` | 1 | Better Auth's own tables (sign-in, sessions). |
 | `packages/auth/src/create-login.ts` | 8 | Makes a login or sets its password in the sign-in tables. |
 | `packages/auth/src/legacy-login.ts` | 7 | Moves an old login to the new sign-in; the company is not known yet. |

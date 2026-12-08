@@ -1,3 +1,7 @@
+## 2026-12-08 — Expert certification of the golden companies (v2.47.0)
+
+Experts are invited from Control Room → Expert reviews (link and one-time password, 24h to no limit), set up their own account with qualifications, and approve or do not approve each golden event citing a Sri Lankan standard from the library. One approval certifies an event; disputes go to the owner. Guard G12 keeps decisions append only; the review tables are platform only. CoreGuard 2.8.0.
+
 ## 2026-12-03 — VAT on unlinked credit notes, discounts allowed, POS layout (v2.46.2)
 
 Fixed the three items left by the v2.46.0 staging check: POS payment box no longer under the status message; unlinked credit notes can take back VAT; 4060 Discounts allowed offered and created on first use. UI rule book: every UI test checks layout.

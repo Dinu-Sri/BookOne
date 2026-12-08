@@ -94,3 +94,27 @@ export function summarizeSkipped(skipped: PushFilterResult['skipped']): string {
     .map(([kind, n]) => `${n} ${kind}`)
     .join(', ');
 }
+
+/**
+ * Removes from a pulled snapshot the tables a negative `tablesFilter` pattern excludes (`!auth_*`, `!ledger_operations`).
+ * drizzle-kit pull does not always honour the filter; a table it keeps but the schema lacks makes generateMigration ask
+ * "created or renamed?" for every new table, and the start-up push fails without a TTY.
+ */
+export function withoutFilteredTables<T extends { tables?: Record<string, { name?: string }> }>(
+  snapshot: T,
+  filters: readonly string[],
+): T {
+  const excluded = filters
+    .filter((f) => f.startsWith('!'))
+    .map((f) => {
+      const escape = (part: string) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`^${f.slice(1).split('*').map(escape).join('.*')}$`);
+    });
+  const tables = Object.fromEntries(
+    Object.entries(snapshot.tables ?? {}).filter(([key, t]) => {
+      const name = t?.name ?? key.split('.').pop() ?? key;
+      return !excluded.some((re) => re.test(name));
+    }),
+  );
+  return { ...snapshot, tables };
+}

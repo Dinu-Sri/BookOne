@@ -37,6 +37,11 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g09_seal_transactions', 'transactions'),
   t('cg_g09_check_lines', 'journal_lines'),
   t('cg_g09_check_entries', 'journal_entries'),
+  t('cg_g12_golden_event_reviews', 'golden_event_reviews', '073'),
+  t('cg_g12_golden_review_citations', 'golden_review_citations', '073'),
+  t('cg_g12_golden_event_resolutions', 'golden_event_resolutions', '073'),
+  t('cg_g12_golden_ca_answers', 'golden_ca_answers', '073'),
+  t('cg_g12_golden_key_signoffs', 'golden_key_signoffs', '073'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -75,6 +80,7 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('expire_waivers', '068'),
   f('apply_retention', '068'),
   f('cross_company_refs', '070'),
+  f('trg_g12_append_only', '073'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

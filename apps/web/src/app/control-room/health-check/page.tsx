@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { RequestCheckButton } from '@/components/control-room/coreguard-actions';
 import { CoreguardCompanies } from '@/components/control-room/coreguard-companies';
@@ -53,11 +54,12 @@ export default async function ControlRoomHealthCheckPage() {
               ) : null}
             </div>
           </div>
-          {data ? (
-            <div className="ux-head-actions">
-              <RequestCheckButton tenantId={null} label="Run full check now" disabled={Boolean(activity)} />
-            </div>
-          ) : null}
+          <div className="ux-head-actions">
+            <Link className="button secondary" href="/control-room/expert-reviews">
+              Expert reviews
+            </Link>
+            {data ? <RequestCheckButton tenantId={null} label="Run full check now" disabled={Boolean(activity)} /> : null}
+          </div>
         </header>
         {data ? <Overview data={data} activity={activity} /> : <HealthUnavailable />}
       </div>

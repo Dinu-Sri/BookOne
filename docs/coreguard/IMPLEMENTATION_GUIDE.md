@@ -103,6 +103,7 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G07, G09 | "This entry could not be saved completely, so nothing was saved. Please try again." |
 | G10 | "Choose the customer, supplier or staff member for this entry." |
 | G11 | "This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference." |
+| G12 | "Expert review records are permanent. Add a new decision instead." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -503,6 +504,7 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G09 | Seal: lines only in the DB transaction that created their entry; entries only in the one that created their transaction | `journal_lines` I, `journal_entries` I | 062 |
 | G10 | Lines on `ar`/`ap`/advance control accounts name the party | `journal_lines` I | 065 |
 | G11 | Allocation has an operation key, payer and debtor; payer ≠ debtor only as a flagged third-party payment with reason + reference; allocations immutable | `settlement_allocations` I/U/D | 066 |
+| G12 | Expert review records are append only: decisions, citations, owner resolutions, CA answers, key sign-offs (maintenance may clean up). The review tables are platform only (row-level security without a company policy) | `golden_event_reviews`, `golden_review_citations`, `golden_event_resolutions`, `golden_ca_answers`, `golden_key_signoffs` U/D | 073 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 

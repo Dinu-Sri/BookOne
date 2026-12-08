@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.8.0
+
+- Guard G12 (migration `073_expert_review.sql`): expert review records are append only. A decision, citation, owner resolution, CA answer or key sign-off cannot be changed or deleted; a changed mind is a new row and the newest decision of each expert counts. Maintenance may still clean up. The ten review tables have row-level security with no company policy, so only the platform login reads them.
+- Expert review rules (`src/golden/review.ts`): event fingerprints (a changed answer key needs a fresh review), event and company status (one approval certifies an event), invite validity, lock-out after 5 wrong passwords, and what a decision, citation and expert profile need. `golden/rules.v1.json` gives every rule id its title, text and source for the review screens.
+
 ## 2.7.0
 
 - CG-T01 revision 2: output VAT of the documents now includes the VAT of a customer advance in the month it was received, less the VAT moved to an invoice when the advance is applied (`party_advances.vat_amount`, `party_advance_allocations.vat_amount`, migration `072_advance_vat.sql`). Two new detector cases.

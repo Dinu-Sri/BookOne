@@ -1,0 +1,407 @@
+{
+ "schema": "bookone.coreguard.golden.rules/1",
+ "rules": [
+  {
+   "id": "EC-01",
+   "title": "Prepaid web orders",
+   "text": "Invoiced and recognised when dispatched (payment taken at the same time; store terms pass risk at dispatch).",
+   "source": "SLFRS 15 / s.23"
+  },
+  {
+   "id": "EC-02",
+   "title": "Payment gateway",
+   "text": "Card money sits in 'Payment gateway clearing' until the gateway settles net of its 3 % fee. Refunds through the gateway reduce the next settlement. The fee is not refunded.",
+   "source": "Gateway agreement"
+  },
+  {
+   "id": "EC-03",
+   "title": "Cash on delivery",
+   "text": "A COD parcel is still our stock while with the courier; the sale is recognised on delivery, and the courier owes us the cash. A refused parcel is never a sale. The courier remits the cash less its VAT invoice.",
+   "source": "SLFRS 15 / s.23"
+  },
+  {
+   "id": "EC-04",
+   "title": "Returns",
+   "text": "Returns within the 7-day policy: credit note, refund to the original payment method, goods back at issue cost; a refund above the amount paid is refused.",
+   "source": "Store policy; Consumer Affairs Authority Act"
+  },
+  {
+   "id": "EC-05",
+   "title": "Foreign digital services",
+   "text": "Ads bought from a non-resident platform: no Sri Lankan VAT for a VAT-registered buyer (B2B carve-out from 1 July 2026; not in scope before that).",
+   "source": "VAT (Amendment) Act No. 14 of 2026"
+  },
+  {
+   "id": "GA-01",
+   "title": "Foreign currency",
+   "text": "USD invoices and bills at the transaction-date rate; settlement differences are realised exchange gains/losses; open USD balances revalued at month end, reversed on the 1st.",
+   "source": "LKAS 21 / s.30"
+  },
+  {
+   "id": "GA-02",
+   "title": "Import VAT",
+   "text": "Fabric imports are liable to VAT at 18 % from 1 April 2026; VAT on CIF value paid to Customs is claimable input tax. Customs duty assumed nil.",
+   "source": "IRD notice on VAT on fabric, April 2026"
+  },
+  {
+   "id": "GA-03",
+   "title": "Job costing with a subcontractor",
+   "text": "Materials sent to the CMT subcontractor stay in our WIP; the CMT invoice is added to WIP; finished shirts at total job cost / units.",
+   "source": "LKAS 2 / s.13"
+  },
+  {
+   "id": "GA-04",
+   "title": "Export",
+   "text": "Export of goods is zero-rated (0 %); revenue when goods are loaded (FOB Colombo).",
+   "source": "VAT Act s.7; SLFRS 15 / s.23"
+  },
+  {
+   "id": "GA-05",
+   "title": "VAT refund",
+   "text": "With output VAT nil, excess input VAT is a refund claim under the risk-based refund scheme that replaced SVAT on 1 October 2025 (exporters with over 50 % zero-rated supplies: refund within 45 days of a proper return). It stays a receivable until refunded.",
+   "source": "IRD PN/SVAT/2025-01; VAT Act s.22"
+  },
+  {
+   "id": "HT-01",
+   "title": "Bill layout",
+   "text": "Each bill: room / F&B charges, + 10 % service charge, + VAT 18 % on (charges + service charge).",
+   "source": "VAT Act (value of supply includes service charge)"
+  },
+  {
+   "id": "HT-02",
+   "title": "Service charge",
+   "text": "Service charge belongs to staff: held as a liability (2160), not revenue, and paid to staff in the month after it is collected.",
+   "source": "Hotel policy / industry practice"
+  },
+  {
+   "id": "HT-03",
+   "title": "Stays across month end",
+   "text": "Room revenue is earned per night. At month end, nights stayed but not yet billed are accrued (with their service charge) without VAT; VAT arises on the bill at check-out.",
+   "source": "SLFRS 15 / s.23; VAT Act time of supply"
+  },
+  {
+   "id": "HT-04",
+   "title": "Tourism Development Levy",
+   "text": "1 % of turnover (room + F&B, excluding service charge and VAT), accrued monthly as an expense, paid quarterly to the SLTDA.",
+   "source": "Finance Act No. 25 of 2003; SLTDA TDL statement"
+  },
+  {
+   "id": "HT-05",
+   "title": "OTA commission",
+   "text": "Commission from a non-resident online travel agent: no VAT charged (B2B, and before 1 July 2026). No withholding tax applied in v1.",
+   "source": "VAT (Amendment) Act No. 14 of 2026"
+  },
+  {
+   "id": "HW-01",
+   "title": "Units of measure",
+   "text": "Steel is bought per tonne and stocked/sold per kg (1 t = 1,000 kg); cost per kg = price per tonne / 1,000. Selling more than is in stock is refused.",
+   "source": "LKAS 2"
+  },
+  {
+   "id": "HW-02",
+   "title": "Volume discount",
+   "text": "A discount shown on the invoice reduces the taxable value; VAT is on the discounted total.",
+   "source": "VAT Act (value of supply)"
+  },
+  {
+   "id": "HW-03",
+   "title": "Cheques",
+   "text": "A post-dated cheque is only noted in the PDC register until its date; then it is banked and the receipt recorded. A dishonoured cheque reverses the receipt; the bank fee is recharged to the customer.",
+   "source": "Bills of Exchange Ordinance; practice"
+  },
+  {
+   "id": "HW-04",
+   "title": "Settlement discount",
+   "text": "A prompt-payment discount taken by the customer is given by credit note, reducing net and VAT.",
+   "source": "VAT Act"
+  },
+  {
+   "id": "IT-01",
+   "title": "Fixed-price project",
+   "text": "Revenue on each milestone the client accepts (50 % / 50 %); the 40 % advance carries VAT at receipt and is applied to the first milestone invoice.",
+   "source": "SLFRS 15 / s.23"
+  },
+  {
+   "id": "IT-02",
+   "title": "SaaS billed in advance",
+   "text": "VAT on the whole annual invoice when issued; revenue released 1/12 a month from deferred revenue.",
+   "source": "SLFRS 15 / s.23; VAT Act time of supply"
+  },
+  {
+   "id": "IT-03",
+   "title": "Export of services",
+   "text": "Software development for a client outside Sri Lanka, paid in foreign currency: zero-rated.",
+   "source": "VAT Act s.7 (zero rating); IRD notice SEC/PN/VAT/2026-03"
+  },
+  {
+   "id": "IT-04",
+   "title": "Foreign currency",
+   "text": "USD invoice at the invoice-date rate; difference at receipt is a realised exchange gain/loss; open USD receivables revalued at month end and the revaluation reversed on the 1st (kept in a separate account 1305).",
+   "source": "LKAS 21 / s.30"
+  },
+  {
+   "id": "IT-05",
+   "title": "Digital products",
+   "text": "Theme licences sold to local buyers: standard-rated.",
+   "source": "VAT Act"
+  },
+  {
+   "id": "IT-06",
+   "title": "WHT on freelancers",
+   "text": "5 % WHT withheld when paying a resident individual service provider more than LKR 100,000 in a month; paid to the IRD by the 15th of the next month. Paying without WHT is refused.",
+   "source": "Inland Revenue Act s.85; IRD circular SEC/2026/E/04"
+  },
+  {
+   "id": "IT-07",
+   "title": "Foreign digital services bought",
+   "text": "Cloud hosting from a non-resident: no Sri Lankan VAT for a VAT-registered buyer.",
+   "source": "VAT (Amendment) Act No. 14 of 2026 (B2B carve-out)"
+  },
+  {
+   "id": "MF-01",
+   "title": "Raw materials",
+   "text": "Raw materials at cost, FIFO; issued to a production order at FIFO cost.",
+   "source": "LKAS 2 / s.13"
+  },
+  {
+   "id": "MF-02",
+   "title": "Direct wages",
+   "text": "Production wages are paid through a wages control account and charged to the order they were spent on.",
+   "source": "LKAS 2 para 12"
+  },
+  {
+   "id": "MF-03",
+   "title": "Overhead",
+   "text": "Overhead is absorbed at a budgeted 50 % of direct wages. At month end the difference to actual overhead goes to cost of sales (under-absorbed: expense; over-absorbed: credit).",
+   "source": "LKAS 2 paras 12-13"
+  },
+  {
+   "id": "MF-04",
+   "title": "Output and losses",
+   "text": "Normal loss (2 % of resin) stays in the cost of good units. Units lost beyond that are an abnormal loss, valued at cost per expected unit and expensed. A completed order can't be completed again.",
+   "source": "LKAS 2 para 16(a)"
+  },
+  {
+   "id": "MF-05",
+   "title": "Work in progress",
+   "text": "An open production order at month end is inventory (WIP) at cost to date.",
+   "source": "LKAS 2"
+  },
+  {
+   "id": "PR-01",
+   "title": "Land as inventory",
+   "text": "Land bought to subdivide and sell is inventory. Cost = price + stamp duty + legal fees + development (survey, roads), shared equally by the 10 plots.",
+   "source": "LKAS 2 paras 10-11"
+  },
+  {
+   "id": "PR-02",
+   "title": "VAT on exempt-related costs",
+   "text": "Sale of land is exempt, so VAT on costs used only for the plots can't be claimed and is added to the land cost.",
+   "source": "VAT Act s.22 (input tax on exempt supplies)"
+  },
+  {
+   "id": "PR-03",
+   "title": "Shared costs",
+   "text": "VAT on costs shared by taxable and exempt sales (office rent, advertising) is claimed at a provisional 40 % and adjusted to the actual ratio at year end (adjustment out of scope).",
+   "source": "VAT Act s.22 (apportionment)"
+  },
+  {
+   "id": "PR-04",
+   "title": "Condominium unit",
+   "text": "A residential condominium unit is taxable (exemption removed from 1 October 2022): input VAT on buying it is claimed; the sale carries 18 % VAT; the advance carries VAT at receipt.",
+   "source": "VAT Act; Apartment Ownership Law"
+  },
+  {
+   "id": "PR-05",
+   "title": "Stamp duty",
+   "text": "On deeds of transfer the buyer pays stamp duty: 3 % of the first LKR 100,000 and 4 % of the balance, added to cost.",
+   "source": "Provincial stamp duty statutes"
+  },
+  {
+   "id": "PR-06",
+   "title": "Bookings and transfers",
+   "text": "Booking money is a contract liability; the sale is recognised when the deed of transfer is signed (control passes). A cancelled booking forfeits 10 %; the rest is refunded. A unit can't be transferred twice.",
+   "source": "SLFRS 15 / s.23"
+  },
+  {
+   "id": "PR-07",
+   "title": "Broker commission",
+   "text": "Commission payable only on a completed sale is expensed when the sale is made.",
+   "source": "SLFRS 15 para 94 / s.23"
+  },
+  {
+   "id": "RE-01",
+   "title": "Hire furniture",
+   "text": "Chairs and tables are fixed assets, not stock. Cost 1,008,000.00, life 48 months, straight line, first charge in May. Paying the supplier: the cost is an investing cash flow, the VAT part an operating one.",
+   "source": "LKAS 16 / SLFRS for SMEs s.17; LKAS 7"
+  },
+  {
+   "id": "RE-02",
+   "title": "Refundable deposit",
+   "text": "A refundable security deposit is a liability (2400), not revenue, and carries no VAT. It can be applied to the same customer's damage invoice; the rest is refunded. A refund larger than the deposit is refused.",
+   "source": "SLFRS 15 / s.23; VAT Act"
+  },
+  {
+   "id": "RE-03",
+   "title": "Revenue timing",
+   "text": "Hire and catering revenue is recognised on the event date, when the service is delivered.",
+   "source": "SLFRS 15 / s.23"
+  },
+  {
+   "id": "RE-04",
+   "title": "Damage charge",
+   "text": "A damage charge billed under the hire contract is treated as further consideration: revenue 4450 + VAT 18 %.",
+   "source": "VAT Act (consideration)"
+  },
+  {
+   "id": "RE-05",
+   "title": "Broken furniture",
+   "text": "Broken chairs are written off at carrying amount (cost less depreciation to date).",
+   "source": "LKAS 16 para 67"
+  },
+  {
+   "id": "RE-06",
+   "title": "Cancellation",
+   "text": "On cancellation 25 % of the advance is kept (cancellation fee, VAT already declared stays) and 75 % refunded with its VAT reversed.",
+   "source": "Hire contract; VAT Act time of supply"
+  },
+  {
+   "id": "RS-01",
+   "title": "POS day totals",
+   "text": "Sales posted from POS Z-reports per channel. A bill in a closed POS day can't be voided; use a refund.",
+   "source": "BookOne POS"
+  },
+  {
+   "id": "RS-02",
+   "title": "Service charge",
+   "text": "Dine-in only: 10 % on food and drinks, VAT charged on the total incl. service charge; held for staff (2160) and paid out the next month.",
+   "source": "Restaurant policy; VAT Act"
+  },
+  {
+   "id": "RS-03",
+   "title": "Delivery platforms",
+   "text": "Platform orders are our sales at menu price (we are the seller); the platform's commission is our expense with VAT on their tax invoice.",
+   "source": "SLFRS 15 principal vs agent"
+  },
+  {
+   "id": "RS-04",
+   "title": "Kitchen stock",
+   "text": "Purchases into stock at cost (VAT-exempt rice and vegetables carry no VAT). Month-end count: consumption = opening + purchases - wastage - counted, valued FIFO.",
+   "source": "LKAS 2"
+  },
+  {
+   "id": "RS-05",
+   "title": "Cash differences",
+   "text": "Till shortages are expensed; not deducted from staff in v1.",
+   "source": "Policy"
+  },
+  {
+   "id": "SL-01",
+   "title": "VAT rate",
+   "text": "Standard rate 18 % on taxable supplies and purchases.",
+   "source": "VAT Act No. 14 of 2002, as amended (18 % from 1 Jan 2024)"
+  },
+  {
+   "id": "SL-02",
+   "title": "VAT calculation and rounding",
+   "text": "VAT is computed once on each document's standard-rated net total and rounded half-up to the cent.",
+   "source": "Answer-key policy"
+  },
+  {
+   "id": "SL-03",
+   "title": "Time of supply / advances",
+   "text": "Money received before the invoice is a customer advance; output VAT is due when the money is received (VAT = receipt x 18/118). The later invoice deducts the VAT already declared. The advance account holds the advance net of that VAT.",
+   "source": "VAT Act time-of-supply rules; BookOne BR-3"
+  },
+  {
+   "id": "SL-04",
+   "title": "Tax invoice details",
+   "text": "Credit tax invoices name the buyer's TIN, name and address (see Parties & Items).",
+   "source": "VAT Act tax-invoice requirements"
+  },
+  {
+   "id": "SL-05",
+   "title": "Input VAT",
+   "text": "Input VAT is claimed only on tax invoices from VAT-registered suppliers. Purchases from non-registered suppliers and staff out-of-pocket receipts carry no input VAT.",
+   "source": "VAT Act input-tax rules"
+  },
+  {
+   "id": "SL-06",
+   "title": "Credit and debit notes",
+   "text": "Returns reduce output / input VAT in the month the note is issued.",
+   "source": "VAT Act credit/debit note rules"
+  },
+  {
+   "id": "SL-07",
+   "title": "Inventory cost (FIFO)",
+   "text": "Cost = purchase price + freight-in, excluding recoverable VAT; FIFO by product and location; returned goods re-enter at the cost they left at.",
+   "source": "LKAS 2 paras 10-11, 25; SLFRS for SMEs s.13"
+  },
+  {
+   "id": "SL-08",
+   "title": "Inventory losses",
+   "text": "Damaged or lost stock is expensed in the period at cost.",
+   "source": "LKAS 2 para 34"
+  },
+  {
+   "id": "SL-09",
+   "title": "Financial year",
+   "text": "1 April - 31 March. The opening position is entered as opening balances.",
+   "source": "Inland Revenue Act No. 24 of 2017"
+  },
+  {
+   "id": "SL-10",
+   "title": "Third-party payments",
+   "text": "A payment by someone other than the customer must name the payer, reason and reference; the invoice stays in the customer's name and refunds go to the payer.",
+   "source": "BookOne BR-2 / D9; Financial Transactions Reporting Act No. 6 of 2006 (FIU)"
+  },
+  {
+   "id": "SL-11",
+   "title": "Bank and card charges",
+   "text": "No input VAT on bank account fees or card merchant fees (no tax invoice).",
+   "source": "Answer-key policy"
+  },
+  {
+   "id": "SL-12",
+   "title": "VAT period",
+   "text": "VAT is summarised per month and for the whole period.",
+   "source": "VAT Act s.83 'taxable period'"
+  },
+  {
+   "id": "SM-01",
+   "title": "Exempt goods",
+   "text": "Locally milled rice, unprocessed vegetables and fish, and liquid milk are exempt: no output VAT, and no input VAT on buying them. Soap and biscuits are standard-rated.",
+   "source": "VAT Act First Schedule Part III (from 1 Jan 2024)"
+  },
+  {
+   "id": "SM-02",
+   "title": "Input VAT on shared costs",
+   "text": "VAT on costs used only for taxable sales is claimed in full. VAT on shared costs (rent, refrigeration) is claimed in the ratio taxable supplies / total supplies of the same month; the rest is a cost.",
+   "source": "VAT Act s.22 (apportionment)"
+  },
+  {
+   "id": "SM-03",
+   "title": "Weighed items",
+   "text": "Quantities in grams; line value = grams x price per gram, rounded to the cent.",
+   "source": "Policy"
+  },
+  {
+   "id": "SM-04",
+   "title": "Loyalty points",
+   "text": "1 point per LKR 100 of the bill (rounded down), worth LKR 1.00. Points issued are deferred out of revenue into a liability; when used as payment they settle part of a new sale. VAT is charged on the full shelf price.",
+   "source": "SLFRS 15 (customer options) / s.23"
+  },
+  {
+   "id": "SM-05",
+   "title": "Supplier rebates",
+   "text": "A volume rebate reduces the cost of the goods it relates to: stock on hand and cost of sales in proportion to units held / sold; input VAT is reduced by the supplier's credit note.",
+   "source": "LKAS 2 para 11"
+  },
+  {
+   "id": "SP-01",
+   "title": "Owner drawings",
+   "text": "Money the owner takes for personal use is drawings (equity), not an expense, and a financing cash flow.",
+   "source": "SLFRS for SMEs s.6 / s.7"
+  }
+ ]
+}

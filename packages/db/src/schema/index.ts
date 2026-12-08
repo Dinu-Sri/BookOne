@@ -110,3 +110,15 @@ export {
   tenantMembershipScopes,
   tenantInvites,
 } from './access';
+export {
+  reviewExperts,
+  reviewInvites,
+  reviewSessions,
+  reviewQualifications,
+  reviewSources,
+  goldenEventReviews,
+  goldenReviewCitations,
+  goldenEventResolutions,
+  goldenCaAnswers,
+  goldenKeySignoffs,
+} from './review';

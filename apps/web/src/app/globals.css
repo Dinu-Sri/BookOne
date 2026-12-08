@@ -12245,3 +12245,51 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 }
 /* Grid children must not grow to a wide table's width; the table scrolls in its own wrap (tablet 768). */
 .workspace.ux-page > *, .adv-stack > *, .ux-main > * { min-width: 0; }
+
+/* Expert review of the golden companies (CHG-20261208-expert-certification). Reviewers have no company shell. */
+.review-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.review-top nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.review-top nav a { padding: 8px 12px; border-radius: var(--radius-md); font-size: 14px; font-weight: 650; color: var(--ink-muted); text-decoration: none; }
+.review-top nav a:hover, .review-top nav a[aria-current='page'] { color: var(--ink); background: var(--surface-muted); }
+.review-top .review-who { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-muted); min-width: 0; }
+.review-top .review-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.review-body { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 16px; align-content: start; }
+.review-body > * { min-width: 0; }
+.review-body > .party-back-btn { justify-self: start; }
+.review-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.review-pre { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-muted); border: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.review-rule { display: grid; gap: 2px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.review-rule strong { font-size: 14px; color: var(--ink); }
+.review-rule p { margin: 0; font-size: 13px; color: var(--ink); line-height: 1.5; }
+.review-rule small { font-size: 12px; color: var(--ink-muted); }
+.review-decision { display: grid; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.review-decision header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.review-decision p { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-decision ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink); display: grid; gap: 2px; }
+.review-decision.is-old { opacity: 0.7; }
+.review-cite { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: end;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-muted); }
+.review-cite .field { margin: 0; }
+.review-cite-note { grid-column: 1 / -1; }
+.review-choice { display: flex; gap: 8px; flex-wrap: wrap; }
+.review-choice button { flex: 1 1 180px; }
+.review-choice button[aria-pressed='true'].is-yes { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+.review-choice button[aria-pressed='true'].is-no { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.review-quals { display: grid; gap: 10px; }
+.review-qual { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 96px minmax(0, 1fr) auto; gap: 10px; align-items: end;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.review-qual .field { margin: 0; }
+.review-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+.review-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.review-declare { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); background: var(--brand-soft);
+  border: 1px solid rgba(22, 119, 201, 0.18); font-size: 13px; line-height: 1.5; }
+.review-declare input { margin-top: 3px; flex: none; }
+.review-form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.review-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) {
+  .review-top { padding: 10px 16px; }
+  .review-body { padding: 16px 16px 40px; }
+  .review-cite, .review-qual, .review-grid2 { grid-template-columns: 1fr; }
+}

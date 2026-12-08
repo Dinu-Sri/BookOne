@@ -1,3 +1,7 @@
+## 2026-12-08 — Expert certification of the golden companies (v2.47.0)
+
+Expert certification built (v2.47.0): reviewer portal, Control Room → Expert reviews, standards library, guard G12. Next: check the Control Room screen on staging, then the roadmap (cheques, WHT, Assets).
+
 ## 2026-12-03 — VAT on unlinked credit notes, discounts allowed, POS layout (v2.46.2)
 
 v2.46.2: credit note VAT choice, discounts allowed, POS layout fix. Next: expert certification (v2.47.0).

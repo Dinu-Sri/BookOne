@@ -25,6 +25,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/invite' || pathname.startsWith('/invite/')) return true;
   // Public product docs + docs search API (no session required).
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return true;
+  // Expert review of the golden companies: its own reviewer cookie, checked by every /review page and action.
+  if (pathname === '/review' || pathname.startsWith('/review/')) return true;
   // Sample files linked from the public docs (e.g. the practice bank statement).
   if (pathname.startsWith('/samples/')) return true;
   if (pathname === '/api/search') return true;

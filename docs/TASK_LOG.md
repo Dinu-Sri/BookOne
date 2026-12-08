@@ -1,3 +1,7 @@
+## 2026-12-03 — Staging check of v2.46.0 and two screen fixes (v2.46.1)
+
+Staging check of v2.46.0 in Chrome: 6 of 8 features pass. Fixed F1 (no freight field on local purchases) and F2 (linked credit note with an amount line refused by the screen). Added expert certification and assets module designs and the next-work order.
+
 ## 2026-12-03 — The 9 open golden differences are built (v2.46.0)
 
 CHG-20261208-golden-gaps: advance VAT, freight VAT, POS split payment, hire deposit on an invoice, settlement discount and supplier rebate credit notes; CoreGuard 2.7.0; golden 12/12

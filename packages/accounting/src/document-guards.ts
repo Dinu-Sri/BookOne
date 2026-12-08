@@ -85,6 +85,32 @@ export function returnQtyExceeded(
   return false;
 }
 
+/**
+ * Lines of a sales return that the quantity check applies to. A line with no product that posts to its own
+ * account (anything other than sales returns 4100) is an amount, such as a settlement discount, not goods
+ * coming back; the server leaves it out of the check too.
+ */
+export function returnLinesForQtyCheck(
+  lines: readonly { productId?: string | null; description: string; quantity: string | number }[],
+  creditAccountCode?: string | null,
+): QtyLine[] {
+  const amountLinesOwnAccount = Boolean(creditAccountCode) && creditAccountCode !== '4100';
+  return lines
+    .filter((l) => !(amountLinesOwnAccount && !l.productId))
+    .map((l) => ({
+      productId: l.productId || null,
+      description: l.description,
+      quantity: Number(String(l.quantity).replace(/[^0-9.-]/g, '')) || 0,
+    }));
+}
+
+/** Total of a credit note made of amount lines: a credit note for a tax invoice takes back the invoice's VAT too. */
+export function amountCreditNoteTotal(args: { net: number; linked: boolean; vatRatePercent: number }): { vat: number; total: number } {
+  const net = Math.round(args.net * 100) / 100;
+  const vat = args.linked && args.vatRatePercent > 0 ? vatOn(net, args.vatRatePercent) : 0;
+  return { vat, total: Math.round((net + vat) * 100) / 100 };
+}
+
 export function returnValueExceeded(
   sourceTotal: number,
   priorReturnTotal: number,

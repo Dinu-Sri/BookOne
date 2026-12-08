@@ -41,6 +41,7 @@ import { PartyNameFields } from '@/components/module/party-name-fields';
 import { PurchaseReturnBillPicker } from '@/components/purchase/purchase-return-bill-picker';
 import { Button, Card } from '@/components/ui/bookone-ui';
 import { IdempotencyField } from '@/components/ui/form-busy';
+import { AmountField } from '@/components/ui/text-field';
 
 /** Parties-style list: toolbar + table (basic — prefer CommercialDocumentList) */
 export function CommercialDocList({
@@ -187,6 +188,7 @@ export function CommercialDocNewForm({
   showExpenseAccount,
   showPurchaseExtras,
   showLandedCost,
+  showSupplierCharges,
   showPurchaseVat,
   vatRegistered,
   vatRatePercent,
@@ -235,6 +237,8 @@ export function CommercialDocNewForm({
   showPurchaseExtras?: boolean;
   /** Freight / duty / other (import) */
   showLandedCost?: boolean;
+  /** Freight and other charges on a local bill; on a tax invoice they carry VAT like the goods. */
+  showSupplierCharges?: boolean;
   /** Input VAT toggle when company VAT-registered */
   showPurchaseVat?: boolean;
   vatRegistered?: boolean;
@@ -277,6 +281,8 @@ export function CommercialDocNewForm({
     initialHeaderDiscount && initialHeaderDiscount > 0 ? 'fixed' : 'percent',
   );
   const [discountId, setDiscountId] = useState('');
+  const [freightAmount, setFreightAmount] = useState('');
+  const [otherCharges, setOtherCharges] = useState('');
   const [invoiceKind, setInvoiceKind] = useState(
     defaultInvoiceKind === 'tax_invoice' ? 'tax_invoice' : 'commercial',
   );
@@ -390,6 +396,9 @@ export function CommercialDocNewForm({
       vatRegistered: Boolean(vatRegistered),
       ratePercent: vatRatePercent ?? 18,
       net,
+      charges: showSupplierCharges
+        ? (Number(String(freightAmount).replace(/[^0-9.]/g, '')) || 0) + (Number(String(otherCharges).replace(/[^0-9.]/g, '')) || 0)
+        : 0,
     });
     return {
       invalidQuantity: false as const,
@@ -399,7 +408,7 @@ export function CommercialDocNewForm({
       vatRate: vatPreview.vatRate,
       postsVat: vatPreview.postsInputVat,
       informationalVat: vatPreview.informational,
-      total: vatPreview.postsInputVat ? vatPreview.payableGross : net,
+      total: vatPreview.postsInputVat ? vatPreview.payableGross : vatPreview.net,
     };
   }, [
     lines,
@@ -418,6 +427,9 @@ export function CommercialDocNewForm({
     invoiceKind,
     vatRegistered,
     vatRatePercent,
+    showSupplierCharges,
+    freightAmount,
+    otherCharges,
   ]);
 
   return (
@@ -586,6 +598,27 @@ export function CommercialDocNewForm({
                   <label>Other charges</label>
                   <input className="input" name="otherCharges" inputMode="decimal" placeholder="0" />
                 </div>
+              </>
+            ) : null}
+            {showSupplierCharges && !showLandedCost ? (
+              <>
+                <AmountField
+                  id="supplier-freight"
+                  name="freightAmount"
+                  label="Freight / delivery"
+                  placeholder="0"
+                  value={freightAmount}
+                  onChange={(e) => setFreightAmount(e.target.value)}
+                  help="On a tax invoice, VAT is added to freight and other charges as to the goods."
+                />
+                <AmountField
+                  id="supplier-other-charges"
+                  name="otherCharges"
+                  label="Other charges"
+                  placeholder="0"
+                  value={otherCharges}
+                  onChange={(e) => setOtherCharges(e.target.value)}
+                />
               </>
             ) : null}
             {discounts && discounts.length > 0 ? (

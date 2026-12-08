@@ -1,3 +1,7 @@
+## 2026-12-03 — Staging check of v2.46.0 and two screen fixes (v2.46.1)
+
+v2.46.1: freight fields on Purchases and Cash purchases; linked amount credit notes save and show VAT. Next: expert certification (v2.47.0).
+
 ## 2026-12-03 — The 9 open golden differences are built (v2.46.0)
 
 v2.46.0: all 12 golden companies match their keys; CGW-0001 closed

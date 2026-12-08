@@ -300,3 +300,38 @@ describe('PO → GRN → bill input VAT profile', () => {
     });
   });
 });
+
+describe('supplier charges on a local purchase (staging finding F1, v2.46.1)', () => {
+  it('adds freight and other charges, with VAT, to a tax-invoice bill preview', () => {
+    expect(
+      purchasePreviewTotals({
+        documentType: 'purchase',
+        invoiceKind: 'tax_invoice',
+        vatRegistered: true,
+        ratePercent: 18,
+        net: 100,
+        charges: 12.5,
+      }),
+    ).toEqual({
+      net: 112.5,
+      vatRate: 18,
+      vatAmount: 20.25,
+      payableGross: 132.75,
+      postsInputVat: true,
+      informational: false,
+    });
+  });
+
+  it('adds charges without VAT when the bill claims no input VAT', () => {
+    const t = purchasePreviewTotals({
+      documentType: 'cash_purchase',
+      invoiceKind: 'commercial',
+      vatRegistered: true,
+      ratePercent: 18,
+      net: 100,
+      charges: 12.5,
+    });
+    expect(t.vatAmount).toBe(0);
+    expect(t.payableGross).toBe(112.5);
+  });
+});

@@ -95,8 +95,11 @@ export function purchasePreviewTotals(args: {
   vatRegistered: boolean;
   ratePercent: number;
   net: number;
+  /** Supplier freight and other charges on a local bill; they carry VAT like the goods (golden GC-001 E10). */
+  charges?: number;
 }): PurchasePreviewTotals {
-  const net = Math.max(0, Math.round(args.net * 100) / 100);
+  const charges = Math.max(0, Number(args.charges) || 0);
+  const net = Math.max(0, Math.round((args.net + charges) * 100) / 100);
   const vat = expectedPurchaseVat({
     net,
     invoiceKind: args.invoiceKind,

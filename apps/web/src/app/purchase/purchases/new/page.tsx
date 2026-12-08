@@ -26,6 +26,7 @@ export default async function NewPurchasePage() {
         showExpenseAccount
         showPurchaseExtras
         showPurchaseVat
+        showSupplierCharges
         vatRegistered={form.vatRegistered}
         vatRatePercent={form.vatRatePercent}
         expenseAccounts={form.expenseAccounts}

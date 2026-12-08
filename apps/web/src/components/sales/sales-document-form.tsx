@@ -12,6 +12,7 @@ import {
   searchInvoicesForReturn,
 } from '@/app/actions/commercial-docs';
 import {
+  amountCreditNoteTotal,
   expectedInvoiceVat,
   linkedReturnPrefillQuantities,
   linkedReturnPreviewDisplay,
@@ -324,7 +325,11 @@ export function SalesDocumentForm({
       }
     }
     discountAmt = Math.min(Math.max(0, discountAmt), subtotal);
-    const total = Math.round((subtotal - discountAmt) * 100) / 100;
+    const net = Math.round((subtotal - discountAmt) * 100) / 100;
+    // A credit note for a tax invoice takes back its VAT too, as the server posts it.
+    const total = amountLines
+      ? amountCreditNoteTotal({ net, linked: Boolean(sourceInvoiceId), vatRatePercent: sourceVatRate || 0 }).total
+      : net;
     return { invalidQuantity: false as const, subtotal, discountAmt, total };
   }, [
     lines,
@@ -373,6 +378,7 @@ export function SalesDocumentForm({
             priorReturnLines,
             lines,
             SALES_RETURN_QTY_MESSAGE,
+            creditAccount,
           )
         ) {
           return;

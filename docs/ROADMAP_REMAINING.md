@@ -1,7 +1,40 @@
 # BookOne — remaining product work (after Phase 5 + switcher)
 
-> Last updated: 2026-07-27  
+> Last updated: 2026-12-08  
 > Companion: `ENTITY_TIERS_AND_TAX_ARCHITECTURE.md`, `ENTITY_UX_FLOWS.md`
+
+## Next, in this order (owner decision 2026-12-08, after v2.46.0)
+
+All 12 golden companies match their answer keys (v2.46.0). The keys are still drafts, and 101 golden events wait for features not built yet.
+
+| # | Work | Kind | Golden events it unlocks | Design |
+|---|---|---|---|---|
+| 1 | **Expert certification** of the golden companies (invite experts, reviewer accounts with qualifications, approve each event with citations, standards library, sign-off) | Control room + review area | Certifies all 334 events and 55 CA questions | `EXPERT_CERTIFICATION_DESIGN.md` |
+| 1b | Browser check of v2.46.0 on staging (advance VAT, freight VAT, POS mixed tender, hire deposit, discount credit note, supplier rebate) | Test | — | `docs/changes/CHG-20261208-golden-gaps.md` |
+| 2 | Cheque management (post-dated cheques, dishonour) | Core: receipts, payments, bank | GC-010: 4 | to write |
+| 3 | Withholding tax on payments | Core: payments, tax | GC-006: 4 | to write |
+| 4 | **Assets module** (register, depreciation, tags/QR/barcodes, moves across brands and locations, verification rounds with photos, maintenance and upgrades, licences) | Separate module, switchable | GC-003: 4, new GC-013 | `ASSETS_MODULE_DESIGN.md` |
+| 5 | Input VAT apportionment | Core: tax | GC-011, GC-012: 8 | to write |
+| 6 | Deferred revenue | Core: sales | GC-006: 3 | to write |
+| 7 | Loyalty points | Core: POS | GC-011: 5 | to write |
+| 8 | E-commerce settlement (gateway, courier COD) | Core: commerce, bank | GC-005: 7 | to write |
+| 9 | Foreign currency | Core: all money screens | GC-006, GC-008: 12 | to write |
+| 10 | Industry modules, when a customer needs them: manufacturing and job costing, restaurant, hotel, property sales | Separate modules | GC-007/008: 16, GC-009: 13, GC-004: 12, GC-012: 13 | to write |
+
+Each item: CoreGuard rules and failing tests first, its golden events must pass, CHG, version bump, push to master.
+
+### Future industry modules (separate, switchable per company)
+
+Built when a real customer needs them, each with its own design document first. Their golden companies already exist and wait for them.
+
+| Module | Covers | Builds on | Golden |
+|---|---|---|---|
+| **Manufacturing** (with job costing and subcontracting) | Bills of materials, production orders, work in progress, overhead absorption, by-products and scrap, job cost sheets, subcontract (CMT) work | Inventory (FIFO lots), purchases | GC-007 (12 events), GC-008 (4) |
+| **Restaurant** | Tables and kitchen orders, menu recipes that use stock, service charge, delivery-platform settlement (e.g. Uber Eats, PickMe Food), stock-count costing | POS | GC-009 (13) |
+| **Hotel** | Rooms and bookings, guest folios, night audit, service charge, Tourism Development Levy, advance deposits, OTA commissions | Advances (with VAT), POS, rental bookings | GC-004 (12) |
+| **Property sales** | Projects, units and plots, reservations and bookings, instalments, revenue on transfer (deed), VAT on property, apportionment | Advances, input VAT apportionment (item 5) | GC-012 (13) |
+
+---
 
 ## Product model (4 registration shapes)
 

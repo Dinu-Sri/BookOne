@@ -311,6 +311,8 @@ export {
   paymentAllocationsHaveOverBalance,
   paymentAllocationsHaveFieldError,
   validatePaymentAllocationBatch,
+  returnLinesForQtyCheck,
+  amountCreditNoteTotal,
 } from './document-guards';
 export type {
   QtyLine,

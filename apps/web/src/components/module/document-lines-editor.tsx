@@ -18,6 +18,7 @@ import {
   PERCENT_DISCOUNT_OVER_100_MESSAGE,
   resolveManualHeaderDiscount,
   returnQtyExceeded,
+  returnLinesForQtyCheck,
   type ProrateSourceLine,
   type QtyLine,
 } from '@bookone/accounting';
@@ -130,9 +131,12 @@ export function preventReturnQtyExceededSubmit(
   priorReturnLines: QtyLine[],
   thisLines: DocLineState[],
   message: string,
+  /** Sales return: no-product lines posting to their own account are amounts, not goods, and skip the check. */
+  creditAccountCode?: string,
 ): boolean {
   if (!sourceLines.length) return false;
-  if (!returnQtyExceeded(sourceLines, priorReturnLines, qtyLinesFromDocState(thisLines))) return false;
+  const checked = creditAccountCode ? returnLinesForQtyCheck(thisLines, creditAccountCode) : qtyLinesFromDocState(thisLines);
+  if (!returnQtyExceeded(sourceLines, priorReturnLines, checked)) return false;
   e.preventDefault();
   pushStatusToast({ kind: 'error', message });
   return true;

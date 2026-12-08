@@ -87,6 +87,8 @@ export {
   rentalInvoiceIsBillingOnly,
   rentalBookingIsConfirmed,
 } from './rental-guards';
+export { CHEQUE_MOVES, chequeMoveProblem, chequeDishonourPosting, customerDebitNotePosting } from './engine/cheques';
+export type { ChequeStatus } from './engine/cheques';
 export {
   isPhysicalProduct,
   isRentalProduct,

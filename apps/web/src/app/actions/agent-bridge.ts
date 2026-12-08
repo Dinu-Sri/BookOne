@@ -126,7 +126,8 @@ export async function setAgentBridgeAbilitiesFromForm(formData: FormData) {
   const id = String(formData.get('connectionId') ?? '');
   const canMapping = !(await writeDeniedMessage('agent_bridge.commerce_propose'));
   const canDesign = !(await writeDeniedMessage('agent_bridge.design_write'));
-  if (!canMapping && !canDesign) {
+  const canCheques = !(await writeDeniedMessage('agent_bridge.cheque_write'));
+  if (!canMapping && !canDesign && !canCheques) {
     redirect(`/company/agent-bridge?err=${encodeURIComponent('Your job cannot give assistants extra abilities.')}`);
   }
   const { setAgentBridgeConnectionAbilities } = await import('@/lib/agent-bridge-runtime');
@@ -134,6 +135,7 @@ export async function setAgentBridgeAbilitiesFromForm(formData: FormData) {
     setAgentBridgeConnectionAbilities(user.tenantId, id, {
       commerceMapping: canMapping ? formData.get('commerceMapping') === 'on' : undefined,
       printDesign: canDesign ? formData.get('printDesign') === 'on' : undefined,
+      cheques: canCheques ? formData.get('cheques') === 'on' : undefined,
     }),
   );
   revalidatePath('/company/agent-bridge');

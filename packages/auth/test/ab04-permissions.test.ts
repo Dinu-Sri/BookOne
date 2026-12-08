@@ -143,6 +143,9 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       // Print designs (v2.26.0): assistants read and save drafts; approve/use/delete stay human.
       'agent_bridge.design_read',
       'agent_bridge.design_write',
+      // Cheque register (v2.48.0): assistants read the register and write received cheques; deposit, return and cancel stay human.
+      'agent_bridge.cheque_read',
+      'agent_bridge.cheque_write',
     ]);
   });
 

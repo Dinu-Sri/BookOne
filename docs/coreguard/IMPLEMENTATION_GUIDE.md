@@ -104,6 +104,7 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G10 | "Choose the customer, supplier or staff member for this entry." |
 | G11 | "This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference." |
 | G12 | "Expert review records are permanent. Add a new decision instead." |
+| G13 | "This cheque can't change that way. A cheque is deposited on or after its date, returned only after a deposit, and a returned or cancelled cheque stays as it is." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -505,6 +506,7 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G10 | Lines on `ar`/`ap`/advance control accounts name the party | `journal_lines` I | 065 |
 | G11 | Allocation has an operation key, payer and debtor; payer ≠ debtor only as a flagged third-party payment with reason + reference; allocations immutable | `settlement_allocations` I/U/D | 066 |
 | G12 | Expert review records are append only: decisions, citations, owner resolutions, CA answers, key sign-offs (maintenance may clean up). The review tables are platform only (row-level security without a company policy) | `golden_event_reviews`, `golden_review_citations`, `golden_event_resolutions`, `golden_ca_answers`, `golden_key_signoffs` U/D | 073 |
+| G13 | Cheque register: never deleted; what is written on a cheque never changes; only pending → deposited → dishonoured and pending → cancelled; a deposit has its account, date (not before the cheque date) and receipts; a dishonour has its entry, returned-cheque item and date; one live row per bank and cheque number (`cg_cheques_same_cheque_uq`) | `cheques` I/U/D | 074 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 
@@ -544,6 +546,7 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-A10 | Duplicate allocation for the same (operation key, payment, invoice) | high | 7 |
 | CG-A11 | More than one live unreversed posting for the same source document | critical | 7 |
 | CG-A12 | Refund of a third-party receipt to anyone but the payer without an approved override (high); missing required attachment (warning); AR/AP settled without cash or allocation (high) | high | 8 |
+| CG-A13 | Cheque register vs books: deposited/returned cheque whose live receipts ≠ the cheque; returned cheque whose return entry ≠ the cheque or whose returned-cheque item is missing or for another customer or amount; pending or cancelled cheque with entries | high | cheques |
 | CG-I01 | Stock on hand ≠ Σ movements per product/location | critical | 3 |
 | CG-I02 | FIFO companies: on hand ≠ Σ remaining layers; a layer with remaining < 0 or > received | critical | 3 |
 | CG-I03 | Inventory GL ≠ stock value (FIFO layers / qty × average / qty × last cost) | high | 11 |

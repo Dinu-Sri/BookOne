@@ -22,6 +22,7 @@
 | G08 | Never refuses: it adds a hash of every posted entry to the company's chain (Step 11, migration 067). A broken chain is finding CG-L13 | (no message) |
 | G09 | Lines added to an entry (or an entry to a transaction) outside the DB transaction that created it | This entry could not be saved completely, so nothing was saved. Please try again. |
 | G10 | Control-account line (`ar`, `ap`, advances) without a party (from Step 7, migration 065) | Choose the customer, supplier or staff member for this entry. |
+| G13 | A cheque moved out of order (deposited before its date, returned before a deposit, changed after it was returned or cancelled), what is written on it changed, or a cheque deleted (migration 074) | This cheque can't change that way. A cheque is deposited on or after its date, returned only after a deposit, and a returned or cancelled cheque stays as it is. |
 | G12 | A change or delete of an expert review record (decision, citation, owner resolution, CA answer, key sign-off) (migration 073) | Expert review records are permanent. Add a new decision instead. |
 | G11 | Allocation where payer ≠ debtor without a flagged third-party payment (from Step 8, migration 066) | This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference. |
 | other / `cg_*` unique index | Unknown `COREGUARD` code, or a CoreGuard unique index (`cg_one_live_entry_per_tx`, `cg_period_locks_active_uidx`, …) | Nothing was saved because the books would have become inconsistent. The error has been logged. |

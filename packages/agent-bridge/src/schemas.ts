@@ -280,6 +280,31 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     required: ['designId'],
     properties: { designId: id, message: { type: 'string', maxLength: 500 } },
   },
+  list_cheques: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      status: { type: 'string', enum: ['due', 'pending', 'deposited', 'dishonoured', 'cancelled'] },
+      dueWithinDays: { type: 'integer', minimum: 0, maximum: 365 },
+    },
+  },
+  get_cheque_summary: EMPTY_OBJECT_SCHEMA,
+  record_received_cheque: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['customerPartyId', 'chequeNumber', 'bankName', 'chequeDate', 'receivedOn', 'amountMinor'],
+    properties: {
+      customerPartyId: id,
+      chequeNumber: { type: 'string', minLength: 1, maxLength: 40 },
+      bankName: { type: 'string', minLength: 1, maxLength: 120 },
+      branch: { type: 'string', maxLength: 120 },
+      chequeDate: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'The date written on the cheque (YYYY-MM-DD).' },
+      receivedOn: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'The day the cheque was received (YYYY-MM-DD).' },
+      amountMinor: { type: 'integer', minimum: 1, description: 'Amount in cents (minor units).' },
+      forDocumentId: id,
+      note: { type: 'string', maxLength: 500 },
+    },
+  },
   preview_mapping_proposal: {
     type: 'object',
     additionalProperties: false,

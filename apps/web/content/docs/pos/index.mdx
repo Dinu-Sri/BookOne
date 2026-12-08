@@ -1,27 +1,45 @@
 ---
 title: Point of sale
-description: Registers, shifts, cash sales, and Z-report.
+description: Registers, shifts, cash, card, bank and split payments, and the Z-report.
 ---
 
 # Point of sale
 
 ## Flow
 
-1. Configure **registers** (payment account, optional location).  
-2. Open a **shift** on the terminal (`/pos`).  
-3. Sell with cash/card/bank tender.  
-4. Close shift → Z-report.
+1. Configure **registers** (payment account, optional location).
+2. Open a **shift** on the terminal (`/pos`).
+3. Sell, and take payment by cash, card, bank, or **Mixed** (split).
+4. Close the shift → Z-report.
 
 ## Accounting
 
-POS sale posts like a **cash invoice**:
+A POS sale posts like a **cash invoice**:
 
-- Dr tender account (default register cash/bank/card)  
-- Cr revenue (+ VAT if tax)  
-- COGS for physical products  
-- Stock −qty at register location when set  
+- Dr the tender account (register cash, 1200 card clearing, 1100 bank)
+- Cr revenue (+ VAT if tax)
+- COGS for physical products
+- Stock −qty at register location when set
+
+## A sale paid two ways (Mixed)
+
+A customer can pay part in cash and part by card. Choose **Mixed** in the payment box and enter the cash part and the card part. They must add up to the sale; BookOne says so if they do not ("Mixed tenders must cover total").
+
+Each part is debited to its own account in the same entry:
+
+| Account | Debit | Credit |
+|---|---|---|
+| Register cash | cash part | |
+| 1200 Card clearing | card part | |
+| Revenue and VAT | | sale total |
+
+The Z-report shows the mixed sales and the cash, card and bank totals of the shift. Mixed sales made before version 2.46.0 stay all on cash.
+
+## Layout
+
+On a desktop the payment box is centred, and status messages appear at the bottom of the catalog column so they never cover the cart or the **Complete sale** button. On narrow screens messages show at the top and the payment box is a bottom sheet.
 
 ## Screens
 
-- Terminal: `/pos`  
-- Sales → POS list / shifts  
+- Terminal: `/pos`
+- Sales → POS list / shifts

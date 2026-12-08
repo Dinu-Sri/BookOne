@@ -14,6 +14,9 @@ export function sourceDocumentHref(
       return `/sales/invoices/${id}`;
     case 'sales_return':
       return `/sales/returns/${id}`;
+    case 'returned_cheque':
+    case 'customer_debit_note':
+      return `/sales/debit-notes/${id}`;
     case 'purchase_order':
       return `/purchase/orders/${id}`;
     default:
@@ -28,4 +31,9 @@ export function sourceDocumentLabel(documentType: string | null | undefined): st
   if (documentType === 'sales_return') return 'Source return';
   if (documentType === 'purchase_order') return 'Source purchase order';
   return 'Source document';
+}
+
+/** Where an open customer item opens: an invoice, or a returned cheque or customer debit note (cheque management). */
+export function customerItemHref(documentType: string | null | undefined, id: string): string {
+  return documentType === 'returned_cheque' || documentType === 'customer_debit_note' ? `/sales/debit-notes/${id}` : `/sales/invoices/${id}`;
 }

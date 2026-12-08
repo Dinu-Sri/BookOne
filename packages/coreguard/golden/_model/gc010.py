@@ -2,7 +2,6 @@
 from common import *  # noqa: F401,F403
 from model import Doc
 
-CHQ = "cheque management (post-dated cheques register, dishonour)"
 CH = chart("1000", "1100", "1300", "2100", "2200", "2300", "3000", "4000", "4300", "5000", "5100", "6600", "6800",
            custom=[A("4050", "Delivery charges income", "revenue"), A("4060", "Discounts allowed", "revenue", "debit")])
 PARTIES = [
@@ -42,7 +41,7 @@ def build():
     b.ev("E07", "2026-04-20", "pdc_received", "CUS-001 hands over post-dated cheque No. 456789 dated 10 May for 864,940.00 (INV-0001). Recorded in the "
          "PDC register only: no journal until the cheque date", ["HW-03"],
          dict(party="CUS-001", chequeNo="456789", bank="People's Bank Gampaha", chequeDate="2026-05-10", amount=c("864,940"), forDocument="INV-0001",
-              operationKey="GC010-E07"), outcome="posted (no journal)", module=CHQ)
+              operationKey="GC010-E07"), outcome="posted (no journal)")
     v, _ = co.issue("E08", d("2026-04-28"), "CEM-50", "YARD", 5, "adjustment", "ADJ-0001")
     b.journal("E08", "2026-04-28", [("6800", None, "D", v), ("5100", None, "C", v)], "ADJ-0001 cement hardened",
               "5 bags of cement hardened by moisture, written off at FIFO cost", ["SL-08"], etype="stock_adjustment")
@@ -50,18 +49,18 @@ def build():
     b.purchase("E10", "2026-05-06", "BILL-0004", "SUP-001", [dict(desc="Cement 50 kg", product="CEM-50", qty=300, price=c(2150), location="YARD")],
                "300 more bags of cement at 2,150.00 (price up) on credit + VAT", ["SL-05", "SL-07"], ref="LCD/3388")
     b.receipt("E11", "2026-05-10", "RCPT-0001", "CUS-001", "1100", c("864,940"), [("INV-0001", c("864,940"))],
-              "Cheque date reached: PDC 456789 deposited, receipt recorded and allocated to INV-0001", ["HW-03"], module=CHQ)
+              "Cheque date reached: PDC 456789 deposited, receipt recorded and allocated to INV-0001", ["HW-03"])
     b.jr("E12", "2026-05-13", [("1300", "CUS-001", "D", c("864,940")), ("1100", None, "C", c("864,940"), C_REC)], "Cheque 456789 dishonoured")
     co.add_doc(Doc("CHQ-RTN-0001", "debit_charge", "AR", "CUS-001", d("2026-05-13"), total=c("864,940"), event="E12", linked="RCPT-0001"))
     b.ev("E12", "2026-05-13", "cheque_dishonoured", "Bank returns cheque 456789 (insufficient funds): the receipt is reversed, so the customer owes "
          "864,940.00 again (shown as returned-cheque item CHQ-RTN-0001; INV-0001 itself stays settled by RCPT-0001)", ["HW-03"],
-         dict(receipt="RCPT-0001", chequeNo="456789", reason="Insufficient funds", operationKey="GC010-E12"), module=CHQ)
+         dict(receipt="RCPT-0001", chequeNo="456789", reason="Insufficient funds", operationKey="GC010-E12"))
     b.journal("E13a", "2026-05-13", [("6600", None, "D", c("750")), ("1100", None, "C", c("750"), C_EXP)], "Bank charge for returned cheque",
               "Bank debits 750.00 for the returned cheque", ["HW-03", "SL-11"], etype="bank_charge")
     b.jr("E13b", "2026-05-13", [("1300", "CUS-001", "D", c("750")), ("4300", None, "C", c("750"))], "Recharge returned-cheque fee")
     co.add_doc(Doc("DN-C-0001", "debit_charge", "AR", "CUS-001", d("2026-05-13"), total=c("750"), event="E13b"))
     b.ev("E13b", "2026-05-13", "customer_debit_note", "Recharge the 750.00 bank fee to the customer (recovery of a bank charge: no VAT in v1)",
-         ["HW-03"], dict(document="DN-C-0001", party="CUS-001", amount=c("750"), operationKey="GC010-E13b"), module=CHQ)
+         ["HW-03"], dict(document="DN-C-0001", party="CUS-001", amount=c("750"), operationKey="GC010-E13b"))
     b.reject("E14x", "2026-05-20", "sales_invoice", "Invoice 1,500 kg of steel to CUS-001 (only 1,200 kg in stock)",
              dict(party="CUS-001", lines=[dict(product="STL-10", qty="1500", unitPrice=c(330))], operationKey="GC010-E14x"),
              "Not enough stock of STL-10 (1,200 kg). Nothing is posted.", ["HW-01"])
@@ -110,7 +109,8 @@ def spec():
                    ("CA-Q3", "HW-04", "Settlement discount reduces output VAT by credit note in June. Correct?", "E18a"),
                    ("CA-Q4", "HW-03", "Aging of the returned cheque starts from the dishonour date (13 May), not the original invoice date. Which do you prefer?", "AR & AP")],
         parties=PARTIES, products=PRODUCTS, locations=[("YARD", "Store and yard")],
-        gaps=[dict(events=["E07", "E11", "E12", "E13b"], gap="BookOne has no post-dated cheque register or cheque-dishonour flow.", waiver="build under Rule Zero")],
+        # Cheque management was built in v2.48.0: E07, E11, E12 and E13b no longer wait for a module.
+        gaps=[],
         workings=[("INV-0001 net = 200 x 2,450 x 95 % + 800 x 330 + 3,500", "200*2450*0.95+800*330+3500", 73300000, None, ""),
                   ("INV-0001 VAT = 18 % x 733,000", "{r:VAT}*733000", 13194000, "-{j:E05:2200}", ""),
                   ("Steel cost per kg = 280,000 / 1,000", "280000/1000", 28000, None, ""),

@@ -6,6 +6,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR, StatusBadge } from '@/components/module/list-page';
 import { Button, Card } from '@/components/ui/bookone-ui';
+import { customerItemHref } from '@/lib/source-document';
 
 export default async function ReceivePaymentsListPage() {
   let tenant;
@@ -77,7 +78,7 @@ export default async function ReceivePaymentsListPage() {
                       {invoices.map((inv) => (
                         <tr key={inv.id}>
                           <td>
-                            <Link href={`/sales/invoices/${inv.id}`}>
+                            <Link href={customerItemHref(inv.documentType, inv.id)}>
                               <strong>{inv.documentNumber}</strong>
                             </Link>
                           </td>

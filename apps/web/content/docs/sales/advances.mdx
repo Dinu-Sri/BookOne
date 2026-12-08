@@ -1,0 +1,56 @@
+---
+title: Customer advances and VAT
+description: Money received before the invoice, the VAT on it, applying it to an invoice and refunding it.
+---
+
+# Customer advances and VAT
+
+An **advance** is money a customer pays before you issue the invoice: a deposit on an order, a booking fee, a part payment for a job. It is not income yet. BookOne holds it in **2410 Customer advances** until you apply it to the invoice.
+
+Open **Accounting → Advances** (`/advances`).
+
+## Receive an advance
+
+1. Choose **Kind**: **Customer advance**.
+2. Choose the **Party**, the **Amount**, the **Date** and **Cash or bank**.
+3. If your company is registered for VAT, choose under **VAT**:
+   - **The amount includes VAT at X %**: you issue a tax invoice for the advance (the usual case when the advance is for goods or a service at the standard rate).
+   - **No VAT on this advance**: for example a refundable security deposit.
+4. Save.
+
+### What posts
+
+With VAT at 18 % on an advance of 118,000.00:
+
+| Account | Debit | Credit |
+|---|---|---|
+| Cash or bank | 118,000.00 | |
+| 2410 Customer advances | | 100,000.00 |
+| 2200 VAT payable | | 18,000.00 |
+
+The VAT is due in the month the money was received, not the month of the invoice. Without VAT, the whole amount goes to 2410.
+
+BookOne keeps the net amount and the VAT of each advance apart, so the advance account always shows net amounts.
+
+## Apply the advance to an invoice
+
+1. In **Advances**, choose the **Open advance** and **Action: Apply to invoice or bill**.
+2. Choose the **Invoice or bill**, the **Date** and the **Amount**.
+
+What posts (same example, applied in full):
+
+| Account | Debit | Credit |
+|---|---|---|
+| 2410 Customer advances | 100,000.00 | |
+| 2200 VAT payable | 18,000.00 | |
+| 1300 Accounts receivable | | 118,000.00 |
+
+The VAT moves back because the invoice itself charges VAT; it is counted once. The VAT return (check CG-T01) counts the advance VAT in the month received, less what moved to an invoice.
+
+## Refund an advance
+
+Choose **Action: Refund unused** and **Paid from**. The refund takes back the VAT of the part refunded, and the net from 2410.
+
+## Money before the invoice in Receive payment
+
+A VAT-registered company cannot use **Receive payment** for money with no unpaid invoice: record it here as an advance instead, so its VAT is counted.

@@ -60,6 +60,8 @@ export const PERMISSION_KEYS = [
   'agent_bridge.commerce_propose',
   'agent_bridge.design_read',
   'agent_bridge.design_write',
+  'agent_bridge.cheque_read',
+  'agent_bridge.cheque_write',
   'inventory.products.read',
   'inventory.products.write',
   'inventory.categories.read',
@@ -244,6 +246,8 @@ export const ACTION_PERMISSIONS: {
   { key: 'agent_bridge.commerce_propose', label: 'Propose commerce SKU mappings', module: 'company' },
   { key: 'agent_bridge.design_read', label: 'Let assistants read print designs', module: 'company' },
   { key: 'agent_bridge.design_write', label: 'Let assistants create print designs', module: 'company' },
+  { key: 'agent_bridge.cheque_read', label: 'Let assistants read the cheque register', module: 'sales' },
+  { key: 'agent_bridge.cheque_write', label: 'Let assistants write received cheques', module: 'sales' },
 ];
 
 export function moduleOfKey(key: string): string {
@@ -258,6 +262,8 @@ export function screenKeyFromHref(href: string): string | null {
   const path = href.split('?')[0] ?? href;
   if (HREF_ALIASES[path]) return HREF_ALIASES[path];
   if (path.startsWith('/cashbook/recon')) return 'accounting.reconciliation';
+  // Cheques and customer debit notes are part of receiving payments.
+  if (path.startsWith('/sales/cheques') || path.startsWith('/sales/debit-notes')) return 'sales.payments';
   if (path.startsWith('/company/print-designs/')) return 'company.document_styles';
   if (path.startsWith('/inventory/on-rent')) return 'rental.dispatch';
   if (path === '/inventory/levels' || path.startsWith('/inventory/levels')) return 'inventory.levels';
@@ -278,6 +284,7 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Groups') return 'team.people';
   if (label === 'Activity') return 'accounting.journal';
   if (label === 'Advances') return 'accounting.accounts';
+  if (label === 'Cheques') return 'sales.payments';
   return screenKeyFromHref(href);
 }
 

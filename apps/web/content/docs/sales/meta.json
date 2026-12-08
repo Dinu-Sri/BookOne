@@ -4,6 +4,8 @@
     "index",
     "invoice",
     "receive-payment",
+    "cheques",
+    "advances",
     "returns",
     "credit-limit",
     "print-designs"

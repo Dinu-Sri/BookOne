@@ -1,27 +1,62 @@
 ---
 title: Enter a vendor bill
-description: Create a credit purchase that opens AP and may stock inventory.
+description: Credit purchases, input VAT on goods and freight, approval, and supplier rebates.
 ---
 
 # Enter a vendor bill
 
 ## Steps
 
-1. **Purchase → Purchases → New** (or Import for landed cost).  
-2. Select **vendor**.  
-3. Enter **supplier invoice #** if required by settings.  
-4. Add lines (products or expense free-text).  
-5. Optional freight/duty/other on imports.  
+1. **Purchase → Purchases → New** (or Import for landed cost).
+2. Select **vendor**.
+3. Enter **supplier invoice #** if required by settings.
+4. Add lines (products or expense free-text).
+5. Enter **freight**, duty or other charges if the supplier added them.
 6. Save.
 
 ## Accounting (inventory bill)
 
-- **Dr 5100** Inventory (and/or expense accounts for services)  
-- **Dr 2300** Input VAT if tax bill  
-- **Cr 2100** Accounts Payable  
+- **Dr 5100** Inventory (and/or expense accounts for services)
+- **Dr 2300** Input VAT if tax bill
+- **Cr 2100** Accounts Payable
 
 If the bill is from a **GRN**, stock is **not** increased again; with GRNI enabled, inventory clear uses **2150**.
+
+## VAT on freight and other charges
+
+When the bill claims input VAT, the supplier's delivery charge (freight) and other charges on a local purchase, a cash purchase or a bill carry input VAT too, at the same rate as the goods. The help line under freight says so.
+
+Example: goods 50,000.00 and freight 2,000.00 at 18 %:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 5100 Inventory (goods and freight) | 52,000.00 | |
+| 2300 Input VAT | 9,360.00 | |
+| 2100 Accounts payable | | 61,360.00 |
+
+A bill saved before approval keeps the VAT it was saved with when it is approved later. Import duty is a cost of the goods, not VAT.
 
 ## Approval
 
 If **Require bill approval** is on, the bill stays pending until **Approve** on the detail page (then GL + stock post).
+
+## Supplier rebate
+
+A supplier sometimes gives back a percentage of a bill after the fact (a volume rebate, a promotion) and sends a credit note for it. Record it on the posted bill:
+
+1. Open the bill. The **Supplier rebate** card shows while the bill is posted and still has a balance.
+2. Enter **Rebate %** (of the goods on the bill, before VAT), the **Credit note date** and the **Supplier credit note no.**
+3. Press **Record rebate**.
+
+What posts, for a 5 % rebate on goods of 100,000.00 at 18 % VAT:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 2100 Accounts payable | 5,900.00 | |
+| 2300 Input VAT | | 900.00 |
+| Inventory (for goods of the bill still in stock) | | part of 5,000.00 |
+| 5000 Cost of sales (for goods already sold) | | the rest |
+
+Under FIFO, the lots of this bill still in stock cost less by the rebate per unit. A line that is not stock (a service, an expense) takes its part to its own account. The rebate is saved as a supplier credit note (PR series), used against the bill at once.
+
+Not yet supported: a rebate on a bill paid in full (that would be a supplier refund); under average or last cost the whole rebate goes to cost of sales.

@@ -1,0 +1,47 @@
+---
+title: How BookOne checks its accounting
+description: CoreGuard guards and checks, the golden companies, and certification of the answer keys by accounting experts.
+---
+
+# How BookOne checks its accounting
+
+BookOne is checked in three layers, so that what you see in your books is right and stays right.
+
+## 1. Guards in the database
+
+Some mistakes are refused before they are saved, whatever screen or integration tries them. Each guard has a code you may see in a message:
+
+| Guard | What it refuses |
+|---|---|
+| G01 | A journal entry whose debits and credits differ |
+| G04, G05 | Changing or deleting a posted entry, or posting in a locked month |
+| G07 | A money movement with no journal entry |
+| G10 | A customer or supplier account line with no customer or supplier |
+| G11 | A payment allocated to someone else's invoice without marking it as a third-party payment |
+| G12 | Changing or deleting an expert's review decision |
+| G13 | A cheque moved the wrong way: deposited before its date, returned before it was deposited, or changed after it was returned or cancelled |
+
+When a guard refuses something, the message says what to do instead.
+
+## 2. The Sentinel checks
+
+The Sentinel reads your books and compares them with your documents: accounts receivable with open invoices, stock value with stock movements, VAT in the ledger with VAT on documents, the cheque register with its receipts, and more (over 40 checks). A finding means something does not add up; it names the document and what differs. Super admins see the results in **Control Room → Health check**.
+
+## 3. The golden companies
+
+Twelve example companies (a hardware store, a hotel, an event-hire business, a supermarket and others) run a full year of business through BookOne: invoices, returns, advances, cheques, payroll, closing. Each event has an **answer key**: the entry it must produce, worked out by hand to Sri Lankan standards (SLFRS, LKAS, the VAT Act and Inland Revenue rules). Every change to BookOne replays all twelve companies and must match every key to the cent, with every Sentinel check silent.
+
+## Expert certification of the answer keys
+
+The answer keys are checked by qualified accountants (CA Sri Lanka, CIMA, ACCA, AAT, CMA and others) who are invited by BookOne.
+
+- An expert signs in on a separate reviewer portal, sets their own password and records their qualifications and a declaration.
+- For each event they see the facts, the expected entry with account names, the workings, and the rules applied with their source (for example LKAS 2 Inventories).
+- They **Approve** or **Do not approve**, give their reasoning and, when they disagree, the entry it should be, with citations from the standards library.
+- One approval certifies an event. An open "do not approve" makes the event **Disputed** until BookOne settles it, either keeping the key with reasons or correcting it.
+- If an answer key changes later, earlier decisions show "Answer key changed since" and the event needs a fresh review.
+- A company's answer key is signed off once every event is certified and every question for the CA is answered.
+
+Decisions can never be edited or deleted (guard G12): the history of who approved what, and why, stays complete.
+
+Status for each company is in **Control Room → Health check → Expert reviews**. Company users do not see the reviewer portal, and reviewers see none of your company data.

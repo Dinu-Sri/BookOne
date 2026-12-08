@@ -2,6 +2,15 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.9.0
+
+- Guard G13 (migration `074_cheques.sql`): the cheque register. A cheque is never deleted (it is cancelled); what is written on it (customer, number, bank, date, amount) never changes; it moves only pending → deposited → dishonoured or pending → cancelled; a post-dated cheque is not deposited before its date; a deposit carries its bank account, date and receipts and a dishonour its entry, returned-cheque item and date; the same bank and cheque number is in the register once unless the earlier one was cancelled (`cg_cheques_same_cheque_uq`).
+- New check CG-A13 (high, revision 1): the cheque register agrees with the books (receipts of a deposited cheque, the return entry and returned-cheque item of a dishonoured one, no entries on a pending or cancelled one). Four detector cases.
+- `returned_cheque` and `customer_debit_note` are AR invoice types (`AR_INVOICE_TYPES`), so CG-A01/A02/A03/A05/A07/A08/A12 and CG-T01 see them like a sales invoice. Their SQL text changed only by this list; their revisions stay, because no such document existed before and the verdicts on existing data are the same.
+- CG-A05 revision 2: a returned cheque is read from its receivable line only. Its bank line is the cheque going back out of the bank, not money paid at the time of the document (as on a cash sale). One new detector case.
+- Expert review fingerprints leave out `requiresModule`: building the feature an event waited for does not undo its reviews.
+- Golden replay: GC-010 E07, E11, E12 and E13b no longer wait for a module; E16 runs after E12.
+
 ## 2.8.0
 
 - Guard G12 (migration `073_expert_review.sql`): expert review records are append only. A decision, citation, owner resolution, CA answer or key sign-off cannot be changed or deleted; a changed mind is a new row and the newest decision of each expert counts. Maintenance may still clean up. The ten review tables have row-level security with no company policy, so only the platform login reads them.

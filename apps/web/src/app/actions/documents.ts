@@ -397,12 +397,12 @@ async function allocateDocumentPaymentBody(
   if (!document.transactionId || !document.postedAt) {
     throw new Error('Document has no posted transaction to allocate against.');
   }
-  const arTypes = new Set(['customer_invoice', 'sales_invoice', 'pos_sale']);
+  const arTypes = new Set(['customer_invoice', 'sales_invoice', 'pos_sale', 'returned_cheque', 'customer_debit_note']);
   const apTypes = new Set(['purchase', 'import_purchase', 'vendor_bill']);
   const isInvoice = arTypes.has(document.documentType);
   const isApBill = apTypes.has(document.documentType);
   if (!isInvoice && !isApBill) {
-    throw new Error('Payments can only be allocated to sales invoices or purchase bills.');
+    throw new Error('Payments can only be allocated to sales invoices, returned cheques, customer debit notes or purchase bills.');
   }
   await assertPermission(isInvoice ? 'sales.payments.write' : 'purchase.payments.write', 'write');
   await assertDimensionScope({ locationId: document.locationId, brandId: document.brandId });

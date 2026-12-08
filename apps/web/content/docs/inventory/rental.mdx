@@ -20,6 +20,15 @@ Enable the **rental** module (Control Room), then **Company → Rental**.
 7. **Mark ready** on Wash / Repair to send qty back to the warehouse.
 8. Extend hire if the event runs long (re-checks overlap; optional extra **4400**).
 
+## Use the deposit for an invoice
+
+A hire deposit can pay an open invoice of the same customer, for example the final invoice after the event or a damage charge.
+
+1. Open the invoice's **Event hire** panel. While the deposit is held, it shows **Refund deposit** and **Use for an invoice**.
+2. Press **Use for an invoice**, choose the **Invoice** and the **Amount** (it suggests the smaller of the deposit and what the invoice still owes), then press **Use deposit**. If the customer has no unpaid invoice, the panel says so.
+
+What posts: **Dr 2400** customer deposits / **Cr 1300** accounts receivable, allocated to the invoice you chose. Its balance due drops by the amount. Whatever is left of the deposit can still be refunded.
+
 ## Accounts
 
 | Code | Use |

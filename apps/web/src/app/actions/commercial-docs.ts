@@ -4011,7 +4011,8 @@ export async function getCommercialDocument(id: string): Promise<CommercialDocDe
 }
 
 const AP_BILL_TYPES = ['purchase', 'import_purchase', 'vendor_bill'] as const;
-const AR_INVOICE_TYPES = ['sales_invoice', 'customer_invoice'] as const;
+/** Open customer items: invoices, cheques the bank returned and customer debit notes (cheque management). */
+const AR_INVOICE_TYPES = ['sales_invoice', 'customer_invoice', 'returned_cheque', 'customer_debit_note'] as const;
 
 export type OpenApBill = {
   id: string;

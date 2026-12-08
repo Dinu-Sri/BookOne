@@ -16,13 +16,9 @@ VAT-registered hardware store: steel bought per tonne and sold per kg, volume an
 | `expected.v1.json` | The answer key in integer cents: journal per event, rejections, month-end trial balance, statements, cash flow, aging, stock layers, VAT, advances. |
 | `expected.v1.xlsx` | The same answer key as a workbook for the chartered accountant (formulas, checks, sign-off box). |
 
-## Events that need a BookOne module that is not built yet
+## Cheque management
 
-These events carry `requiresModule`. The golden suite reports them as *waiting for module* until that module exists; the PR that builds the module must make them pass (Rule Zero).
-
-| Module | Events |
-|---|---|
-| cheque management (post-dated cheques register, dishonour) | E07, E11, E12, E13b |
+E07, E11, E12 and E13b needed cheque management (post-dated cheques register, dishonour). It was built in BookOne v2.48.0 (`docs/CHEQUE_MANAGEMENT_DESIGN.md`); the events no longer carry `requiresModule`. The answer key values did not change.
 
 ## Regenerating
 

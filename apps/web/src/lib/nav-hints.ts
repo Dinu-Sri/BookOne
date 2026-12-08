@@ -27,6 +27,7 @@ export const NAV_HINTS: Record<string, string> = {
   'Sales Orders': 'What customers ordered, before invoicing.',
   'Sales Invoices': 'Bills you send to customers.',
   'Receive Payments': 'Record money customers paid you.',
+  Cheques: 'Post-dated cheques, deposits and cheques the bank returned.',
   'AR Aging': 'Who owes you, and for how long.',
   'Sales Returns': 'Goods customers sent back.',
   POS: 'The shop counter till.',

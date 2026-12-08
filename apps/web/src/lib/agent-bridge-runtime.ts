@@ -1,4 +1,5 @@
 import { webPrintDesignPort } from '@/lib/print-designs';
+import { webChequePort } from '@/lib/cheques';
 import {
   AgentBridgeService,
   MemoryStore,
@@ -1268,6 +1269,7 @@ export function makeAgentBridgeService(): AgentBridgeService {
     posting: webPostingPort(),
     commerce: webCommerceMappingPort(),
     printDesigns: webPrintDesignPort(),
+    cheques: webChequePort(),
     policyFor: policyForTenant,
     authorizeActor: authorizeAgentConnection,
     publicBaseUrl: process.env.AGENT_BRIDGE_PUBLIC_URL || process.env.AUTH_URL,
@@ -1332,6 +1334,8 @@ export async function authorizeAgentConnection(actor: Actor): Promise<Actor> {
     if (access.allows('agent_bridge.commerce_propose', 'write')) keys.push('agent_bridge.commerce_propose');
     if (access.allows('agent_bridge.design_read', 'write')) keys.push('agent_bridge.design_read');
     if (access.allows('agent_bridge.design_write', 'write')) keys.push('agent_bridge.design_write');
+    if (access.allows('agent_bridge.cheque_read', 'write')) keys.push('agent_bridge.cheque_read');
+    if (access.allows('agent_bridge.cheque_write', 'write')) keys.push('agent_bridge.cheque_write');
     const live = parseScopes(keys);
     const tokenCaps = [...new Set([...actor.capabilities, ...parseScopes(storedScopes)])];
     return { ...actor, capabilities: intersectCapabilities(tokenCaps, live) };
@@ -1398,7 +1402,7 @@ export async function setAgentBridgeCommerceMappingScopes(
 export async function setAgentBridgeConnectionAbilities(
   tenantId: string,
   connectionId: string,
-  abilities: { commerceMapping?: boolean; printDesign?: boolean },
+  abilities: { commerceMapping?: boolean; printDesign?: boolean; cheques?: boolean },
 ) {
   const store = process.env.AGENT_BRIDGE_STORE === 'memory' ? memory : new PostgresStore();
   if (!store.getConnection || !store.saveConnection) {
@@ -1416,6 +1420,10 @@ export async function setAgentBridgeConnectionAbilities(
   if (abilities.printDesign !== undefined) {
     scopes = scopes.filter((s) => s !== 'design_read' && s !== 'design_write');
     if (abilities.printDesign) scopes.push('design_read', 'design_write');
+  }
+  if (abilities.cheques !== undefined) {
+    scopes = scopes.filter((s) => s !== 'cheque_read' && s !== 'cheque_write');
+    if (abilities.cheques) scopes.push('cheque_read', 'cheque_write');
   }
   row.scopes = [...new Set(scopes)] as Capability[];
   await store.saveConnection(row);

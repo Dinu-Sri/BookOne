@@ -1,0 +1,110 @@
+---
+title: Cheques from customers
+description: Post-dated cheques register, deposit on the cheque date, returned (dishonoured) cheques, bank fees and customer debit notes.
+---
+
+# Cheques from customers
+
+Customers often pay with a **post-dated cheque**: they hand it over today, but it carries a later date and the bank will not pay it before then. BookOne keeps these cheques in a **register** until they can go to the bank, then turns the deposit into a normal customer receipt.
+
+Open **Sales → Cheques**. You need the **Receive Payments** permission (the job key `sales.payments`).
+
+## The life of a cheque
+
+| Status | What it means | What you can do |
+|---|---|---|
+| **Waiting** | Written in the register. Nothing is posted; the customer still owes the invoice | Deposit it (on or after the cheque date), or cancel it |
+| **Deposited** | Paid into the bank. The deposit made one or more customer receipts | Mark it returned if the bank sends it back |
+| **Returned** | The bank returned it (dishonoured). The customer owes the cheque amount again as a new item | Receive payment for the returned item; record a new cheque for it |
+| **Cancelled** | Given back to the customer or replaced before it was deposited | Nothing; it stays in the register for the record |
+
+A returned or cancelled cheque never changes again, and a cheque is never deleted. The database refuses any other move (guard G13), so the register always matches the books.
+
+## The register
+
+The tabs are **To deposit** (waiting, dated today or earlier), **All waiting**, **Deposited**, **Returned** and **Cancelled**. The side panel shows at a glance:
+
+- **To deposit**: waiting cheques you can take to the bank today.
+- **Overdue**: waiting more than 7 days after the cheque date. Banks refuse a cheque that is too old (usually 6 months in Sri Lanka), so deposit these first.
+- **Due in the next 7 days**.
+- **Returned, not yet paid**: the open balance of returned cheques.
+
+## Record a cheque
+
+1. **Sales → Cheques → Record cheque**.
+2. Choose the **Customer**, enter the **Cheque number** as printed, the **Bank** and, if you like, the **Branch**.
+3. Enter the **Date on the cheque** (this may be weeks ahead) and the **Received on** day.
+4. Enter the **Amount**. Choose the invoice it is meant for under **For invoice (optional)**; the deposit fills it in for you.
+5. Press **Record cheque**.
+
+Nothing is posted. The same bank and cheque number cannot be written twice unless the earlier one was cancelled.
+
+## Deposit a cheque
+
+A cheque can be deposited **on or after the date on the cheque**. Before that the button is not offered and BookOne refuses the date.
+
+1. Open the cheque from **To deposit** and press **Deposit cheque**.
+2. Choose the **Bank account** (an 11xx account) and the **Deposit date**.
+3. Under **What the cheque pays**, enter how much goes to each open item of the customer. The invoice the cheque was for is filled in. The line **Left to choose** must reach 0.00; anything you do not allocate stays on account for the customer.
+4. Press **Deposit cheque**.
+
+What posts — the same entries as **Sales → Payments**:
+
+- **Dr** the bank account
+- **Cr 1300** Accounts receivable, allocated to each invoice you chose
+
+The receipt numbers are shown on the cheque page, with a link to each receipt.
+
+## When the bank returns a cheque
+
+Open the deposited cheque and press **Cheque returned by the bank**.
+
+1. Enter **Returned on** (not before the deposit date) and the **Reason**: insufficient funds, account closed, signature differs, payment stopped by the customer, cheque out of date, words and figures differ, or other (then **Reason in words**).
+2. If the bank charged you, enter the **Bank fee (optional)**.
+3. To recover the fee from the customer, tick **Charge the fee to the customer** and choose the **Income account for the charge** (default 4300 other income).
+4. Confirm.
+
+What posts:
+
+| Entry | Debit | Credit | Document |
+|---|---|---|---|
+| The cheque comes back | 1300 the customer | the bank it was deposited to | **Returned cheque** `CHQ-RTN-0001` |
+| The bank fee | 6600 bank charges | the same bank | — |
+| The fee charged to the customer | 1300 the customer | the income account you chose | **Customer debit note** `DN-C-0001` |
+
+The invoice stays paid: the receipt really happened. The customer now owes a **new item**, the returned cheque, which ages from the day it came back. It appears in **Receive payment**, **Customer aging** and the customer's statement like an invoice, and in the list **Returned cheques and debit notes** on the register page. The numbers never reset.
+
+No VAT is charged on the recharged fee: it recovers a cost the bank charged you.
+
+### The customer pays again
+
+- With cash or a transfer: **Sales → Payments**, choose the returned cheque and the debit note like invoices.
+- With a new cheque: record it in the register as a new cheque, then deposit it against the returned cheque.
+
+## Cancel a cheque
+
+A waiting cheque that you give back, or that the customer replaces, is cancelled: open it, press **Cancel cheque**, enter **Why** and confirm. Nothing is posted; the cheque stays in the register as **Cancelled**, and the same number can then be written again.
+
+## Customer debit notes
+
+A debit note charges a customer an amount that is not a sale of goods: a returned-cheque fee, a late-payment charge, a delivery charge you forgot to invoice.
+
+1. **Sales → Cheques → Returned cheques and debit notes → New debit note** (or `/sales/debit-notes/new`).
+2. Choose the **Customer**, the **Date**, the **Amount** and the **Income account** (a 4xxx account).
+3. Describe **What the charge is for** and save.
+
+It posts **Dr 1300** the customer / **Cr** the income account, with no VAT, and is open until the customer pays it.
+
+## AI assistants
+
+A connected assistant (Claude, Codex) with the **Cheque register** ability can list cheques, read the summary and write a cheque it received from you (for example from a photo) as **Waiting**. It is marked as written by that assistant. Only a person deposits, returns or cancels a cheque. See [AgentBridge](/docs/developers/agentbridge).
+
+## Checks that watch cheques
+
+- **Guard G13** (database): only the moves above; a deposit not before the cheque date; nothing deleted; the same cheque never twice.
+- **Sentinel check CG-A13**: the receipts of a deposited cheque add up to the cheque; a returned cheque's entry and item match the cheque; a waiting or cancelled cheque has no entries.
+- The accounts receivable checks (CG-A01, CG-A02, CG-A05) count returned cheques and debit notes like invoices.
+
+## Not in this version
+
+Cheques you **issue** to suppliers, printing cheques, VAT on debit notes, and a two-step bank clearing (deposited, then cleared) are planned as later items.

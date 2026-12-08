@@ -44,6 +44,7 @@ const GUIDE: Record<string, string> = {
   'CG-A10': 'high',
   'CG-A11': 'critical',
   'CG-A12': 'high',
+  'CG-A13': 'high',
   'CG-I06': 'critical',
   'CG-I01': 'critical',
   'CG-I02': 'critical',
@@ -126,7 +127,7 @@ describe('version, lock and ratchet', () => {
       checks: REGISTRY.length,
       severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13'],
       ledgerWriterFiles: writers.length,
       // The companies without a difference that has no waiver.
       goldenScenarios: goldenCodes().filter((code) => !GOLDEN_GAPS.some((g) => g.code === code && !g.waiver)),

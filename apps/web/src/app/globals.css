@@ -12303,3 +12303,24 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .review-inline > .button { margin-top: 24px; }
 @media (max-width: 1100px) { .review-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .review-grid3, .review-inline { grid-template-columns: 1fr; } .review-inline > .button { margin-top: 0; justify-self: start; } }
+
+/* Sales → Cheques (docs/CHEQUE_MANAGEMENT_DESIGN.md): forms in ux-cards, three columns on wide screens. */
+.cheque-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.cheque-grid .field { margin: 0; }
+.cheque-grid .cheque-wide { grid-column: 1 / -1; }
+.cheque-inline-action { display: flex; align-items: flex-end; min-height: 100%; padding-top: 22px; }
+.ux-card-foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.cheque-msg { margin: 0 16px 12px; }
+.cheque-statement { padding: 12px 16px; max-width: 420px; margin-left: auto; }
+.cheque-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.cheque-facts > div { display: grid; gap: 2px; }
+.cheque-facts dt { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+.cheque-facts dd { margin: 0; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cheque-table td .field { margin: 0; }
+.ux-disclosure > form.cheque-grid { padding: 0 0 14px; }
+.cheque-table th.num, .cheque-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cheque-table td.num .field { max-width: 180px; margin-left: auto; }
+@media (max-width: 1100px) {
+  .cheque-grid, .cheque-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cheque-facts .cheque-wide-fact { grid-column: 1 / -1; }

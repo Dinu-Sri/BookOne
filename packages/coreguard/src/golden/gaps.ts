@@ -13,7 +13,6 @@ export const AFTER: Readonly<Record<string, Readonly<Record<string, string>>>> =
   'GC-005': { E10x: 'E04', E10: 'E04' },
   'GC-007': { E09: 'E07', E16: 'E13', E17: 'E09', E19: 'E13' },
   'GC-008': { E04: 'E02', E18: 'E10' },
-  'GC-010': { E16: 'E12' },
   'GC-011': { E13: 'E11', E17: 'E13' },
   'GC-012': { E04: 'E02', E05: 'E02', E11: 'E04', E15: 'E05', E16c: 'E16a', E19c: 'E19a' },
 };

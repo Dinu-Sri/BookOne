@@ -66,6 +66,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G09: 'Lines added after an entry was posted',
   G10: 'Customer, supplier or advance lines that name nobody',
   G12: 'Expert review decisions changed or deleted',
+  G13: 'Cheques changed, deleted or moved out of order',
   G11: 'Payments for someone else without payer, reason and reference',
 };
 

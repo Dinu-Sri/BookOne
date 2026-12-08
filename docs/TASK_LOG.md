@@ -1,3 +1,7 @@
+## 2026-12-08 — Cheque management, AgentBridge cheque tools, ERP docs (v2.48.0)
+
+Cheque register for customer cheques (post-dated, deposit on the date, returned with fee and recharge, cancel), returned-cheque items and customer debit notes; guard G13, check CG-A13, CG-A05 rev 2 (CoreGuard 2.9.0); GC-010 E07/E11/E12/E13b run. AgentBridge abilities cheque_read/cheque_write with list_cheques, get_cheque_summary, record_received_cheque. ERP docs for cheques, advance VAT, credit notes, freight VAT, supplier rebate, POS mixed, hire deposit, accuracy and expert certification. Checks: workspace lint/typecheck/test exit 0, CoreGuard Postgres 329/329, golden 12/12. Record: docs/changes/CHG-20261208-cheque-management.md.
+
 ## 2026-12-08 — Expert reviews staging fixes (v2.47.3)
 
 Staging check of Control Room → Expert reviews: sign-off only when a company is ready, invite and library forms full width (they were clipped in the side column), tab strip no longer shows a scrollbar (also on company tabs).

@@ -70,6 +70,12 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
     'Save a new print design (version 1, draft) for one print item. Pass designJson as a JSON string following get_print_design_guide. BookOne refuses designs that remove a compulsory part. Returns warnings and a preview link. It is not used for printing until a person approves it. Requires design_write.',
   save_print_design_version:
     'Save a changed copy of an existing design as the next version of the same design (the earlier version is kept unchanged). Pass basedOnDesignId and designJson. Requires design_write.',
+  list_cheques:
+    'List cheques in the register: number, bank, customer, cheque date, amount and status (pending, deposited, dishonoured, cancelled). status "due" lists pending cheques dated today or earlier; dueWithinDays lists pending cheques dated within that many days. Requires cheque_read.',
+  get_cheque_summary:
+    'The cheque register at a glance: pending total, due today, overdue, due in the next 7 days and returned cheques not yet paid. Requires cheque_read.',
+  record_received_cheque:
+    'Write a cheque received from a customer into the register as pending (no journal is posted). amountMinor is in cents. A person deposits, returns or cancels it in BookOne; you cannot. BookOne refuses the same bank and cheque number twice. Requires cheque_write.',
   request_print_design_approval:
     'Ask a person to review a draft version. They approve and put it in use in BookOne; you cannot approve, use or delete designs. Requires design_write.',
 };
@@ -276,6 +282,25 @@ export async function dispatchTool(
       return service.requestPrintDesignApproval(actor, {
         designId: String(args.designId ?? ''),
         message: args.message ? String(args.message) : undefined,
+      });
+    case 'list_cheques':
+      return service.listCheques(actor, {
+        status: args.status ? String(args.status) : undefined,
+        dueWithinDays: typeof args.dueWithinDays === 'number' ? args.dueWithinDays : undefined,
+      });
+    case 'get_cheque_summary':
+      return service.getChequeSummary(actor);
+    case 'record_received_cheque':
+      return service.recordReceivedCheque(actor, {
+        customerPartyId: String(args.customerPartyId ?? ''),
+        chequeNumber: String(args.chequeNumber ?? ''),
+        bankName: String(args.bankName ?? ''),
+        branch: args.branch ? String(args.branch) : undefined,
+        chequeDate: String(args.chequeDate ?? ''),
+        receivedOn: String(args.receivedOn ?? ''),
+        amountMinor: Number(args.amountMinor),
+        forDocumentId: args.forDocumentId ? String(args.forDocumentId) : undefined,
+        note: args.note ? String(args.note) : undefined,
       });
     case 'preview_mapping_proposal':
       return service.previewMappingProposal(actor, {

@@ -333,6 +333,10 @@ export function scopePlainLabel(scope: string): string {
       return 'Read print designs';
     case 'design_write':
       return 'Create print designs and versions';
+    case 'cheque_read':
+      return 'Read the cheque register';
+    case 'cheque_write':
+      return 'Write received cheques in the register';
     default:
       return scope;
   }

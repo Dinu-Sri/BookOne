@@ -34,6 +34,10 @@ describe('event fingerprint', () => {
   it('changes when the inputs change', () => {
     expect(goldenEventFingerprint({ ...scenario, inputs: { qty: '51' } }, expected)).not.toBe(fp);
   });
+  it('stays the same when BookOne builds the module the event waited for (requiresModule is not what an expert approves)', () => {
+    const module = 'cheque management (post-dated cheques register, dishonour)';
+    expect(goldenEventFingerprint({ ...scenario, requiresModule: module }, { ...expected, requiresModule: module })).toBe(fp);
+  });
 });
 
 describe('event status', () => {

@@ -4,7 +4,8 @@
  */
 
 /** Sales documents whose balance_due is money the customer owes (increases AR). */
-export const AR_INVOICE_TYPES = ['sales_invoice', 'customer_invoice', 'pos_sale'] as const;
+/** `returned_cheque`: a customer's cheque the bank returned; `customer_debit_note`: a charge to a customer (cheque management, migration 074). */
+export const AR_INVOICE_TYPES = ['sales_invoice', 'customer_invoice', 'pos_sale', 'returned_cheque', 'customer_debit_note'] as const;
 /** Sales documents whose balance_due is credit not yet applied (reduces AR). */
 export const AR_CREDIT_TYPES = ['sales_return'] as const;
 /** Purchase documents whose balance_due is money owed to the supplier (increases AP). */

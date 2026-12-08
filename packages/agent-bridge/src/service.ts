@@ -54,6 +54,27 @@ export type PostingPort = {
   ): Promise<{ billId: string; documentNumber: string } | null>;
 };
 
+/** Cheque register as seen by an assistant. Implemented by the web runtime; never deposits, returns, cancels or posts. */
+export type ChequePort = {
+  list(tenantId: string, filter: { status?: string; dueWithinDays?: number }): Promise<unknown>;
+  summary(tenantId: string): Promise<unknown>;
+  recordReceived(input: {
+    tenantId: string;
+    userId: string;
+    agentLabel: string;
+    partyId: string;
+    chequeNumber: string;
+    bankName: string;
+    branch?: string;
+    chequeDate: string;
+    receivedOn: string;
+    /** Major units (rupees), converted from the tool's minor units. */
+    amount: number;
+    forDocumentId?: string;
+    note?: string;
+  }): Promise<unknown>;
+};
+
 /** Print designs as seen by an assistant. Implemented by the web runtime; never deletes or approves. */
 export type PrintDesignPort = {
   listItems(tenantId: string): Promise<unknown>;
@@ -132,6 +153,7 @@ export type AgentBridgeDeps = {
   posting?: PostingPort;
   commerce?: CommerceMappingPort;
   printDesigns?: PrintDesignPort;
+  cheques?: ChequePort;
   policyFor(tenantId: string): Promise<CompanyPolicy>;
   now?: () => number;
   authorizeActor?(actor: Actor): Promise<Actor>;
@@ -201,6 +223,60 @@ export class AgentBridgeService {
     const port = this.deps.printDesigns;
     if (!port) return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'Print designs are not wired on this runtime.') };
     return { actor: next, port, refusal: null };
+  }
+
+  private async chequeReady(actor: Actor, need: 'cheque_read' | 'cheque_write') {
+    const next = await this.authorized(actor, need);
+    if (!(await this.assistantsOn(next.tenantId))) {
+      return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'AI assistants are off for this company.') };
+    }
+    const port = this.deps.cheques;
+    if (!port) return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'The cheque register is not wired on this runtime.') };
+    return { actor: next, port, refusal: null };
+  }
+
+  async listCheques(actor: Actor, filter: { status?: string; dueWithinDays?: number }) {
+    const r = await this.chequeReady(actor, 'cheque_read');
+    if (!r.port) return r.refusal;
+    return r.port.list(r.actor.tenantId, filter);
+  }
+
+  async getChequeSummary(actor: Actor) {
+    const r = await this.chequeReady(actor, 'cheque_read');
+    if (!r.port) return r.refusal;
+    return r.port.summary(r.actor.tenantId);
+  }
+
+  async recordReceivedCheque(
+    actor: Actor,
+    input: {
+      customerPartyId: string;
+      chequeNumber: string;
+      bankName: string;
+      branch?: string;
+      chequeDate: string;
+      receivedOn: string;
+      amountMinor: number;
+      forDocumentId?: string;
+      note?: string;
+    },
+  ) {
+    const r = await this.chequeReady(actor, 'cheque_write');
+    if (!r.port) return r.refusal;
+    return r.port.recordReceived({
+      tenantId: r.actor.tenantId,
+      userId: r.actor.userId,
+      agentLabel: this.agentLabel(r.actor),
+      partyId: input.customerPartyId,
+      chequeNumber: input.chequeNumber,
+      bankName: input.bankName,
+      chequeDate: input.chequeDate,
+      receivedOn: input.receivedOn,
+      amount: input.amountMinor / 100,
+      branch: input.branch,
+      forDocumentId: input.forDocumentId,
+      note: input.note,
+    });
   }
 
   private agentLabel(actor: Actor) {
@@ -1320,12 +1396,19 @@ export const DESIGN_WRITE_TOOL_NAMES = [
   'request_print_design_approval',
 ] as const;
 
+export const CHEQUE_READ_TOOL_NAMES = ['list_cheques', 'get_cheque_summary'] as const;
+
+/** Only writing a received cheque: depositing, returning and cancelling stay with a person in BookOne. */
+export const CHEQUE_WRITE_TOOL_NAMES = ['record_received_cheque'] as const;
+
 export function toolsForActor(actor: { capabilities: Capability[] }): string[] {
   const names: string[] = [...TOOL_NAMES];
   if (actor.capabilities.includes('commerce_read')) names.push(...COMMERCE_READ_TOOL_NAMES);
   if (actor.capabilities.includes('commerce_propose')) names.push(...COMMERCE_PROPOSE_TOOL_NAMES);
   if (actor.capabilities.includes('design_read')) names.push(...DESIGN_READ_TOOL_NAMES);
   if (actor.capabilities.includes('design_write')) names.push(...DESIGN_WRITE_TOOL_NAMES);
+  if (actor.capabilities.includes('cheque_read')) names.push(...CHEQUE_READ_TOOL_NAMES);
+  if (actor.capabilities.includes('cheque_write')) names.push(...CHEQUE_WRITE_TOOL_NAMES);
   return names;
 }
 

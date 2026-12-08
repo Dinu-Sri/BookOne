@@ -4,6 +4,7 @@ export { platformAuditEvents } from './platform';
 export { accounts } from './accounts';
 export { parties } from './parties';
 export { partyAdvances, partyAdvanceAllocations } from './party-advances';
+export { cheques } from './cheques';
 export { openingBalanceRuns, openingBalanceLines } from './opening-balances';
 export { transactions } from './transactions';
 export { journalEntries } from './journal-entries';

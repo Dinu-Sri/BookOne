@@ -33,8 +33,15 @@ function canonical(value: unknown): unknown {
  */
 export function goldenEventFingerprint(scenarioEvent: unknown, expectedEvent: unknown): string {
   return createHash('sha256')
-    .update(JSON.stringify(canonical({ scenario: scenarioEvent, expected: expectedEvent })))
+    .update(JSON.stringify(canonical({ scenario: withoutModule(scenarioEvent), expected: withoutModule(expectedEvent) })))
     .digest('hex');
+}
+
+/** `requiresModule` says whether BookOne has built a feature yet, not what the accountant approves: building it keeps the reviews. */
+function withoutModule(event: unknown): unknown {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return event;
+  const { requiresModule: _module, ...rest } = event as Record<string, unknown>;
+  return rest;
 }
 
 // ---------- status ----------

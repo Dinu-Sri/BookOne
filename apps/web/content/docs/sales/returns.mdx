@@ -1,28 +1,73 @@
 ---
-title: Sales returns
-description: Credit notes, restock, and applying to the original invoice.
+title: Sales returns and credit notes
+description: Credit notes for goods back, settlement discounts and other allowances, VAT, restock and refunds.
 ---
 
-# Sales returns
+# Sales returns and credit notes
+
+A **credit note** lowers what a customer owes. Use it when goods come back, when you give a discount after the invoice (a settlement or early-payment discount), or for any other allowance.
 
 ## Steps
 
-1. **Sales → Returns → New**.  
-2. Select customer and optionally **source invoice**.  
-3. Enter return lines (product, qty, price).  
-4. Save.
+1. **Sales → Returns → New**.
+2. Select the customer and, if the credit note is for one invoice, find that **source invoice**.
+3. Enter the lines:
+   - **Goods coming back**: the product, quantity and price. Linked to an invoice, you cannot return more than was sold, and the price follows the invoice.
+   - **An amount with no product** (a discount, an allowance): a description and the amount.
+4. Choose the **Account for lines with no product** (see below).
+5. Save.
 
-## Accounting
+## Account for lines with no product
 
-- **Dr 4100** Sales returns  
-- **Cr 1300** AR (or cash if refund account set)  
-- Reverse COGS for physical goods (restock inventory)  
-- Optional VAT reverse on tax returns  
+| Choice | Use it for |
+|---|---|
+| **4100 — Sales returns** (default) | Goods coming back |
+| **4060 — Discounts allowed** | A settlement or early-payment discount, a volume discount given after the invoice |
+| Any other income account | Other allowances, for example a price correction |
+
+**4060 Discounts allowed** is always offered. If your chart does not have it yet, BookOne adds it the first time you use it (a contra-income account, normal side debit).
+
+On a credit note for an invoice, a line with no product keeps the amount you typed: it is not counted as goods returned, so it does not use up the quantity left to return and is not prorated.
+
+## VAT on a credit note
+
+- **Linked to an invoice**: the credit note takes back exactly the VAT of that invoice, line by line. The last credit note of an invoice takes back the VAT that is left, so the cents always add up.
+- **Not linked to an invoice**, in a VAT-registered company: choose **VAT on this credit note**:
+  - **Takes back VAT at X % (for a tax invoice)**
+  - **No VAT (for a commercial invoice)**
+
+  The default is your company's default invoice kind. The total shows **VAT taken back**. For the exact VAT of an invoice, link the invoice instead.
+
+## What posts
+
+Goods coming back, with VAT:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 4100 Sales returns | net | |
+| 2200 VAT payable | VAT | |
+| 1300 Accounts receivable (or cash on a refund) | | gross |
+| Inventory | cost | |
+| 5000 Cost of sales | | cost |
+
+A settlement discount of 2 % on a 100,000.00 + VAT invoice:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 4060 Discounts allowed | 2,000.00 | |
+| 2200 VAT payable | 360.00 | |
+| 1300 Accounts receivable | | 2,360.00 |
+
+No stock moves for a line with no product.
 
 ## Source invoice balance
 
-When a return links to an **open** invoice, BookOne applies the return against that invoice’s `balanceDue` (P1 subledger).  
+When a credit note links to an **open** invoice, BookOne applies it against that invoice's balance due.
 
-If the invoice is already fully paid, the return is a credit for the customer. Open the return and use **Refund this credit** to pay it back.
+If the invoice is already fully paid, the credit note is a credit for the customer. Open it and use **Refund this credit** to pay it back.
 
 The refund goes to whoever paid the invoice, up to what they paid. Refunding the customer when someone else paid needs an owner or admin, a reason and a proof.
+
+## Charging a customer more
+
+The opposite of a credit note is a **customer debit note** (for example a returned-cheque fee). See [Cheques from customers](/docs/sales/cheques#customer-debit-notes).

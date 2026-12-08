@@ -6,6 +6,9 @@ export const AR_BALANCE_TYPES = [
   'customer_invoice',
   'pos_sale',
   'sales_return',
+  // Cheque management: a cheque the bank returned and a charge to a customer.
+  'returned_cheque',
+  'customer_debit_note',
 ] as const;
 
 /** Bill-like documents that create vendor AP when posted. Purchase orders are commitments, not payables. */

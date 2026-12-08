@@ -461,8 +461,7 @@
       "id": "E07",
       "outcome": "posted (no journal)",
       "journal": [],
-      "stock": [],
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      "stock": []
     },
     {
       "id": "E08",
@@ -590,8 +589,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      "stock": []
     },
     {
       "id": "E12",
@@ -618,8 +616,7 @@
           "cashFlowClass": "Receipts from customers"
         }
       ],
-      "stock": [],
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      "stock": []
     },
     {
       "id": "E13a",
@@ -673,8 +670,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      "stock": []
     },
     {
       "id": "E14x",
@@ -1758,18 +1754,7 @@
       }
     }
   },
-  "knownGaps": [
-    {
-      "events": [
-        "E07",
-        "E11",
-        "E12",
-        "E13b"
-      ],
-      "gap": "BookOne has no post-dated cheque register or cheque-dishonour flow.",
-      "waiver": "build under Rule Zero"
-    }
-  ],
+  "knownGaps": [],
   "caQuestions": [
     {
       "id": "CA-Q1",

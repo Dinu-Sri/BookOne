@@ -122,6 +122,11 @@ export function parseRequestedScopes(raw: string | undefined): Capability[] {
       out.add('design_read');
       out.add('design_write');
     }
+    if (item === 'agent_bridge.cheque_read' || item === 'cheque_read') out.add('cheque_read');
+    if (item === 'agent_bridge.cheque_write' || item === 'cheque_write') {
+      out.add('cheque_read');
+      out.add('cheque_write');
+    }
   }
   out.delete('approve');
   if (!out.has('read')) out.add('read');

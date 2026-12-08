@@ -68,6 +68,22 @@ There is no delete, approve or "use" tool. A person approves a version in **Comp
 
 To copy a document from a photo: read `get_print_design_guide` for that item, pick the closest elements, place them in the same bands and columns, match colours, font, table style and labels, call `check_print_assets` (ask the user to upload a missing logo), then `create_print_design` and `request_print_design_approval`.
 
+## Cheque register tools (separate grant)
+
+Owner/Admin jobs include `agent_bridge.cheque_read` and `agent_bridge.cheque_write`. On the connection, press **Change abilities**, turn on **Cheque register** and save. The company switch **Allow AI assistants for this company** stops these tools too.
+
+| Tool | Capability | Result |
+|------|------------|--------|
+| `list_cheques` | `cheque_read` | Cheques with customer, number, bank, cheque date, `amountMinor` (cents), status (`pending`, `deposited`, `dishonoured`, `cancelled`) and `due`. Filters: `status` (one of those or `due`: waiting and dated today or earlier) and `dueWithinDays` (0–365) |
+| `get_cheque_summary` | `cheque_read` | Counts and totals: waiting, to deposit, due today, overdue (more than 7 days past the cheque date), due in the next 7 days, returned and not yet paid |
+| `record_received_cheque` | `cheque_write` | Writes a cheque received from a customer as **waiting**. No journal is posted. Returns `chequeId` |
+
+`record_received_cheque` takes `customerPartyId`, `chequeNumber`, `bankName`, `chequeDate` and `receivedOn` (`YYYY-MM-DD`), `amountMinor` (an integer, cents) and optionally `branch`, `forDocumentId` (the invoice it is for) and `note`. Any other field, such as a status, is refused with `INVALID_ARGUMENT`. BookOne refuses the same bank and cheque number twice, an invoice of another customer, and an unknown or merged customer.
+
+There is no deposit, return, cancel or debit-note tool: those post to the ledger and stay with a person on **Sales → Cheques**. The cheque shows which assistant wrote it.
+
+Example — reading a photo of a cheque: find the customer with the supplier-bill lookup tools or ask the user, then call `record_received_cheque` with the date written on the cheque (it may be weeks ahead) and tell the user it is waiting in the register until that date.
+
 ## Confirm health
 
 `get_capabilities` returns flags, scopes, and the **filtered** tool list for this actor. If mapping tools are absent, the connection does not have the extra grant.

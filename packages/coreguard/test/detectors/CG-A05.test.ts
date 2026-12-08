@@ -1,5 +1,8 @@
-import { corrupt, must } from '../clean-company';
+import { randomUUID } from 'node:crypto';
+import { corrupt, must, postingSql } from '../clean-company';
 import { detector } from '../detector';
+
+const returned = randomUUID();
 
 detector('CG-A05', [
   {
@@ -18,5 +21,17 @@ detector('CG-A05', [
       await corrupt(h, `UPDATE journal_lines SET account_id = '${c.accounts['1100']}' WHERE journal_entry_id = '${c.invoice.entry}' AND account_id = '${c.accounts['1300']}';`);
     },
     expect: () => [],
+  },
+  {
+    name: 'reads a returned cheque from its receivable line only: the bank line is the cheque going back out (revision 2)',
+    plant: async (h, c) => {
+      const good = postingSql(c, '2026-02-13', [['1300', 'debit', '400'], ['1100', 'credit', '400']]);
+      const short = postingSql(c, '2026-02-13', [['1300', 'debit', '300'], ['1100', 'credit', '300']]);
+      const doc = (id: string, tx: string, n: string) =>
+        `INSERT INTO business_documents(id,tenant_id,party_id,transaction_id,document_type,document_number,status,posted_at,subtotal,total,balance_due)
+         VALUES ('${id}','${c.tenant}','${c.customer}','${tx}','returned_cheque','${n}','open',now(),400,400,400);`;
+      await corrupt(h, `${good.sql} ${short.sql} ${doc(randomUUID(), good.posting.tx, 'CHQ-RTN-0001')} ${doc(returned, short.posting.tx, 'CHQ-RTN-0002')}`);
+    },
+    expect: () => [{ subject: { kind: 'amount_differs', documentId: returned, number: 'CHQ-RTN-0002' }, difference: '-10000' }],
   },
 ]);

@@ -185,8 +185,31 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     }
   };
 
+  /** A post-dated cheque whose date has come is banked from the register (cheque management), not typed in again. */
+  const depositDueCheque = async (e: GoldenEvent): Promise<DriverResult | null> => {
+    const i = e.inputs;
+    const cheques = await actions('cheques');
+    const due = (await cheques.listCheques!({ status: 'due', partyId: people.get(i.party) } as never)) as Inputs[];
+    const cheque = due.find((c) => c.chequeDate === e.date && Math.round(c.amount * 100) === i.amount);
+    if (!cheque) return null;
+    return result(
+      await cheques.depositCheque!({
+        chequeId: cheque.id, expectedVersion: cheque.version, date: e.date, accountCode: i.account, operationKey: randomUUID(),
+        allocations: (i.allocations as Inputs[]).map((a) => ({ documentId: doc(a.invoice ?? a.document).id, amount: rupees(a.amount) })),
+      } as never),
+    );
+  };
+
+  /** Open customer items the cheque screens make (returned cheque, debit note), by the number BookOne gave them. */
+  const keepItem = async (documentNumber: string) => {
+    const [row] = await sql`SELECT id, transaction_id FROM business_documents WHERE tenant_id = ${tenantId} AND document_number = ${documentNumber}`;
+    docs.set(documentNumber, { id: String(row!.id), transactionId: String(row!.transaction_id) });
+  };
+
   const receipt = async (e: GoldenEvent): Promise<DriverResult> => {
     const i = e.inputs;
+    const banked = await depositDueCheque(e);
+    if (banked) return banked;
     const rows = i.allocations as Inputs[];
     const onAccount = () => entry(e, i.account, { direction: 'money_in', moneyInType: 'customer_payment', amount: rupees(i.amount), party: i.party });
     if (!rows.length) return onAccount();
@@ -318,6 +341,34 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
         : adjust(e, i.location, Object.fromEntries((i.lines as Inputs[]).map((l) => [l.product, Number(l.qtyDelta)])), i.reason, i.expenseAccount);
     },
     customer_receipt: receipt,
+    pdc_received: async (e) => {
+      const i = e.inputs;
+      return result(
+        await (await actions('cheques')).recordCheque!({
+          partyId: people.get(i.party), chequeNumber: i.chequeNo, bankName: i.bank, chequeDate: i.chequeDate, receivedOn: e.date, amount: rupees(i.amount),
+          forDocumentId: i.forDocument ? doc(i.forDocument).id : null, operationKey: randomUUID(),
+        } as never),
+      );
+    },
+    cheque_dishonoured: async (e) => {
+      const i = e.inputs;
+      const cheques = await actions('cheques');
+      const cheque = ((await cheques.listCheques!({ status: 'deposited' } as never)) as Inputs[]).find((c) => c.chequeNumber === i.chequeNo);
+      if (!cheque) return refused(`There is no deposited cheque ${i.chequeNo}.`);
+      const r = await cheques.dishonourCheque!({ chequeId: cheque.id, expectedVersion: cheque.version, date: e.date, reason: i.reason, operationKey: randomUUID() } as never);
+      if (r.ok) await keepItem(r.returnedDocumentNumber);
+      return result(r);
+    },
+    customer_debit_note: async (e) => {
+      const i = e.inputs;
+      // The key names the account only in its chart: the income account for charges recovered.
+      const income = company.accounts.find((a) => /other income/i.test(a.name))?.code ?? '4300';
+      const r = await (await actions('cheques')).recordCustomerDebitNote!({
+        partyId: people.get(i.party), date: e.date, amount: rupees(i.amount), incomeAccountCode: income, reason: e.summary.slice(0, 200), operationKey: randomUUID(),
+      } as never);
+      if (r.ok) docs.set(i.document, { id: r.documentId, transactionId: String((await sql`SELECT transaction_id FROM business_documents WHERE id = ${r.documentId}`)[0]!.transaction_id) });
+      return result(r);
+    },
     allocation: (e) => allocateMore(e.inputs.receipt, e.inputs.invoice, e.inputs.amount),
     supplier_payment: async (e) =>
       result(

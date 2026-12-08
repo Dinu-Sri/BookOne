@@ -5,6 +5,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR, StatusBadge, todayString } from '@/components/module/list-page';
 import { Button, Card } from '@/components/ui/bookone-ui';
+import { customerItemHref } from '@/lib/source-document';
 
 const BUCKET_LABEL: Record<string, string> = {
   current: 'Current',
@@ -129,7 +130,7 @@ export default async function ArAgingPage({
                     {rows.map((r) => (
                       <tr key={r.id}>
                         <td>
-                          <Link href={`/sales/invoices/${r.id}`}>
+                          <Link href={customerItemHref(r.documentType, r.id)}>
                             <strong>{r.documentNumber}</strong>
                           </Link>
                         </td>

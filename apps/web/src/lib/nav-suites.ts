@@ -1,5 +1,6 @@
 import {
   Archive,
+  Banknote,
   BookOpen,
   BookOpenCheck,
   Bot,
@@ -88,6 +89,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Sales Orders', icon: ClipboardList, href: '/sales/orders' },
       { label: 'Sales Invoices', icon: ReceiptText, href: '/sales/invoices' },
       { label: 'Receive Payments', icon: Landmark, href: '/sales/payments' },
+      { label: 'Cheques', icon: Banknote, href: '/sales/cheques' },
       { label: 'AR Aging', icon: CalendarDays, href: '/sales/aging' },
       { label: 'Sales Returns', icon: BookOpenCheck, href: '/sales/returns' },
       { label: 'POS', icon: ShoppingCart, href: '/pos' },

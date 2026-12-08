@@ -37,6 +37,10 @@ export const CAPABILITIES = [
   'design_read',
   /** Print designs: save new designs and versions (drafts). Never approve, use or delete. */
   'design_write',
+  /** Cheque register: list cheques and the at-a-glance summary. */
+  'cheque_read',
+  /** Cheque register: write a received cheque (pending, no journal). Never deposit, return or cancel. */
+  'cheque_write',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

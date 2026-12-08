@@ -11,7 +11,7 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 |---|---|---|---|---|
 | 1 | **Expert certification** of the golden companies (invite experts, reviewer accounts with qualifications, approve each event with citations, standards library, sign-off) | Control room + review area | Certifies all 334 events and 55 CA questions | `EXPERT_CERTIFICATION_DESIGN.md` |
 | 1b | Browser check of v2.46.0 on staging (advance VAT, freight VAT, POS mixed tender, hire deposit, discount credit note, supplier rebate) | Test | — | `docs/changes/CHG-20261208-golden-gaps.md` |
-| 2 | Cheque management (post-dated cheques, dishonour) | Core: receipts, payments, bank | GC-010: 4 | to write |
+| 2 | Cheque management (post-dated cheques, dishonour) | Core: receipts, payments, bank | GC-010: 4 | `CHEQUE_MANAGEMENT_DESIGN.md` |
 | 3 | Withholding tax on payments | Core: payments, tax | GC-006: 4 | to write |
 | 4 | **Assets module** (register, depreciation, tags/QR/barcodes, moves across brands and locations, verification rounds with photos, maintenance and upgrades, licences) | Separate module, switchable | GC-003: 4, new GC-013 | `ASSETS_MODULE_DESIGN.md` |
 | 5 | Input VAT apportionment | Core: tax | GC-011, GC-012: 8 | to write |
@@ -21,7 +21,21 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 | 9 | Foreign currency | Core: all money screens | GC-006, GC-008: 12 | to write |
 | 10 | Industry modules, when a customer needs them: manufacturing and job costing, restaurant, hotel, property sales | Separate modules | GC-007/008: 16, GC-009: 13, GC-004: 12, GC-012: 13 | to write |
 
-Each item: CoreGuard rules and failing tests first, its golden events must pass, CHG, version bump, push to master.
+Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 (cheques received; staging check pending). Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
+
+### Definition of done for every item (owner decision 2026-12-08)
+
+An item is finished only when all of these are in the same change or its follow-up commits:
+
+| Part | What it means |
+|---|---|
+| **Design** | A design document in `docs/` before code: data, postings, states, screens, what is out of scope |
+| **CoreGuard** | Rules first (Rule Zero): new or changed Sentinel checks and DB guards with detector cases, registered everywhere (ratchet, registry test, error map, labels, `KNOWN_ERRORS.md`, `IMPLEMENTATION_GUIDE.md`), and the financial surface list updated |
+| **Tests** | Failing tests before code: pure posting tests in `@bookone/accounting`, database tests for guards and writers, and the item's golden events taken off "waiting" and passing in the golden replay to the cent |
+| **AgentBridge** | What an AI agent may do with the feature through the API and MCP: read tools for lists and status; draft or propose tools where a person still approves; never posting on its own. Abilities and scopes documented in `docs/AGENT_BRIDGE.md` and the developer docs |
+| **ERP docs** | In-depth user pages in `apps/web/content/docs` (what it is, when to use it, step by step, what it posts, mistakes and how to undo them) plus the developer page for its API tools |
+| **UI test** | The screens checked in a browser at 1920, 1366×768 and tablet, including overlaps, misalignment and controls too close to an edge; registry controls only; the UI checklist in the CHG |
+| **Release** | CHG with a CoreGuard impact section, TASK_LOG and PROJECT_STATUS, version bump, lint, type check and the full test suite green, push to master, CI green, checked on staging |
 
 ### Future industry modules (separate, switchable per company)
 

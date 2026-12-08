@@ -47,6 +47,8 @@ Lost 202: replay the **same** `Idempotency-Key` and body. A changed body under t
 |---------|----------|
 | `PERMISSION_DENIED` on mapping tools | Owner/Admin job plus **Allow catalog mapping** on that connection |
 | Mapping tools missing from `tools/list` | Purchase-only token. Expected for existing Codex grants |
+| Cheque tools missing from `tools/list` | Turn on **Cheque register** under **Change abilities** for that connection (needs `agent_bridge.cheque_write` in the person's job) |
+| `VALIDATION` from `record_received_cheque` | The message says why: same bank and cheque number already in the register, unknown or merged customer, invoice of another customer. Fix and call again |
 | `HUMAN_APPROVAL_REQUIRED` | Approve in BookOne. Agents cannot mint approval |
 | `FEATURE_DISABLED` | Company AgentBridge flag is off, or commerce mapping is not wired |
 | `invalid_grant` | Do not replay consumed codes. Start a new consent |

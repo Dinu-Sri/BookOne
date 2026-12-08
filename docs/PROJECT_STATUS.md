@@ -1,3 +1,7 @@
+## 2026-12-08 — Cheque management, AgentBridge cheque tools, ERP docs (v2.48.0)
+
+Roadmap item 2 (cheques received) built in v2.48.0; staging check at three sizes pending after the image is published.
+
 ## 2026-12-08 — Expert reviews staging fixes (v2.47.3)
 
 v2.47.3: staging fixes for Expert reviews. Next: recheck on staging, then the roadmap (cheques, WHT, Assets).

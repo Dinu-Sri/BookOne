@@ -28,7 +28,13 @@ Protocol schema `ab-06.1`. Policy `ab-01.purchase-bill.unpaid-service.v1`. Produ
 
 - Company → AgentBridge follows the calm-screen rule book: a status line, three plain switches (Allow AI assistants / Supplier bills: drafts only / Never post supplier bills from AgentBridge, same field names), compact Copy cards with the prompt folded behind "Show prompt", Connected assistants with **Change abilities** (Website product mapping, Print designs) and **Revoke access** in a confirm dialog, and Technical details folded.
 - New optional ability **Print designs** (`design_read`, `design_write`; job keys `agent_bridge.design_read` / `agent_bridge.design_write`). Tools and rules: [PRINT_DESIGNS.md](PRINT_DESIGNS.md). No delete/approve/use tool.
-- Optional abilities (product mapping and print designs) stop when the company switch is off.
+- Optional abilities (product mapping, print designs and the cheque register) stop when the company switch is off.
+
+## Cheque register (v2.48.0)
+
+- New optional ability **Cheque register** (`cheque_read`, `cheque_write`; job keys `agent_bridge.cheque_read` / `agent_bridge.cheque_write`, granted to Owner/Admin). Turned on per connection under **Change abilities**; `cheque_write` implies `cheque_read`.
+- Tools: `list_cheques` (filter `status` = pending/deposited/dishonoured/cancelled/due, `dueWithinDays`), `get_cheque_summary`, `record_received_cheque` (writes a **pending** cheque, no journal; money in `amountMinor` cents; strict schema, no status field). The web port is `webChequePort()` in `apps/web/src/lib/cheques.ts`; it runs `recordChequeFor` with the assistant name in `recorded_by_agent`.
+- No deposit, dishonour, cancel or debit-note tool: those post and stay with a person on `/sales/cheques`. Design: [CHEQUE_MANAGEMENT_DESIGN.md](CHEQUE_MANAGEMENT_DESIGN.md). Tests: `packages/agent-bridge/test/cheque-tools.test.ts`.
 
 ## Out of this build
 

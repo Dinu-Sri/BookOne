@@ -483,8 +483,7 @@
       },
       "expect": {
         "outcome": "posted (no journal)"
-      },
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      }
     },
     {
       "id": "E08",
@@ -592,8 +591,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      }
     },
     {
       "id": "E12",
@@ -612,8 +610,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      }
     },
     {
       "id": "E13a",
@@ -663,8 +660,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "cheque management (post-dated cheques register, dishonour)"
+      }
     },
     {
       "id": "E14x",

@@ -18,6 +18,7 @@ import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
 import { paidByProblem, THIRD_PARTY_REASON_OPTIONS } from '@/lib/third-party-rules';
+import { customerItemHref } from '@/lib/source-document';
 import { useOperationKey } from '@/lib/use-operation-key';
 
 export function ReceivePaymentsForm({
@@ -259,7 +260,7 @@ export function ReceivePaymentsForm({
                             />
                           </td>
                           <td>
-                            <Link href={`/sales/invoices/${inv.id}`}>
+                            <Link href={customerItemHref(inv.documentType, inv.id)}>
                               <strong>{inv.documentNumber}</strong>
                             </Link>
                             <div className="pay-sub">

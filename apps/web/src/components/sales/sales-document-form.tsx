@@ -37,6 +37,7 @@ import {
 import { PartyNameFields } from '@/components/module/party-name-fields';
 import { documentHasRentalLines, EventHireFields } from '@/components/sales/event-hire-fields';
 import { Button } from '@/components/ui/bookone-ui';
+import { SelectField } from '@/components/ui/select-field';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { DiscountPicker } from '@/components/sales/discount-picker';
 import { SalesTaxProfileFields, type SalesTaxSettings } from '@/components/sales/sales-tax-profile-fields';
@@ -71,6 +72,7 @@ export function SalesDocumentForm({
   brands,
   locations,
   settings,
+  creditAccounts,
 }: {
   documentType: 'sales_order' | 'sales_invoice' | 'pos_sale' | 'sales_return';
   backHref: string;
@@ -87,7 +89,10 @@ export function SalesDocumentForm({
   brands?: BrandOption[];
   locations?: LocationOption[];
   settings?: SalesTaxSettings;
+  /** Credit note: income accounts a line with no product may go to (a settlement discount to discounts allowed). */
+  creditAccounts?: { code: string; name: string }[];
 }) {
+  const [creditAccount, setCreditAccount] = useState('4100');
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [invoiceHits, setInvoiceHits] = useState<
     {
@@ -263,7 +268,9 @@ export function SalesDocumentForm({
   );
 
   const computed = useMemo(() => {
-    if (sourceInvoiceId && sourcePricedLines.length > 0) {
+    // Amount lines on their own account (a settlement discount) are not goods of the invoice: plain totals.
+    const amountLines = isReturn && creditAccount !== '4100' && lines.some((l) => !l.productId);
+    if (sourceInvoiceId && sourcePricedLines.length > 0 && !amountLines) {
       const preview = linkedReturnPreviewDisplay(
         sourcePricedLines,
         sourceHeaderDiscount,
@@ -334,6 +341,8 @@ export function SalesDocumentForm({
     alreadyReturnedTotal,
     alreadyReturnedNet,
     priorReturnLines,
+    isReturn,
+    creditAccount,
   ]);
 
   return (
@@ -384,6 +393,11 @@ export function SalesDocumentForm({
       <input type="hidden" name="headerDiscountType" value={headerDiscountType} />
       <input type="hidden" name="headerDiscountValue" value={String(headerDiscount)} />
       {sourceInvoiceId ? <input type="hidden" name="sourceDocumentId" value={sourceInvoiceId} /> : null}
+      {isReturn && creditAccount !== '4100'
+        ? lines.map((line, i) =>
+            line.productId ? null : <input key={`acct-${i}`} type="hidden" name={`line_${i}_accountCode`} value={creditAccount} />,
+          )
+        : null}
 
       <div className="party-form-top">
         <Link href={backHref} className="party-back-btn">
@@ -547,6 +561,19 @@ export function SalesDocumentForm({
                 </p>
               ) : null}
             </div>
+          ) : null}
+          {isReturn && creditAccounts && creditAccounts.length > 0 ? (
+            <SelectField
+              id="return-line-account"
+              label="Account for lines with no product"
+              value={creditAccount}
+              onChange={setCreditAccount}
+              options={[
+                { value: '4100', label: '4100 — Sales returns' },
+                ...creditAccounts.filter((a) => a.code !== '4100').map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` })),
+              ]}
+              help="Goods coming back use sales returns. A settlement discount can go to discounts allowed."
+            />
           ) : null}
           <BrandLocationFields
             key={`${sourceInvoiceId}-${loadedBrandId}-${loadedLocationId}`}

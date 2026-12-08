@@ -4,6 +4,8 @@ import { getSalesSettings } from '@/app/actions/sales-settings';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { CommercialDocumentDetail } from '@/components/purchase/commercial-document-detail';
+import { SupplierRebateCard } from '@/components/purchase/supplier-rebate-card';
+import { todayString } from '@/components/module/list-page';
 import { jobCanWrite } from '@/lib/access';
 
 export default async function PurchaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -52,6 +54,11 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
         vatRatePercent={salesSettings.vatRatePercent}
         canWrite={jobCanWrite(tenant, isImport ? 'Import Purchases' : 'Purchases')}
       />
+      {jobCanWrite(tenant, isImport ? 'Import Purchases' : 'Purchases') && doc.balanceDue > 0.005 && !['draft', 'void', 'rejected', 'pending_approval'].includes(String(doc.status).toLowerCase()) ? (
+        <div className="workspace">
+          <SupplierRebateCard billId={doc.id} today={todayString()} />
+        </div>
+      ) : null}
     </BookOneShell>
   );
 }

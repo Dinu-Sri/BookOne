@@ -42,6 +42,7 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/app/actions/rental-money.ts',
   'apps/web/src/app/actions/rental-bookings.ts',
   'apps/web/src/app/actions/advances.ts',
+  'apps/web/src/app/actions/supplier-rebate.ts',
   'apps/web/src/app/actions/opening-balances.ts',
   'apps/web/src/app/actions/bank-reconciliation.ts',
   'apps/web/src/app/actions/reconciliation.ts',

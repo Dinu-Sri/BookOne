@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCashPurchasePosting, buildSalesInvoicePosting, buildStockAdjustmentPosting, buildVendorBillPosting, expectedPurchaseVat, inferCategory, onInventoryAccounts, vatOn } from '../src';
+import { buildCashPurchasePosting, buildSalesInvoicePosting, buildSalesReturnPosting, buildStockAdjustmentPosting, buildVendorBillPosting, supplierRebatePosting, expectedPurchaseVat, inferCategory, onInventoryAccounts, vatOn } from '../src';
 
 /** Faults the golden companies found (CoreGuard Step 9). */
 describe('a category the company made itself', () => {
@@ -40,6 +40,17 @@ describe('VAT that ends on half a cent (found by property P01)', () => {
   });
 });
 
+describe('VAT on a delivery charge of a supplier (golden GC-001 E10)', () => {
+  it('is claimed with the VAT of the goods', () => {
+    const lines = buildCashPurchasePosting({
+      total: 21_000, landedExtra: 1_000, vatRatePercent: 18, vatAmount: 3_960, expenseAccountCode: '6800', paymentAccountCode: '1100', isInventoryPurchase: true,
+    });
+    expect(lines.map((l) => [l.accountCode, l.side, l.amount])).toEqual([['5100', 'debit', 22_000], ['2300', 'debit', 3_960], ['1100', 'credit', 25_960]]);
+    const bill = buildVendorBillPosting({ total: 21_000, landedExtra: 1_000, vatRatePercent: 18, vatAmount: 3_960, expenseAccountCode: '6800', isInventoryPurchase: true });
+    expect(bill.find((l) => l.accountCode === '2100')?.amount).toBe(25_960);
+  });
+});
+
 describe('stock bought goes to the inventory account of the product', () => {
   const line = (accountCode: string, side: 'debit' | 'credit', amount: number) => ({ accountCode, side, amount, memo: 'B' });
   const bill = [line('2150', 'debit', 50), line('5100', 'debit', 100), line('6100', 'debit', 10), line('2100', 'credit', 160)];
@@ -63,5 +74,70 @@ describe('stock bought goes to the inventory account of the product', () => {
     expect(
       buildStockAdjustmentPosting({ quantityDelta: -2, unitCost: 5, expenseAccountCode: '6810', inventoryAccountCode: '5110' }).map((l) => [l.accountCode, l.side, l.amount]),
     ).toEqual([['6810', 'debit', 10], ['5110', 'credit', 10]]);
+  });
+});
+
+describe('one counter sale paid in two ways (golden GC-001 E14, GC-011 E04)', () => {
+  const lines = [{ description: 'Goods', quantity: 1, unitPrice: 8000, unitCost: 0, productType: 'service' as const }];
+
+  it('debits each account with what was paid into it', () => {
+    const built = buildSalesInvoicePosting({
+      lines, vatRatePercent: 18, settledCashAccountCode: '1000',
+      cashSplit: [{ accountCode: '1000', amount: 4440 }, { accountCode: '1200', amount: 5000 }],
+    });
+    const debits = built.lines.filter((l) => l.side === 'debit').map((l) => [l.accountCode, l.amount]);
+    expect(debits).toEqual([['1000', 4440], ['1200', 5000]]);
+  });
+
+  it('refuses parts that do not add up to the sale', () => {
+    expect(() =>
+      buildSalesInvoicePosting({ lines, vatRatePercent: 18, cashSplit: [{ accountCode: '1000', amount: 4440 }, { accountCode: '1200', amount: 4999 }] }),
+    ).toThrow(/add up/);
+  });
+});
+
+describe('a credit note for a settlement discount (golden GC-010 E18a)', () => {
+  it('debits the discount account the line names, not sales returns', () => {
+    const built = buildSalesReturnPosting({
+      lines: [{ description: 'Settlement discount 2 %', quantity: 1, unitPrice: 8680, unitCost: 0, productType: 'service', returnAccountCode: '4060' }],
+      vatRatePercent: 18,
+    });
+    expect(built.lines.map((l) => [l.accountCode, l.side, l.amount])).toEqual([['4060', 'debit', 8680], ['2200', 'debit', 1562.4], ['1300', 'credit', 10242.4]]);
+  });
+
+  it('keeps goods on sales returns beside it', () => {
+    const built = buildSalesReturnPosting({
+      lines: [
+        { description: 'Goods back', quantity: 1, unitPrice: 100, unitCost: 0, productType: 'service' },
+        { description: 'Discount', quantity: 1, unitPrice: 50, unitCost: 0, productType: 'service', returnAccountCode: '4060' },
+      ],
+    });
+    expect(built.lines.filter((l) => l.side === 'debit').map((l) => [l.accountCode, l.amount])).toEqual([['4100', 100], ['4060', 50]]);
+  });
+});
+
+describe('a supplier rebate credit note (golden GC-011 E06)', () => {
+  // BILL-0002: 300 soap at 120.00 and 300 biscuits at 200.00; 97 soap and 98 biscuits of that bill are still in stock.
+  const bill = [
+    { net: 36_000, unitPrice: 120, onHandQty: 97, inventoryAccountCode: '5100', costAccountCode: '5000' },
+    { net: 60_000, unitPrice: 200, onHandQty: 98, inventoryAccountCode: '5100', costAccountCode: '5000' },
+  ];
+
+  it('lowers the stock still on hand and the cost of what was sold', () => {
+    const r = supplierRebatePosting({ rateBp: 500, vatRatePercent: 18, lines: bill });
+    expect(r.unitRebates).toEqual([6, 10]);
+    expect(r.lines.map((l) => [l.accountCode, l.side, l.amount])).toEqual([
+      ['2100', 'debit', 5_664], ['5100', 'credit', 1_562], ['5000', 'credit', 3_238], ['2300', 'credit', 864],
+    ]);
+  });
+
+  it('puts a line that is not stock on its own account', () => {
+    const r = supplierRebatePosting({ rateBp: 1000, vatRatePercent: 0, lines: [{ net: 500, unitPrice: 500, onHandQty: 0, costAccountCode: '6800' }] });
+    expect(r.lines.map((l) => [l.accountCode, l.side, l.amount])).toEqual([['2100', 'debit', 50], ['6800', 'credit', 50]]);
+  });
+
+  it('refuses a rebate of nothing or more than the bill', () => {
+    expect(() => supplierRebatePosting({ rateBp: 0, vatRatePercent: 18, lines: bill })).toThrow();
+    expect(() => supplierRebatePosting({ rateBp: 10_001, vatRatePercent: 18, lines: bill })).toThrow();
   });
 });

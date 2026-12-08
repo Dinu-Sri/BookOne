@@ -13,7 +13,7 @@ packages/db/src/schema/{accounts,transactions,journal-entries,journal-lines,busi
   party-advances,opening-balances,inventory,inventory-settings,reconciliation,sales-settings,purchase-settings,
   tenants,company-settings,parties}.ts
 apps/web/src/app/actions/{record-entry,commercial-docs,documents,inventory,entity-lifecycle,rental-money,rental-bookings,
-  advances,opening-balances,bank-reconciliation,reconciliation,statement-import,bank-import-studio,financial-statements,
+  advances,supplier-rebate,opening-balances,bank-reconciliation,reconciliation,statement-import,bank-import-studio,financial-statements,
   workspace,dashboard,cashbook,cashbook-banks,chart-of-accounts,accounts,parties,pos-session,pos-registers,commerce,
   agent-bridge}.ts
 ```

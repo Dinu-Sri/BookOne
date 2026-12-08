@@ -3,7 +3,7 @@
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { centsToString, isLiquidTenderCode, toCents } from '@bookone/accounting';
-import { childKey, postOperation } from '@bookone/ledger-core';
+import { allocate, childKey, postOperation } from '@bookone/ledger-core';
 import { requireTenantContext } from '@bookone/auth';
 import {
   accounts,
@@ -94,12 +94,12 @@ async function postBalanced(params: {
   invoiceRef?: string;
   partyId: string | null;
   operationKey: string;
-}): Promise<void> {
+}): Promise<{ transactionId: string }> {
   const amount = centsToString(toCents(params.amount));
   const deposits = await accountByCode(params.tenantId, '2400');
   // The deposit line names the customer it belongs to; ledger-core names the party on receivables itself.
   const line = (accountId: string) => ({ accountId, amount, memo: params.description, partyId: accountId === deposits.id ? (params.partyId ?? undefined) : undefined });
-  await postOperation({
+  return postOperation({
     tenantId: params.tenantId,
     userId: params.userId,
     operationKey: params.operationKey,
@@ -579,4 +579,131 @@ export async function invoiceHireCharges(input: {
   } catch (error) {
     return { ok: false, error: userMessageForError(error, 'Could not invoice hire charges.') };
   }
+}
+
+/**
+ * Uses the customer's hire deposit for an invoice that already exists (golden GC-003 E09a), as the hire contract allows:
+ * Dr 2400 hire deposits, Cr 1300 receivables, and the invoice is settled by that amount.
+ */
+export async function applyRentalDepositToInvoice(input: {
+  documentId: string;
+  invoiceId: string;
+  amount: number;
+  date?: string;
+  operationKey: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const amount = money(input.amount);
+    if (amount <= 0) return { ok: false, error: 'Enter the amount of the deposit to use.' };
+    await assertPermission('rental.dispatch.write', 'write');
+    await assertModuleWrite('rental');
+    const user = await requireTenantContext();
+    const date = input.date || new Date().toISOString().slice(0, 10);
+
+    await withTenantContext(user.tenantId, () =>
+      oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_deposit_apply', request: form(input) }, async () => {
+        const [order] = await db()
+          .select({ id: businessDocuments.id, documentNumber: businessDocuments.documentNumber, partyId: businessDocuments.partyId, partyName: parties.name })
+          .from(businessDocuments)
+          .leftJoin(parties, eq(parties.id, businessDocuments.partyId))
+          .where(and(eq(businessDocuments.id, input.documentId), eq(businessDocuments.tenantId, user.tenantId)))
+          .limit(1);
+        if (!order) throw new Error('Hire order not found.');
+        const [invoice] = await db()
+          .select({
+            id: businessDocuments.id,
+            documentNumber: businessDocuments.documentNumber,
+            documentType: businessDocuments.documentType,
+            partyId: businessDocuments.partyId,
+            balanceDue: businessDocuments.balanceDue,
+            transactionId: businessDocuments.transactionId,
+            voidedAt: businessDocuments.voidedAt,
+          })
+          .from(businessDocuments)
+          .where(and(eq(businessDocuments.id, input.invoiceId), eq(businessDocuments.tenantId, user.tenantId)))
+          .limit(1);
+        if (!invoice || invoice.voidedAt || invoice.documentType !== 'sales_invoice') throw new Error('Choose a sales invoice.');
+        if (invoice.partyId !== order.partyId) throw new Error('The deposit belongs to another customer.');
+        if (!invoice.transactionId) throw new Error('This invoice is not posted, so a deposit cannot be used for it.');
+        if (amount > Number(invoice.balanceDue) + 0.005) throw new Error(`The invoice has only ${money(Number(invoice.balanceDue))} left to pay.`);
+
+        const [found] = await db()
+          .select({ id: rentalEvents.id })
+          .from(rentalEvents)
+          .where(and(eq(rentalEvents.documentId, order.id), eq(rentalEvents.tenantId, user.tenantId), isNull(rentalEvents.voidedAt)))
+          .limit(1);
+        if (!found) throw new Error('This order holds no deposit.');
+        // Read again under the lock, so two people cannot use the same deposit.
+        await lockRentalEvent(user.tenantId, found.id);
+        const [event] = await db().select().from(rentalEvents).where(eq(rentalEvents.id, found.id)).limit(1);
+        const open = depositOpen(event!);
+        if (amount > open + 0.005) throw new Error(`Only ${open} of the deposit is left.`);
+
+        const liability = await accountByCode(user.tenantId, '2400');
+        const ar = await accountByCode(user.tenantId, '1300');
+        const posted = await postBalanced({
+          tenantId: user.tenantId,
+          userId: user.id,
+          party: order.partyName ?? 'Customer',
+          description: `Apply hire deposit ${order.documentNumber} to ${invoice.documentNumber}`,
+          amount,
+          date,
+          paymentAccountId: liability.id,
+          debitAccountId: liability.id,
+          creditAccountId: ar.id,
+          categoryCode: '2400',
+          categoryName: liability.name,
+          direction: 'money_out',
+          invoiceRef: invoice.documentNumber,
+          partyId: order.partyId,
+          operationKey: childKey(input.operationKey, 'entry'),
+        });
+        await allocate({
+          tenantId: user.tenantId,
+          operationKey: childKey(input.operationKey, 'allocation'),
+          paymentTransactionId: posted.transactionId,
+          invoiceTransactionId: invoice.transactionId,
+          amount: amount.toFixed(2),
+        });
+        await db()
+          .update(rentalEvents)
+          .set({ depositApplied: (Number(event!.depositApplied) + amount).toFixed(2), updatedAt: new Date() })
+          .where(eq(rentalEvents.id, event!.id));
+        return { ok: true };
+      }),
+    );
+
+    revalidateMoney(input.documentId);
+    revalidatePath(`/sales/invoices/${input.invoiceId}`);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: userMessageForError(error, 'Could not use the deposit.') };
+  }
+}
+
+/** Invoices of the hire customer that still have something to pay: where the deposit can be used. */
+export async function openInvoicesForHireOrder(documentId: string): Promise<{ id: string; documentNumber: string; balanceDue: number }[]> {
+  const user = await requireTenantContext();
+  return withTenantContext(user.tenantId, async () => {
+    const [order] = await db()
+      .select({ partyId: businessDocuments.partyId })
+      .from(businessDocuments)
+      .where(and(eq(businessDocuments.id, documentId), eq(businessDocuments.tenantId, user.tenantId)))
+      .limit(1);
+    if (!order?.partyId) return [];
+    const rows = await db()
+      .select({ id: businessDocuments.id, documentNumber: businessDocuments.documentNumber, balanceDue: businessDocuments.balanceDue })
+      .from(businessDocuments)
+      .where(
+        and(
+          eq(businessDocuments.tenantId, user.tenantId),
+          eq(businessDocuments.partyId, order.partyId),
+          eq(businessDocuments.documentType, 'sales_invoice'),
+          isNull(businessDocuments.voidedAt),
+          sql`${businessDocuments.balanceDue}::numeric > 0`,
+        ),
+      )
+      .orderBy(businessDocuments.issueDate);
+    return rows.map((r) => ({ id: r.id, documentNumber: r.documentNumber, balanceDue: Number(r.balanceDue) }));
+  });
 }

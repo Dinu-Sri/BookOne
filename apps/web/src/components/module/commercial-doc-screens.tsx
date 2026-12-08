@@ -574,6 +574,9 @@ export function CommercialDocNewForm({
                 <div className="field">
                   <label>Freight / shipping</label>
                   <input className="input" name="freightAmount" inputMode="decimal" placeholder="0" />
+                  {documentType !== 'import_purchase' ? (
+                    <span className="field-help">On a tax invoice, VAT is added to freight and other charges as to the goods.</span>
+                  ) : null}
                 </div>
                 <div className="field">
                   <label>Customs duty</label>

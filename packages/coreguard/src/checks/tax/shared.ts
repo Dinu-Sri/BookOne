@@ -4,10 +4,24 @@ import { LIVE_LINES_CTE } from '../../sql/live';
 
 /**
  * One VAT control account per month against the tax on the posted documents of that month (by the date of their entry; the
- * reversal of a document's entry takes the tax back in its own month). Allowed besides: opening balances, entries between the two
+ * reversal of a document's entry takes the tax back in its own month). VAT received with a customer advance counts in the month it is
+ * received and is taken back in the month the advance is used (revision 2). Allowed besides: opening balances, entries between the two
  * VAT accounts, and entries that pay the tax authority or receive money from it.
  */
 export function vatSql(role: 'vat_output' | 'vat_input', plus: readonly string[], minus: readonly string[]): string {
+  const advances =
+    role === 'vat_output'
+      ? `
+  UNION ALL
+  SELECT pa.source_transaction_id, left(je.entry_date, 7), pa.vat_amount
+    FROM party_advances pa JOIN journal_entries je ON je.transaction_id = pa.source_transaction_id AND je.voided_at IS NULL
+   WHERE pa.tenant_id = $1 AND pa.voided_at IS NULL AND pa.kind = 'customer' AND pa.vat_amount <> 0
+  UNION ALL
+  SELECT aa.transaction_id, left(je.entry_date, 7), -aa.vat_amount
+    FROM party_advance_allocations aa JOIN party_advances pa ON pa.id = aa.advance_id AND pa.kind = 'customer'
+    JOIN journal_entries je ON je.transaction_id = aa.transaction_id AND je.voided_at IS NULL
+   WHERE aa.tenant_id = $1 AND aa.voided_at IS NULL AND aa.vat_amount <> 0`
+      : '';
   const [up, down] = role === 'vat_output' ? ['credit', 'debit'] : ['debit', 'credit'];
   return `WITH ${LIVE_LINES_CTE},
 tax_lines AS (
@@ -22,7 +36,7 @@ doc_entries AS (
     JOIN transactions t ON t.tenant_id = $1 AND t.voided_at IS NULL AND (t.id = bd.transaction_id OR t.reverses_transaction_id = bd.transaction_id)
     JOIN journal_entries je ON je.transaction_id = t.id AND je.voided_at IS NULL
    WHERE bd.tenant_id = $1 AND bd.posted_at IS NOT NULL AND lower(bd.status) <> ALL(${sqlTextArray(NON_POSTED_STATUSES.filter((x) => x !== 'void'))})
-     AND bd.document_type = ANY(${sqlTextArray([...plus, ...minus])})
+     AND bd.document_type = ANY(${sqlTextArray([...plus, ...minus])})${advances}
 ),
 allowed AS (
   SELECT x.month, x.v FROM tax_lines x

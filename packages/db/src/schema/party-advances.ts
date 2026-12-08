@@ -20,6 +20,8 @@ export const partyAdvances = pgTable('party_advances', {
   refundedAmount: numeric('refunded_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   expenseSettledAmount: numeric('expense_settled_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   returnedCashAmount: numeric('returned_cash_amount', { precision: 18, scale: 2 }).notNull().default('0'),
+  /** VAT received with a customer advance. The amounts above are without VAT, as on the advance account. */
+  vatAmount: numeric('vat_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   sourceTransactionId: uuid('source_transaction_id').references(() => transactions.id),
   sourceJournalId: uuid('source_journal_id').references(() => journalEntries.id),
   issuedOn: varchar('issued_on', { length: 10 }).notNull(),
@@ -38,6 +40,8 @@ export const partyAdvanceAllocations = pgTable('party_advance_allocations', {
   advanceId: uuid('advance_id').notNull().references(() => partyAdvances.id),
   kind: varchar('kind', { length: 20 }).notNull(),
   amount: numeric('amount', { precision: 18, scale: 2 }).notNull(),
+  /** VAT of the advance taken back by this step. */
+  vatAmount: numeric('vat_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   documentId: uuid('document_id').references(() => businessDocuments.id),
   transactionId: uuid('transaction_id').references(() => transactions.id),
   journalId: uuid('journal_id').references(() => journalEntries.id),

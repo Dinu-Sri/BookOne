@@ -60,9 +60,9 @@
     "G11"
   ],
   "ledgerWriterFiles": 0,
-  "goldenScenarios": ["GC-002", "GC-004", "GC-005", "GC-007", "GC-008", "GC-009", "GC-012"],
+  "goldenScenarios": ["GC-001", "GC-002", "GC-003", "GC-004", "GC-005", "GC-006", "GC-007", "GC-008", "GC-009", "GC-010", "GC-011", "GC-012"],
   "properties": ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P12", "P13"],
   "propertyRunsCi": 200,
   "mutationScore": null,
-  "financialSurfaceEntries": 55
+  "financialSurfaceEntries": 56
 }

@@ -6,6 +6,9 @@ import { revalidatePath } from 'next/cache';
 import {
   TAXABLE_ADVANCE_REFUSAL,
   advanceOutstanding,
+  advanceVatShare,
+  splitVatInclusive,
+  salesOutputVatRatePercent,
   canApplyAdvance,
   customerAdvanceApplyLines,
   customerAdvanceIssueLines,
@@ -28,6 +31,7 @@ import {
   parties,
   partyAdvanceAllocations,
   partyAdvances,
+  salesSettings,
   withTenantContext,
   and,
   eq,
@@ -49,6 +53,25 @@ function writeKey(kind: AdvanceKind): string {
   if (kind === 'customer') return 'sales.payments.write';
   if (kind === 'supplier') return 'purchase.payments.write';
   return 'accounting.simple_entry.write';
+}
+
+/** What is still open of an advance: without VAT (as on the advance account) and its VAT. */
+function openOf(row: Parameters<typeof remainingOf>[0] & { vatAmount: string; vatUsed: string | number }): { net: number; vat: number } {
+  return { net: remainingOf(row), vat: Math.round((Number(row.vatAmount) - Number(row.vatUsed)) * 100) / 100 };
+}
+
+/** The VAT of what is still open, from the steps of the advance. */
+const vatUsedOf = sql<string>`(SELECT COALESCE(SUM(aa.vat_amount), 0) FROM party_advance_allocations aa WHERE aa.advance_id = ${partyAdvances.id} AND aa.voided_at IS NULL)`;
+
+/** VAT on a customer advance: the company's own rate, and only when it is registered for VAT. */
+async function advanceVatRate(tenantId: string): Promise<number> {
+  const [settings] = await db().select().from(salesSettings).where(eq(salesSettings.tenantId, tenantId)).limit(1);
+  return salesOutputVatRatePercent({
+    vatRegistered: settings?.vatRegistered === '1',
+    saleChannel: 'domestic',
+    domesticRatePercent: Number(settings?.vatRatePercent ?? 18),
+    exportRatePercent: Number(settings?.exportVatRatePercent ?? 0),
+  });
 }
 
 function remainingOf(row: {
@@ -116,6 +139,13 @@ export async function listAdvanceParties(): Promise<
   });
 }
 
+/** The VAT rate of a customer advance for this company; 0 when it is not registered for VAT. */
+export async function customerAdvanceVatRate(): Promise<number> {
+  await assertPermission('accounting.accounts.read', 'read');
+  const user = await requireTenantContext();
+  return withTenantContext(user.tenantId, () => advanceVatRate(user.tenantId));
+}
+
 export async function listOpenAdvanceDocuments(): Promise<
   Array<{ id: string; partyId: string; documentNumber: string; documentType: string; balanceDue: number }>
 > {
@@ -158,6 +188,8 @@ export async function listPartyAdvances(kind?: AdvanceKind): Promise<
     issuedOn: string;
     issued: number;
     remaining: number;
+    /** VAT received with the advance (0 without). */
+    vat: number;
     status: string;
     version: number;
   }>
@@ -177,6 +209,8 @@ export async function listPartyAdvances(kind?: AdvanceKind): Promise<
         refundedAmount: partyAdvances.refundedAmount,
         expenseSettledAmount: partyAdvances.expenseSettledAmount,
         returnedCashAmount: partyAdvances.returnedCashAmount,
+        vatAmount: partyAdvances.vatAmount,
+        vatUsed: vatUsedOf,
         status: partyAdvances.status,
         version: partyAdvances.version,
       })
@@ -196,8 +230,13 @@ export async function listPartyAdvances(kind?: AdvanceKind): Promise<
       partyId: row.partyId,
       partyName: row.partyName,
       issuedOn: row.issuedOn,
-      issued: Number(row.issuedAmount),
-      remaining: remainingOf(row),
+      // With the VAT received: what the customer paid, and what can still be used.
+      issued: Math.round((Number(row.issuedAmount) + Number(row.vatAmount)) * 100) / 100,
+      remaining: (() => {
+        const open = openOf(row);
+        return Math.round((open.net + open.vat) * 100) / 100;
+      })(),
+      vat: Number(row.vatAmount),
       status: row.status,
       version: row.version,
     }));
@@ -215,7 +254,8 @@ export async function issuePartyAdvance(input: {
   idempotencyKey: string;
 }): Promise<AdvanceActionResult<{ id: string; remaining: number }>> {
   try {
-    if (input.taxable) return { ok: false, error: TAXABLE_ADVANCE_REFUSAL };
+    // Only a customer advance can carry VAT (output VAT when the money arrives). Supplier and staff advances still cannot.
+    if (input.taxable && input.kind !== 'customer') return { ok: false, error: TAXABLE_ADVANCE_REFUSAL };
     await assertPermission(writeKey(input.kind), 'write');
     const user = await requireTenantContext();
     const amount = moneyAmount(input.amount);
@@ -230,9 +270,16 @@ export async function issuePartyAdvance(input: {
       const controlCode = input.kind === 'customer' ? '2410' : input.kind === 'supplier' ? '1350' : '1360';
       const control = await resolveAccountByCode(user.tenantId, controlCode);
       if (!control) return { ok: false, error: `Advance account ${controlCode} is missing from this company chart.` };
+      let vat = 0;
+      if (input.taxable) {
+        const rate = await advanceVatRate(user.tenantId);
+        if (rate <= 0) return { ok: false, error: 'This company is not registered for VAT, so an advance cannot include VAT.' };
+        vat = splitVatInclusive(amount, rate).vat;
+      }
+      const net = Math.round((amount - vat) * 100) / 100;
       const lines =
         input.kind === 'customer'
-          ? customerAdvanceIssueLines(amount, cashCode)
+          ? customerAdvanceIssueLines(net, cashCode, vat)
           : input.kind === 'supplier'
             ? supplierAdvanceIssueLines(amount, cashCode)
             : staffAdvanceIssueLines(amount, cashCode);
@@ -272,7 +319,8 @@ export async function issuePartyAdvance(input: {
             accountId: control.id,
             cashAccountId: cash.id,
             status: 'open',
-            issuedAmount: amount.toFixed(2),
+            issuedAmount: (input.kind === 'customer' ? net : amount).toFixed(2),
+            vatAmount: vat.toFixed(2),
             issuedOn: input.date,
             notes: input.notes ?? null,
             idempotencyKey: operationKey,
@@ -338,9 +386,18 @@ export async function applyPartyAdvance(input: {
         expenseSettled: Number(advance.expenseSettledAmount),
         returnedCash: Number(advance.returnedCashAmount),
       };
-      const check = canApplyAdvance(state, input.amount);
+      // The amount typed is what the customer gets or pays, VAT included; the advance account moves by the part without VAT.
+      const gross = moneyAmount(input.amount);
+      const [{ vatUsed } = { vatUsed: '0' }] = await db()
+        .select({ vatUsed: sql<string>`COALESCE(SUM(${partyAdvanceAllocations.vatAmount}), 0)` })
+        .from(partyAdvanceAllocations)
+        .where(and(eq(partyAdvanceAllocations.advanceId, advance.id), isNull(partyAdvanceAllocations.voidedAt)));
+      const open = openOf({ ...advance, vatUsed });
+      if (gross > open.net + open.vat + 0.005) return { ok: false, error: 'Cannot apply more than the outstanding advance.' };
+      const share = advanceVatShare(gross, open);
+      const check = canApplyAdvance(state, share.net);
       if (!check.ok) return { ok: false, error: check.error };
-      const amount = moneyAmount(input.amount);
+      const amount = share.net;
       const [party] = await db()
         .select({ name: parties.name })
         .from(parties)
@@ -383,28 +440,28 @@ export async function applyPartyAdvance(input: {
             ? (CUSTOMER_APPLY_TYPES as readonly string[]).includes(doc.documentType)
             : (SUPPLIER_APPLY_TYPES as readonly string[]).includes(doc.documentType);
         if (!allowed) return { ok: false, error: 'That document cannot take this kind of advance.' };
-        if (amount > Number(doc.balanceDue) + 0.005) {
+        if (gross > Number(doc.balanceDue) + 0.005) {
           return { ok: false, error: 'Cannot apply more than the document balance.' };
         }
         document = doc;
       }
       const lines =
         input.kind === 'apply' && advance.kind === 'customer'
-          ? customerAdvanceApplyLines(amount)
+          ? customerAdvanceApplyLines(amount, share.vat)
           : input.kind === 'apply' && advance.kind === 'supplier'
             ? supplierAdvanceApplyLines(amount)
             : input.kind === 'refund' && advance.kind === 'customer'
-              ? customerAdvanceRefundLines(amount, cashCode)
+              ? customerAdvanceRefundLines(amount, cashCode, share.vat)
               : input.kind === 'refund' && advance.kind === 'supplier'
                 ? supplierAdvanceRefundLines(amount, cashCode)
                 : input.kind === 'expense_settle'
                   ? staffAdvanceExpenseLines(amount, input.expenseCode || '6800')
                   : staffAdvanceReturnLines(amount, cashCode);
-      const remaining = check.remaining;
+      const remaining = Math.round((check.remaining + open.vat - share.vat) * 100) / 100;
       // One DB transaction for the whole action (CoreGuard §4.2): journal, allocation, advance, document and
       // settlement allocation commit together or not at all.
       await db().transaction(async () => {
-        const description = `${advance.kind} advance ${input.kind} ${amount.toFixed(2)}`;
+        const description = `${advance.kind} advance ${input.kind} ${gross.toFixed(2)}`;
         const posted = await postOperation({
           tenantId: user.tenantId,
           userId: user.id,
@@ -429,6 +486,7 @@ export async function applyPartyAdvance(input: {
           advanceId: advance.id,
           kind: input.kind,
           amount: amount.toFixed(2),
+          vatAmount: share.vat.toFixed(2),
           documentId: document?.id ?? null,
           transactionId: posted.transactionId,
           journalId: posted.journalId,
@@ -459,7 +517,7 @@ export async function applyPartyAdvance(input: {
             operationKey: childKey(operationKey, 'allocation'),
             paymentTransactionId: posted.transactionId,
             invoiceTransactionId: document.transactionId,
-            amount: amount.toFixed(2),
+            amount: gross.toFixed(2),
           });
         }
       });

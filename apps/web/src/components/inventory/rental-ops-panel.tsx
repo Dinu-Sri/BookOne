@@ -12,13 +12,18 @@ import {
   type RentalJobLine,
 } from '@/app/actions/rental-bookings';
 import {
+  applyRentalDepositToInvoice,
   collectRentalDeposit,
   invoiceHireCharges,
+  openInvoicesForHireOrder,
   refundRentalDeposit,
 } from '@/app/actions/rental-money';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { StatusBadge } from '@/components/module/list-page';
 import { Button, Card } from '@/components/ui/bookone-ui';
+import { SelectField } from '@/components/ui/select-field';
+import { AmountField } from '@/components/ui/text-field';
+import { withFormPending } from '@/components/ui/form-busy';
 import { useOperationKey } from '@/lib/use-operation-key';
 import { INVOICE_TIMING_LABELS, MAX_RETURN_PHOTOS, type InvoiceTiming } from '@/lib/rental-core';
 
@@ -54,6 +59,9 @@ export function RentalOpsPanel({
   const [applyDeposit, setApplyDeposit] = useState(true);
   const [depositAmt, setDepositAmt] = useState('');
   const [refundAmt, setRefundAmt] = useState('');
+  const [useFor, setUseFor] = useState<{ documentId: string; invoices: { id: string; documentNumber: string; balanceDue: number }[] } | null>(null);
+  const [useInvoiceId, setUseInvoiceId] = useState('');
+  const [useAmt, setUseAmt] = useState('');
   const [paymentAccountCode, setPaymentAccountCode] = useState('1000');
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [extendTo, setExtendTo] = useState('');
@@ -188,6 +196,35 @@ export function RentalOpsPanel({
       renewOperationKey();
       setRefundAmt('');
       router.refresh();
+    });
+  }
+
+  function openUseDeposit(documentId: string) {
+    startTransition(async () => {
+      const invoices = await openInvoicesForHireOrder(documentId);
+      setUseFor({ documentId, invoices });
+      setUseInvoiceId(invoices[0]?.id ?? '');
+      setUseAmt('');
+    });
+  }
+
+  function runUseDeposit(open: number) {
+    if (!useFor || !useInvoiceId) return;
+    const invoice = useFor.invoices.find((i) => i.id === useInvoiceId);
+    const amount = money(Number(useAmt) || Math.min(open, invoice?.balanceDue ?? 0));
+    const { documentId } = useFor;
+    startTransition(() => {
+      void withFormPending(async () => {
+        const res = await applyRentalDepositToInvoice({ documentId, invoiceId: useInvoiceId, amount, operationKey });
+        if (!res.ok) {
+          pushStatusToast({ kind: 'error', message: res.error ?? 'Could not use the deposit' });
+          return;
+        }
+        pushStatusToast({ kind: 'success', message: `Deposit used for ${invoice?.documentNumber ?? 'the invoice'}` });
+        renewOperationKey();
+        setUseFor(null);
+        router.refresh();
+      });
     });
   }
 
@@ -330,9 +367,41 @@ export function RentalOpsPanel({
                   >
                     Refund deposit
                   </Button>
+                  <Button variant="ghost" type="button" disabled={pending} onClick={() => openUseDeposit(job.documentId)}>
+                    Use for an invoice
+                  </Button>
                 </>
               ) : null}
             </div>
+            {useFor?.documentId === job.documentId ? (
+              useFor.invoices.length === 0 ? (
+                <p className="field-help">This customer has no invoice left to pay.</p>
+              ) : (
+                <div className="cluster" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+                  <SelectField
+                    id={`use-deposit-invoice-${job.documentId}`}
+                    label="Invoice"
+                    value={useInvoiceId}
+                    onChange={setUseInvoiceId}
+                    options={useFor.invoices.map((i) => ({ value: i.id, label: `${i.documentNumber} · LKR ${i.balanceDue.toFixed(2)} to pay` }))}
+                  />
+                  <AmountField
+                    id={`use-deposit-amount-${job.documentId}`}
+                    label="Amount"
+                    placeholder={String(Math.min(job.depositOpen, useFor.invoices.find((i) => i.id === useInvoiceId)?.balanceDue ?? 0))}
+                    value={useAmt}
+                    onChange={(e) => setUseAmt(e.target.value)}
+                    help="The deposit pays this much of the invoice."
+                  />
+                  <Button variant="secondary" type="button" disabled={pending || !useInvoiceId} onClick={() => runUseDeposit(job.depositOpen)}>
+                    Use deposit
+                  </Button>
+                  <Button variant="ghost" type="button" disabled={pending} onClick={() => setUseFor(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              )
+            ) : null}
             {rows.some(
               (r) =>
                 r.documentId === job.documentId && (r.status === 'reserved' || r.status === 'dispatched'),

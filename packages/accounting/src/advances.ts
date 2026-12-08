@@ -1,4 +1,7 @@
-/** Non-VAT advance mechanics. Taxable advances stay refused until a sourced contract exists. */
+/**
+ * Advance mechanics. A customer advance can carry VAT: the VAT is due when the money arrives (golden GC-001 E15a, CA-Q1 pending).
+ * The advance account holds the amount without VAT; the VAT is on 2200 and is taken back when the advance is used or refunded.
+ */
 
 import { sideTotalsCents } from './money';
 
@@ -62,27 +65,56 @@ export const DEFAULT_ADVANCE_ACCOUNTS = {
   expense: '6800',
 } as const;
 
-export function customerAdvanceIssueLines(amount: number, cashCode: string = DEFAULT_ADVANCE_ACCOUNTS.cash): JournalLineDraft[] {
+const OUTPUT_VAT = '2200';
+const cents = (value: number) => Math.round(Number(value) * 100);
+
+/** Money received that includes VAT: the part without VAT and the VAT, which add up to it exactly. */
+export function splitVatInclusive(gross: number, ratePercent: number): { net: number; vat: number } {
+  const total = cents(gross);
+  const net = Math.round(Number(((total * 100) / (100 + Math.max(0, ratePercent))).toFixed(4)));
+  return { net: net / 100, vat: (total - net) / 100 };
+}
+
+/** The part of what is still open (without VAT, and its VAT) that `gross` uses. Using all that is open takes exactly what is left. */
+export function advanceVatShare(gross: number, open: { net: number; vat: number }): { net: number; vat: number } {
+  const g = cents(gross);
+  const n = cents(open.net);
+  const v = cents(open.vat);
+  if (v === 0) return { net: g / 100, vat: 0 };
+  if (g >= n + v) return { net: n / 100, vat: v / 100 };
+  const net = Math.round((g * n) / (n + v));
+  return { net: net / 100, vat: (g - net) / 100 };
+}
+
+const withVat = (vat: number) => moneyAmount(vat) > 0;
+
+export function customerAdvanceIssueLines(amount: number, cashCode: string = DEFAULT_ADVANCE_ACCOUNTS.cash, vat = 0): JournalLineDraft[] {
   const n = moneyAmount(amount);
+  const t = moneyAmount(vat);
   return [
-    { accountCode: cashCode, side: 'debit', amount: n, memo: 'Customer advance received' },
+    { accountCode: cashCode, side: 'debit', amount: roundMoney(n + t), memo: 'Customer advance received' },
     { accountCode: DEFAULT_ADVANCE_ACCOUNTS.customer, side: 'credit', amount: n, memo: 'Customer advance liability' },
+    ...(withVat(t) ? [{ accountCode: OUTPUT_VAT, side: 'credit' as const, amount: t, memo: 'Output VAT on customer advance' }] : []),
   ];
 }
 
-export function customerAdvanceApplyLines(amount: number): JournalLineDraft[] {
+export function customerAdvanceApplyLines(amount: number, vat = 0): JournalLineDraft[] {
   const n = moneyAmount(amount);
+  const t = moneyAmount(vat);
   return [
     { accountCode: DEFAULT_ADVANCE_ACCOUNTS.customer, side: 'debit', amount: n, memo: 'Apply customer advance' },
-    { accountCode: DEFAULT_ADVANCE_ACCOUNTS.ar, side: 'credit', amount: n, memo: 'Settle receivable from advance' },
+    ...(withVat(t) ? [{ accountCode: OUTPUT_VAT, side: 'debit' as const, amount: t, memo: 'VAT of the advance, now on the invoice' }] : []),
+    { accountCode: DEFAULT_ADVANCE_ACCOUNTS.ar, side: 'credit', amount: roundMoney(n + t), memo: 'Settle receivable from advance' },
   ];
 }
 
-export function customerAdvanceRefundLines(amount: number, cashCode: string = DEFAULT_ADVANCE_ACCOUNTS.cash): JournalLineDraft[] {
+export function customerAdvanceRefundLines(amount: number, cashCode: string = DEFAULT_ADVANCE_ACCOUNTS.cash, vat = 0): JournalLineDraft[] {
   const n = moneyAmount(amount);
+  const t = moneyAmount(vat);
   return [
     { accountCode: DEFAULT_ADVANCE_ACCOUNTS.customer, side: 'debit', amount: n, memo: 'Refund customer advance' },
-    { accountCode: cashCode, side: 'credit', amount: n, memo: 'Customer advance refunded' },
+    ...(withVat(t) ? [{ accountCode: OUTPUT_VAT, side: 'debit' as const, amount: t, memo: 'VAT of the refunded advance' }] : []),
+    { accountCode: cashCode, side: 'credit', amount: roundMoney(n + t), memo: 'Customer advance refunded' },
   ];
 }
 

@@ -218,7 +218,7 @@ function paymentCodeForTender(tender: string, registerDefault: string): string {
   if (tender === 'card') return '1200';
   if (tender === 'bank') return '1100';
   if (tender === 'cash') return registerDefault || '1000';
-  // mixed: prefer cash account for posting; breakdown in notes
+  // mixed: the cash part goes here; card and bank parts are posted to their own accounts
   return registerDefault || '1000';
 }
 
@@ -274,6 +274,15 @@ export async function completePosSale(
       partyName: parsed.partyName || 'Walk-in',
       issueDate: new Date().toISOString().slice(0, 10),
       paymentAccountCode: payCode,
+      // Mixed tender: card and bank parts go to their own accounts, the rest is cash.
+      ...(parsed.tender === 'mixed'
+        ? {
+            otherPayments: [
+              { accountCode: '1200', amount: parsed.cardAmount },
+              { accountCode: '1100', amount: parsed.bankAmount },
+            ].filter((p) => p.amount > 0),
+          }
+        : {}),
       paymentMode:
         parsed.tender === 'cash'
           ? 'Cash'

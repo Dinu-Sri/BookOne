@@ -1,4 +1,4 @@
-import { centsToNumber, centsToString, sideTotalsCents, vatOn } from '../money';
+import { centsToNumber, centsToString, sideTotalsCents, toCents, vatOn } from '../money';
 /**
  * Pure journal builders for Sales / Purchase / Inventory documents.
  * Used for accounting accuracy tests without DB coupling.
@@ -39,6 +39,8 @@ export interface SaleLineInput {
   /** physical | digital | service | stocked (legacy) */
   productType?: string;
   revenueAccountCode?: string;
+  /** Credit note only: an amount line (a settlement discount, say) debits this account instead of sales returns 4100. */
+  returnAccountCode?: string;
   cogsAccountCode?: string;
   inventoryAccountCode?: string;
 }
@@ -92,6 +94,8 @@ export function buildSalesInvoicePosting(input: {
   lines: SaleLineInput[];
   headerDiscount?: number;
   settledCashAccountCode?: string | null;
+  /** A sale paid in more than one way: each account gets its part. The parts must add up to the sale. */
+  cashSplit?: { accountCode: string; amount: number }[];
   vatRatePercent?: number;
   outputVatAccountCode?: string;
   memo?: string;
@@ -167,14 +171,17 @@ export function buildSalesInvoicePosting(input: {
     revByAccount.set('4000', netTotal);
   }
 
-  const lines: PostingLine[] = [
-    {
-      accountCode: controlCode,
-      side: 'debit',
-      amount: grandTotal,
-      memo,
-    },
-  ];
+  const split = (input.cashSplit ?? []).filter((p) => round2(p.amount) !== 0);
+  if (split.length > 0) {
+    const paid = split.reduce((s, p) => s + toCents(p.amount), 0n);
+    if (paid !== toCents(grandTotal)) {
+      throw new Error(`The payments (${centsToString(paid)}) do not add up to the sale (${grandTotal}).`);
+    }
+  }
+  const lines: PostingLine[] =
+    split.length > 0
+      ? split.map((p) => ({ accountCode: p.accountCode, side: 'debit' as const, amount: round2(p.amount), memo }))
+      : [{ accountCode: controlCode, side: 'debit', amount: grandTotal, memo }];
   for (const [code, amt] of revByAccount) {
     if (amt > 0) {
       lines.push({ accountCode: code, side: 'credit', amount: amt, memo });
@@ -245,14 +252,24 @@ export function buildSalesReturnPosting(input: {
   const controlCode = input.refundCashAccountCode ?? '1300';
   const vatCode = input.outputVatAccountCode ?? '2200';
 
-  const lines: PostingLine[] = [
-    {
-      accountCode: '4100',
-      side: 'debit',
-      amount: netTotal,
-      memo,
-    },
-  ];
+  // Each line's net goes to its own account (4100 unless the line names one); a header discount is spread by line.
+  const byAccount = new Map<string, number>();
+  for (const line of input.lines) {
+    const lineNet = round2(line.quantity * line.unitPrice - (line.discountAmount ?? 0));
+    const share = lineNetSum > 0 ? round2(lineNet - (headerDiscount * lineNet) / lineNetSum) : 0;
+    const code = line.returnAccountCode || '4100';
+    byAccount.set(code, round2((byAccount.get(code) ?? 0) + share));
+  }
+  const spread = round2([...byAccount.values()].reduce((t, n) => t + n, 0));
+  if (byAccount.size === 0) byAccount.set('4100', netTotal);
+  else if (spread !== netTotal) {
+    const first = byAccount.keys().next().value as string;
+    byAccount.set(first, round2(byAccount.get(first)! + netTotal - spread));
+  }
+  const lines: PostingLine[] = [...byAccount]
+    .filter(([, amount]) => amount > 0)
+    .map(([accountCode, amount]) => ({ accountCode, side: 'debit' as const, amount, memo }));
+  if (lines.length === 0) lines.push({ accountCode: '4100', side: 'debit', amount: netTotal, memo });
   if (vatTotal > 0) {
     // Reverse original Cr Output VAT
     lines.push({
@@ -431,11 +448,13 @@ export function buildVendorBillPosting(input: {
   grniClearAmount?: number;
   /** Price difference against the receipt that belongs to goods already sold (signed) */
   priceToCogs?: number;
+  /** VAT of the document when it is not the rate on the goods alone, e.g. with a supplier's delivery charge. */
+  vatAmount?: number;
 }): PostingLine[] {
   const goods = round2(input.total);
   const landed = round2(Math.max(0, input.landedExtra ?? 0));
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
-  const vatTotal = vatOn(goods, vatRate);
+  const vatTotal = input.vatAmount ?? vatOn(goods, vatRate);
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Vendor bill';
 
@@ -479,11 +498,13 @@ export function buildCashPurchasePosting(input: {
   lineBuckets?: PurchaseLineBucket[];
   grniClearAmount?: number;
   priceToCogs?: number;
+  /** VAT of the document when it is not the rate on the goods alone, e.g. with a supplier's delivery charge. */
+  vatAmount?: number;
 }): PostingLine[] {
   const goods = round2(input.total);
   const landed = round2(Math.max(0, input.landedExtra ?? 0));
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
-  const vatTotal = vatOn(goods, vatRate);
+  const vatTotal = input.vatAmount ?? vatOn(goods, vatRate);
   const payCode = input.paymentAccountCode || '1000';
   const vatCode = input.inputVatAccountCode ?? '2300';
   const memo = input.memo ?? 'Cash purchase';
@@ -667,4 +688,48 @@ export function buildOpeningStockPosting(input: {
 export function sumSides(lines: PostingLine[]) {
   const { debit, credit } = sideTotalsCents(lines);
   return { debit: centsToNumber(debit), credit: centsToNumber(credit) };
+}
+
+/**
+ * Supplier rebate credit note on a bill (golden GC-011 E06): Dr payables (with VAT), Cr input VAT, and the net is taken off cost.
+ * For each line the rebate per unit times what of that bill is still in stock lowers the stock (its inventory account);
+ * the rest of the line's rebate is for goods already sold, so it lowers cost of sales (or the line's expense account).
+ */
+export function supplierRebatePosting(input: {
+  rateBp: number;
+  vatRatePercent: number;
+  lines: { net: number; unitPrice: number; onHandQty: number; inventoryAccountCode?: string; costAccountCode: string }[];
+  payableAccountCode?: string;
+  inputVatAccountCode?: string;
+  memo?: string;
+}): { net: number; vat: number; gross: number; toInventory: number; unitRebates: number[]; lines: PostingLine[] } {
+  if (!(input.rateBp > 0) || input.rateBp > 10_000) throw new Error('A rebate is more than 0 % and at most 100 % of the bill.');
+  const memo = input.memo ?? 'Supplier rebate';
+  const supply = input.lines.reduce((t, l) => t + toCents(l.net), 0n);
+  const netCents = (supply * BigInt(input.rateBp) + 5_000n) / 10_000n;
+  if (netCents <= 0n) throw new Error('The rebate comes to nothing.');
+  const credits = new Map<string, bigint>();
+  const add = (code: string, cents: bigint) => cents !== 0n && credits.set(code, (credits.get(code) ?? 0n) + cents);
+  const unitRebates: number[] = [];
+  let given = 0n;
+  let toInventory = 0n;
+  input.lines.forEach((l, i) => {
+    const lineCents = i === input.lines.length - 1 ? netCents - given : (toCents(l.net) * BigInt(input.rateBp) + 5_000n) / 10_000n;
+    given += lineCents;
+    const unit = Math.round(l.unitPrice * input.rateBp) / 10_000;
+    unitRebates.push(round2(unit));
+    const onHand = l.inventoryAccountCode && l.onHandQty > 0 ? toCents(round2(l.onHandQty * round2(unit))) : 0n;
+    const stock = onHand > lineCents ? lineCents : onHand;
+    toInventory += stock;
+    if (l.inventoryAccountCode) add(l.inventoryAccountCode, stock);
+    add(l.costAccountCode, lineCents - stock);
+  });
+  const net = centsToNumber(netCents);
+  const vat = vatOn(net, Math.max(0, input.vatRatePercent));
+  const gross = round2(net + vat);
+  const lines: PostingLine[] = [{ accountCode: input.payableAccountCode ?? '2100', side: 'debit', amount: gross, memo }];
+  for (const [accountCode, cents] of credits) lines.push({ accountCode, side: 'credit', amount: centsToNumber(cents), memo });
+  if (vat > 0) lines.push({ accountCode: input.inputVatAccountCode ?? '2300', side: 'credit', amount: vat, memo });
+  assertBalanced(lines);
+  return { net, vat, gross, toInventory: centsToNumber(toInventory), unitRebates, lines };
 }

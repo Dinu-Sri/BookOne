@@ -21,6 +21,8 @@ type AdvanceRow = {
   issuedOn: string;
   issued: number;
   remaining: number;
+  /** VAT received with the advance. */
+  vat: number;
   status: string;
   version: number;
 };
@@ -42,6 +44,7 @@ export function AdvancesPanel({
   cashAccounts,
   expenseAccounts,
   canWrite,
+  vatRate,
 }: {
   advances: AdvanceRow[];
   parties: PartyOption[];
@@ -49,6 +52,8 @@ export function AdvancesPanel({
   cashAccounts: CashOption[];
   expenseAccounts: CashOption[];
   canWrite: boolean;
+  /** The company's VAT rate; 0 when it is not registered. */
+  vatRate: number;
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<AdvanceKind>('customer');
@@ -56,6 +61,8 @@ export function AdvancesPanel({
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [cashCode, setCashCode] = useState(cashAccounts[0]?.code ?? '');
+  const [withVat, setWithVat] = useState(vatRate > 0 ? 'yes' : 'no');
+  const vatApplies = kind === 'customer' && vatRate > 0;
   const [applyId, setApplyId] = useState('');
   const [applyAmount, setApplyAmount] = useState('');
   const [applyKind, setApplyKind] = useState<'apply' | 'refund' | 'expense_settle' | 'return_cash'>('apply');
@@ -131,7 +138,7 @@ export function AdvancesPanel({
           amount: Number(amount),
           date,
           cashCode,
-          taxable: false,
+          taxable: vatApplies && withVat === 'yes',
           idempotencyKey: issueKey,
         });
         if (!result.ok) {
@@ -250,7 +257,8 @@ export function AdvancesPanel({
                 <h2 className="card-title">Issue an advance</h2>
                 <p className="card-subtitle">
                   Money a customer pays before an invoice is held for them until you apply it. Money you pay a supplier or
-                  staff member ahead counts as owed to you until it is settled. No VAT is added.
+                  staff member ahead counts as owed to you until it is settled.
+                  {vatRate > 0 ? ' VAT on a customer advance is due when the money arrives, and moves to the invoice when you apply it.' : ' No VAT is added.'}
                 </p>
               </div>
             </div>
@@ -278,6 +286,23 @@ export function AdvancesPanel({
                 />
                 <AmountField id="adv-amount" label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} required />
                 <DateField id="adv-date" label="Date" value={date} onChange={setDate} required />
+                {vatApplies ? (
+                  <SelectField
+                    id="adv-vat"
+                    label="VAT"
+                    value={withVat}
+                    onChange={setWithVat}
+                    options={[
+                      { value: 'yes', label: `The amount includes VAT at ${vatRate} %` },
+                      { value: 'no', label: 'No VAT on this advance' },
+                    ]}
+                    help={
+                      withVat === 'yes' && Number(amount) > 0
+                        ? `VAT ${(Number(amount) - Number(amount) / (1 + vatRate / 100)).toFixed(2)} of the amount goes to output VAT now.`
+                        : 'Ask your accountant if you are not sure.'
+                    }
+                  />
+                ) : null}
                 <SelectField
                   id="adv-cash"
                   label="Cash or bank"

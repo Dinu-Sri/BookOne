@@ -181,6 +181,8 @@ const createSchema = z.object({
   sourceDocumentId: z.string().uuid().optional().nullable(),
   sourceOrderIds: z.array(z.string().uuid()).optional(),
   paymentAccountCode: z.string().max(20).optional(), // POS / cash invoice / cash purchase
+  /** A counter sale paid in more than one way: these parts go to their own accounts, the rest to paymentAccountCode. */
+  otherPayments: z.array(z.object({ accountCode: z.string().max(20), amount: z.number().positive() })).max(5).optional(),
   saleChannel: z.enum(['local', 'export']).optional().default('local'),
   invoiceKind: z.enum(['commercial', 'tax_invoice']).optional().default('commercial'),
   placeOfSupply: z.string().max(255).optional(),
@@ -1780,6 +1782,8 @@ export async function createCommercialDocumentWithUser(
           src.id,
           parsed.documentType,
         );
+        // An amount line of a credit note (a settlement discount on its own account) is not goods of the invoice: it keeps its price.
+        const goodsLines = enriched.filter((line) => !(parsed.documentType === 'sales_return' && !line.productId && line.accountCode));
         linkedProrated = prorateLinkedReturn(
           linkedSourceLines.map((s) => ({
             productId: s.productId,
@@ -1790,7 +1794,7 @@ export async function createCommercialDocumentWithUser(
             discountAmount: Number(s.discountAmount),
           })),
           Number(linkedSource.discountTotal) || 0,
-          enriched.map((line) => ({
+          goodsLines.map((line) => ({
             productId: line.productId ?? null,
             description: line.description,
             quantity: line.quantity,
@@ -1801,9 +1805,9 @@ export async function createCommercialDocumentWithUser(
             priorReturnLines: linkedPrior.priorReturnLines,
           },
         );
-        for (let i = 0; i < enriched.length; i++) {
+        for (let i = 0; i < goodsLines.length; i++) {
           const p = linkedProrated.lines[i];
-          const line = enriched[i];
+          const line = goodsLines[i];
           if (!p || !line) continue;
           line.unitPrice = p.unitPrice;
           line.unitCost = p.unitCost;
@@ -1863,7 +1867,11 @@ export async function createCommercialDocumentWithUser(
 
       let supplyExVat = Math.max(0, Math.round((subtotal - lineDiscountSum - headerDiscount) * 100) / 100);
       if (linkedProrated) {
-        supplyExVat = linkedProrated.total;
+        // Goods as prorated from the invoice, plus amount lines of a credit note at their own price.
+        const amountLines = enriched
+          .filter((line) => parsed.documentType === 'sales_return' && !line.productId && line.accountCode)
+          .reduce((t, line) => t + Math.round(line.lineTotal * 100), 0);
+        supplyExVat = Math.round(linkedProrated.total * 100 + amountLines) / 100;
       }
       // What each line costs after discounts and landed extras, the same split as the journal.
       const purchaseCosts = isStockInPurchaseType(parsed.documentType)
@@ -1956,8 +1964,11 @@ export async function createCommercialDocumentWithUser(
         effectiveVatRate = purchaseVatRate;
       }
 
+      // A supplier's delivery and other charges on a local tax invoice carry VAT like the goods (golden GC-001 E10). Import duty does not.
+      const chargesWithVat =
+        appliesPurchaseVat && !linkedSource && ['purchase', 'cash_purchase', 'vendor_bill'].includes(parsed.documentType) ? freightAmount + otherCharges : 0;
       const vatBase =
-        appliesSalesVat && !linkedSource ? taxableNet : supplyExVat;
+        appliesSalesVat && !linkedSource ? taxableNet : Math.round((supplyExVat + chargesWithVat) * 100) / 100;
       let vatTotal = effectiveVatRate > 0 ? vatOn(vatBase, effectiveVatRate) : 0;
       let returnVatRate = effectiveVatRate;
       if (linkedSource && vatTotal > 0) {
@@ -2022,7 +2033,8 @@ export async function createCommercialDocumentWithUser(
       }
       if (linkedSource) {
         const isPurchaseReturn = parsed.documentType === 'purchase_return';
-        const thisQtyLines = enriched.map((line) => ({
+        // An amount line of a credit note (a settlement discount on its own account) returns no goods.
+        const thisQtyLines = enriched.filter((line) => !(parsed.documentType === 'sales_return' && !line.productId && line.accountCode)).map((line) => ({
           productId: line.productId ?? null,
           description: line.description,
           quantity: line.quantity,
@@ -2043,6 +2055,10 @@ export async function createCommercialDocumentWithUser(
       if (parsed.paymentAccountCode) {
         const tender = await resolveAccount(user.tenantId, parsed.paymentAccountCode);
         assertEligibleDocumentTender(tender);
+      }
+      if (parsed.otherPayments?.length) {
+        if (parsed.documentType !== 'pos_sale') throw new Error('Only a counter sale can be paid in more than one way.');
+        for (const p of parsed.otherPayments) assertEligibleDocumentTender(await resolveAccount(user.tenantId, p.accountCode));
       }
 
       const cashRefund = isCashSettledReturn({
@@ -2174,9 +2190,18 @@ export async function createCommercialDocumentWithUser(
           discountAmount: l.discountAmount,
           productType: l.productType,
           revenueAccountCode: l.revenueAccountCode,
+          // A credit note line with no product may name its account (a settlement discount goes to discounts allowed).
+          returnAccountCode: parsed.documentType === 'sales_return' && !l.productId ? l.accountCode : undefined,
           cogsAccountCode: l.cogsAccountCode,
           inventoryAccountCode: l.inventoryAccountCode,
         }));
+        for (const l of saleLines) {
+          if (!l.returnAccountCode) continue;
+          const account = await resolveAccount(user.tenantId, l.returnAccountCode);
+          if (account.type !== 'revenue' && account.type !== 'expense') {
+            throw new Error(`A credit note line can go to an income or expense account, not ${account.code} ${account.name}.`);
+          }
+        }
 
         let postingLines;
         let accountingType = 'invoice_bill';
@@ -2275,6 +2300,7 @@ export async function createCommercialDocumentWithUser(
             memo: documentNumber,
             isInventoryPurchase: forceInventory,
             vatRatePercent: effectiveVatRate,
+            vatAmount: vatTotal,
             landedExtra,
             lineBuckets: scaledBuckets,
             grniClearAmount,
@@ -2305,6 +2331,7 @@ export async function createCommercialDocumentWithUser(
             memo: documentNumber,
             isInventoryPurchase: forceInventory,
             vatRatePercent: effectiveVatRate,
+            vatAmount: vatTotal,
             // Landed extras on any bill (import or local) when provided
             landedExtra,
             lineBuckets: scaledBuckets,
@@ -2353,13 +2380,20 @@ export async function createCommercialDocumentWithUser(
               : parsed.paymentAccountCode || null;
           const postingVatRate =
             appliesSalesVat && supplyExVat > 0 ? (vatTotal / supplyExVat) * 100 : 0;
-          const built = buildSalesInvoicePosting({
+          const saleInput = {
             lines: saleLines,
             headerDiscount,
             settledCashAccountCode: cashCode,
             vatRatePercent: postingVatRate,
             memo: taxInvoiceNumber ?? documentNumber,
-          });
+          };
+          let built = buildSalesInvoicePosting(saleInput);
+          const others = parsed.documentType === 'pos_sale' ? (parsed.otherPayments ?? []) : [];
+          if (others.length > 0) {
+            const rest = (Math.round(built.grandTotal * 100) - others.reduce((t, p) => t + Math.round(p.amount * 100), 0)) / 100;
+            if (rest < 0) throw new Error('The card and bank parts are more than the sale.');
+            built = buildSalesInvoicePosting({ ...saleInput, cashSplit: [{ accountCode: cashCode!, amount: rest }, ...others] });
+          }
           postingLines = built.lines;
           paymentAccountCode = cashCode ?? '1300';
           direction = 'money_in';
@@ -4406,6 +4440,8 @@ export async function approvePurchaseDocument(
         memo: doc.documentNumber,
         isInventoryPurchase: forceInventory,
         vatRatePercent: vatRate,
+        // The VAT the draft was saved with, which includes VAT on a delivery charge.
+        vatAmount: vatRate > 0 ? Math.max(0, Math.round((total - supplyExVat - landedExtra) * 100) / 100) : undefined,
         landedExtra,
         lineBuckets: scaledBuckets,
         grniClearAmount,

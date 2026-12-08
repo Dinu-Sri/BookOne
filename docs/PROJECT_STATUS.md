@@ -1,3 +1,7 @@
+## 2026-12-03 — The 9 open golden differences are built (v2.46.0)
+
+v2.46.0: all 12 golden companies match their keys; CGW-0001 closed
+
 ## 2026-12-03 — Exact VAT cents (found by property P01) (v2.45.1)
 
 v2.45.0 has no image because property P01 found the VAT fault; v2.45.1 fixes it.

@@ -34,6 +34,7 @@ export default async function NewSalesReturnPage() {
           showPaymentAccount
           paymentAccounts={form.paymentAccounts}
           allowEmptyPaymentAccount
+          creditAccounts={form.revenueAccounts}
           banner="Restocks physical products · posts sales returns. Refund from cash/bank/card to settle the credit, or leave credit-only to reduce AR."
         />
       </div>

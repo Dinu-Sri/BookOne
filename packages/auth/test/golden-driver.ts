@@ -99,7 +99,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     };
   };
 
-  const sale = (e: GoldenEvent, documentType: 'sales_invoice' | 'pos_sale', paymentAccountCode?: string) => {
+  const sale = (e: GoldenEvent, documentType: 'sales_invoice' | 'pos_sale', paymentAccountCode?: string, otherPayments?: Inputs[]) => {
     const lines: Inputs[] = [];
     for (const l of e.inputs.lines as Inputs[]) {
       // A negative line in the key is a discount on the line before it: BookOne has a discount field instead.
@@ -112,7 +112,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       }
     }
     return commercial(e.inputs.document ?? e.id, {
-      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), lines,
+      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), lines,
     });
   };
 
@@ -121,9 +121,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     const goods = (i.lines as Inputs[]).filter((l) => !l.charge);
     const taxed = documentType !== 'goods_receipt' && company.vatRegistered && i.inputVatClaim !== 'none' && goods.every((l) => (l.vatCategory ?? 'std') === 'std');
     const charges = (i.lines as Inputs[]).filter((l) => l.charge).reduce((s, l) => s + l.amount, 0);
-    // BookOne adds no VAT to freight on a purchase (open difference): the VAT is claimed with a second entry.
-    const freightVat = taxed && charges ? (charges * i.vatRateBp) / 10_000 : 0;
-    const post = () => commercial(i.document, {
+    return commercial(i.document, {
       ...header(e, documentType),
       supplierInvoiceNumber: i.supplierInvoice ?? i.document,
       invoiceKind: taxed ? 'tax_invoice' : 'commercial',
@@ -135,7 +133,6 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
         unitPrice: rupees(l.unitPrice ?? l.unitCost ?? l.amount), ...(l.product ? {} : { accountCode: l.account ?? l.expenseAccount }),
       })),
     });
-    return freightVat ? all(post, () => spend(e, i.paidFrom, '2300', freightVat)) : post();
   };
 
   const entry = async (e: GoldenEvent, account: string, body: Inputs): Promise<DriverResult> => {
@@ -279,17 +276,26 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     goods_received_note: (e) => purchase(e, 'goods_receipt'),
     sales_invoice: (e) => sale(e, 'sales_invoice'),
     pos_sale: (e) => {
-      // BookOne's sale takes one account; the rest of a split payment is moved to its own account.
       const [first, ...rest] = e.inputs.payment as Inputs[];
-      return all(() => sale(e, 'pos_sale', first!.account), ...rest.map((p) => () => move(e, first!.account, p.account, p.amount)));
+      return sale(e, 'pos_sale', first!.account, rest.map((p) => ({ accountCode: p.account, amount: rupees(p.amount) })));
     },
     sales_return: (e) => {
       const i = e.inputs;
       return commercial(i.document, {
         ...header(e, 'sales_return'), sourceDocumentId: doc(i.invoice).id, invoiceKind: 'tax_invoice', ...(i.refundFrom ? { paymentAccountCode: i.refundFrom } : {}),
-        lines: (i.lines as Inputs[]).map((l) => ({ productId: l.product ? products.get(l.product) : null, description: l.description ?? l.product, quantity: Number(l.qty), unitPrice: rupees(l.unitPrice) })),
+        lines: (i.lines as Inputs[]).map((l) => ({
+          productId: l.product ? products.get(l.product) : null, description: l.description ?? l.product, quantity: Number(l.qty), unitPrice: rupees(l.unitPrice),
+          // The user picks the account of a discount line on the credit note screen; the key gives it only in the text.
+          ...(!l.product && /discount/i.test(l.description ?? '') ? { accountCode: company.accounts.find((a) => /discounts? allowed/i.test(a.name))?.code } : {}),
+        })),
       });
     },
+    supplier_rebate: async (e) =>
+      result(
+        await (await actions('supplier-rebate')).recordSupplierRebate!({
+          billId: doc(e.inputs.bill).id, percent: e.inputs.rebateBp / 100, date: e.date, supplierCreditNote: e.inputs.document, operationKey: randomUUID(),
+        } as never),
+      ),
     purchase_return: (e) => {
       const i = e.inputs;
       return commercial(i.document, {
@@ -349,6 +355,17 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           documentId: doc('hire order').id, amount: rupees(e.inputs.amount ?? e.inputs.lines[0].amount), paymentAccountCode: '1100', operationKey: randomUUID(),
         } as never),
       ),
+    apply_deposit: async (e) => {
+      // The key names the invoice only in the summary text.
+      const invoice = /INV-\d+/.exec(e.summary)?.[0];
+      if (!invoice) return refused('The key names no invoice.');
+      const amount = (e.inputs.lines as Inputs[]).find((l) => l.side === 'D')!.amount;
+      return result(
+        await (await actions('rental-money')).applyRentalDepositToInvoice!({
+          documentId: doc('hire order').id, invoiceId: doc(invoice).id, amount: rupees(amount), date: e.date, operationKey: randomUUID(),
+        } as never),
+      );
+    },
     close_period: async (e) => result(await (await actions('period-close')).closeMonth!(e.inputs.period as never)),
     reopen_period: async (e) => result(await (await actions('period-close')).reopenMonth!(e.inputs.period as never, e.inputs.reason as never)),
   };

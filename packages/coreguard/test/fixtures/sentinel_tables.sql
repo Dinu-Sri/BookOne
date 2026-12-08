@@ -14,7 +14,7 @@ CREATE TABLE inventory_settings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), 
 CREATE TABLE party_advances (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, party_id uuid NOT NULL, kind varchar(20) NOT NULL,
   issued_amount numeric(18,2) NOT NULL, applied_amount numeric(18,2) NOT NULL DEFAULT 0, refunded_amount numeric(18,2) NOT NULL DEFAULT 0,
   expense_settled_amount numeric(18,2) NOT NULL DEFAULT 0, returned_cash_amount numeric(18,2) NOT NULL DEFAULT 0,
-  source_transaction_id uuid, voided_at timestamptz);
+  vat_amount numeric(18,2) NOT NULL DEFAULT 0, source_transaction_id uuid, voided_at timestamptz);
 CREATE TABLE party_advance_allocations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, advance_id uuid NOT NULL,
   transaction_id uuid, voided_at timestamptz);
 ALTER TABLE business_documents ADD COLUMN source_document_id uuid;
@@ -24,6 +24,7 @@ CREATE TABLE audit_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id
   table_name varchar(100) NOT NULL, record_id uuid NOT NULL, new_values jsonb, notes text, created_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE party_advance_allocations ADD COLUMN kind varchar(20) NOT NULL DEFAULT 'apply';
 ALTER TABLE party_advance_allocations ADD COLUMN amount numeric(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE party_advance_allocations ADD COLUMN vat_amount numeric(18,2) NOT NULL DEFAULT 0;
 ALTER TABLE business_document_lines ADD COLUMN product_id uuid;
 ALTER TABLE business_document_lines ADD COLUMN quantity numeric(18,4) NOT NULL DEFAULT 1;
 ALTER TABLE business_document_lines ADD COLUMN unit_cost numeric(18,2) NOT NULL DEFAULT 0;

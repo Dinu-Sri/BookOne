@@ -1,3 +1,7 @@
+## 2026-12-03 — The 9 open golden differences are built (v2.46.0)
+
+CHG-20261208-golden-gaps: advance VAT, freight VAT, POS split payment, hire deposit on an invoice, settlement discount and supplier rebate credit notes; CoreGuard 2.7.0; golden 12/12
+
 ## 2026-12-03 — Exact VAT cents (found by property P01) (v2.45.1)
 
 VAT that ends on half a cent is rounded up everywhere; the last return of an invoice takes exactly the VAT that is left. First full mutation report recorded.

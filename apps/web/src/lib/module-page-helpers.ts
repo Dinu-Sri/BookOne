@@ -64,6 +64,7 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
     discounts,
     paymentAccounts: options.paymentAccounts,
     expenseAccounts: options.expenseAccounts,
+    revenueAccounts: options.revenueAccounts,
     partyOptions,
     vatRegistered: salesSettings.vatRegistered,
     vatRatePercent: salesSettings.vatRatePercent,

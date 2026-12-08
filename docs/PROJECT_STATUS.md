@@ -1,3 +1,7 @@
+## 2026-12-08 — CoreGuard gate record for the v2.47.1 CI fix (v2.47.2)
+
+v2.47.2: CI gate record for the v2.47.1 fix. Next: check Control Room → Expert reviews on staging.
+
 ## 2026-12-08 — CI fix for v2.47.0 (v2.47.1)
 
 v2.47.1: CI fix for the expert certification release. Next: check Control Room → Expert reviews on staging.

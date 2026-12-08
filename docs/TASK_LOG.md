@@ -1,3 +1,7 @@
+## 2026-12-08 — CoreGuard gate record for the v2.47.1 CI fix (v2.47.2)
+
+The CI gate (CI-1) needs a change record with a CoreGuard impact section in the same diff as a migration edit. Added the v2.47.1 note to CHG-20261208-expert-certification.
+
 ## 2026-12-08 — CI fix for v2.47.0 (v2.47.1)
 
 Two auth-package tests failed in CI after v2.47.0: the guard-message test now includes G12, and the 073 migration comment no longer reads as a table named 'do' to the push-filter test. Lint, typecheck and all tests pass locally.

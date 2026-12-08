@@ -53,8 +53,11 @@ Shared consumers: `.ux-*` classes unchanged; new `.review-*` classes are used on
 - No money, stock, tax, ledger or period code changed. CG-T01, CG-L01 and the golden replay are not affected (they read no review table).
 - Tests first: `golden-review.test.ts` (27: fingerprints, status, invites, lock-out, decision and set-up rules, the 12 companies and 334 events, readable financial year), `review-g12.postgres.test.ts` (19: insert allowed, update and delete refused with G12 on all five tables, expert and library tables editable, company login sees nothing, maintenance can clean up, migration re-runs), `push-snapshot-filter.test.ts` (db).
 
+- v2.47.1 and v2.47.2 (CI fix): the 073 migration comment was reworded so the push-filter test no longer reads it as a table; no SQL statement changed, guard G12 and the row-level security are as above. The auth guard-message test now includes G12.
+
 ## Evidence
 
 - CoreGuard full suite: 311 of 312 passed on the first run; the failure was the ratchet test's own hard-coded guard list, updated for G12; registry, review and G12 tests then 55 of 55.
 - Web, CoreGuard, auth and db type checks clean (web `.next` generated types excluded).
 - Local browser run: reviewer signed in, read GC-001 E05 and GC-004 E03, recorded a not-approved decision with a citation, saw it listed with qualifications and the company status change to Disputed.
+- v2.47.1: CI failed on two auth-package tests that were not run locally (guard message list without G12; the migration comment parsed as a table). Fixed; then lint, typecheck and every workspace test passed locally. The CI gate also needs this record in the same diff as the migration (CI-1), added in v2.47.2. From now on the gate is run locally against the previous commit, as CI does.

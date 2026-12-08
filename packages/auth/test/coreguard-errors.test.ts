@@ -19,6 +19,7 @@ describe('CoreGuard error messages', () => {
       G09: 'This entry could not be saved completely, so nothing was saved. Please try again.',
       G10: 'Choose the customer, supplier or staff member for this entry.',
       G11: 'This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference.',
+      G12: 'Expert review records are permanent. Add a new decision instead.',
     });
     expect(COREGUARD_GENERIC_MESSAGE).toBe(
       'Nothing was saved because the books would have become inconsistent. The error has been logged.',

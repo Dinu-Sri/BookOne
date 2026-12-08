@@ -1,3 +1,7 @@
+## 2026-12-08 — CI fix for v2.47.0 (v2.47.1)
+
+v2.47.1: CI fix for the expert certification release. Next: check Control Room → Expert reviews on staging.
+
 ## 2026-12-08 — Expert certification of the golden companies (v2.47.0)
 
 Expert certification built (v2.47.0): reviewer portal, Control Room → Expert reviews, standards library, guard G12. Next: check the Control Room screen on staging, then the roadmap (cheques, WHT, Assets).

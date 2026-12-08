@@ -1,3 +1,7 @@
+## 2026-12-08 — CI fix for v2.47.0 (v2.47.1)
+
+Two auth-package tests failed in CI after v2.47.0: the guard-message test now includes G12, and the 073 migration comment no longer reads as a table named 'do' to the push-filter test. Lint, typecheck and all tests pass locally.
+
 ## 2026-12-08 — Expert certification of the golden companies (v2.47.0)
 
 Experts are invited from Control Room → Expert reviews (link and one-time password, 24h to no limit), set up their own account with qualifications, and approve or do not approve each golden event citing a Sri Lankan standard from the library. One approval certifies an event; disputes go to the owner. Guard G12 keeps decisions append only; the review tables are platform only. CoreGuard 2.8.0.

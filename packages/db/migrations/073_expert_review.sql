@@ -1,6 +1,6 @@
 -- 073_expert_review.sql (CHG-20261208-expert-certification): expert certification of the golden companies. Runs on every start.
 -- The tables match packages/db/src/schema/review.ts. On a running stack the schema push (step 1) has made them already and
--- these CREATE TABLE IF NOT EXISTS do nothing; they make the migration whole for CoreGuard's scratch databases.
+-- the statements below change nothing there; they make the migration whole for CoreGuard's scratch databases.
 CREATE TABLE IF NOT EXISTS review_experts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email varchar(254) NOT NULL,

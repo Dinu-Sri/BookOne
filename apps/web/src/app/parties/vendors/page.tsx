@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { listParties, listPartyDuplicates, type PartyListFilter } from '@/app/actions/parties';
 import { getTenantInfo } from '@/app/actions/workspace';
+import { listProductDimensionOptions } from '@/app/actions/inventory';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { PartyDuplicatesCard } from '@/components/parties/party-duplicates-card';
 import { PartyListScreen } from '@/components/parties/party-list';
@@ -14,6 +15,8 @@ interface SearchParams {
   from?: string;
   to?: string;
   page?: string;
+  brand?: string;
+  location?: string;
 }
 
 export default async function VendorsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -24,6 +27,8 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
     status: 'active',
     sort: (params.sort as PartyListFilter['sort']) || 'name',
     dir: (params.dir as PartyListFilter['dir']) || 'asc',
+    brandId: params.brand || undefined,
+    locationId: params.location || undefined,
   };
 
   let tenant;
@@ -34,13 +39,14 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
     redirect('/login');
   }
   // Merge needs an Owner/Admin grant; others never see the repair card.
+  const dims = await listProductDimensionOptions().catch(() => ({ brands: [], locations: [] }));
   const duplicates = jobCanWrite(tenant, 'Team') ? await listPartyDuplicates().catch(() => []) : [];
 
   return (
     <BookOneShell active="Vendors" tenant={tenant}>
       <PartyDuplicatesCard pairs={duplicates} back="/parties/vendors" />
       <Suspense fallback={<div className="workspace">Loading…</div>}>
-        <PartyListScreen role="vendor" rows={rows} filter={filter} canWrite={jobCanWrite(tenant, 'Vendors')} />
+        <PartyListScreen role="vendor" rows={rows} filter={filter} brands={dims.brands} locations={dims.locations} canWrite={jobCanWrite(tenant, 'Vendors')} />
       </Suspense>
     </BookOneShell>
   );

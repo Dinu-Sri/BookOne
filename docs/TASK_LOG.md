@@ -1,3 +1,8 @@
+## 2026-12-09 — Customers and vendors: brand and location filters, last activity (v2.49.0)
+
+- Parties lists: Brand and Location filters (from the brand and location of each party's documents, both on one document when both are set) and a sortable Last activity column.
+- Test first: packages/auth/test/party-activity.test.ts. Docs: sales/customers-and-vendors. Record: docs/changes/CHG-20261209-party-activity-filters.md
+
 ## 2026-12-09 — Add product: long tabs scroll; descriptions in their own tab (v2.48.3)
 
 - Add product / Edit product: Short and Long description move to a new Description tab; any long tab now scrolls above the Save bar (the fieldset blocked the height limit; now display: contents).

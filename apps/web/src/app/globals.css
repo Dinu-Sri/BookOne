@@ -10685,6 +10685,10 @@ a.bih-card:hover {
   flex: 0 1 180px;
   min-width: 150px;
 }
+/* Customers and vendors: labelled Brand / Location filters share a bottom edge with search, period and New. */
+.party-toolbar.has-filters { align-items: flex-end; }
+.party-filter-note { margin: -4px 0 10px; font-size: 13px; color: var(--ink-muted); }
+.party-activity-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .party-toolbar .select-field,
 .party-toolbar .field {
   margin: 0;

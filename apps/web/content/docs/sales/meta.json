@@ -2,6 +2,7 @@
   "title": "Sales",
   "pages": [
     "index",
+    "customers-and-vendors",
     "invoice",
     "receive-payment",
     "cheques",

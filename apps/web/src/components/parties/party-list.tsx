@@ -18,6 +18,7 @@ import { formatLKR, StatusBadge } from '@/components/module/list-page';
 import { PartySnapshotDialog } from '@/components/parties/party-snapshot';
 import { Button, Card } from '@/components/ui/bookone-ui';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { SelectField } from '@/components/ui/select-field';
 
 const PAGE_SIZE = 10;
 
@@ -42,11 +43,16 @@ export function PartyListScreen({
   rows: initialRows,
   filter,
   canWrite = true,
+  brands = [],
+  locations = [],
 }: {
   role: 'customer' | 'vendor';
   rows: PartyRow[];
   filter: PartyListFilter;
   canWrite?: boolean;
+  /** Filter options: brands and locations of the company (from its documents' dimensions). */
+  brands?: { id: string; name: string }[];
+  locations?: { id: string; name: string }[];
 }) {
   const basePath = role === 'customer' ? '/parties/customers' : '/parties/vendors';
   const title = role === 'customer' ? 'Customers' : 'Vendors';
@@ -121,6 +127,20 @@ export function PartyListScreen({
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  function setParam(key: 'brand' | 'location', value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set(key, value);
+    else params.delete(key);
+    params.delete('page');
+    setPage(1);
+    const next = params.toString();
+    startTransition(() => {
+      router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
+    });
+  }
+  const activityWord = role === 'customer' ? 'sold' : 'bought';
+  const filtering = Boolean(filter.brandId || filter.locationId);
 
   function goPage(next: number) {
     const p = Math.min(totalPages, Math.max(1, next));
@@ -198,7 +218,7 @@ export function PartyListScreen({
 
   return (
     <div className="workspace party-workspace">
-      <div className="party-toolbar">
+      <div className={`party-toolbar ${brands.length || locations.length ? 'has-filters' : ''}`}>
         <div className="party-search-form">
           <input
             className="input party-search"
@@ -209,6 +229,29 @@ export function PartyListScreen({
             autoComplete="off"
           />
         </div>
+        {brands.length ? (
+          <SelectField
+            id={`${role}-brand-filter`}
+            label="Brand"
+            className="party-toolbar-filter"
+            value={filter.brandId ?? ''}
+            onChange={(v) => setParam('brand', v)}
+            placeholder="All brands"
+            options={[{ value: '', label: 'All brands' }, ...brands.map((b) => ({ value: b.id, label: b.name }))]}
+          />
+        ) : null}
+        {locations.length ? (
+          <SelectField
+            id={`${role}-location-filter`}
+            label="Location"
+            className="party-toolbar-filter"
+            value={filter.locationId ?? ''}
+            onChange={(v) => setParam('location', v)}
+            placeholder="All locations"
+            searchable={locations.length > 8}
+            options={[{ value: '', label: 'All locations' }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
+          />
+        ) : null}
         <div className="party-toolbar-period">
           <DateRangePicker compact />
         </div>
@@ -221,6 +264,14 @@ export function PartyListScreen({
         ) : null}
       </div>
 
+      {filtering ? (
+        <p className="party-filter-note" role="status">
+          Showing {title.toLowerCase()} you {activityWord} with
+          {filter.brandId ? ` under ${brands.find((b) => b.id === filter.brandId)?.name ?? 'the chosen brand'}` : ''}
+          {filter.locationId ? ` at ${locations.find((l) => l.id === filter.locationId)?.name ?? 'the chosen location'}` : ''}, from their
+          documents.
+        </p>
+      ) : null}
       <Card>
         <div className="card-body" style={{ padding: 0 }}>
           {pageRows.length === 0 ? (
@@ -229,6 +280,8 @@ export function PartyListScreen({
               <p>
                 {query
                   ? 'Try a different search.'
+                  : filtering
+                    ? `No ${title.toLowerCase()} have a document under this brand or location. Choose All brands or All locations.`
                   : canWrite
                     ? `Use ${newLabel} to add the first record.`
                     : `No ${title.toLowerCase()} to show.`}
@@ -264,6 +317,14 @@ export function PartyListScreen({
                         Balance{sort === 'balance' ? (dir === 'asc' ? ' ↑' : ' ↓') : ''}
                       </Link>
                     </th>
+                    <th>
+                      <Link
+                        href={sortHref(basePath, searchParams, 'activity', sort, dir)}
+                        style={{ color: 'inherit', textDecoration: 'none' }}
+                      >
+                        Last activity{sort === 'activity' ? (dir === 'asc' ? ' ↑' : ' ↓') : ''}
+                      </Link>
+                    </th>
                     <th>Status</th>
                     <th />
                   </tr>
@@ -293,6 +354,7 @@ export function PartyListScreen({
                         <td style={balance > 0 ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>
                           {formatLKR(balance)}
                         </td>
+                        <td className="party-activity-cell">{p.lastActivity ?? 'None yet'}</td>
                         <td>
                           <StatusBadge status={p.status} />
                         </td>

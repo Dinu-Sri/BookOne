@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { requireTenantContext, type SessionUser } from '@bookone/auth';
 import { assertPermission, requireWriteOrRedirect, withFlash } from '@/lib/access';
 import { AP_BALANCE_TYPES, AR_BALANCE_TYPES, postedObligationSql } from '@/lib/posted-obligations';
+import { activityTypesFor, buildPartyActivity, filterAndSortByActivity } from '@/lib/party-activity';
 import {
   auditLog,
   businessDocuments,
@@ -121,6 +122,8 @@ export interface PartyRow {
   openReceivable: number;
   openPayable: number;
   documentCount: number;
+  /** Latest sales (customer list) or purchase (vendor list) document date, YYYY-MM-DD. */
+  lastActivity: string | null;
   canDelete: boolean;
   deleteReasons: string[];
   createdAt?: string;
@@ -134,7 +137,11 @@ export interface PartyListFilter {
   dualOnly?: 'all' | 'dual' | 'single';
   taxStatus?: 'all' | 'registered' | 'unregistered' | 'exempt' | 'unknown';
   hasBalance?: 'all' | 'yes' | 'no';
-  sort?: 'name' | 'code' | 'balance' | 'created' | 'updated';
+  sort?: 'name' | 'code' | 'balance' | 'created' | 'updated' | 'activity';
+  /** Only parties with a document under this brand (customer or vendor list). */
+  brandId?: string;
+  /** Only parties with a document at this location (customer or vendor list). */
+  locationId?: string;
   dir?: 'asc' | 'desc';
   /** Accounting period (YYYY-MM or all) — reserved for balance scoping */
   period?: string;
@@ -159,7 +166,7 @@ function flagsFromKind(kind?: string): { isCustomer: boolean; isVendor: boolean 
 
 function mapPartyRow(
   row: Record<string, unknown>,
-  extras?: Partial<Pick<PartyRow, 'openBalance' | 'openReceivable' | 'openPayable' | 'documentCount' | 'canDelete' | 'deleteReasons'>>,
+  extras?: Partial<Pick<PartyRow, 'openBalance' | 'openReceivable' | 'openPayable' | 'documentCount' | 'canDelete' | 'deleteReasons' | 'lastActivity'>>,
 ): PartyRow {
   const isCustomer = row.isCustomer === '1' || row.isCustomer === true || row.kind === 'customer' || row.kind === 'both';
   const isVendor = row.isVendor === '1' || row.isVendor === true || row.kind === 'vendor' || row.kind === 'both';
@@ -210,6 +217,7 @@ function mapPartyRow(
     openReceivable: extras?.openReceivable ?? 0,
     openPayable: extras?.openPayable ?? 0,
     documentCount: extras?.documentCount ?? 0,
+    lastActivity: extras?.lastActivity ?? null,
     canDelete: extras?.canDelete ?? false,
     deleteReasons: extras?.deleteReasons ?? [],
     createdAt: row.createdAt ? new Date(row.createdAt as Date).toISOString() : undefined,
@@ -681,6 +689,32 @@ export async function listParties(filter?: PartyListFilter): Promise<PartyRow[]>
       result.sort((a, b) =>
         dir === 'desc' ? b.openBalance - a.openBalance : a.openBalance - b.openBalance,
       );
+    }
+
+    if (kind === 'customer' || kind === 'vendor') {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const brandId = filter?.brandId && uuid.test(filter.brandId) ? filter.brandId : undefined;
+      const locationId = filter?.locationId && uuid.test(filter.locationId) ? filter.locationId : undefined;
+      const activityDocs = await db()
+        .select({
+          partyId: businessDocuments.partyId,
+          documentType: businessDocuments.documentType,
+          brandId: businessDocuments.brandId,
+          locationId: businessDocuments.locationId,
+          issueDate: businessDocuments.issueDate,
+        })
+        .from(businessDocuments)
+        .where(
+          and(
+            eq(businessDocuments.tenantId, user.tenantId),
+            isNull(businessDocuments.voidedAt),
+            sql`${businessDocuments.status} <> 'void'`,
+            inArray(businessDocuments.documentType, [...activityTypesFor(kind)]),
+          ),
+        );
+      const activity = buildPartyActivity(activityDocs, kind);
+      result = result.map((r) => ({ ...r, lastActivity: activity.get(r.id)?.lastActivity ?? null }));
+      result = filterAndSortByActivity(result, activity, { brandId, locationId, sort, dir });
     }
 
     return result;

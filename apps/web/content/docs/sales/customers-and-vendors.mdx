@@ -1,0 +1,51 @@
+---
+title: Find customers and vendors by brand, location and activity
+description: Filter the customer and vendor lists by the brand or location of their documents, and sort them by last activity.
+---
+
+# Find customers and vendors by brand, location and activity
+
+Open **Parties → Customers** (`/parties/customers`) or **Parties → Vendors** (`/parties/vendors`).
+
+A customer or vendor does not belong to one brand or location. Their **documents** do: every invoice, POS sale, order, bill and goods receipt is made under a brand and at a location. The lists use those documents.
+
+## Filter by brand or location
+
+The **Brand** and **Location** boxes sit next to the search. They appear when the company has brands or locations (Company → Brands and locations).
+
+- **Brand**: only customers you sold to, or vendors you bought from, under that brand.
+- **Location**: only customers and vendors with a document at that location.
+- **Both**: one document must have that brand *and* that location. A customer who bought under brand A in Colombo and under brand B in Kandy is not listed for "brand A at Kandy".
+
+A line under the toolbar says which filter is on. Choose **All brands** or **All locations** to clear it.
+
+What counts as a document:
+
+| List | Documents |
+|---|---|
+| Customers | Quotation, sales order, sales invoice, POS sale, sales return, returned cheque, customer debit note |
+| Vendors | Purchase order, goods receipt, purchase bill, import bill, cash purchase, purchase return |
+
+Voided documents do not count. A customer who is also a vendor is matched on the customer list by their sales documents only, and on the vendor list by their purchase documents only.
+
+## Sort by last activity
+
+The **Last activity** column shows the date of the latest document of that kind. Click the heading to sort:
+
+- first click: oldest activity first, to find customers who have not bought for a while;
+- second click: most recent first.
+
+Customers and vendors with no documents show **None yet** and stay at the end in both directions.
+
+## Example
+
+Brands: *Clossyan Home* and *Clossyan Garden*. Locations: Colombo and Kandy.
+
+| Customer | Documents |
+|---|---|
+| Alpha Stores | Invoice, Home, Colombo, 2 Nov · Quotation, Garden, Kandy, 1 Dec |
+| Bravo Traders | POS sale, Garden, Kandy, 15 Oct |
+
+- Brand *Clossyan Garden* → Alpha Stores and Bravo Traders.
+- Brand *Clossyan Home* at Kandy → nobody (Alpha's Home invoice was in Colombo).
+- Sort by last activity, most recent first → Alpha Stores (1 Dec), then Bravo Traders (15 Oct).

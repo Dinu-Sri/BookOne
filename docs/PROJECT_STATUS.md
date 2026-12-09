@@ -1,3 +1,7 @@
+## 2026-12-09 — Customers and vendors: brand and location filters, last activity (v2.49.0)
+
+v2.49.0: customers and vendors can be filtered by brand and location of their documents and sorted by last activity. Staging check pending.
+
 ## 2026-12-09 — Add product: long tabs scroll; descriptions in their own tab (v2.48.3)
 
 v2.48.3: Add product descriptions reachable (Description tab, scrolling tabs). Check on staging after deploy.

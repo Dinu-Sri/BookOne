@@ -237,6 +237,7 @@ export function DepositChequeForm({
                     <AmountField
                       id={`pay-${o.id}`}
                       label={`Pays on ${o.documentNumber}`}
+                      className="cheque-pay-field"
                       value={amounts[o.id] ?? ''}
                       onChange={(e) => setAmounts((m) => ({ ...m, [o.id]: e.target.value }))}
                     />

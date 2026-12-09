@@ -66,7 +66,7 @@ export default async function DebitNotesPage() {
                       </td>
                       <td>{r.documentType === 'returned_cheque' ? 'Returned cheque' : 'Debit note'}</td>
                       <td>{r.partyName}</td>
-                      <td>{r.issueDate}</td>
+                      <td className="cheque-nowrap">{r.issueDate}</td>
                       <td className="num">{formatLKR2(r.total)}</td>
                       <td className="num">{formatLKR2(r.balanceDue)}</td>
                       <td>{r.balanceDue > 0.005 ? <Badge tone="warning">Unpaid</Badge> : <Badge tone="success">Paid</Badge>}</td>

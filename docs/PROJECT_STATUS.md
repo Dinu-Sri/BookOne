@@ -1,3 +1,7 @@
+## 2026-12-09 — Cheque screens checked on staging, five layout fixes (v2.48.2)
+
+v2.48.2: cheque screens checked on staging (v2.48.1); five small layout fixes. AgentBridge cheque ability switch still unchecked on staging (no connected assistant).
+
 ## 2026-12-08 — CI fix: G13 in the guard manifest (v2.48.1)
 
 v2.48.1 fixes the v2.48.0 CI failure (G13 missing from the guard manifest); staging check of cheques pending after the image is published.

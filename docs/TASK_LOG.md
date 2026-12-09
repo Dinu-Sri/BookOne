@@ -1,3 +1,9 @@
+## 2026-12-09 — Cheque screens checked on staging, five layout fixes (v2.48.2)
+
+- Staging check of cheques on v2.48.1: record, deposit, returned with fee and debit note, post-dated, cancel, tabs and totals all worked; Health check shows G13 in place.
+- Fixed: At a glance amounts wrapping and missing gap; visible per-row 'Pays on' label in the deposit table; cancel button below the input; debit-note dates wrapping at 768.
+- Not checked: AgentBridge Cheque register switch (needs a connected assistant). Record: docs/changes/CHG-20261208-cheque-management.md.
+
 ## 2026-12-08 — CI fix: G13 in the guard manifest (v2.48.1)
 
 The v2.48.0 image workflow failed: the Health check showed G13 as missing because its trigger and function were not in the guard manifest, so CG-P01 did not watch them. Added both (CoreGuard 2.9.1, lock regenerated); a registry test now checks every ratchet guard has a manifest trigger. Checks: CoreGuard Postgres 330/330, workspace lint/typecheck/test exit 0. Record: docs/changes/CHG-20261208-cheque-management.md.

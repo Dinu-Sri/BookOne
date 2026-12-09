@@ -106,7 +106,7 @@ export default async function ChequesPage({ searchParams }: { searchParams: Prom
           </div>
           <aside className="ux-guide" aria-label="Cheques at a glance">
             <h2>At a glance</h2>
-            <dl className="ux-statement">
+            <dl className="ux-statement cheque-glance">
               <div>
                 <dt>Waiting </dt>
                 <dd>

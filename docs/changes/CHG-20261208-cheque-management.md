@@ -74,9 +74,29 @@ The image workflow of v2.48.0 (run 48116586089) failed in "Pilot custom-bank": `
 - Test first: a registry test that every ratchet guard has a manifest trigger and every new trigger exists in the migrations failed on G13, then passed.
 - Checks: registry and CG-P01 on Postgres 15/15; full workspace lint, typecheck and test; CoreGuard Postgres suite; gate against the previous commit.
 
-## Staging check
+## Staging check (v2.48.1) and v2.48.2 layout fixes
 
-To be done on https://bookone.clossyan.com after the v2.48.0 image is published: register, record, deposit (before and on the date), returned with fee and recharge, cancel, debit note, AgentBridge abilities switch; at 1920, 1366×768 and tablet with the layout check. Results and fixes go in a follow-up record.
+Checked on https://bookone.clossyan.com (v2.48.1 · d724b32), company ZZ-TEST v2.46 VAT, 2026-12-09, in Chrome at 1920, 1366 and 768 wide (1366 and 768 in a fixed-width frame, because the window could not be resized).
+
+- Health check: Database guards "All in place"; G13 "Yes".
+- Record cheque 100231 (People's Bank, LKR 12,500, dated today, for INV-20261208-0001) → Due; deposit to 1100 Commercial Bank → Deposited, invoice open 58,000 → 45,500.
+- Mark returned (Insufficient funds) with bank fee 250 charged as a debit note → Returned; CHQ-RTN-0001 LKR 12,500 and DN-C-0001 LKR 250 listed under Returned cheques and debit notes; the invoice stays paid; both appear as payable rows on the next cheque's deposit.
+- Post-dated cheque 100232 (2026-12-24) → Waiting, no deposit form; cancelled with a reason → Cancelled, nothing posted.
+- Tabs (To deposit, All waiting, Deposited, Returned, Cancelled) and At a glance totals match.
+- Not checked: the AgentBridge "Cheque register" ability switch. It appears on a connected assistant's row (Change abilities), and staging has no connected assistant; connecting one needs an OAuth sign-in from Claude or Codex. Covered by unit tests and typecheck only.
+- Left on staging: cheque 100233 (HNB, LKR 5,000, Due) used to preview the fixes.
+
+Layout problems found and fixed in v2.48.2 (UI only; CoreGuard impact: none, no money, stock, tax, ledger or period code changed):
+
+1. At a glance: "count · LKR amount" broke over two lines ("1 · LKR" / "12,500.00"). Fix: `.cheque-glance dd { white-space: nowrap }`; the label wraps instead.
+2. At a glance: "Post-dated:" note touched the totals. Fix in the shared kit: `.ux-guide > .ux-statement + p { margin-top: 14px }` (same gap for every side guide with a statement followed by a note).
+3. Deposit table: a visible "Pays on INV-…" label wrapped above each amount box although the row names the item. Fix: label kept for screen readers only (`.cheque-pay-field > label`).
+4. Cancel this cheque: the button sat level with the hint text, below the "Why" box. Fix: `.cheque-inline-action` aligns to the top with 22px padding; measured centre of input and button equal (977.8px).
+5. Returned cheques and debit notes at 768: dates broke as "2026-" / "12-09". Fix: date cell does not wrap.
+
+Fixes 1–4 previewed on staging by injecting the same CSS; 5 follows from the same rule. UI checklist: registry primitives unchanged (TextField, AmountField, SelectField, DateField); no native select or date input; existing `.ux-*` kit extended, no new design system; access and business behaviour unchanged.
+
+Seen, not changed (shared, not part of cheques): the DateField month title wraps to two lines ("December" / "2026"); at 768 the sidebar stays open.
 
 ## Not in this version
 

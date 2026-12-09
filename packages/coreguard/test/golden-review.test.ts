@@ -171,10 +171,10 @@ describe('expert account set-up', () => {
 
 describe('the golden companies to review', () => {
   const review = loadGoldenReview(path.resolve(__dirname, '../golden'));
-  it('has all 12 companies and all 334 events, each with its fingerprint', () => {
+  it('has all 12 companies and all 336 events, each with its fingerprint', () => {
     expect(review).toHaveLength(12);
     const events = review.flatMap((c) => c.events);
-    expect(events).toHaveLength(334);
+    expect(events).toHaveLength(336);
     for (const c of review) expect(new Set(c.events.map((e) => e.fingerprint)).size).toBe(c.events.length);
   });
   it('gives the financial year as readable dates', () => {

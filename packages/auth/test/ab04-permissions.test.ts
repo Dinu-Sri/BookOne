@@ -148,7 +148,16 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       'agent_bridge.cheque_write',
       // Stocktake (v2.50.0): a counter enters counts blind; starting, review and closing need inventory.stocktakes.write.
       'inventory.stocktakes.count',
+      // Stocktake posting (v2.51.0): approving a count's stock and money changes is an Owner/Admin decision.
+      'inventory.stocktakes.approve',
     ]);
+  });
+
+  it('only an owner or an admin approves and posts a stocktake (STOCKTAKE_DESIGN 11.2)', () => {
+    const key = 'inventory.stocktakes.approve';
+    const can = (['owner', 'admin', 'accountant', 'purchasing', 'sales', 'viewer'] as const).filter((r) => allows(role(r), key, 'write'));
+    expect(can).toEqual(['owner', 'admin']);
+    expect(templateByKey('warehouse')!.grants).not.toContain(key);
   });
 
   it('only an owner or an admin approves a refund to someone who did not pay (BR-2)', () => {

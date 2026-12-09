@@ -50,7 +50,7 @@ export async function resolveDimensions(
       locationRows = locationRows.filter((l) => opts.allowedLocationIds!.includes(l.id));
     }
     const operationalLocationRows = locationRows.filter(
-      (l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash',
+      (l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash' && l.locationType !== 'quarantine',
     );
 
     let resolvedBrand = brandId || null;

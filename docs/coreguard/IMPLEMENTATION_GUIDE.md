@@ -557,7 +557,8 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-I04 | Negative stock (high if the company blocks negative stock, else warning); physical sale with zero cost | warning | 11 |
 | CG-I05 | GRNI ≠ value of goods received not yet billed | high | 11 |
 | CG-I06 | More than one movement for the same document line and movement type | critical | 7 |
-| CG-I07 | A stock movement at a location written while a stocktake held it (movement `created_at` inside a hold interval) | high | stocktake |
+| CG-I07 | A stock movement at a location written while a stocktake held it (movement `created_at` inside a hold interval); for the stock with no location, a movement with both ends empty | high | stocktake |
+| CG-I08 | A posted stocktake whose documents differ from its accepted count: the difference document ≠ good + damaged − expected, the move to quarantine ≠ damaged, or a write-down cost ≠ the cost of the lots it issued | high | stocktake |
 | CG-T01 | Output VAT control movement per month ≠ tax on posted sales documents − returns − payments to the tax authority | high | 11 |
 | CG-T02 | Input VAT control movement per month ≠ tax on posted purchase documents − returns − recoveries | high | 11 |
 | CG-P01 | A trigger, function or index in `guards/manifest.ts` is missing or disabled | critical | 3 |

@@ -19,6 +19,11 @@ import {
   type LineOutcome,
   type StocktakeLineInput,
   type StocktakeSummary,
+  DEFAULT_PLACE,
+  locationIdOf,
+  NO_LOCATION,
+  postingBlockers,
+  postingPlan,
 } from '@/lib/stocktake';
 
 /**
@@ -88,9 +93,9 @@ export async function listStocktakes(filter: { state?: string } = {}): Promise<S
   return withTenantContext(user.tenantId, async () => {
     const state = filter.state && /^[a-z_]+$/.test(filter.state) ? filter.state : null;
     const list = await rows<Row>(sql`
-      SELECT s.id, s.reference, s.count_type, s.state, l.name AS location_name, s.accounting_date, s.created_at::text AS started_at,
+      SELECT s.id, s.reference, s.count_type, s.state, coalesce(l.name, ${DEFAULT_PLACE}) AS location_name, s.accounting_date, s.created_at::text AS started_at,
              (SELECT count(*) FROM stocktake_lines x WHERE x.session_id = s.id)::int AS lines
-        FROM stocktake_sessions s JOIN locations l ON l.id = s.location_id
+        FROM stocktake_sessions s LEFT JOIN locations l ON l.id = s.location_id
        WHERE s.tenant_id = ${user.tenantId}::uuid AND (${state}::text IS NULL OR s.state = ${state})
        ORDER BY s.created_at DESC LIMIT 200`);
     return list.map((r) => ({
@@ -121,10 +126,18 @@ export async function getStocktakeFormData(): Promise<{
     const products = await rows<Row>(sql`
       SELECT id, sku, name FROM inventory_products
        WHERE tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL AND product_type IN ('physical', 'stocked') ORDER BY name, sku LIMIT 5000`);
+    // Stock with no location (location_id null) is counted as "Default (no location)", listed first when it has stock.
+    const [none] = await rows<Row>(sql`
+      SELECT EXISTS (SELECT 1 FROM inventory_stock_levels WHERE tenant_id = ${user.tenantId}::uuid AND location_id IS NULL AND qty_on_hand <> 0) AS has_stock,
+             (SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
+               WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id IS NULL AND h.released_at IS NULL LIMIT 1) AS counting`);
     const { getInventorySettings } = await import('@/app/actions/inventory-settings');
     const cfg = await getInventorySettings();
+    const places = locations.filter((l) => countableLocation(String(l.location_type))).map((l) => ({ id: String(l.id), name: String(l.name), counting: l.counting ? String(l.counting) : null }));
     return {
-      locations: locations.filter((l) => countableLocation(String(l.location_type))).map((l) => ({ id: String(l.id), name: String(l.name), counting: l.counting ? String(l.counting) : null })),
+      locations: none?.has_stock || none?.counting || !places.length
+        ? [{ id: NO_LOCATION, name: DEFAULT_PLACE, counting: none?.counting ? String(none.counting) : null }, ...places]
+        : places,
       products: products.map((p) => ({ id: String(p.id), label: `${p.name || p.sku} (${p.sku})` })),
       costingMethod: cfg.costingMethod,
     };
@@ -138,17 +151,17 @@ async function logEvent(tenantId: string, sessionId: string, actor: string, acti
 }
 
 /** Expected quantity and an estimated unit cost per product at the location, read inside the hold. */
-async function baselineFor(tenantId: string, locationId: string, productIds: string[], costingMethod: string) {
+async function baselineFor(tenantId: string, locationId: string | null, productIds: string[], costingMethod: string) {
   if (!productIds.length) return new Map<string, { qty: string; cost: string; basis: string }>();
   const ids = sql.join(productIds.map((id) => sql`${id}::uuid`), sql`, `);
   const found = await rows<Row>(sql`
     SELECT p.id,
            coalesce((SELECT sl.qty_on_hand FROM inventory_stock_levels sl
-                      WHERE sl.tenant_id = p.tenant_id AND sl.product_id = p.id AND sl.location_id = ${locationId}::uuid), 0)::text AS qty,
+                      WHERE sl.tenant_id = p.tenant_id AND sl.product_id = p.id AND sl.location_id IS NOT DISTINCT FROM ${locationId}::uuid), 0)::text AS qty,
            p.unit_cost::text AS product_cost,
            (SELECT round(sum(c.qty_remaining * c.unit_cost) / nullif(sum(c.qty_remaining), 0), 2)::text
               FROM inventory_cost_layers c
-             WHERE c.tenant_id = p.tenant_id AND c.product_id = p.id AND c.location_id = ${locationId}::uuid
+             WHERE c.tenant_id = p.tenant_id AND c.product_id = p.id AND c.location_id IS NOT DISTINCT FROM ${locationId}::uuid
                AND c.voided_at IS NULL AND c.qty_remaining > 0) AS layer_cost
       FROM inventory_products p
      WHERE p.tenant_id = ${tenantId}::uuid AND p.id IN (${ids})`);
@@ -173,7 +186,7 @@ export async function startStocktake(input: {
 }): Promise<Result<{ id: string }>> {
   try {
     const user = await manager();
-    need(UUID.test(input.locationId), 'Choose the location to count.');
+    const locationId = locationIdOf(input.locationId);
     need(['full', 'selected', 'spot'].includes(input.countType), 'Choose what to count.');
     need(DATE.test(input.accountingDate), 'Enter the count date.');
     const chosen = [...new Set((input.productIds ?? []).filter((id) => UUID.test(id)))];
@@ -183,12 +196,14 @@ export async function startStocktake(input: {
     const cfg = await getInventorySettings();
     const id = await withTenantContext(user.tenantId, () =>
       db().transaction(async () => {
-        const [loc] = await rows<Row>(sql`SELECT id, location_type FROM locations WHERE id = ${input.locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
-        need(Boolean(loc), 'This location was not found.');
-        need(countableLocation(String(loc?.location_type)), 'Rental fleet places (on rent, repair, wash) are not counted here.');
+        if (locationId) {
+          const [loc] = await rows<Row>(sql`SELECT id, location_type FROM locations WHERE id = ${locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
+          need(Boolean(loc), 'This location was not found.');
+          need(countableLocation(String(loc?.location_type)), 'Rental fleet places (on rent, repair, wash) and damaged-stock places are not counted here.');
+        }
         const [open] = await rows<Row>(sql`
           SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
-           WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id = ${input.locationId}::uuid AND h.released_at IS NULL`);
+           WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id IS NOT DISTINCT FROM ${locationId}::uuid AND h.released_at IS NULL`);
         need(!open, `This location is already being counted (${open?.reference}).`);
         const [seq] = await rows<Row>(sql`
           SELECT count(*)::int + 1 AS n FROM stocktake_sessions WHERE tenant_id = ${user.tenantId}::uuid AND accounting_date = ${input.accountingDate}`);
@@ -196,23 +211,23 @@ export async function startStocktake(input: {
         const scope = input.countType === 'full' ? {} : { productIds: chosen };
         const [made] = await rows<Row>(sql`
           INSERT INTO stocktake_sessions(tenant_id, reference, count_type, state, location_id, scope, accounting_date, costing_method, note, started_by)
-          VALUES (${user.tenantId}::uuid, ${reference}, ${input.countType}, 'counting', ${input.locationId}::uuid, ${JSON.stringify(scope)}::jsonb,
+          VALUES (${user.tenantId}::uuid, ${reference}, ${input.countType}, 'counting', ${locationId}::uuid, ${JSON.stringify(scope)}::jsonb,
                   ${input.accountingDate}, ${cfg.costingMethod}, ${input.note?.trim().slice(0, 500) || null}, ${user.id}::uuid)
           RETURNING id`);
         const sessionId = String(made!.id);
-        await db().execute(sql`SELECT coreguard.take_stock_hold(${user.tenantId}::uuid, ${sessionId}::uuid, ${input.locationId}::uuid)`);
-        // Physical products only: rental fleet and services are not counted here; stock with no location is not in any count.
+        await db().execute(sql`SELECT coreguard.take_stock_hold(${user.tenantId}::uuid, ${sessionId}::uuid, ${locationId}::uuid)`);
+        // Physical products only: rental fleet and services are not counted here.
         const products =
           input.countType === 'full'
             ? await rows<Row>(sql`
                 SELECT DISTINCT sl.product_id AS id FROM inventory_stock_levels sl JOIN inventory_products p ON p.id = sl.product_id
-                 WHERE sl.tenant_id = ${user.tenantId}::uuid AND sl.location_id = ${input.locationId}::uuid
+                 WHERE sl.tenant_id = ${user.tenantId}::uuid AND sl.location_id IS NOT DISTINCT FROM ${locationId}::uuid
                    AND p.voided_at IS NULL AND p.product_type IN ('physical', 'stocked')`)
             : await rows<Row>(sql`
                 SELECT id FROM inventory_products WHERE tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL AND product_type IN ('physical', 'stocked')
                    AND id IN (${sql.join(chosen.map((p) => sql`${p}::uuid`), sql`, `)})`);
         need(products.length > 0, input.countType === 'full' ? 'This location has no stock to count.' : 'None of the chosen products can be counted.');
-        const base = await baselineFor(user.tenantId, input.locationId, products.map((p) => String(p.id)), cfg.costingMethod);
+        const base = await baselineFor(user.tenantId, locationId, products.map((p) => String(p.id)), cfg.costingMethod);
         for (const p of products) {
           const b = base.get(String(p.id))!;
           const [line] = await rows<Row>(sql`
@@ -247,6 +262,20 @@ export type StocktakeLineView = {
   blind: BlindLine;
 };
 
+export type StocktakePostingView = {
+  canApprove: boolean;
+  /** The viewer entered counts on this stocktake. */
+  countedByMe: boolean;
+  isOwner: boolean;
+  currentCostingMethod: string;
+  /** Why it cannot be posted yet, before any value per unit is typed. */
+  blockers: string[];
+  plan: { lineId: string; product: string; difference: string; damaged: string; unitCostEstimate: string }[];
+  postedAt: string | null;
+  documents: { number: string; purpose: string; docType: string }[];
+  writeDowns: { product: string; qty: string; cost: string; value: string; amount: string }[];
+};
+
 export type StocktakeDetail = {
   id: string;
   reference: string;
@@ -263,6 +292,8 @@ export type StocktakeDetail = {
   cancelReason: string | null;
   /** False for a count-only person: lines carry no expected quantities, values or summary. */
   canManage: boolean;
+  /** Release B: may approve and post (inventory.stocktakes.approve). */
+  posting: StocktakePostingView | null;
   lines: StocktakeLineView[] | BlindLine[];
   summary: StocktakeSummary | null;
   events: { at: string; action: string; actor: string | null; detail: Record<string, unknown> }[];
@@ -275,8 +306,9 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
   if (!UUID.test(id)) return null;
   return withTenantContext(user.tenantId, async () => {
     const [s] = await rows<Row>(sql`
-      SELECT s.*, s.cut_off_at::text AS cut_off_text, s.finished_at::text AS finished_text, s.closed_at::text AS closed_text, l.name AS location_name
-        FROM stocktake_sessions s JOIN locations l ON l.id = s.location_id
+      SELECT s.*, s.cut_off_at::text AS cut_off_text, s.finished_at::text AS finished_text, s.closed_at::text AS closed_text,
+             s.posted_at::text AS posted_text, coalesce(l.name, ${DEFAULT_PLACE}) AS location_name
+        FROM stocktake_sessions s LEFT JOIN locations l ON l.id = s.location_id
        WHERE s.id = ${id}::uuid AND s.tenant_id = ${user.tenantId}::uuid`);
     if (!s) return null;
     const lines = await rows<Row>(sql`
@@ -310,6 +342,38 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
       unitCostEstimate: String(l.unit_cost ?? '0'),
       attempts: byLine.get(String(l.id)) ?? [],
     }));
+    let posting: StocktakePostingView | null = null;
+    if (manage && ['awaiting_posting', 'posted'].includes(String(s.state))) {
+      const access = await getMyAccess();
+      const { getInventorySettings } = await import('@/app/actions/inventory-settings');
+      const { isPrimaryCompanyOwner } = await import('@/lib/tenant-archive');
+      const cfg = await getInventorySettings();
+      const [mine] = await rows<Row>(sql`
+        SELECT EXISTS (SELECT 1 FROM stocktake_count_attempts a JOIN stocktake_lines x ON x.id = a.line_id
+                        WHERE x.session_id = ${id}::uuid AND a.counted_by = ${user.id}::uuid) AS mine`);
+      const docs = await rows<Row>(sql`
+        SELECT d.document_number, p.purpose, d.doc_type FROM stocktake_postings p JOIN inventory_stock_docs d ON d.id = p.stock_doc_id
+         WHERE p.session_id = ${id}::uuid AND p.tenant_id = ${user.tenantId}::uuid ORDER BY p.created_at, d.document_number`);
+      const wds = await rows<Row>(sql`
+        SELECT coalesce(pr.name, pr.sku) AS product, w.qty::text AS qty, w.cost_total::text AS cost, w.nrv_total::text AS value, w.amount::text AS amount
+          FROM stocktake_write_downs w JOIN inventory_products pr ON pr.id = w.product_id
+         WHERE w.session_id = ${id}::uuid AND w.tenant_id = ${user.tenantId}::uuid ORDER BY 1`);
+      const byId = new Map(inputs.map((l) => [l.id, l]));
+      posting = {
+        canApprove: Boolean(access?.allows('inventory.stocktakes.approve', 'write')),
+        countedByMe: Boolean(mine?.mine),
+        isOwner: isPrimaryCompanyOwner(user),
+        currentCostingMethod: cfg.costingMethod,
+        blockers: postingBlockers({ costingMethod: cfg.costingMethod, startedWith: String(s.costing_method), lines: inputs, writeDowns: {} }),
+        plan: postingPlan(inputs).map((p) => {
+          const l = byId.get(p.lineId)!;
+          return { ...p, product: l.productName ?? l.sku ?? l.foundDescription ?? '', unitCostEstimate: l.unitCostEstimate };
+        }),
+        postedAt: s.posted_text ? String(s.posted_text) : null,
+        documents: docs.map((d) => ({ number: String(d.document_number), purpose: String(d.purpose), docType: String(d.doc_type) })),
+        writeDowns: wds.map((w) => ({ product: String(w.product), qty: String(w.qty), cost: String(w.cost), value: String(w.value), amount: String(w.amount) })),
+      };
+    }
     const events = manage
       ? await rows<Row>(sql`
           SELECT e.created_at::text AS at, e.action, e.detail, u.name AS actor
@@ -331,6 +395,7 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
       closedAt: s.closed_text ? String(s.closed_text) : null,
       cancelReason: s.cancel_reason ? String(s.cancel_reason) : null,
       canManage: manage,
+      posting,
       lines: manage
         ? inputs.map((l) => ({
             id: l.id,
@@ -365,7 +430,7 @@ async function lockSession(tenantId: string, id: string, expectedVersion?: numbe
   if (expectedVersion !== undefined && Number(s!.version) !== expectedVersion) {
     throw new Error('This stocktake was changed by someone else. Reload the page and try again.');
   }
-  return { state: String(s!.state), locationId: String(s!.location_id), version: Number(s!.version) };
+  return { state: String(s!.state), locationId: s!.location_id ? String(s!.location_id) : null, version: Number(s!.version) };
 }
 
 /** Save what a counter saw. Sending the same save twice (same clientOpId) records one attempt. */
@@ -615,5 +680,61 @@ export async function cancelStocktake(input: { sessionId: string; expectedVersio
     return { ok: true };
   } catch (error) {
     return { ok: false, error: userMessageForError(error, 'Could not cancel the stocktake.') };
+  }
+}
+
+/**
+ * Release B: approve and post a handed-over count (docs/STOCKTAKE_DESIGN.md 11.2). Owner/Admin key
+ * inventory.stocktakes.approve; someone who counted cannot post it, except the company owner (recorded as an event).
+ */
+export async function postStocktake(input: {
+  sessionId: string;
+  expectedVersion: number;
+  accounts: { shortage: string; surplus: string; writeDown: string };
+  writeDowns?: { lineId: string; nrvUnit: string }[];
+  operationKey: string;
+}): Promise<Result<{ adjustment: string | null; transfer: string | null; writeDown: string | null }>> {
+  try {
+    await assertModuleWrite('inventory');
+    await assertPermission('inventory.stocktakes.approve', 'write');
+    const user = await requireTenantContext();
+    need(UUID.test(input.sessionId), 'This stocktake was not found.');
+    const code = /^[0-9A-Za-z.-]{1,20}$/;
+    const accounts = {
+      shortage: String(input.accounts?.shortage ?? '').trim(),
+      surplus: String(input.accounts?.surplus ?? '').trim(),
+      writeDown: String(input.accounts?.writeDown ?? '').trim() || '6800',
+    };
+    need(code.test(accounts.shortage) && code.test(accounts.surplus) && code.test(accounts.writeDown), 'Choose the accounts for the differences.');
+    const writeDowns = (input.writeDowns ?? []).filter((w) => UUID.test(w.lineId)).map((w) => ({ lineId: w.lineId, nrvUnit: String(w.nrvUnit ?? '') }));
+    const { getInventorySettings } = await import('@/app/actions/inventory-settings');
+    const cfg = await getInventorySettings();
+    const { isPrimaryCompanyOwner } = await import('@/lib/tenant-archive');
+    const { oncePerForm } = await import('@/lib/operation');
+    const { postCountedStocktake } = await import('@/lib/stocktake-posting');
+    const request = { sessionId: input.sessionId, expectedVersion: input.expectedVersion, accounts, writeDowns };
+    const out = await withTenantContext(user.tenantId, () =>
+      oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'stocktake_posting', request }, async () => {
+        const posted = await postCountedStocktake({
+          tenantId: user.tenantId,
+          user,
+          isOwner: isPrimaryCompanyOwner(user),
+          sessionId: input.sessionId,
+          expectedVersion: input.expectedVersion,
+          accounts,
+          writeDowns,
+          settings: { costingMethod: cfg.costingMethod, negativeStockPolicy: cfg.negativeStockPolicy },
+        });
+        return { ok: true as const, adjustment: posted.adjustment, transfer: posted.transfer, writeDown: posted.writeDown };
+      }),
+    );
+    refresh(input.sessionId);
+    revalidatePath('/inventory/adjustments');
+    revalidatePath('/inventory/transfers');
+    revalidatePath('/inventory/levels');
+    revalidatePath('/journal');
+    return out;
+  } catch (error) {
+    return { ok: false, error: userMessageForError(error, 'Could not post the stocktake.') };
   }
 }

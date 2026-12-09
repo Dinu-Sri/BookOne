@@ -340,6 +340,34 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
         ? adjust(e, count.location, count.lines, e.summary.slice(0, 120), i.lines[0].account)
         : adjust(e, i.location, Object.fromEntries((i.lines as Inputs[]).map((l) => [l.product, Number(l.qtyDelta)])), i.reason, i.expenseAccount);
     },
+    stocktake: async (e) => {
+      // Release B (docs/STOCKTAKE_DESIGN.md 11.2): start, count, finish, hand over, post — the screens in order.
+      const i = e.inputs;
+      const st = await actions('stocktakes');
+      const started = await st.startStocktake!({
+        locationId: places.get(i.location), countType: i.countType, productIds: (i.lines as Inputs[]).map((l) => products.get(l.product)), accountingDate: e.date,
+      } as never);
+      if (!started.ok) return refused(started.error);
+      const sessionId = started.id as string;
+      const detail = async () => (await st.getStocktake!(sessionId as never)) as Inputs;
+      for (const l of i.lines as Inputs[]) {
+        const line = ((await detail()).lines as Inputs[]).find((x) => x.sku === l.product);
+        if (!line) return refused(`The count has no line for ${l.product}.`);
+        const r = await st.saveCount!({ sessionId, lineId: line.id, qtyGood: l.good, qtyDamaged: l.damaged, clientOpId: randomUUID() } as never);
+        if (!r.ok) return refused(r.error);
+      }
+      for (const step of ['finishCounting', 'handOverForPosting'] as const) {
+        const r = await st[step]!({ sessionId, expectedVersion: (await detail()).version } as never);
+        if (!r.ok) return refused(r.error);
+      }
+      const now = await detail();
+      const writeDowns = (i.lines as Inputs[])
+        .filter((l) => l.nrvUnit != null)
+        .map((l) => ({ lineId: (now.lines as Inputs[]).find((x) => x.sku === l.product)!.id, nrvUnit: String(rupees(l.nrvUnit)) }));
+      return result(
+        await st.postStocktake!({ sessionId, expectedVersion: now.version, accounts: i.accounts, writeDowns, operationKey: randomUUID() } as never),
+      );
+    },
     customer_receipt: receipt,
     pdc_received: async (e) => {
       const i = e.inputs;

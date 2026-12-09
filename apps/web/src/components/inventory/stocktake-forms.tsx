@@ -10,10 +10,12 @@ import {
   excludeLine,
   finishCounting,
   handOverForPosting,
+  postStocktake,
   requestRecount,
   saveCount,
   startStocktake,
   type StocktakeLineView,
+  type StocktakePostingView,
 } from '@/app/actions/stocktakes';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { formatLKR2 } from '@/components/module/list-page';
@@ -23,7 +25,7 @@ import { DateField } from '@/components/ui/date-field';
 import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
-import { lineStatusWord, type BlindLine, type StocktakeSummary } from '@/lib/stocktake';
+import { DEFAULT_PLACE, lineStatusWord, parseNrvUnit, quarantineName, type BlindLine, type StocktakeSummary } from '@/lib/stocktake';
 
 /** Inventory → Stocktakes forms (docs/STOCKTAKE_DESIGN.md, Release A). Every write runs under withFormPending. */
 
@@ -445,7 +447,7 @@ function ReviewDecision({ sessionId, version, summary }: { sessionId: string; ve
           ? { title: 'Close the stocktake?', message: 'Every counted line matches. The count is recorded and nothing changes in stock or the books.', confirmLabel: 'Close stocktake' }
           : {
               title: 'Hand over the differences?',
-              message: `${summary.differences} line${summary.differences === 1 ? '' : 's'} differ (estimated ${formatLKR2(Number(summary.differenceValue))}). They wait for posting, which arrives in a later release. Stock and the books do not change now.`,
+              message: `${summary.differences} line${summary.differences === 1 ? '' : 's'} differ (estimated ${formatLKR2(Number(summary.differenceValue))}). They wait for an Owner or Admin to post them. Stock and the books do not change now.`,
               confirmLabel: 'Hand over',
             },
       );
@@ -508,5 +510,214 @@ export function CancelStocktakeForm({ sessionId, version }: { sessionId: string;
         ) : null}
       </form>
     </details>
+  );
+}
+
+const PURPOSE_WORDS: Record<string, string> = {
+  difference: 'Difference at the location',
+  damaged_move: 'Damaged stock moved to quarantine',
+  write_down: 'Write-down to value',
+};
+
+/**
+ * Release B: approve and post (docs/STOCKTAKE_DESIGN.md 11.2). Shortage and surplus accounts, a value per unit for damaged
+ * stock (FIFO), then one confirmed posting under withFormPending.
+ */
+export function PostStocktakePanel({
+  sessionId,
+  version,
+  placeName,
+  posting,
+  expenseAccounts,
+  incomeAccounts,
+}: {
+  sessionId: string;
+  version: number;
+  placeName: string;
+  posting: StocktakePostingView;
+  expenseAccounts: { code: string; name: string }[];
+  incomeAccounts: { code: string; name: string }[];
+}) {
+  const { router, pending, error, run } = useWrite();
+  const pick = (list: { code: string }[]) => (list.some((a) => a.code === '6800') ? '6800' : (list[0]?.code ?? ''));
+  const [shortage, setShortage] = useState(pick(expenseAccounts));
+  const [surplus, setSurplus] = useState(pick(expenseAccounts));
+  const [writeDown, setWriteDown] = useState(pick(expenseAccounts));
+  const [values, setValues] = useState<Record<string, string>>({});
+  const fifo = posting.currentCostingMethod === 'fifo';
+  const shortages = posting.plan.filter((p) => p.difference.startsWith('-'));
+  const surpluses = posting.plan.filter((p) => p.difference !== '0' && !p.difference.startsWith('-'));
+  const damaged = posting.plan.filter((p) => p.damaged !== '0');
+  const typed = Object.entries(values).filter(([, v]) => v.trim());
+  const badValue = typed.some(([, v]) => parseNrvUnit(v) == null);
+  const ownCountRefused = posting.countedByMe && !posting.isOwner;
+  const blocked = posting.blockers.length > 0 || ownCountRefused || !posting.canApprove;
+  const accountOptions = (list: { code: string; name: string }[]) => list.map((a) => ({ value: a.code, label: `${a.name} (${a.code})` }));
+
+  function post() {
+    run(async () => {
+      const parts = [
+        shortages.length ? `${shortages.length} shortage${shortages.length === 1 ? '' : 's'} written off at cost` : '',
+        surpluses.length ? `${surpluses.length} surplus${surpluses.length === 1 ? '' : 'es'} added` : '',
+        damaged.length ? `damaged stock moved to ${quarantineName(placeName === DEFAULT_PLACE ? null : placeName)}` : '',
+        typed.length ? `${typed.length} line${typed.length === 1 ? '' : 's'} written down to the value you entered` : '',
+      ].filter(Boolean);
+      const ok = await askConfirm({
+        title: 'Post this stocktake?',
+        message: `${parts.join('; ')}. Stock and the books change on ${placeName}'s count date. A posted stocktake cannot be edited.${
+          posting.countedByMe ? ' You counted this stocktake: the history records that the owner approved their own count.' : ''
+        }`,
+        confirmLabel: 'Post stocktake',
+      });
+      if (!ok) return;
+      const r = await postStocktake({
+        sessionId,
+        expectedVersion: version,
+        accounts: { shortage, surplus, writeDown },
+        writeDowns: typed.map(([lineId, nrvUnit]) => ({ lineId, nrvUnit })),
+        operationKey: opId(),
+      });
+      if (r.ok) {
+        pushStatusToast({ kind: 'success', message: 'Stocktake posted. Stock and the books now match the count.' });
+        router.refresh();
+      }
+      return r;
+    });
+  }
+
+  return (
+    <section className="ux-card" aria-label="Post the stocktake">
+      <div className="ux-card-head">
+        <h2>Post the stocktake</h2>
+        <span>{posting.canApprove ? 'Owner or Admin approval' : 'Waiting for an Owner or Admin'}</span>
+      </div>
+      <div className="stk-post-body">
+        {posting.blockers.length ? (
+          <ul className="stk-blockers" role="alert">
+            {posting.blockers.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        ) : null}
+        {ownCountRefused ? (
+          <p className="field-error" role="alert">
+            You counted this stocktake, so someone else with approval must post it.
+          </p>
+        ) : null}
+        <div className="stk-grid">
+          {shortages.length ? (
+            <SelectField id="stk-acct-shortage" label="Shortage account" value={shortage} onChange={setShortage} options={accountOptions(expenseAccounts)} required help="Missing goods leave stock at their cost." />
+          ) : null}
+          {surpluses.length ? (
+            <SelectField
+              id="stk-acct-surplus"
+              label="Surplus account"
+              value={surplus}
+              onChange={setSurplus}
+              options={accountOptions([...expenseAccounts, ...incomeAccounts])}
+              required
+              help="Extra goods enter stock at the estimated cost."
+            />
+          ) : null}
+          {damaged.length && fifo ? (
+            <SelectField id="stk-acct-writedown" label="Write-down account" value={writeDown} onChange={setWriteDown} options={accountOptions(expenseAccounts)} required help="Used only where you enter a value below cost." />
+          ) : null}
+        </div>
+        <div className="table-wrap">
+          <table className="table stk-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th className="num">Difference</th>
+                <th className="num">Damaged</th>
+                <th className="num">Est. cost a unit</th>
+                {fifo && damaged.length ? <th className="num">Value a unit</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {posting.plan.map((p) => (
+                <tr key={p.lineId}>
+                  <td>
+                    <strong>{p.product}</strong>
+                  </td>
+                  <td className={`num ${p.difference.startsWith('-') ? 'stk-short' : ''}`}>{signed(p.difference)}</td>
+                  <td className="num">{p.damaged === '0' ? '—' : p.damaged}</td>
+                  <td className="num">{formatLKR2(Number(p.unitCostEstimate))}</td>
+                  {fifo && damaged.length ? (
+                    <td className="num">
+                      {p.damaged !== '0' ? (
+                        <TextField
+                          id={`stk-nrv-${p.lineId}`}
+                          label={`Value a unit for ${p.product}`}
+                          className="stk-qty-field"
+                          inputMode="decimal"
+                          value={values[p.lineId] ?? ''}
+                          onChange={(e) => setValues((v) => ({ ...v, [p.lineId]: e.target.value }))}
+                          placeholder="At cost"
+                        />
+                      ) : null}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {damaged.length ? (
+          <p className="field-help">
+            {fifo
+              ? 'Damaged stock stays yours and moves to its quarantine place, not offered for sale. Leave the value empty to keep it at cost, or enter what it will sell for (net realisable value) to write it down.'
+              : 'Damaged stock stays yours and moves to its quarantine place at cost. With average costing there is no write-down here; ask the accountant for a journal if it is worth less.'}
+          </p>
+        ) : null}
+      </div>
+      {error ? (
+        <p className="field-error stk-msg" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="ux-card-foot stk-review-foot">
+        <span className="field-help">Uses the actual lot cost at posting; the estimate above may differ slightly.</span>
+        <Button type="button" variant="primary" onClick={post} disabled={pending || blocked || badValue}>
+          Post stocktake
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** A posted stocktake: the documents it wrote and any write-downs. */
+export function PostedDocuments({ posting }: { posting: StocktakePostingView }) {
+  return (
+    <section className="ux-card" aria-label="Posted documents">
+      <div className="ux-card-head">
+        <h2>Posted</h2>
+        <span>{posting.postedAt ? posting.postedAt.slice(0, 16) : ''}</span>
+      </div>
+      <ul className="stk-events">
+        {posting.documents.map((d) => (
+          <li key={d.number}>
+            <span className="stk-nowrap">{d.number}</span>
+            <span>{PURPOSE_WORDS[d.purpose] ?? d.purpose}</span>
+          </li>
+        ))}
+        {posting.writeDowns.map((w) => (
+          <li key={w.product}>
+            <span className="stk-nowrap">{formatLKR2(Number(w.amount))}</span>
+            <span>
+              {w.product}: {w.qty} written down from {formatLKR2(Number(w.cost))} to {formatLKR2(Number(w.value))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="ux-card-foot">
+        <Link href="/inventory/ledger" className="pdh-quiet">
+          Open the stock ledger
+        </Link>
+        <Link href="/journal" className="pdh-quiet">
+          Open the journal
+        </Link>
+      </div>
+    </section>
   );
 }

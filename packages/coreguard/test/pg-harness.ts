@@ -30,6 +30,7 @@ export const STEP2_MIGRATIONS = [
   '073_expert_review.sql',
   '074_cheques.sql',
   '075_stocktakes.sql',
+  '076_stocktake_posting.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

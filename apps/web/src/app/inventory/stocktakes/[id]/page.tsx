@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { getDocumentFormOptions } from '@/app/actions/documents';
 import { getStocktake, getStocktakeFormData, type StocktakeLineView } from '@/app/actions/stocktakes';
 import { getTenantInfo } from '@/app/actions/workspace';
 import {
@@ -7,6 +8,8 @@ import {
   CancelStocktakeForm,
   CountSheet,
   FinishCountingButton,
+  PostedDocuments,
+  PostStocktakePanel,
   ReviewTable,
 } from '@/components/inventory/stocktake-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
@@ -26,6 +29,8 @@ const EVENT_WORDS: Record<string, string> = {
   line_excluded: 'Line left out',
   closed: 'Closed',
   handed_over: 'Handed over for posting',
+  approved_own_count: 'Owner approved their own count',
+  posted: 'Posted',
   cancelled: 'Cancelled',
 };
 
@@ -53,10 +58,13 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
       : st.state === 'in_review'
         ? 'Counting finished. Compare counted with expected, recount what looks wrong, then close or hand over.'
         : st.state === 'awaiting_posting'
-          ? 'The differences were reviewed and wait for posting. Stock and the books have not changed.'
-          : st.state === 'closed'
-            ? 'Closed: the count matched the books. Nothing was posted.'
-            : `Cancelled: ${st.cancelReason ?? ''}`;
+          ? 'The differences were reviewed and wait for posting by an Owner or Admin. Stock and the books have not changed yet.'
+          : st.state === 'posted'
+            ? 'Posted: stock and the books now match the count. A posted stocktake cannot be edited.'
+            : st.state === 'closed'
+              ? 'Closed: the count matched the books. Nothing was posted.'
+              : `Cancelled: ${st.cancelReason ?? ''}`;
+  const accountOptions = st.posting?.canApprove && st.state === 'awaiting_posting' ? await getDocumentFormOptions() : null;
 
   return (
     <BookOneShell active="Stocktakes" tenant={tenant}>
@@ -103,6 +111,17 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
                 </div>
               ) : null}
             </section>
+            {st.posting && st.state === 'awaiting_posting' ? (
+              <PostStocktakePanel
+                sessionId={st.id}
+                version={st.version}
+                placeName={st.locationName}
+                posting={st.posting}
+                expenseAccounts={accountOptions?.expenseAccounts ?? []}
+                incomeAccounts={accountOptions?.revenueAccounts ?? []}
+              />
+            ) : null}
+            {st.posting && st.state === 'posted' ? <PostedDocuments posting={st.posting} /> : null}
             {st.canManage && st.events.length ? (
               <section className="ux-card" aria-label="History">
                 <div className="ux-card-head">
@@ -170,8 +189,16 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
             </dl>
             {st.canManage ? (
               <p>
-                <strong>Estimate only:</strong> values use the {st.costingMethod === 'fifo' ? 'FIFO lots' : 'product cost'} at the cut-off.
-                Nothing is posted in this release.
+                {st.state === 'posted' ? (
+                  <>
+                    <strong>Posted:</strong> the amounts in the journal use the actual lot cost at posting.
+                  </>
+                ) : (
+                  <>
+                    <strong>Estimate only:</strong> values use the {st.costingMethod === 'fifo' ? 'FIFO lots' : 'product cost'} at the cut-off.
+                    Posting uses the actual cost.
+                  </>
+                )}
               </p>
             ) : (
               <p>

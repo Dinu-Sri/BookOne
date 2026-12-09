@@ -12378,6 +12378,10 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .stk-events { list-style: none; margin: 0; padding: 4px 16px 14px; display: grid; gap: 6px; font-size: 13px; }
 .stk-events li { display: grid; grid-template-columns: 140px 1fr; gap: 12px; }
 .stk-events li > span:first-child { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.stk-post-body { display: grid; gap: 14px; padding: 4px 16px 12px; }
+.stk-post-body .table-wrap { margin: 0 -16px; }
+.stk-post-body > .field-help, .stk-post-body > .field-error { margin: 0; }
+.stk-blockers { margin: 0; padding: 10px 14px 10px 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--warning-soft); color: var(--warning); display: grid; gap: 4px; font-size: 13px; }
 @media (max-width: 1100px) {
   .stk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

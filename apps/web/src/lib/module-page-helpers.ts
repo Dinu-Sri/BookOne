@@ -79,7 +79,8 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
       code: b.code,
     })),
     locations: (company?.locations ?? [])
-      .filter((l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash')
+      // Rental fleet places and stocktake quarantine (damaged stock) are not sold from.
+      .filter((l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash' && l.locationType !== 'quarantine')
       .filter((l) => inDimensionScope(scope, { locationId: l.id, brandId: l.brandId }))
       .map((l) => ({
         id: l.id,

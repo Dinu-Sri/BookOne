@@ -75,6 +75,7 @@ export const PERMISSION_KEYS = [
   'inventory.stocktakes.read',
   'inventory.stocktakes.write',
   'inventory.stocktakes.count',
+  'inventory.stocktakes.approve',
   'rental.calendar.read',
   'rental.calendar.write',
   'rental.dispatch.read',
@@ -253,6 +254,7 @@ export const ACTION_PERMISSIONS: {
   { key: 'agent_bridge.cheque_read', label: 'Let assistants read the cheque register', module: 'sales' },
   { key: 'agent_bridge.cheque_write', label: 'Let assistants write received cheques', module: 'sales' },
   { key: 'inventory.stocktakes.count', label: 'Enter stocktake counts (without seeing expected quantities)', module: 'inventory' },
+  { key: 'inventory.stocktakes.approve', label: 'Approve and post a stocktake (stock and money change)', module: 'inventory' },
 ];
 
 export function moduleOfKey(key: string): string {

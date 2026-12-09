@@ -8,6 +8,12 @@ import {
   lineOutcome,
   lineStatusWord,
   parseCountQty,
+  parseNrvUnit,
+  postingBlockers,
+  postingPlan,
+  quarantineName,
+  NO_LOCATION,
+  locationIdOf,
   stocktakeReference,
   summarise,
   type StocktakeAttempt,
@@ -115,7 +121,7 @@ describe('countableLocation', () => {
   it('offers store locations and leaves out the rental fleet places (staging 2026-12-09)', () => {
     expect(countableLocation('branch')).toBe(true);
     expect(countableLocation('warehouse')).toBe(true);
-    for (const t of ['on_rent', 'repair', 'wash']) expect(countableLocation(t)).toBe(false);
+    for (const t of ['on_rent', 'repair', 'wash', 'quarantine']) expect(countableLocation(t)).toBe(false);
   });
 });
 
@@ -130,5 +136,73 @@ describe('lineStatusWord', () => {
   it('keeps Difference and Matches for the other lines', () => {
     expect(lineStatusWord(lineOutcome(line('3', '1'))).word).toBe('Difference');
     expect(lineStatusWord(lineOutcome(line('5', '0'))).word).toBe('Matches');
+  });
+});
+
+describe('Release B: posting (docs/STOCKTAKE_DESIGN.md 11.2)', () => {
+  const counted = (over: Partial<StocktakeLineInput>, good: string, damaged = '0') => line({ ...over, attempts: [attempt(1, good, damaged)] });
+
+  it('the owner example posts 3 short at the place and moves 5 damaged to quarantine', () => {
+    expect(postingPlan([counted({}, '92', '5')])).toEqual([{ lineId: 'l1', difference: '-3', damaged: '5' }]);
+  });
+
+  it('a surplus is posted, matching and left-out lines are not', () => {
+    const plan = postingPlan([
+      counted({ id: 'a' }, '103'),
+      counted({ id: 'b' }, '100'),
+      line({ id: 'c', resolution: 'excluded', attempts: [attempt(1, '1')] }),
+    ]);
+    expect(plan).toEqual([{ lineId: 'a', difference: '3', damaged: '0' }]);
+  });
+
+  it('a line that agrees but has damaged stock only moves the damaged part', () => {
+    expect(postingPlan([counted({}, '95', '5')])).toEqual([{ lineId: 'l1', difference: '0', damaged: '5' }]);
+  });
+
+  const ok = { costingMethod: 'fifo', startedWith: 'fifo', writeDowns: {} as Record<string, string> };
+  it('nothing blocks a counted FIFO stocktake', () => {
+    expect(postingBlockers({ ...ok, lines: [counted({}, '92', '5')] })).toEqual([]);
+  });
+
+  it('last purchase price cannot value stock (LKAS 2): posting waits for FIFO or average', () => {
+    expect(postingBlockers({ ...ok, costingMethod: 'last', startedWith: 'last', lines: [counted({}, '92')] })[0]).toMatch(/FIFO or average/);
+  });
+
+  it('the costing method may not change between the count and the posting', () => {
+    expect(postingBlockers({ ...ok, costingMethod: 'average', lines: [counted({}, '92')] })[0]).toMatch(/costing method changed/);
+  });
+
+  it('every line is counted or left out, and found items that are not products are left out', () => {
+    const b = postingBlockers({ ...ok, lines: [line({ id: 'x' }), counted({ id: 'y', productName: null, sku: null, foundDescription: 'Blue box', source: 'found' }, '2')] });
+    expect(b.join(' ')).toMatch(/1 line is still to count/);
+    expect(b.join(' ')).toMatch(/not a product/);
+  });
+
+  it('a write-down needs FIFO, damaged stock on the line and a value of zero or more', () => {
+    expect(postingBlockers({ ...ok, costingMethod: 'average', startedWith: 'average', lines: [counted({}, '92', '5')], writeDowns: { l1: '200' } })[0]).toMatch(
+      /write-down needs FIFO/,
+    );
+    expect(postingBlockers({ ...ok, lines: [counted({}, '97')], writeDowns: { l1: '200' } })[0]).toMatch(/nothing is damaged/);
+    expect(postingBlockers({ ...ok, lines: [counted({}, '92', '5')], writeDowns: { l1: '-1' } })[0]).toMatch(/value per unit/);
+  });
+
+  it('reads a value per unit with at most two decimals', () => {
+    expect(parseNrvUnit('200')).toBe('200.00');
+    expect(parseNrvUnit(' 1,250.5 ')).toBe('1250.50');
+    expect(parseNrvUnit('0')).toBe('0.00');
+    expect(parseNrvUnit('-1')).toBeNull();
+    expect(parseNrvUnit('12.345')).toBeNull();
+    expect(parseNrvUnit('')).toBeNull();
+  });
+
+  it('names the quarantine place after its place; stock with no location is "Default"', () => {
+    expect(quarantineName('YARD')).toBe('YARD · Damaged');
+    expect(quarantineName(null)).toBe('Default · Damaged');
+  });
+
+  it('the start form sends "none" for stock with no location', () => {
+    expect(locationIdOf(NO_LOCATION)).toBeNull();
+    expect(locationIdOf('3f0c1d7e-1111-4222-8333-944455556666')).toBe('3f0c1d7e-1111-4222-8333-944455556666');
+    expect(() => locationIdOf('')).toThrow(/Choose the location/);
   });
 });

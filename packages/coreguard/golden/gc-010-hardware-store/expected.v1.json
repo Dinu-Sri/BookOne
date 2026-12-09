@@ -16,6 +16,7 @@
       "CA-Q1",
       "CA-Q2",
       "CA-Q3",
+      "CA-Q5",
       "CA-Q4"
     ]
   },
@@ -1049,6 +1050,165 @@
         }
       ],
       "stock": []
+    },
+    {
+      "id": "E22",
+      "outcome": "posted",
+      "journal": [
+        {
+          "entry": "GC010-J028",
+          "date": "2026-06-26",
+          "account": "5100",
+          "party": null,
+          "debit": 5000000,
+          "credit": 0,
+          "memo": "BILL-0005 LT/5501",
+          "cashFlowClass": null
+        },
+        {
+          "entry": "GC010-J028",
+          "date": "2026-06-26",
+          "account": "2300",
+          "party": null,
+          "debit": 900000,
+          "credit": 0,
+          "memo": "BILL-0005 LT/5501",
+          "cashFlowClass": null
+        },
+        {
+          "entry": "GC010-J028",
+          "date": "2026-06-26",
+          "account": "2100",
+          "party": "SUP-004",
+          "debit": 0,
+          "credit": 5900000,
+          "memo": "BILL-0005 LT/5501",
+          "cashFlowClass": null
+        }
+      ],
+      "stock": [
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD",
+          "layer": "L05",
+          "kind": "receipt",
+          "qty": 100,
+          "unitCost": 50000,
+          "value": 5000000,
+          "document": "BILL-0005"
+        }
+      ],
+      "computed": {
+        "net": 5000000,
+        "vat": 900000,
+        "claimableVat": 900000,
+        "blockedVat": 0,
+        "total": 5900000
+      }
+    },
+    {
+      "id": "E23",
+      "outcome": "posted",
+      "journal": [
+        {
+          "entry": "GC010-J029",
+          "date": "2026-06-29",
+          "account": "6800",
+          "party": null,
+          "debit": 150000,
+          "credit": 0,
+          "memo": "STK stocktake of floor tiles",
+          "cashFlowClass": null
+        },
+        {
+          "entry": "GC010-J029",
+          "date": "2026-06-29",
+          "account": "5100",
+          "party": null,
+          "debit": 0,
+          "credit": 150000,
+          "memo": "STK stocktake of floor tiles",
+          "cashFlowClass": null
+        },
+        {
+          "entry": "GC010-J029",
+          "date": "2026-06-29",
+          "account": "6810",
+          "party": null,
+          "debit": 150000,
+          "credit": 0,
+          "memo": "STK stocktake of floor tiles",
+          "cashFlowClass": null
+        },
+        {
+          "entry": "GC010-J029",
+          "date": "2026-06-29",
+          "account": "5100",
+          "party": null,
+          "debit": 0,
+          "credit": 150000,
+          "memo": "STK stocktake of floor tiles",
+          "cashFlowClass": null
+        }
+      ],
+      "stock": [
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD",
+          "layer": "L05",
+          "kind": "stocktake_shortage",
+          "qty": -3,
+          "unitCost": 50000,
+          "value": -150000,
+          "document": "ADJ-0002"
+        },
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD",
+          "layer": "L05",
+          "kind": "transfer_out",
+          "qty": -5,
+          "unitCost": 50000,
+          "value": -250000,
+          "document": "TRF-0001"
+        },
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD \u00b7 Damaged",
+          "layer": "L05",
+          "kind": "transfer_in",
+          "qty": 5,
+          "unitCost": 50000,
+          "value": 250000,
+          "document": "TRF-0001"
+        },
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD \u00b7 Damaged",
+          "layer": "L05",
+          "kind": "write_down",
+          "qty": -5,
+          "unitCost": 50000,
+          "value": -250000,
+          "document": "WDN-0001"
+        },
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD \u00b7 Damaged",
+          "layer": "L06",
+          "kind": "receipt",
+          "qty": 5,
+          "unitCost": 20000,
+          "value": 100000,
+          "document": "WDN-0001"
+        }
+      ]
     }
   ],
   "snapshots": {
@@ -1113,6 +1273,10 @@
         "4060": {
           "debit": 0,
           "credit": 0
+        },
+        "6810": {
+          "debit": 0,
+          "credit": 0
         }
       },
       "profitOrLossMonth": {
@@ -1121,7 +1285,7 @@
         "Gross profit": 9450000,
         "Other income (charges recovered)": 0,
         "Bank charges": 0,
-        "Stock losses": -1050000,
+        "Stock losses and write-downs": -1050000,
         "Profit before tax": 8400000,
         "Income tax expense (not modelled in v1)": 0,
         "Profit for the period": 8400000
@@ -1132,7 +1296,7 @@
         "Gross profit": 9450000,
         "Other income (charges recovered)": 0,
         "Bank charges": 0,
-        "Stock losses": -1050000,
+        "Stock losses and write-downs": -1050000,
         "Profit before tax": 8400000,
         "Income tax expense (not modelled in v1)": 0,
         "Profit for the period": 8400000
@@ -1340,6 +1504,10 @@
         "4060": {
           "debit": 0,
           "credit": 0
+        },
+        "6810": {
+          "debit": 0,
+          "credit": 0
         }
       },
       "profitOrLossMonth": {
@@ -1348,7 +1516,7 @@
         "Gross profit": 0,
         "Other income (charges recovered)": 75000,
         "Bank charges": -75000,
-        "Stock losses": 0,
+        "Stock losses and write-downs": 0,
         "Profit before tax": 0,
         "Income tax expense (not modelled in v1)": 0,
         "Profit for the period": 0
@@ -1359,7 +1527,7 @@
         "Gross profit": 9450000,
         "Other income (charges recovered)": 75000,
         "Bank charges": -75000,
-        "Stock losses": -1050000,
+        "Stock losses and write-downs": -1050000,
         "Profit before tax": 8400000,
         "Income tax expense (not modelled in v1)": 0,
         "Profit for the period": 8400000
@@ -1508,14 +1676,14 @@
         },
         "2100": {
           "debit": 0,
-          "credit": 151750000
+          "credit": 157650000
         },
         "2200": {
           "debit": 0,
           "credit": 34707960
         },
         "2300": {
-          "debit": 48150000,
+          "debit": 49050000,
           "credit": 0
         },
         "3000": {
@@ -1535,7 +1703,7 @@
           "credit": 0
         },
         "5100": {
-          "debit": 99635000,
+          "debit": 104335000,
           "credit": 0
         },
         "6600": {
@@ -1543,7 +1711,7 @@
           "credit": 0
         },
         "6800": {
-          "debit": 1050000,
+          "debit": 1200000,
           "credit": 0
         },
         "4050": {
@@ -1553,6 +1721,10 @@
         "4060": {
           "debit": 868000,
           "credit": 0
+        },
+        "6810": {
+          "debit": 150000,
+          "credit": 0
         }
       },
       "profitOrLossMonth": {
@@ -1561,10 +1733,10 @@
         "Gross profit": 16557000,
         "Other income (charges recovered)": 0,
         "Bank charges": 0,
-        "Stock losses": 0,
-        "Profit before tax": 16557000,
+        "Stock losses and write-downs": -300000,
+        "Profit before tax": 16257000,
         "Income tax expense (not modelled in v1)": 0,
-        "Profit for the period": 16557000
+        "Profit for the period": 16257000
       },
       "profitOrLossYearToDate": {
         "Revenue": 192822000,
@@ -1572,24 +1744,24 @@
         "Gross profit": 26007000,
         "Other income (charges recovered)": 75000,
         "Bank charges": -75000,
-        "Stock losses": -1050000,
-        "Profit before tax": 24957000,
+        "Stock losses and write-downs": -1350000,
+        "Profit before tax": 24657000,
         "Income tax expense (not modelled in v1)": 0,
-        "Profit for the period": 24957000
+        "Profit for the period": 24657000
       },
       "financialPosition": {
-        "Inventories": 99635000,
+        "Inventories": 104335000,
         "Trade and other receivables": 0,
-        "VAT recoverable (input VAT)": 48150000,
+        "VAT recoverable (input VAT)": 49050000,
         "Cash and cash equivalents": 268629960,
-        "Total assets": 416414960,
+        "Total assets": 422014960,
         "Opening equity (capital and reserves at 1 April 2026)": 205000000,
-        "Profit for the year to date": 24957000,
-        "Total equity": 229957000,
-        "Trade and other payables": 151750000,
+        "Profit for the year to date": 24657000,
+        "Total equity": 229657000,
+        "Trade and other payables": 157650000,
         "VAT payable (output VAT)": 34707960,
-        "Total liabilities": 186457960,
-        "Total equity and liabilities": 416414960
+        "Total liabilities": 192357960,
+        "Total equity and liabilities": 422014960
       },
       "cashFlowMonth": {
         "Receipts from customers": 136917760,
@@ -1625,6 +1797,13 @@
           "61-90": 49560000,
           "91+": 0,
           "total": 49560000
+        },
+        "SUP-004": {
+          "0-30": 5900000,
+          "31-60": 0,
+          "61-90": 0,
+          "91+": 0,
+          "total": 5900000
         }
       },
       "apOpenItems": [
@@ -1651,6 +1830,14 @@
           "ageDays": 55,
           "bucket": "31-60",
           "open": 76110000
+        },
+        {
+          "document": "BILL-0005",
+          "party": "SUP-004",
+          "date": "2026-06-26",
+          "ageDays": 4,
+          "bucket": "0-30",
+          "open": 5900000
         }
       ],
       "stock": [
@@ -1680,10 +1867,34 @@
           "qty": 200,
           "value": 5600000,
           "unitCost": 28000
+        },
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD",
+          "layer": "L05",
+          "qty": 92,
+          "value": 4600000,
+          "unitCost": 50000
+        },
+        {
+          "account": "5100",
+          "product": "TIL-60",
+          "location": "YARD \u00b7 Damaged",
+          "layer": "L06",
+          "qty": 5,
+          "value": 100000,
+          "unitCost": 20000
         }
       ],
       "vatMonth": {
         "lines": [
+          {
+            "kind": "input",
+            "box": "Input tax on purchases",
+            "net": 5000000,
+            "vat": 900000
+          },
           {
             "kind": "output",
             "box": "Credit notes issued",
@@ -1698,8 +1909,8 @@
           }
         ],
         "outputTax": 20885760,
-        "inputTax": 0,
-        "netPayable": 20885760
+        "inputTax": 900000,
+        "netPayable": 19985760
       }
     }
   },
@@ -1711,10 +1922,10 @@
         "Gross profit": 26007000,
         "Other income (charges recovered)": 75000,
         "Bank charges": -75000,
-        "Stock losses": -1050000,
-        "Profit before tax": 24957000,
+        "Stock losses and write-downs": -1350000,
+        "Profit before tax": 24657000,
         "Income tax expense (not modelled in v1)": 0,
-        "Profit for the period": 24957000
+        "Profit for the period": 24657000
       },
       "cashFlow": {
         "Receipts from customers": 227604960,
@@ -1732,8 +1943,8 @@
           {
             "kind": "input",
             "box": "Input tax on purchases",
-            "net": 267500000,
-            "vat": 48150000
+            "net": 272500000,
+            "vat": 49050000
           },
           {
             "kind": "output",
@@ -1749,8 +1960,8 @@
           }
         ],
         "outputTax": 34707960,
-        "inputTax": 48150000,
-        "netPayable": -13442040
+        "inputTax": 49050000,
+        "netPayable": -14342040
       }
     }
   },
@@ -1773,6 +1984,12 @@
       "rule": "HW-04",
       "question": "Settlement discount reduces output VAT by credit note in June. Correct?",
       "events": "E18a"
+    },
+    {
+      "id": "CA-Q5",
+      "rule": "ST-01",
+      "question": "Write-down of damaged tiles charged to a separate expense (6810) and credited directly to inventory (no allowance account). Correct?",
+      "events": "E23"
     },
     {
       "id": "CA-Q4",
@@ -1801,6 +2018,14 @@
     {
       "label": "CS-0002 cost (FIFO) = 285 x 2,100 + 15 x 2,150",
       "expected": 63075000
+    },
+    {
+      "label": "Stocktake shortage = 3 x 500",
+      "expected": 150000
+    },
+    {
+      "label": "Write-down = 5 x (500 - 200)",
+      "expected": 150000
     }
   ]
 }

@@ -1048,7 +1048,7 @@ export async function getPersonAccess(userId: string) {
       .from(locations)
       .where(and(eq(locations.tenantId, actor.tenantId), isNull(locations.voidedAt)));
     const shopLocations = locationRows.filter(
-      (l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash',
+      (l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash' && l.locationType !== 'quarantine',
     );
     return {
       person,

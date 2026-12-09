@@ -3,17 +3,20 @@ from common import *  # noqa: F401,F403
 from model import Doc
 
 CH = chart("1000", "1100", "1300", "2100", "2200", "2300", "3000", "4000", "4300", "5000", "5100", "6600", "6800",
-           custom=[A("4050", "Delivery charges income", "revenue"), A("4060", "Discounts allowed", "revenue", "debit")])
+           custom=[A("4050", "Delivery charges income", "revenue"), A("4060", "Discounts allowed", "revenue", "debit"),
+                   A("6810", "Inventory write-down", "expense")])
 PARTIES = [
     ("CUS-001", "customer", "Gamage Constructions (Pvt) Ltd", "999010101", "No. 40, Kandy Road, Gampaha", "VAT-registered contractor; 30 days; pays by cheque"),
     ("WALK", "customer", "Walk-in customers", "", "", "Cash"),
     ("SUP-001", "supplier", "Lanka Cement Distributors (Pvt) Ltd", "999010201", "Peliyagoda", "Cement in 50 kg bags"),
     ("SUP-002", "supplier", "Lanka Steel Mills (Pvt) Ltd", "999010202", "Athurugiriya", "Sells steel by the tonne"),
     ("SUP-003", "supplier", "Colour Coat Paints (Pvt) Ltd", "999010203", "Ekala", "Paint in 4 L tins"),
+    ("SUP-004", "supplier", "Lanka Tiles (Pvt) Ltd", "999010204", "Horana", "Floor tiles by the box"),
 ]
 PRODUCTS = [("CEM-50", "Cement 50 kg bag", "bag", "Standard-rated", "Price 2,450; 5 % volume discount from 100 bags"),
             ("STL-10", "Steel rod 10 mm", "kg", "Standard-rated", "Bought per tonne (1 t = 1,000 kg), sold per kg at 330"),
-            ("PNT-4L", "Emulsion paint 4 L", "tin", "Standard-rated", "Price 5,200")]
+            ("PNT-4L", "Emulsion paint 4 L", "tin", "Standard-rated", "Price 5,200"),
+            ("TIL-60", "Floor tiles 60 x 60 cm", "box", "Standard-rated", "Cost 500 a box")]
 
 
 def build():
@@ -79,6 +82,20 @@ def build():
            "Walk-in cash sale of 300 bags (FIFO: last 285 at 2,100 + 15 at 2,150)", ["SL-07"], payment=[("1000", c("867,300"), C_REC)])
     b.transfer("E20", "2026-06-22", "1000", "1100", c("850,000"), "Bank the cash takings 850,000.00")
     b.pay("E21", "2026-06-25", "PAY-0002", "SUP-002", "1100", c("400,000"), [("BILL-0002", c("400,000"))], "Part payment to the steel supplier", ["BR-1"])
+    # Stocktake (owner's example in the stocktake brief, 9 December 2026): 100 boxes at 500.00; the count finds 92 good and 5 damaged.
+    b.purchase("E22", "2026-06-26", "BILL-0005", "SUP-004", [dict(desc="Floor tiles 60 x 60 cm", product="TIL-60", qty=100, price=c(500), location="YARD")],
+               "100 boxes of floor tiles at 500.00 on credit + VAT", ["SL-05"], ref="LT/5501")
+    dte = d("2026-06-29")
+    short, _ = co.issue("E23", dte, "TIL-60", "YARD", 3, "stocktake_shortage", "ADJ-0002")
+    co.transfer("E23", dte, "TIL-60", "YARD", "YARD · Damaged", 5, "TRF-0001")
+    cost5, _ = co.issue("E23", dte, "TIL-60", "YARD · Damaged", 5, "write_down", "WDN-0001")
+    co.receive("E23", dte, "TIL-60", "YARD · Damaged", 5, c(200), "WDN-0001")
+    wd = cost5 - 5 * c(200)
+    b.journal("E23", "2026-06-29", [("6800", None, "D", short), ("5100", None, "C", short), ("6810", None, "D", wd), ("5100", None, "C", wd)],
+              "STK stocktake of floor tiles", "Stocktake of floor tiles at the yard: expected 100, counted 92 good and 5 damaged. 3 short written off at FIFO "
+              "cost; the 5 damaged moved to quarantine and written down to their net realisable value of 200.00 a box", ["SL-08", "ST-01"], etype="stocktake",
+              inputs=dict(location="YARD", countType="selected", lines=[dict(product="TIL-60", good="92", damaged="5", nrvUnit=c(200))],
+                          accounts=dict(shortage="6800", surplus="6800", writeDown="6810"), operationKey="GC010-E23"))
     return co
 
 
@@ -87,9 +104,9 @@ def spec():
     return base_spec(
         code="GC-010", name="Gampaha Hardware & Building Supplies (Pvt) Ltd", folder="gc-010-hardware-store", co=co, chart=CH,
         blurb="VAT-registered hardware store: steel bought per tonne and sold per kg, volume and settlement discounts, a contractor paying by "
-              "post-dated cheque that bounces, damaged cement.",
+              "post-dated cheque that bounces, damaged cement, a stocktake with missing and damaged tiles.",
         pl=[("Revenue", ["4000", "4050", "4060"], "rev"), ("Cost of sales", ["5000"], "cos"),
-            ("Other income (charges recovered)", ["4300"], "other"), ("Bank charges", ["6600"], "opex"), ("Stock losses", ["6800"], "opex")],
+            ("Other income (charges recovered)", ["4300"], "other"), ("Bank charges", ["6600"], "opex"), ("Stock losses and write-downs", ["6800", "6810"], "opex")],
         sofp=[("Inventories", ["5100"], "ca"), ("Trade and other receivables", ["1300"], "ca"), ("VAT recoverable (input VAT)", ["2300"], "ca"),
               ("Cash and cash equivalents", ["1000", "1100"], "cash"), ("Opening equity (capital and reserves at 1 April 2026)", ["3000"], "eq_open"),
               ("Trade and other payables", ["2100"], "cl"), ("VAT payable (output VAT)", ["2200"], "cl")],
@@ -99,6 +116,9 @@ def spec():
         rules=[SL_COMMON["SL-01"], SL_COMMON["SL-02"], SL_COMMON["SL-05"], SL_COMMON["SL-06"], SL_COMMON["SL-07"], SL_COMMON["SL-08"], SL_COMMON["SL-11"],
                ("HW-01", "Units of measure", "Steel is bought per tonne and stocked/sold per kg (1 t = 1,000 kg); cost per kg = price per tonne / 1,000. "
                 "Selling more than is in stock is refused.", "LKAS 2", ""),
+               ("ST-01", "Stocktake", "A count compares the shelf with the books at the cut-off. Missing goods are written off at FIFO cost; damaged goods "
+                "stay owned, move to a quarantine place and are written down to net realisable value (cost less value) through an expense account.",
+                "LKAS 2.9, 2.28-2.34", "CA-Q5"),
                ("HW-02", "Volume discount", "A discount shown on the invoice reduces the taxable value; VAT is on the discounted total.", "VAT Act (value of supply)", ""),
                ("HW-03", "Cheques", "A post-dated cheque is only noted in the PDC register until its date; then it is banked and the receipt recorded. A "
                 "dishonoured cheque reverses the receipt; the bank fee is recharged to the customer.", "Bills of Exchange Ordinance; practice", "CA-Q1, Q2"),
@@ -107,6 +127,7 @@ def spec():
         questions=[("CA-Q1", "HW-03", "Post-dated cheque not recorded until its date (register only). Correct practice?", "E07, E11"),
                    ("CA-Q2", "HW-03", "Returned-cheque bank fee recharged to the customer without VAT (recovery of a disbursement). Correct?", "E13b"),
                    ("CA-Q3", "HW-04", "Settlement discount reduces output VAT by credit note in June. Correct?", "E18a"),
+                   ("CA-Q5", "ST-01", "Write-down of damaged tiles charged to a separate expense (6810) and credited directly to inventory (no allowance account). Correct?", "E23"),
                    ("CA-Q4", "HW-03", "Aging of the returned cheque starts from the dishonour date (13 May), not the original invoice date. Which do you prefer?", "AR & AP")],
         parties=PARTIES, products=PRODUCTS, locations=[("YARD", "Store and yard")],
         # Cheque management was built in v2.48.0: E07, E11, E12 and E13b no longer wait for a module.
@@ -115,5 +136,7 @@ def spec():
                   ("INV-0001 VAT = 18 % x 733,000", "{r:VAT}*733000", 13194000, "-{j:E05:2200}", ""),
                   ("Steel cost per kg = 280,000 / 1,000", "280000/1000", 28000, None, ""),
                   ("Settlement discount VAT = 18 % x 2 % x 434,000", "{r:VAT}*0.02*434000", 156240, "{j:E18a:2200}", ""),
-                  ("CS-0002 cost (FIFO) = 285 x 2,100 + 15 x 2,150", "285*2100+15*2150", 63075000, "{j:E19:5000}", "")],
+                  ("CS-0002 cost (FIFO) = 285 x 2,100 + 15 x 2,150", "285*2100+15*2150", 63075000, "{j:E19:5000}", ""),
+                  ("Stocktake shortage = 3 x 500", "3*500", 150000, "{j:E23:6800}", ""),
+                  ("Write-down = 5 x (500 - 200)", "5*(500-200)", 150000, "{j:E23:6810}", "")],
     )

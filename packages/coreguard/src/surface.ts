@@ -20,6 +20,8 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/lib/operation.ts',
   'apps/web/src/lib/cheques.ts',
   'apps/web/src/lib/stocktake.ts',
+  'apps/web/src/lib/stocktake-posting.ts',
+  'apps/web/src/lib/stock-moves.ts',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/transactions.ts',
   'packages/db/src/schema/journal-entries.ts',

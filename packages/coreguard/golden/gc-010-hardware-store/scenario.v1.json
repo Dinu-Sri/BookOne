@@ -63,6 +63,14 @@
         "tin": "999010203",
         "address": "Ekala",
         "note": "Paint in 4 L tins"
+      },
+      {
+        "id": "SUP-004",
+        "kind": "supplier",
+        "name": "Lanka Tiles (Pvt) Ltd",
+        "tin": "999010204",
+        "address": "Horana",
+        "note": "Floor tiles by the box"
       }
     ],
     "products": [
@@ -86,6 +94,13 @@
         "unit": "tin",
         "vat": "Standard-rated",
         "note": "Price 5,200"
+      },
+      {
+        "sku": "TIL-60",
+        "name": "Floor tiles 60 x 60 cm",
+        "unit": "box",
+        "vat": "Standard-rated",
+        "note": "Cost 500 a box"
       }
     ],
     "locations": [
@@ -197,6 +212,13 @@
         "code": "4060",
         "name": "Discounts allowed",
         "type": "revenue",
+        "normalSide": "debit",
+        "custom": true
+      },
+      {
+        "code": "6810",
+        "name": "Inventory write-down",
+        "type": "expense",
         "normalSide": "debit",
         "custom": true
       }
@@ -924,6 +946,71 @@
           }
         ],
         "operationKey": "GC010-E21-PAY-0002"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E22",
+      "performedOn": "2026-06-26",
+      "date": "2026-06-26",
+      "type": "purchase_bill",
+      "summary": "100 boxes of floor tiles at 500.00 on credit + VAT",
+      "rules": [
+        "SL-05"
+      ],
+      "inputs": {
+        "document": "BILL-0005",
+        "supplierInvoice": "LT/5501",
+        "party": "SUP-004",
+        "termsDays": 30,
+        "paidFrom": null,
+        "inputVatClaim": "full",
+        "lines": [
+          {
+            "description": "Floor tiles 60 x 60 cm",
+            "product": "TIL-60",
+            "location": "YARD",
+            "qty": "100",
+            "unitPrice": 50000,
+            "vatCategory": "std",
+            "account": null
+          }
+        ],
+        "operationKey": "GC010-E22-BILL-0005"
+      },
+      "expect": {
+        "outcome": "posted"
+      }
+    },
+    {
+      "id": "E23",
+      "performedOn": "2026-06-29",
+      "date": "2026-06-29",
+      "type": "stocktake",
+      "summary": "Stocktake of floor tiles at the yard: expected 100, counted 92 good and 5 damaged. 3 short written off at FIFO cost; the 5 damaged moved to quarantine and written down to their net realisable value of 200.00 a box",
+      "rules": [
+        "SL-08",
+        "ST-01"
+      ],
+      "inputs": {
+        "location": "YARD",
+        "countType": "selected",
+        "lines": [
+          {
+            "product": "TIL-60",
+            "good": "92",
+            "damaged": "5",
+            "nrvUnit": 20000
+          }
+        ],
+        "accounts": {
+          "shortage": "6800",
+          "surplus": "6800",
+          "writeDown": "6810"
+        },
+        "operationKey": "GC010-E23"
       },
       "expect": {
         "outcome": "posted"

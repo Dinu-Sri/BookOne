@@ -9,6 +9,7 @@ packages/db/src/archive/**          scripts/init-db.ts               scripts/cor
 docker/entrypoint.sh                apps/web/src/lib/post-balanced-journal.ts
 apps/web/src/lib/ledger-lines.ts    apps/web/src/lib/entry-party.ts
 apps/web/src/lib/operation.ts    apps/web/src/lib/cheques.ts    apps/web/src/lib/stocktake.ts
+apps/web/src/lib/stocktake-posting.ts    apps/web/src/lib/stock-moves.ts
 packages/db/src/schema/{accounts,transactions,journal-entries,journal-lines,business-documents,settlement-allocations,
   party-advances,opening-balances,inventory,inventory-settings,reconciliation,sales-settings,purchase-settings,
   tenants,company-settings,parties,cheques,stocktakes}.ts

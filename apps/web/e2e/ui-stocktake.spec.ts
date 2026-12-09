@@ -58,6 +58,22 @@ const start = page(`<form class="ux-card" id="card"><div class="ux-card-head"><h
     <div class="field stk-wide"><label for="note">Note</label><input id="note" class="input" /></div>
   </div><div class="ux-card-foot"><a class="pdh-quiet">Cancel</a><button type="submit" class="button primary" id="go">Start counting</button></div></form>`);
 
+// Release B (v2.51.0): the posting panel — blockers, three account pickers, the plan with a value box per damaged line, Post.
+const select = (id: string, label: string, value: string) =>
+  `<div class="field"><label for="${id}">${label}</label><input id="${id}" class="input" value="${value}" /><p class="field-help">Missing goods leave stock at their cost.</p></div>`;
+const planRow = (i: number, damaged: boolean) => `<tr>
+  <td><strong>Floor tiles 60 x 60 cm, glazed, box of 4 ${i}</strong></td><td class="num stk-short">-3</td><td class="num">${damaged ? '5' : '—'}</td>
+  <td class="num">LKR 500.00</td><td class="num">${damaged ? qty(`nrv${i}`, 'Value a unit', '200') : ''}</td>
+</tr>`;
+const postPanel = page(`<section class="ux-card" id="card"><div class="ux-card-head"><h2>Post the stocktake</h2><span>Owner or Admin approval</span></div>
+  <div class="stk-post-body"><ul class="stk-blockers" id="blockers"><li>1 line is still to count. Count it or leave it out with a reason.</li></ul>
+  <div class="stk-grid" id="accounts">${select('a1', 'Shortage account', 'Stock losses (6800)')}${select('a2', 'Surplus account', 'Stock losses (6800)')}${select('a3', 'Write-down account', 'Inventory write-down (6810)')}</div>
+  <div class="table-wrap"><table class="table stk-table" id="table"><thead><tr><th>Item</th><th class="num">Difference</th><th class="num">Damaged</th>
+  <th class="num">Est. cost a unit</th><th class="num" id="hNrv">Value a unit</th></tr></thead><tbody>${[0, 1, 2].map((i) => planRow(i, i !== 1)).join('')}</tbody></table></div>
+  <p class="field-help" id="help">Damaged stock stays yours and moves to its quarantine place, not offered for sale.</p></div>
+  <div class="ux-card-foot stk-review-foot" id="foot"><span class="field-help" id="note">Uses the actual lot cost at posting; the estimate above may differ slightly.</span>
+  <button type="button" class="button primary" id="post">Post stocktake</button></div></section>`);
+
 type Box = { x: number; y: number; width: number; height: number; right: number; bottom: number };
 
 async function boxes(p: Page, selector: string): Promise<Box[]> {
@@ -125,6 +141,31 @@ for (const [width, height] of [
       const numbers = await boxes(p, '#table tbody tr:first-child td.num');
       const heights = new Set(numbers.map((n) => Math.round(n.height)));
       expect(heights.size).toBe(1);
+      for (const n of await p.locator('#table td.num').allInnerTexts()) expect(n.includes('\n')).toBe(false);
+    });
+
+    test('posting panel: accounts, value boxes and Post do not overlap and keep inside the card', async ({ page: p }) => {
+      await p.setContent(postPanel, { waitUntil: 'domcontentloaded' });
+      const fields = await boxes(p, '#accounts > .field');
+      for (let a = 0; a < fields.length; a += 1) {
+        for (let b = a + 1; b < fields.length; b += 1) expect(overlaps(fields[a]!, fields[b]!), `account fields ${a} and ${b}`).toBe(false);
+      }
+      await expectInsideCard(p, '#blockers, #accounts .input, #post, #note');
+      const [card] = await boxes(p, '#card');
+      const [blockers] = await boxes(p, '#blockers');
+      expect(blockers!.x - card!.x, 'the blockers keep a gap from the card edge').toBeGreaterThanOrEqual(8);
+      const [input] = await boxes(p, '#a1');
+      expect(input!.x - card!.x, 'the account box keeps a gap from the card edge').toBeGreaterThanOrEqual(8);
+      const [post] = await boxes(p, '#post');
+      const [note] = await boxes(p, '#note');
+      expect(overlaps(post!, note!), 'the note and Post do not overlap').toBe(false);
+      expect(card!.right - post!.right, 'Post keeps a gap from the card edge').toBeGreaterThanOrEqual(8);
+      const [h] = await boxes(p, '#hNrv');
+      for (const i of [0, 2]) {
+        const [nrv] = await boxes(p, `#nrv${i}`);
+        expect(Math.abs(h!.right - nrv!.right), 'the value box sits under its heading').toBeLessThanOrEqual(16);
+        expect(nrv!.width, 'the value box is wide enough to type in').toBeGreaterThanOrEqual(70);
+      }
       for (const n of await p.locator('#table td.num').allInnerTexts()) expect(n.includes('\n')).toBe(false);
     });
 

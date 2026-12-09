@@ -7,7 +7,7 @@ import { defineCheck, s } from '../define';
  */
 export const CG_I07 = defineCheck({
   id: 'CG-I07',
-  revision: 1,
+  revision: 2,
   title: 'Stock moved at a location while a count held it',
   explain:
     'A stock movement at this location was written while a stocktake was counting there. The count compared the shelf with a book quantity that changed underneath it.',
@@ -21,7 +21,9 @@ export const CG_I07 = defineCheck({
   FROM stocktake_holds h
   JOIN stocktake_sessions s ON s.id = h.session_id AND s.tenant_id = h.tenant_id
   JOIN inventory_movements m ON m.tenant_id = h.tenant_id
-   AND (m.from_location_id = h.location_id OR m.to_location_id = h.location_id)
+   AND (m.from_location_id = h.location_id OR m.to_location_id = h.location_id
+        -- Revision 2 (Release B): the stock with no location; there only a movement with both ends empty is its own.
+        OR (h.location_id IS NULL AND m.from_location_id IS NULL AND m.to_location_id IS NULL))
    AND m.created_at > h.acquired_at AND m.created_at < coalesce(h.released_at, now())
  WHERE h.tenant_id = $1
  GROUP BY s.reference, h.location_id, m.product_id, m.movement_type`,
@@ -29,7 +31,7 @@ export const CG_I07 = defineCheck({
   toFinding: (row) => ({
     subject: {
       reference: s(row.reference),
-      locationId: s(row.location_id),
+      locationId: s(row.location_id) || null,
       productId: s(row.product_id),
       movementType: s(row.movement_type),
       movements: s(row.movements),

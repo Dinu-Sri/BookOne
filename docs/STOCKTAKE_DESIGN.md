@@ -2,7 +2,7 @@
 
 Source brief: *BookOne Inventory Stocktake — product requirements and engineering planning brief* (9 December 2026, owner).
 Product base: BookOne `v2.49.0`, commit `5daf970`. QA base: bookone-qa `24625bf` (rulebook 1.1.0).
-Status: Release A is built in v2.50.0. Releases B–D wait for the owner and accountant decisions in section 9.
+Status: Release A is built in v2.50.0. Release B (approve and post) and counting stock with no location are built in v2.51.0 (section 11, owner decision 2026-12-09). Releases C–D come later. Known gap: stocktake tables are not in the company archive yet (like the cheque register).
 
 ## 1. What a stocktake is in BookOne
 
@@ -30,7 +30,7 @@ Manual stocktake works with Agents and AgentBridge off. Rental fleet, fixed asse
 | Release | Scope | State |
 |---|---|---|
 | **A · Count and review** | Full, selected-product and spot (up to 20 products) counts at one location. Database hold on the location while counting. Blind entry with explicit zero, damaged quantity, items found, notes. Finish counting releases the hold. Review: expected at cut-off, counted, difference, cost estimate, recount (re-holds and re-baselines only those lines), close with no difference, or "Waiting for posting" with the differences listed. Cancel with a reason. Audit trail of every step. Movements after the cut-off are refused by the hold (G14); CG-I07 reports any that got past it. | **Built, v2.50.0** |
-| **B · Apply and close** | Approve an exact frozen revision; apply verified shortages and surpluses through the shared adjustment service (one operation, period lock, operation key per revision); link found-at-wrong-location to a transfer; hand damaged stock to the accountant until quarantine and write-down exist; close bound to postings; linked reversal | Waits for decisions 1–4 |
+| **B · Apply and close** | Count stock that has no location. Approve and post an exact handed-over count: shortages and surpluses through the shared adjustment service (one operation, period lock, one operation key per count version); damaged stock moved to a quarantine place of its location; FIFO write-down to net realisable value; posted is final and linked to its documents. See section 11. | **Built, v2.51.0** |
 | **C · Expand** | Recurring and risk-based schedules, multi-location campaigns, scanner input, batch/serial, moving-stock counts | After B |
 | **D · Assistants** | Reminders, exception review; AgentBridge read tools `list_stocktakes`, `get_stocktake_summary`, `list_stocktake_exceptions` behind a new opt-in ability; never counts or approvals | After B |
 
@@ -109,6 +109,8 @@ Owner and Admin jobs get all keys; the Warehouse template gets read and write. A
 | 5 | Busy shops | Release A holds the whole location while counting. Moving-stock counts (Release C) need per-line time evidence first. |
 | 6 | Unassigned (null-location) stock | Excluded from counts; owners move it to a location first. |
 
+**Owner decision 2026-12-09:** adopt starting points 1–4, and count unassigned stock too (decision 6 changed). Section 11 is the build design. The accountant still confirms the account codes on the posting screen, where they are chosen.
+
 ## 10. Acceptance (Release A)
 
 - Database tests (G14, G15): sale, purchase, transfer in and out, adjustment and movement at a held location are refused; other locations work; two counts cannot hold one location; attempts and baselines cannot be changed or deleted; states only move as in section 5; closed is final.
@@ -116,3 +118,57 @@ Owner and Admin jobs get all keys; the Warehouse template gets read and write. A
 - Pure tests: line summary (still to count / explicit zero / matched / difference), accepted attempt is the latest on the current baseline and attempts are never summed, blind payload has no expected or cost fields.
 - Browser: start, count with zero and damaged, add found item, finish, review, recount, close; checked on staging at 1920, 1366×768 and 768 with the layout check.
 - Out of Release A: posting, value changes, availability changes, AgentBridge tools, archive coverage.
+
+## 11. Release B and no-location counts (owner decision 2026-12-09; built in v2.51.0)
+
+### 11.1 Counting stock that has no location
+
+Documents saved without a location keep their stock in `inventory_stock_levels` with `location_id` null (shown as **Default (no location)**). On most companies that is all the stock, so it must be countable.
+
+- `stocktake_sessions.location_id` and `stocktake_holds.location_id` may be null: null means "stock with no location". One open hold per (company, place) still holds, with null as one place (`coalesce(location_id, nil uuid)` unique index).
+- **G14 for no location.** A stock-level row with `location_id` null cannot change while a count holds "no location". In `inventory_movements` null from/to also means "outside the company" (a sale has no *to*), so a movement is held for "no location" only when **both** ends are null (sale, purchase, opening stock with no location); a transfer between no location and a location is held by the stock-level row it changes. The advisory key of no location is `bookone.stock_hold:<company>:none`.
+- **CG-I07** also finds movements with both ends null inside a no-location hold.
+- The start screen lists **Default (no location)** first. Rental places (on rent, repair, wash) and quarantine places are not countable here (quarantine is counted by the accountant's write-off process, not the shelf count).
+
+### 11.2 Approve and post (state `posted`)
+
+```
+awaiting_posting ──Post differences (approver)──▶ posted   (final)
+awaiting_posting ──Cancel (reason)──▶ cancelled
+```
+
+Who: `inventory.stocktakes.approve` (new key; Owner and Admin jobs have it; the Warehouse template does not). The approver must not have entered a count on this stocktake. The company owner may approve their own count (one-person shops); the history then says *approved own count*.
+
+What is frozen: the accepted attempt of every line (the latest on the current baseline, section 4). The screen shows the plan and the approver confirms the count's `version`; a stocktake changed after the screen loaded is refused (stale version).
+
+Blocked until fixed (shown on the screen, refused by the server):
+- costing method **last purchase price** — LKAS 2 does not allow it; change to FIFO or average first (decision 1);
+- the costing method changed since the count started;
+- a line still to count, or a found item that is not a product (leave it out with a reason, or add the product and count again);
+- the posting date in a closed month (G05).
+
+Per product line, with owned = good + damaged and difference = owned − expected:
+
+| Step | Document | Stock | Journal |
+|---|---|---|---|
+| 1. Difference ≠ 0 | One `ADJ-` stock adjustment at the counted place, all lines | shortage: issue at cost (FIFO lots at the place, or product average cost); surplus: receive at the cost estimate of the baseline (product cost if none) | Dr **shortage account** / Cr inventory; surplus: Dr inventory / Cr **surplus account** |
+| 2. Damaged > 0 | One `TRF-` transfer to the place's quarantine place | moves the damaged quantity at cost (lots move with it) | none |
+| 3. Write-down (FIFO only, when the approver enters a net realisable value per unit below cost) | One `WDN-` write-down document at the quarantine place | the damaged lots are issued at cost and received again at the net realisable value: quantity unchanged | Dr **write-down account** / Cr inventory, cost − value |
+
+- The three documents and the journals are written in **one operation** with the operation key `stocktake:<id>:v<version>` (child keys per document); any failure writes nothing. The count moves to `posted` with `posted_at`, `posted_by`, the operation key and links in `stocktake_postings` (session, document, purpose: `difference`, `damaged_move`, `write_down`).
+- Each write-down is recorded in `stocktake_write_downs` (line, product, quantity, cost of the lots, value per unit, value, amount = cost − value). The database refuses an amount that is not cost − value, a value above cost, or a negative value.
+- **Quarantine place**: a location of type `quarantine` named `<place> · Damaged` (`Default · Damaged` for no location), created on first use, one per place (`quarantine_for_location_id`, unique). It is a normal location for stock and value, so damaged stock is still owned and valued; sales and POS location pickers do not offer it (not saleable); it can be sold or written off later with the normal screens.
+- Average costing: damaged stock is moved to quarantine at the product cost; a write-down is not offered (one average cost per product cannot carry a lower value for some units). The screen says to ask the accountant for a journal if needed.
+- Accounts (decision 2), chosen on the posting screen from the chart, defaults: shortage **6800**, surplus **6800** (credit: reduces the loss), write-down **6800**. The accountant can pick other expense accounts (and income accounts for a surplus).
+- A value per unit at or above cost is refused for that line (lower of cost and value: nothing to write down).
+- No reversal button: a posted count is corrected by a new stocktake or an adjustment (like every adjustment in BookOne). Reversal is Release C.
+
+### 11.3 CoreGuard
+
+| Rule | Kind | What |
+|---|---|---|
+| **G14** (extended) | DB guard, migration 076 | no-location holds (11.1) |
+| **G15** (extended) | DB guard, migration 076 | `awaiting_posting → posted` only with `posted_at`, `posted_by`, `posting_operation_key`; `posted` is final; `stocktake_postings` and `stocktake_write_downs` are append-only; a posting or write-down belongs to a stocktake that is `awaiting_posting` or `posted`; location compared null-safely |
+| **CG-I08** (new) | Sentinel check, high | a posted stocktake whose documents do not match its count: per line, net quantity moved at the counted place ≠ good − expected, or into quarantine ≠ damaged; or a write-down whose cost is not the cost of the lots it issued |
+| CG-I01, CG-I02, CG-I03, CG-I06 | Existing | stay silent after a posting (tested) |
+| Golden GC-010 | Answer key | E22 purchase of 100 boxes of floor tiles at 500.00; E23 stocktake: 92 good, 5 damaged, value 200.00 a box → shrinkage 1,500.00 (Dr 6800), write-down 1,500.00 (Dr 6810 Inventory write-down), 97 owned, 92 saleable, stock value 47,000.00 (owner's example in the brief) |

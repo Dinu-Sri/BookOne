@@ -1,13 +1,13 @@
 ---
 title: Stocktake
-description: Count a location, compare the shelf with the books, recount, and close or hand over the differences. Release A counts and reviews; it posts nothing.
+description: Count a location (or the stock with no location), compare the shelf with the books, recount, then close or post the differences, with damaged stock moved to quarantine and written down.
 ---
 
 # Stocktake
 
 A **stocktake** counts what is really on the shelf at one location and compares it with the quantity the books expect. Open **Inventory → Stocktakes**.
 
-> **This release counts and reviews.** Nothing in a stocktake changes stock or posts to the books yet. Posting the differences (shrinkage, damaged stock written down to its realisable value) comes in the next release, after the owner and the accountant agree how it is posted.
+Counting and review change nothing. Stock and the books change only when an Owner or Admin **posts** the reviewed differences.
 
 ## Permissions
 
@@ -16,6 +16,7 @@ A **stocktake** counts what is really on the shelf at one location and compares 
 | **Stocktakes: read** | See stocktakes. Without write, the lines are blind: no expected quantity, no value |
 | **Stocktakes: write** | Start, count, add found items, finish counting, recount, leave lines out, close, hand over and cancel |
 | **Enter stocktake counts** | Enter counts and add found items, **blind**: they never see the expected quantity or cost |
+| **Approve and post a stocktake** | Post the handed-over differences to stock and the books. Owner and Admin have it; the Warehouse template does not |
 
 Give counters **Stocktakes: read** and **Enter stocktake counts**. The Warehouse job template includes Stocktakes read and write.
 
@@ -25,11 +26,12 @@ Give counters **Stocktakes: read** and **Enter stocktake counts**. The Warehouse
 |---|---|
 | **Counting** | The location is held: its stock cannot change. Counters enter what they see |
 | **In review** | Counting finished; stock moves again. Compare counted with expected, recount what looks wrong |
-| **Awaiting posting** | The differences were reviewed and wait for posting (next release) |
+| **Awaiting posting** | The differences were reviewed and wait for an Owner or Admin to post them |
+| **Posted** | Stock and the books were changed to match the count. Final |
 | **Closed** | Every line matched (or was left out with a reason). Nothing to post |
 | **Cancelled** | Stopped with a reason. The counts stay on record |
 
-The database refuses any other move (guard G15), and a closed or cancelled stocktake never changes again.
+The database refuses any other move (guard G15), and a posted, closed or cancelled stocktake never changes again.
 
 ## Starting a count
 
@@ -39,7 +41,7 @@ Choose the **location**, the **count** and the **count date**:
 - **Selected products**: the products you pick.
 - **Spot check**: up to 20 products, for a quick check of fast movers or high-value items.
 
-Rental fleet, services and stock with no location are not counted here.
+**Default (no location)** is listed first when some stock has no location (documents saved without one). Rental fleet places, the **· Damaged** quarantine places and services are not counted here.
 
 When you start, BookOne waits for any sale or receipt that is being saved at that location, then **holds the location** and takes the expected quantity of every line at that moment.
 
@@ -78,6 +80,30 @@ Then:
 - **Close stocktake** when every line matches or was left out. Nothing is posted.
 - **Hand over differences** when some lines differ. They wait for posting.
 
+## Posting the differences
+
+An Owner or Admin opens the stocktake and uses **Post the stocktake**. Someone who entered counts on it cannot post it, so the count is checked by a second person; the **company owner** may post their own count (small shops), and the history then says *Owner approved their own count*.
+
+Choose the accounts (by default **6800 Stock losses** for all three; your accountant may pick others):
+
+- **Shortage account**: missing goods leave stock **at their cost** (FIFO: the cost of the lots at that location; average: the product's average cost). Dr shortage account, Cr inventory.
+- **Surplus account**: extra goods enter stock at the estimated cost. Dr inventory, Cr surplus account.
+- **Write-down account** (FIFO only): see damaged stock below.
+
+**Damaged stock** stays yours. Posting moves it to the location's quarantine place, **"<location> · Damaged"** (created the first time, for example *Colombo store · Damaged* or *Default · Damaged*). It is still stock and still valued, but sales and POS do not offer it. With FIFO costing you may enter a **value a unit** (what it will sell for, its net realisable value): when that is below cost, the damaged stock is written down to it, Dr write-down account, Cr inventory, cost − value. Leave the value empty to keep it at cost. With average costing there is no write-down here; ask your accountant for a journal if needed.
+
+Posting writes, in one go: an **ADJ-** adjustment for the differences, a **TRF-** transfer of damaged stock to quarantine and, for write-downs, a **WDN-** write-down document, with one journal. If anything fails, nothing is written. The stocktake then shows **Posted** with its documents.
+
+Posting is refused, with the reason on screen, when:
+
+- the costing method is **last purchase price** (not allowed for stock values under LKAS 2; change to FIFO or average in Inventory settings);
+- the costing method changed after the count started (count again);
+- a line is still to count, or a found item is not a product (leave it out with a reason);
+- the count date is in a closed month;
+- someone changed the stocktake after you opened it (reload).
+
+A posted stocktake is not undone; correct it with an adjustment or a new stocktake.
+
 ## Worked example
 
 At the cut-off the books show **100** hammers at the Colombo store, cost LKR 500 each. The count finds **92 good** and **5 damaged**:
@@ -90,8 +116,16 @@ At the cut-off the books show **100** hammers at the Colombo store, cost LKR 500
 | Damaged | 5 |
 | Saleable | 92 |
 
-In this release the stocktake records this and is handed over. In the next release, posting will record the shrinkage of 3 and write the 5 damaged hammers down to their net realisable value (for example LKR 200 each: a further LKR 1,500), leaving 97 owned and 92 saleable.
+Posting with a value of LKR 200 a unit for the damaged hammers:
+
+| Document | Stock | Journal |
+|---|---|---|
+| ADJ- | Colombo store −3 | Dr 6800 1,500 / Cr Inventory 1,500 |
+| TRF- | Colombo store −5, Colombo store · Damaged +5 | none |
+| WDN- | Colombo store · Damaged: 5 at 500 out, 5 at 200 in | Dr write-down account 1,500 / Cr Inventory 1,500 |
+
+Afterwards 97 are owned (92 saleable at the store, 5 in quarantine) and the stock is worth 92 × 500 + 5 × 200 = **LKR 47,000**.
 
 ## History
 
-Every stocktake keeps a history: who started it, recounts, lines left out, finishing, closing, hand-over and cancelling. Counts, expected quantities and the history are never changed or deleted.
+Every stocktake keeps a history: who started it, recounts, lines left out, finishing, closing, hand-over, posting and cancelling. Counts, expected quantities and the history are never changed or deleted.

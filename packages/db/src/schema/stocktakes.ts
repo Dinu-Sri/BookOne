@@ -2,7 +2,7 @@ import { boolean, integer, jsonb, numeric, pgTable, timestamp, uuid, varchar } f
 import { tenants } from './tenants';
 import { users } from './users';
 import { locations } from './company-settings';
-import { inventoryProducts } from './inventory';
+import { inventoryProducts, inventoryStockDocs } from './inventory';
 
 /**
  * Inventory stocktake, Release A (migration 075, docs/STOCKTAKE_DESIGN.md). Guards: G14 (count hold on stock),
@@ -14,9 +14,10 @@ export const stocktakeSessions = pgTable('stocktake_sessions', {
   reference: varchar('reference', { length: 30 }).notNull(),
   /** full | selected | spot */
   countType: varchar('count_type', { length: 12 }).notNull(),
-  /** counting | in_review | awaiting_posting | closed | cancelled */
+  /** counting | in_review | awaiting_posting | posted | closed | cancelled */
   state: varchar('state', { length: 20 }).notNull().default('counting'),
-  locationId: uuid('location_id').notNull().references(() => locations.id),
+  /** Null: the stock with no location (migration 076). */
+  locationId: uuid('location_id').references(() => locations.id),
   scope: jsonb('scope').notNull().default({}),
   cutOffAt: timestamp('cut_off_at', { withTimezone: true }).defaultNow().notNull(),
   accountingDate: varchar('accounting_date', { length: 10 }).notNull(),
@@ -29,6 +30,9 @@ export const stocktakeSessions = pgTable('stocktake_sessions', {
   closedBy: uuid('closed_by').references(() => users.id),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   cancelReason: varchar('cancel_reason', { length: 200 }),
+  postedAt: timestamp('posted_at', { withTimezone: true }),
+  postedBy: uuid('posted_by').references(() => users.id),
+  postingOperationKey: varchar('posting_operation_key', { length: 120 }),
   version: integer('version').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -38,7 +42,7 @@ export const stocktakeHolds = pgTable('stocktake_holds', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
   sessionId: uuid('session_id').notNull().references(() => stocktakeSessions.id),
-  locationId: uuid('location_id').notNull().references(() => locations.id),
+  locationId: uuid('location_id').references(() => locations.id),
   acquiredAt: timestamp('acquired_at', { withTimezone: true }).defaultNow().notNull(),
   releasedAt: timestamp('released_at', { withTimezone: true }),
   releasedBy: uuid('released_by').references(() => users.id),
@@ -95,5 +99,32 @@ export const stocktakeEvents = pgTable('stocktake_events', {
   actor: uuid('actor').references(() => users.id),
   action: varchar('action', { length: 40 }).notNull(),
   detail: jsonb('detail').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Release B (migration 076): the stock documents a posting wrote. Append-only (G15). */
+export const stocktakePostings = pgTable('stocktake_postings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+  sessionId: uuid('session_id').notNull().references(() => stocktakeSessions.id),
+  stockDocId: uuid('stock_doc_id').notNull().references(() => inventoryStockDocs.id),
+  /** difference | damaged_move | write_down */
+  purpose: varchar('purpose', { length: 20 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Release B: damaged stock written down to net realisable value (FIFO). Append-only (G15). */
+export const stocktakeWriteDowns = pgTable('stocktake_write_downs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id),
+  sessionId: uuid('session_id').notNull().references(() => stocktakeSessions.id),
+  lineId: uuid('line_id').notNull().references(() => stocktakeLines.id),
+  productId: uuid('product_id').notNull().references(() => inventoryProducts.id),
+  stockDocId: uuid('stock_doc_id').notNull().references(() => inventoryStockDocs.id),
+  qty: numeric('qty', { precision: 18, scale: 4 }).notNull(),
+  costTotal: numeric('cost_total', { precision: 18, scale: 2 }).notNull(),
+  nrvUnit: numeric('nrv_unit', { precision: 18, scale: 2 }).notNull(),
+  nrvTotal: numeric('nrv_total', { precision: 18, scale: 2 }).notNull(),
+  amount: numeric('amount', { precision: 18, scale: 2 }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

@@ -1,0 +1,47 @@
+# CHG-20261209-stocktake-release-b — Inventory stocktake, Release B: approve and post; count stock with no location
+
+Status: ready-for-QA.
+
+- Author/agent and date: Claude (Opus 5.5), 2026-12-09.
+- Product version: 2.51.0; base 5e53659 (v2.50.2) on master. CoreGuard 2.10.0 → 2.11.0.
+- QA repository revision and companion PR/change ID: none yet.
+- Source: owner decision 2026-12-09 ("design it with phase B as well and fully finish the feature"; count the stock with no location), decisions 1–4 adopted as proposed in [docs/STOCKTAKE_DESIGN.md](../STOCKTAKE_DESIGN.md) section 9. Design: section 11.
+- Intended behaviour:
+  - **No location.** The start screen lists **Default (no location)** first when stock has no location (or no places exist). A count of it holds the stock rows with no location and movements with both ends empty (G14). Rental places and the new quarantine places are not countable.
+  - **Post.** On an "Awaiting posting" stocktake, an Owner or Admin (`inventory.stocktakes.approve`) chooses the shortage, surplus and (FIFO) write-down accounts, optionally a value a unit for damaged lines, and posts. One operation writes an `ADJ-` adjustment for the differences at the counted place (shortage at FIFO lot or average cost, surplus at the baseline estimate), a `TRF-` transfer of the damaged quantity to the place's quarantine (`<place> · Damaged`, created on first use, no journal), and for FIFO lines with a value below cost a `WDN-` write-down (lots out at cost, back in at the value, quantity unchanged), with one journal; links in `stocktake_postings` and `stocktake_write_downs`; the stocktake becomes **Posted** (final).
+  - Refused, with the reason on screen and by the server: last purchase price costing; costing method changed since the count started; lines still to count; found items that are not products; a write-down on average costing, on a line with nothing damaged or at/above cost; a stale version; posting by someone who counted, unless they are the company owner (history: "Owner approved their own count"); a closed month (G05).
+  - Quarantine places are left out of the sales/purchase document location pickers, the single-place auto-fill and staff location lists; they stay in adjustments and transfers so damaged stock can be sold off or written off later.
+- Worked example (owner's brief, golden GC-010 E22–E23): 100 boxes at 500.00; count 92 good, 5 damaged, value 200.00 a box → Dr 6800 1,500.00 / Cr 5100 1,500.00 (3 short), Dr 6810 1,500.00 / Cr 5100 1,500.00 (write-down 5 × 300); YARD −8 (−4,000.00), "YARD · Damaged" +5 (+1,000.00); stock value 47,000.00.
+- Existing behaviour that must remain correct: stock adjustments and transfers from their screens (the stock-level and lock helpers moved unchanged from `actions/inventory.ts` to `lib/stock-moves.ts`); Release A counting, review, close, hand-over and cancel; counts at located places (a located hold still does not hold the stock with no location); every stock writer outside a count.
+- Changed paths: migration `packages/db/migrations/076_stocktake_posting.sql`; `packages/db/src/schema/{stocktakes,company-settings,index}.ts`; `apps/web/src/lib/{stocktake,stocktake-posting,stock-moves,module-page-helpers,dimensions}.ts`; `apps/web/src/app/actions/{stocktakes,inventory,team}.ts`; `apps/web/src/components/inventory/stocktake-forms.tsx`; `apps/web/src/app/inventory/stocktakes/[id]/page.tsx`; `apps/web/src/app/globals.css` (`.stk-post-body`, `.stk-blockers`); permissions catalog (`inventory.stocktakes.approve`); CoreGuard (CG-I07 revision 2, CG-I08, registry, ratchet, lock, version, surface, docs); golden GC-010 model, scenario, answer key, README and driver; seed reset order (`scripts/coreguard/seed.ts`); test fixture `inventory_base.sql` (stock documents, lines, consumptions); docs `inventory/stocktake.mdx`, `STOCKTAKE_DESIGN.md`.
+- Accounting, stock, tenant and access: posts through `postOperation` (ledger-core) and the lot/stock writers used by stock documents; no posted row is changed. RLS on both new tables. `inventory.stocktakes.approve` is an action key: Owner and Admin (all keys), not Warehouse.
+- Migrations: 076, additive and idempotent (runs twice in the tests); drops NOT NULL on the session and hold place and replaces the open-hold unique index with one that treats "no location" as a place.
+- Checks executed (failed first, then passed): `stocktake-b.postgres.test.ts` (076 missing → 15/15); `detectors/CG-I08.test.ts` (not registered → 4/4); `detectors/CG-I07.test.ts` new no-location case (no finding → 3/3); `registry.test.ts`; `packages/auth/test/stocktake.test.ts` posting plan, blockers, value, quarantine name, no-location id (functions missing → 24/24); `ab04-permissions.test.ts` approve key (→ 15/15); golden GC-010 replay with the `stocktake` driver step (failed: no `postStocktake` → passes, Sentinel silent); new `stocktake-posting-postgres.test.ts` (3/3: no location + average + counter refused + owner self-approval + stale version; costing-method change and write-down on average refused; FIFO shortage and write-down, value at cost refused and rolled back, no permission — Sentinel silent after each posting); `e2e/ui-stocktake.spec.ts` 12/12 with the posting panel at 1920, 1366×768 and 768; full CoreGuard Postgres suite; auth Postgres files one by one (all 12 golden companies; properties at 10 runs a property — the full 200 runs as CI jobs; run together locally they take hours and two runs sharing one database made GC-009 fail once, alone it passes); workspace lint, typecheck and test; CoreGuard gate.
+- Not run: the real screens on the local dev server (its database login cannot run migrations here); end to end on staging — after the image is out.
+- Known gaps: no reversal of a posted stocktake (Release C; correct with an adjustment or a new count); stocktake tables are not in the company archive (like the cheque register); write-down document `WDN-` has no list screen of its own (shown on the stocktake, in the stock ledger and the journal); category scope, search and tabs on the count sheet (Release C); AgentBridge tools (Release D).
+
+## UI/UX impact
+
+- Stocktake page: new **Post the stocktake** card under the review when awaiting posting (blockers in a warning list, registry `SelectField` account pickers, the plan table with a `TextField` value box per damaged FIFO line, **Post stocktake** confirmed with `askConfirm` under `withFormPending`); **Posted** card with the documents and write-downs; state "Posted" (success badge); history words "Posted" and "Owner approved their own count"; guide text updated. Start screen: "Default (no location)" first.
+- Consumers: the stocktake screens; document and POS location pickers (quarantine places hidden).
+
+Review checklist:
+- [x] Purpose sentence and one primary action (Post stocktake)
+- [x] No jargon: "value a unit" with "net realisable value" explained once in help; "quarantine place" named "<place> · Damaged"
+- [x] Sentence case
+- [x] Only applicable controls: surplus account only with surpluses, write-down account and value boxes only with damaged lines on FIFO; Post disabled while blocked
+- [x] Status words with badges
+- [x] Money: estimates labelled; the posted journal uses actual lot cost, stated on the screen
+- [x] Empty states and blockers say what to do
+- [x] No browser pop-ups
+- [x] Layout test: no overlap, inside the card, gap from the card edge, value boxes under their heading, numbers on one line, at 1920, 1366×768 and 768
+- [ ] Checked on staging at 1920, 1366×768 and 768 — after deploy
+- [x] Registry controls only
+
+## CoreGuard impact
+
+- Rule Zero: rules, detector cases, guards, golden events and tests were written before the feature code and failed first (listed above). Guards **G14** (no-location holds: stock rows with no location and movements with both ends empty) and **G15** (state `posted`, final, only from `awaiting_posting` with when/by/operation key; posting key unique; place never changes, null-safe; `stocktake_postings` and `stocktake_write_downs` append-only and only while awaiting posting; write-down value ≤ cost, amount = cost − value). New check **CG-I08** (high): a posted stocktake's documents equal its accepted count, and a write-down's cost equals the cost of the lots it issued. **CG-I07** revision 2: no-location holds.
+- Financial surface touched: migration 076, `packages/db/src/schema/{stocktakes,company-settings}.ts`, `apps/web/src/app/actions/{stocktakes,inventory,team}.ts`, `apps/web/src/lib/stocktake.ts`, new `apps/web/src/lib/stocktake-posting.ts` and `apps/web/src/lib/stock-moves.ts` (added: 64 entries), `scripts/coreguard/seed.ts`, `packages/coreguard/**`.
+- Behaviour before → after (LKR): a handed-over count of 100 tiles at 500.00 with 92 good and 5 damaged stayed "Awaiting posting" with nothing in the books; now posting writes shrinkage 1,500.00 and a write-down of 1,500.00, leaving inventory at 47,000.00. Ledger and stock writes go through ledger-core and the existing lot writers; posted rows are never changed.
+- Existing checks that must stay silent after a posting: **CG-I01**, **CG-I02**, **CG-I03**, **CG-I06** (and every other check) — tested by the golden replay and the new Postgres test.
+- Golden: GC-010 E22 (purchase) and E23 (stocktake); answer key changed (`CoreGuard-Expected-Change: GC-010`), CA question CA-Q5 on the write-down account. CoreGuard version 2.11.0; ruleset lock regenerated; ratchet: 46 checks, guards G01–G15, 64 surface entries.

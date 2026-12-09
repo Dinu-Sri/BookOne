@@ -1,3 +1,9 @@
+## 2026-12-09 — Inventory stocktake Release B: approve and post; count stock with no location (v2.51.0)
+
+- Stocktake Release B per docs/STOCKTAKE_DESIGN.md section 11 (owner decision 2026-12-09): an Owner or Admin posts a handed-over count in one operation (ADJ difference at FIFO or average cost, TRF of damaged stock to '<place> · Damaged' quarantine, FIFO write-down WDN to a value per unit, one journal); counters cannot post their own count except the company owner (recorded). Stock with no location is countable ('Default (no location)').
+- CoreGuard 2.11.0: migration 076 extends G14 (no-location holds) and G15 (posted state, posting links and write-downs append-only); new check CG-I08; CG-I07 revision 2; golden GC-010 E22-E23 (owner's example: shrinkage 1,500 + write-down 1,500, stock 47,000).
+- Tests: posting plan and blockers, approve key, stocktake-posting-postgres (3 flows, Sentinel silent), posting panel layout at 1920/1366/768. CHG-20261209-stocktake-release-b.
+
 ## 2026-12-09 — Stocktake staging fixes; dialogs not covered by busy overlay; top bar at 768 (v2.50.2)
 
 v2.50.2: staging check of v2.50.1. Count sheet boxes under headings; Working overlay paused while a question dialog is open (ask.tsx + lib/form-pending); adjustment/transfer show the G14 hold message instead of an error page (saveStockDocForm/StockDocForm); rental places not offered for stocktake; Damaged status word; shared top bar at 768. Open: stock with no location cannot be counted (needs CoreGuard decision). CHG-20261209-stocktake-staging-fixes.

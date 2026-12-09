@@ -15,7 +15,7 @@ Each golden company is a fictional Sri Lankan business with a fixed list of even
 | GC-007 | Lanka Polymer Products: manufacturer | `gc-007-manufacturing` | 30 (1) | 3 | manufacturing |
 | GC-008 | Serendib Apparel Exports: garment exporter | `gc-008-garment-exporter` | 19 (1) | 4 | foreign currency, job costing |
 | GC-009 | Spice Route Restaurant | `gc-009-restaurant` | 31 (1) | 4 | restaurant |
-| GC-010 | Gampaha Hardware & Building Supplies | `gc-010-hardware-store` | 23 (1) | 4 | cheque management |
+| GC-010 | Gampaha Hardware & Building Supplies | `gc-010-hardware-store` | 25 (1) | 5 | cheque management |
 | GC-011 | Lanka Fresh Supermarkets: taxable + exempt goods | `gc-011-supermarket` | 32 (0) | 4 | loyalty, VAT apportionment |
 | GC-012 | Lanka Land & Homes: land plots + condominium unit | `gc-012-property-developer` | 26 (1) | 7 | property, VAT apportionment |
 

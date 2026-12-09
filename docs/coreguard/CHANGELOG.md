@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.11.0
+
+- Stocktake Release B (migration `076_stocktake_posting.sql`, docs/STOCKTAKE_DESIGN.md 11). Guard G14: the stock with no location can be counted (holds and sessions may have no location; one open hold per place, the no-location place included, `stocktake_holds_one_place_uq`); while it is held, its stock rows and movements with both ends empty are refused. Guard G15: a new final state `posted`, reached only from `awaiting_posting` with when, by whom and the operation key (unique, `stocktake_sessions_posting_key_uq`); the place of a session never changes, also from no location; `stocktake_postings` and `stocktake_write_downs` are append-only and written only while the session awaits posting; a write-down's value is at most its cost and its amount is cost − value.
+- Quarantine places: `locations.quarantine_for_location_id`, one `quarantine` place per place (`locations_quarantine_uq`).
+- New check CG-I08 (high, revision 1): a posted stocktake's documents agree with its accepted count (difference, damaged move, write-down cost = cost of the lots issued). Four detector cases. CG-I07 revision 2: a hold of the stock with no location also finds movements with both ends empty written inside it (one new detector case); its subject shows no location as null.
+- Golden GC-010 E22 and E23: 100 boxes of floor tiles, then a stocktake with 3 short and 5 damaged written down to 200 a box (owner's example). Answer key changed (`CoreGuard-Expected-Change: GC-010`).
+- Financial surface: `apps/web/src/lib/stocktake-posting.ts`, `apps/web/src/lib/stock-moves.ts` (64 entries).
+
 ## 2.10.0
 
 - Guard G14 (migration `075_stocktakes.sql`): the stocktake count hold. While a count holds a location, on-hand there does not change and no movement from or to it is written, whoever writes it (sales, purchases, POS, transfers, adjustments, rental, imports, workers). Writers take a shared advisory lock per (company, location); `coreguard.take_stock_hold` takes it exclusively and records the hold at that moment, so a count starts after running writes finish and none slips in before its baselines. One open hold per location (`stocktake_holds_one_open_uq`). Maintenance only.

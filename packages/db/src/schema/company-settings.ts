@@ -86,6 +86,8 @@ export const locations = pgTable('locations', {
   name: varchar('name', { length: 255 }).notNull(),
   code: varchar('code', { length: 40 }),
   locationType: varchar('location_type', { length: 50 }).notNull().default('branch'),
+  /** A 'quarantine' place holds damaged stock of this place (null: of the stock with no location). Migration 076. */
+  quarantineForLocationId: uuid('quarantine_for_location_id'),
   address: varchar('address', { length: 500 }),
   status: varchar('status', { length: 20 }).notNull().default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

@@ -193,9 +193,9 @@ export function parseCountQty(raw: string): string | null {
   return fromUnits(toUnits(text));
 }
 
-/** Rental fleet places (on rent, repair, wash) are not shelves: a stocktake counts store locations only. */
+/** Rental fleet places (on rent, repair, wash) are not shelves, and a quarantine place holds what a count found damaged. */
 export function countableLocation(locationType: string): boolean {
-  return !['on_rent', 'repair', 'wash'].includes(locationType);
+  return !['on_rent', 'repair', 'wash', 'quarantine'].includes(locationType);
 }
 
 export function stocktakeReference(accountingDate: string, sequence: number): string {
@@ -206,6 +206,7 @@ export const STOCKTAKE_STATE_LABELS: Readonly<Record<string, string>> = {
   counting: 'Counting',
   in_review: 'In review',
   awaiting_posting: 'Awaiting posting',
+  posted: 'Posted',
   closed: 'Closed',
   cancelled: 'Cancelled',
 };
@@ -220,6 +221,83 @@ export const STOCKTAKE_STATE_TONE: Readonly<Record<string, 'success' | 'warning'
   counting: 'warning',
   in_review: 'info',
   awaiting_posting: 'info',
+  posted: 'success',
   closed: 'success',
   cancelled: 'neutral',
 };
+
+// ── Release B: posting (docs/STOCKTAKE_DESIGN.md 11.2) ──
+
+/** The start form's value for "stock with no location" (location_id null). */
+export const NO_LOCATION = 'none';
+/** How the stock with no location is named on screen. */
+export const DEFAULT_PLACE = 'Default (no location)';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Form value → location id; null is the stock with no location. */
+export function locationIdOf(value: string): string | null {
+  if (value === NO_LOCATION) return null;
+  if (!UUID_RE.test(value)) throw new Error('Choose the location to count.');
+  return value;
+}
+
+/** The quarantine place of a place (damaged stock stays owned and valued, but is not offered for sale). */
+export function quarantineName(placeName: string | null): string {
+  return `${placeName ?? 'Default'} · Damaged`;
+}
+
+/** A value per unit for a write-down: zero or more, at most two decimals. Returns text with two decimals, or null. */
+export function parseNrvUnit(raw: string): string | null {
+  const text = raw.trim().replace(/,/g, '');
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!m) return null;
+  return `${BigInt(m[1]!)}.${(m[2] ?? '').padEnd(2, '0')}`;
+}
+
+export type PostingPlanLine = { lineId: string; difference: string; damaged: string };
+
+/** What a posting moves per line: the difference at the counted place and the damaged quantity into quarantine. */
+export function postingPlan(lines: readonly StocktakeLineInput[]): PostingPlanLine[] {
+  const out: PostingPlanLine[] = [];
+  for (const l of lines) {
+    const o = lineOutcome(l);
+    if (o.status !== 'difference') continue;
+    out.push({ lineId: l.id, difference: o.difference ?? '0', damaged: o.damaged ?? '0' });
+  }
+  return out;
+}
+
+/** Why a handed-over count cannot be posted yet (empty: it can). */
+export function postingBlockers(input: {
+  costingMethod: string;
+  startedWith: string;
+  lines: readonly StocktakeLineInput[];
+  /** Line id → value per unit typed for a write-down. */
+  writeDowns: Readonly<Record<string, string>>;
+}): string[] {
+  const out: string[] = [];
+  if (input.costingMethod !== 'fifo' && input.costingMethod !== 'average') {
+    out.push('Posting needs FIFO or average cost: last purchase price cannot value stock (LKAS 2). Change the costing method in Inventory settings first.');
+  } else if (input.costingMethod !== input.startedWith) {
+    out.push(`The costing method changed since this count started (${input.startedWith} → ${input.costingMethod}). Count again with the current method.`);
+  }
+  const toCount = input.lines.filter((l) => lineOutcome(l).status === 'to_count').length;
+  if (toCount) out.push(`${toCount} line${toCount === 1 ? ' is' : 's are'} still to count. Count ${toCount === 1 ? 'it' : 'them'} or leave ${toCount === 1 ? 'it' : 'them'} out with a reason.`);
+  const notProducts = input.lines.filter((l) => l.resolution === 'open' && !l.sku && !l.productName).length;
+  if (notProducts) {
+    out.push(`${notProducts} found item${notProducts === 1 ? ' is' : 's are'} not a product. Leave ${notProducts === 1 ? 'it' : 'them'} out with a reason; add the product and count it in a new stocktake.`);
+  }
+  for (const [lineId, value] of Object.entries(input.writeDowns)) {
+    if (!value.trim()) continue;
+    const l = input.lines.find((x) => x.id === lineId);
+    const name = l?.productName ?? l?.sku ?? 'A line';
+    if (input.costingMethod !== 'fifo') {
+      out.push('A write-down needs FIFO costing: one average cost per product cannot carry a lower value for some units. Ask the accountant for a journal.');
+      break;
+    }
+    if (parseNrvUnit(value) == null) out.push(`${name}: enter the value per unit as zero or more, with at most two decimals.`);
+    else if (!l || toUnits(lineOutcome(l).damaged ?? '0') <= 0n) out.push(`${name}: a value is entered but nothing is damaged.`);
+  }
+  return out;
+}

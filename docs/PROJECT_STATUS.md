@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake help page builds again (v2.51.1)
+
+- v2.51.1: fixes the v2.51.0 web build (help page text). Next: staging check of stocktake posting.
+
 ## 2026-12-09 — Inventory stocktake Release B: approve and post; count stock with no location (v2.51.0)
 
 - v2.51.0: stocktake can be posted (shrinkage, surplus, damaged to quarantine, FIFO write-down) and stock with no location can be counted. Next: staging check of the posting screen; Release C (reversal, category scope, count sheet search); stocktake tables in the company archive.

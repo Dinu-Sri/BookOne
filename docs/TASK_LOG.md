@@ -1,3 +1,7 @@
+## 2026-12-09 — Back link compact everywhere; menu icon tooltips for every item (v2.50.1)
+
+v2.50.1: Back link (FormBackLink) no longer stretches across ux-page screens (stocktakes, cheques, expert reviews); hints for Stocktakes, Modules, Access, ERP Health Check; nav-hints test and ui-back-link layout test; rulebook rules Back link and Menu icon tooltips. CHG-20261209-back-link-nav-hints.
+
 ## 2026-12-09 — Inventory stocktake Release A: count and review (v2.50.0)
 
 Stocktake Release A (v2.50.0): Inventory → Stocktakes with full, selected and spot counts at one location; database count hold G14 refuses every stock write at the held location; G15 keeps states and count evidence; CG-I07; blind counting, good/damaged, found items, recount, leave out, close or hand over; nothing posted. CoreGuard 2.10.0. CHG-20261209-stocktake-release-a.

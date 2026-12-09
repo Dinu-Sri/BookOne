@@ -52,6 +52,7 @@ export const NAV_HINTS: Record<string, string> = {
   'Stock Ledger': 'Every stock movement in and out.',
   'Stock Transfers': 'Move stock between shops or stores.',
   'Stock Adjustments': 'Fix counts: damage, loss or recount.',
+  Stocktakes: 'Count the shelf and compare it with the books.',
   'Rental calendar': 'When rental items are booked.',
   'Dispatch / returns': 'Rental items going out and coming back.',
   'On rent': 'Rental items out with customers now.',
@@ -69,6 +70,9 @@ export const NAV_HINTS: Record<string, string> = {
   // Control room
   Overview: 'Health of the whole platform.',
   Companies: 'Every company on the platform.',
+  Modules: 'Which modules each company can use.',
+  Access: 'Everyone who can sign in, across all companies.',
+  'ERP Health Check': 'CoreGuard checks that the books and stock agree.',
 };
 
 export function navHint(label: string): string | null {

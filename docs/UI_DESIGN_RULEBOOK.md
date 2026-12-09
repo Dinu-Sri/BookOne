@@ -150,6 +150,20 @@ Build new screens from these classes before inventing module CSS. They only use 
 
 Controls still come from the registry (`SelectField`, `DateField`, `TextField`, `SearchField`, `Button`, `Badge`, `ConfirmDialog`, `withFormPending`).
 
+## Back link (global rule, owner 2026-12-09)
+
+Every screen that is opened from another screen (create, detail, sub-page) has **one** Back link, top left, above the title.
+
+- **Use `FormBackLink`** (`components/ui/form-shell.tsx`) with a fixed `href` to the parent and `parent` = the parent screen's name as it appears in the menu or the page title ("Stocktakes", "Cheques", "Golden companies"). Never `router.back()` as the only way back. Older forms that render `<Link className="party-back-btn">` directly keep the same markup: the arrow circle, **Back** and the parent name in small text.
+- **It is as wide as its words** (minimum 132 px), never the width of the page. `.party-back-btn` sets `justify-self: start; align-self: start; width: max-content` so it stays compact in any grid or flex parent (`.workspace.ux-page`, `.review-body`, `.party-form-top`). Do not put it in a wrapper that stretches it, and do not override its width in module CSS.
+- **Place it as the first child** of `.workspace.ux-page` (or `.review-body`), before `header.ux-head`. On forms with a top bar it is the first item of `.party-form-top`.
+- **One per screen**: no second Back or Cancel at the top. Cancel belongs in the form footer.
+- **Tested** by `apps/web/e2e/ui-back-link.spec.ts` (each layout at 1920, 1366 and 768). A new layout that hosts the Back link gets a case there.
+
+## Menu icon tooltips (global rule)
+
+Every suite and sub-menu item in the sidebar shows the dark tooltip (`NavIconHint`, `.nav-hint-bubble`) when the pointer rests on its icon: the item name in bold and one short plain sentence. The sentence comes from `apps/web/src/lib/nav-hints.ts`. **A new menu item adds its hint in the same change**; `packages/auth/test/nav-hints.test.ts` fails when any menu item has none.
+
 ## Review checklist (paste into the CHG)
 
 - [ ] Purpose sentence and exactly one primary action per view
@@ -164,6 +178,7 @@ Controls still come from the registry (`SelectField`, `DateField`, `TextField`, 
 - [ ] Checked at 1920, 1366×768 and tablet 768×1024; work screens do not page-scroll at 1366×768
 - [ ] Layout looked at in every UI test (owner rule 2026-12-08): nothing misaligned, no text or buttons overlapping (toasts, sticky bars and dialogs included), nothing cut off or pressed against a screen or card edge. Each one found is a finding and is fixed in the same work, not left as "minor"
 - [ ] Registry controls only; test ids and accessible names kept or migrated in the same commit
+- [ ] Back link: `FormBackLink` first, top left, as wide as its words (not stretched); new menu items have a tooltip hint
 
 ## Applying this to legacy screens
 

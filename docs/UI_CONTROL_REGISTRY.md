@@ -52,7 +52,7 @@ Existing production primitives that stay in use:
 
 ## Navigation and lists
 
-- Create, detail, opening, import, and nested Accounts forms use `FormShell` / `FormBackLink` with a safe `href` (Accounts parent is `/accounts`). Do not use `router.back()` as the only return path.
+- Create, detail, opening, import, and nested Accounts forms use `FormShell` / `FormBackLink` with a safe `href` (Accounts parent is `/accounts`). Do not use `router.back()` as the only return path. The Back link is compact (as wide as its words, top left) in every layout; see UI_DESIGN_RULEBOOK "Back link".
 - Cancel/Back is `type="button"` and does not submit.
 - Lists follow `docs/LIST_TABLE_UX_GUIDE.md`: toolbar, sortable headers, page size 10, `doc-action-panel` portal (z ≥ 300).
 - Protected actions (system Archive) stay hidden in the UI and remain refused on the server.

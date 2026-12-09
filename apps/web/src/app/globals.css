@@ -3064,6 +3064,11 @@ textarea.input {
   text-decoration: none;
   min-width: 132px;
   box-shadow: var(--shadow-sm);
+  /* As wide as its words, on the left, in any grid or flex parent (UI_DESIGN_RULEBOOK "Back link"). */
+  justify-self: start;
+  align-self: start;
+  width: max-content;
+  max-width: 100%;
 }
 
 .party-back-btn:hover {
@@ -12247,6 +12252,8 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 }
 /* Grid children must not grow to a wide table's width; the table scrolls in its own wrap (tablet 768). */
 .workspace.ux-page > *, .adv-stack > *, .ux-main > * { min-width: 0; }
+/* …but the Back link keeps its standard width (the rule above would shrink it below the other screens'). */
+.workspace.ux-page > .party-back-btn, .review-body > .party-back-btn { min-width: 132px; }
 
 /* Expert review of the golden companies (CHG-20261208-expert-certification). Reviewers have no company shell. */
 .review-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -12258,7 +12265,6 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .review-top .review-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .review-body { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 16px; align-content: start; }
 .review-body > * { min-width: 0; }
-.review-body > .party-back-btn { justify-self: start; }
 .review-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .review-pre { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-muted); border: 1px solid var(--line);
   font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }

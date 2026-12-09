@@ -1,3 +1,7 @@
+## 2026-12-09 — Back link compact everywhere; menu icon tooltips for every item (v2.50.1)
+
+v2.50.1: Back link and menu tooltip fixes (owner report). Staging check of v2.50.x pending.
+
 ## 2026-12-09 — Inventory stocktake Release A: count and review (v2.50.0)
 
 v2.50.0: Stocktake Release A (count and review, G14/G15/CG-I07, CoreGuard 2.10.0). Release B (posting) waits for the owner and accountant decisions in STOCKTAKE_DESIGN.md section 9. Staging check pending.

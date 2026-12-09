@@ -14,7 +14,8 @@ const qty = (id: string, label: string, value: string) =>
 
 const countRow = (i: number, name: string) => `<tr>
   <td><strong>${name}</strong><span class="stk-sku">HW-${String(i).padStart(3, '0')}</span>${i === 3 ? '<span class="badge info">Found</span>' : ''}</td>
-  <td class="num">${qty(`g${i}`, 'Good', i % 2 ? '92' : '')}</td>
+  <td class="num">${100 + i}</td>
+  <td class="num"><form id="f${i}"></form>${qty(`g${i}`, 'Good', i % 2 ? '92' : '')}</td>
   <td class="num">${qty(`d${i}`, 'Damaged', i % 2 ? '5' : '')}</td>
   <td class="stk-save-cell"><button type="button" class="button primary" id="save${i}">Save</button></td>
 </tr>`;
@@ -37,7 +38,7 @@ function page(body: string) {
 }
 
 const countSheet = page(`<section class="ux-card" id="card"><div class="ux-card-head"><h2>Count sheet</h2><span>Colombo store · Full count</span></div>
-  <div class="table-wrap"><table class="table stk-table stk-count-table" id="table"><thead><tr><th>Item</th><th class="num">Good</th><th class="num">Damaged</th><th aria-label="Save"></th></tr></thead>
+  <div class="table-wrap"><table class="table stk-table stk-count-table" id="table"><thead><tr><th>Item</th><th class="num">Expected</th><th class="num" id="hGood">Good</th><th class="num" id="hDmg">Damaged</th><th aria-label="Save"></th></tr></thead>
   <tbody>${['Claw hammer 16 oz', 'Hand saw 22 inch', 'Blue tarp 3 x 4 m', 'Wood screws 2 inch (box of 200)'].map((n, i) => countRow(i, n)).join('')}</tbody></table></div></section>`);
 
 const review = page(`<section class="ux-card" id="card"><div class="ux-card-head"><h2>Counted against expected</h2><span>Colombo store</span></div>
@@ -98,6 +99,11 @@ for (const [width, height] of [
         expect(overlaps(dmg!, save!), 'damaged and Save do not overlap').toBe(false);
         expect(Math.abs(good!.y - dmg!.y), 'good and damaged on one line').toBeLessThan(2);
         expect(good!.width, 'the quantity box is wide enough to type in').toBeGreaterThanOrEqual(70);
+        // Owner report 2026-12-09 (staging): the boxes sat at the left of their cells, far from the right-aligned headings.
+        const [hGood] = await boxes(p, '#hGood');
+        const [hDmg] = await boxes(p, '#hDmg');
+        expect(Math.abs(hGood!.right - good!.right), 'the Good box sits under its heading').toBeLessThanOrEqual(16);
+        expect(Math.abs(hDmg!.right - dmg!.right), 'the Damaged box sits under its heading').toBeLessThanOrEqual(16);
       }
       // The visually hidden labels do not take space.
       const label = await p.locator('label[for="g0"]').evaluate((el) => el.getBoundingClientRect().width);

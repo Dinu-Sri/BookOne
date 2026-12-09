@@ -23,7 +23,7 @@ import { DateField } from '@/components/ui/date-field';
 import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
-import type { BlindLine, StocktakeSummary } from '@/lib/stocktake';
+import { lineStatusWord, type BlindLine, type StocktakeSummary } from '@/lib/stocktake';
 
 /** Inventory → Stocktakes forms (docs/STOCKTAKE_DESIGN.md, Release A). Every write runs under withFormPending. */
 
@@ -307,12 +307,6 @@ export function FinishCountingButton({ sessionId, version, toCount }: { sessionI
   );
 }
 
-const STATUS_WORD: Record<string, { word: string; tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }> = {
-  to_count: { word: 'Not counted', tone: 'warning' },
-  matched: { word: 'Matches', tone: 'success' },
-  difference: { word: 'Difference', tone: 'danger' },
-  excluded: { word: 'Left out', tone: 'neutral' },
-};
 
 const signed = (n: string | null) => (n == null ? '' : n.startsWith('-') ? n : n === '0' ? '0' : `+${n}`);
 
@@ -384,7 +378,7 @@ export function ReviewTable({
           </thead>
           <tbody>
             {lines.map((l) => {
-              const st = STATUS_WORD[l.outcome.status]!;
+              const st = lineStatusWord(l.outcome);
               return (
                 <tr key={l.id} className={l.outcome.status === 'excluded' ? 'stk-row-muted' : undefined}>
                   {editable ? (

@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { createStockDocFromForm } from '@/app/actions/inventory';
 import { Button } from '@/components/ui/bookone-ui';
 import { DateField } from '@/components/ui/date-field';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { SelectField } from '@/components/ui/select-field';
+import { StockDocForm } from '@/components/inventory/stock-doc-form';
 import { TextField } from '@/components/ui/text-field';
 
 const LINES = [0, 1, 2];
@@ -35,7 +35,7 @@ export function AdjustmentForm({
         <FormBackLink href="/inventory/adjustments" parent="Adjustments" />
         <span className="form-shell-title">Stock adjustment</span>
       </div>
-      <form action={createStockDocFromForm} className="party-form-body">
+      <StockDocForm>
         <IdempotencyField />
         <input type="hidden" name="docType" value="adjustment" />
         <input type="hidden" name="lineCount" value={LINES.length} />
@@ -94,7 +94,7 @@ export function AdjustmentForm({
             Post adjustment
           </Button>
         </div>
-      </form>
+      </StockDocForm>
     </div>
   );
 }

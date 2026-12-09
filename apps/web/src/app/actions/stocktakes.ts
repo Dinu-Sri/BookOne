@@ -9,6 +9,7 @@ import { assertModuleWrite } from '@/lib/module-access';
 import {
   blindLine,
   closeBlockers,
+  countableLocation,
   handOverBlockers,
   lineOutcome,
   parseCountQty,
@@ -113,7 +114,7 @@ export async function getStocktakeFormData(): Promise<{
   const user = await reader();
   return withTenantContext(user.tenantId, async () => {
     const locations = await rows<Row>(sql`
-      SELECT l.id, l.name,
+      SELECT l.id, l.name, l.location_type,
              (SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
                WHERE h.tenant_id = l.tenant_id AND h.location_id = l.id AND h.released_at IS NULL LIMIT 1) AS counting
         FROM locations l WHERE l.tenant_id = ${user.tenantId}::uuid AND l.voided_at IS NULL ORDER BY l.name`);
@@ -123,7 +124,7 @@ export async function getStocktakeFormData(): Promise<{
     const { getInventorySettings } = await import('@/app/actions/inventory-settings');
     const cfg = await getInventorySettings();
     return {
-      locations: locations.map((l) => ({ id: String(l.id), name: String(l.name), counting: l.counting ? String(l.counting) : null })),
+      locations: locations.filter((l) => countableLocation(String(l.location_type))).map((l) => ({ id: String(l.id), name: String(l.name), counting: l.counting ? String(l.counting) : null })),
       products: products.map((p) => ({ id: String(p.id), label: `${p.name || p.sku} (${p.sku})` })),
       costingMethod: cfg.costingMethod,
     };
@@ -182,8 +183,9 @@ export async function startStocktake(input: {
     const cfg = await getInventorySettings();
     const id = await withTenantContext(user.tenantId, () =>
       db().transaction(async () => {
-        const [loc] = await rows<Row>(sql`SELECT id FROM locations WHERE id = ${input.locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
+        const [loc] = await rows<Row>(sql`SELECT id, location_type FROM locations WHERE id = ${input.locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
         need(Boolean(loc), 'This location was not found.');
+        need(countableLocation(String(loc?.location_type)), 'Rental fleet places (on rent, repair, wash) are not counted here.');
         const [open] = await rows<Row>(sql`
           SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
            WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id = ${input.locationId}::uuid AND h.released_at IS NULL`);

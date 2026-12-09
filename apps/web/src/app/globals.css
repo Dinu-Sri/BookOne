@@ -12357,7 +12357,7 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 /* The count sheet has four columns and is used on tablets: no shared 720px minimum. */
 .table.stk-count-table { min-width: 0; }
 .stk-table td .field { margin: 0; }
-.stk-table .stk-qty-field { max-width: 120px; margin-left: auto; }
+.stk-table td .stk-qty-field { max-width: 120px; margin: 0 0 0 auto; } /* under its right-aligned heading */
 .stk-table .stk-qty-field > label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .stk-table .stk-qty-field input { text-align: right; }
 .stk-table td:first-child .badge, .stk-table td .stk-sku + .badge { margin-left: 6px; }
@@ -12386,3 +12386,14 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
   .stk-inline-action { padding-top: 0; }
   .stk-events li { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* Stock adjustment / transfer refusal (e.g. location being counted), above the fields. */
+.party-form-body > .stock-doc-error { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--danger, #b42318); border-radius: 8px; background: #fef3f2; }
+
+/* Shared top bar (ui-topbar.spec.ts): the company name gives way on narrow screens; date, bell and logout keep their size. */
+.topbar > .cluster { flex: 1 1 auto; min-width: 0; }
+.topbar .workspace-switcher { min-width: 0; max-width: 100%; }
+.topbar .workspace-switcher-trigger { max-width: min(280px, 100%); }
+.topbar .workspace-switcher-trigger > svg { flex: none; }
+.topbar > .topbar-actions { flex: none; }
+.topbar-actions > .button.icon, .topbar-actions > form { flex: none; }

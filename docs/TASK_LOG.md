@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake staging fixes; dialogs not covered by busy overlay; top bar at 768 (v2.50.2)
+
+v2.50.2: staging check of v2.50.1. Count sheet boxes under headings; Working overlay paused while a question dialog is open (ask.tsx + lib/form-pending); adjustment/transfer show the G14 hold message instead of an error page (saveStockDocForm/StockDocForm); rental places not offered for stocktake; Damaged status word; shared top bar at 768. Open: stock with no location cannot be counted (needs CoreGuard decision). CHG-20261209-stocktake-staging-fixes.
+
 ## 2026-12-09 — Back link compact everywhere; menu icon tooltips for every item (v2.50.1)
 
 v2.50.1: Back link (FormBackLink) no longer stretches across ux-page screens (stocktakes, cheques, expert reviews); hints for Stocktakes, Modules, Access, ERP Health Check; nav-hints test and ui-back-link layout test; rulebook rules Back link and Menu icon tooltips. CHG-20261209-back-link-nav-hints.

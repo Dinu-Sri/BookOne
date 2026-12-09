@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake staging fixes; dialogs not covered by busy overlay; top bar at 768 (v2.50.2)
+
+v2.50.2: stocktake staging fixes. Open: counting stock that has no location (Default) needs a CoreGuard design decision.
+
 ## 2026-12-09 — Back link compact everywhere; menu icon tooltips for every item (v2.50.1)
 
 v2.50.1: Back link and menu tooltip fixes (owner report). Staging check of v2.50.x pending.

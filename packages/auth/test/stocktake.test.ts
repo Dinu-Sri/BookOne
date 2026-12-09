@@ -3,8 +3,10 @@ import {
   acceptedAttempt,
   blindLine,
   closeBlockers,
+  countableLocation,
   handOverBlockers,
   lineOutcome,
+  lineStatusWord,
   parseCountQty,
   stocktakeReference,
   summarise,
@@ -106,5 +108,27 @@ describe('stocktake counting (docs/STOCKTAKE_DESIGN.md)', () => {
 
   it('references read STK-date-number', () => {
     expect(stocktakeReference('2026-12-09', 7)).toBe('STK-20261209-0007');
+  });
+});
+
+describe('countableLocation', () => {
+  it('offers store locations and leaves out the rental fleet places (staging 2026-12-09)', () => {
+    expect(countableLocation('branch')).toBe(true);
+    expect(countableLocation('warehouse')).toBe(true);
+    for (const t of ['on_rent', 'repair', 'wash']) expect(countableLocation(t)).toBe(false);
+  });
+});
+
+describe('lineStatusWord', () => {
+  const line = (good: string, damaged: string): StocktakeLineInput => ({
+    expectedQty: '5', currentBaseline: 1, resolution: 'open', unitCostEstimate: '100',
+    attempts: [{ baselineRevision: 1, qtyGood: good, qtyDamaged: damaged, observedAt: '2026-12-09T10:00:00Z' }],
+  } as StocktakeLineInput);
+  it('says Damaged, not Difference, when the quantity agrees but some is damaged (staging 2026-12-09)', () => {
+    expect(lineStatusWord(lineOutcome(line('4', '1')))).toEqual({ word: 'Damaged', tone: 'warning' });
+  });
+  it('keeps Difference and Matches for the other lines', () => {
+    expect(lineStatusWord(lineOutcome(line('3', '1'))).word).toBe('Difference');
+    expect(lineStatusWord(lineOutcome(line('5', '0'))).word).toBe('Matches');
   });
 });

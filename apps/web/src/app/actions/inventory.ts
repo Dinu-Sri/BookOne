@@ -1645,6 +1645,18 @@ export async function listStockDocs(docType: 'transfer' | 'adjustment'): Promise
   });
 }
 
+/** Form state wrapper: a refusal comes back as a message for the form (redirect on success is passed through). */
+export async function saveStockDocForm(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
+  try {
+    await createStockDocFromForm(formData);
+    return {};
+  } catch (error) {
+    const { unstable_rethrow } = await import('next/navigation');
+    unstable_rethrow(error);
+    return { error: userMessageForError(error, 'Nothing was saved. Please try again.') };
+  }
+}
+
 export async function createStockDocFromForm(formData: FormData): Promise<void> {
   await assertModuleWrite('inventory');
   const docType = String(formData.get('docType') ?? 'adjustment') as 'transfer' | 'adjustment';

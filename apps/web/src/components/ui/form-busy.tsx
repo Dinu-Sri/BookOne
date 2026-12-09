@@ -3,25 +3,12 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useOperationKey } from '@/lib/use-operation-key';
+import { FORM_PENDING_EVENT as EVENT, emitFormPending } from '@/lib/form-pending';
 
-const EVENT = 'bookone:form-pending';
+export { emitFormPending, pauseFormPending, withFormPending } from '@/lib/form-pending';
+
 const OVERLAY_AFTER_MS = 1500;
 const STUCK_MS = 45000;
-
-export function emitFormPending(pending: boolean) {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: pending }));
-}
-
-/** Pair pending on/off around client fetch / startTransition work. Prefer this over emitFormPending. */
-export async function withFormPending<T>(work: () => Promise<T>): Promise<T> {
-  emitFormPending(true);
-  try {
-    return await work();
-  } finally {
-    emitFormPending(false);
-  }
-}
 
 export function FormBusyGuard() {
   const pathname = usePathname();

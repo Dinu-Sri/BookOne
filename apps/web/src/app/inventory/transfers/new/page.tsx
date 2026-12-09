@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { IdempotencyField } from '@/components/ui/form-busy';
-import { createStockDocFromForm, listPhysicalProductOptions } from '@/app/actions/inventory';
+import { listPhysicalProductOptions } from '@/app/actions/inventory';
+import { StockDocForm } from '@/components/inventory/stock-doc-form';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { todayString } from '@/components/module/list-page';
@@ -29,7 +30,7 @@ export default async function NewTransferPage() {
               </span>
             </Link>
           </div>
-          <form action={createStockDocFromForm} className="party-form-body">
+          <StockDocForm>
             <IdempotencyField />
             <input type="hidden" name="docType" value="transfer" />
             <input type="hidden" name="lineCount" value="3" />
@@ -89,7 +90,7 @@ export default async function NewTransferPage() {
                 Post transfer
               </Button>
             </div>
-          </form>
+          </StockDocForm>
         </div>
       </div>
     </BookOneShell>

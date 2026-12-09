@@ -105,6 +105,14 @@ export function lineOutcome(line: StocktakeLineInput): LineOutcome {
   };
 }
 
+/** Status word for a review line. A line whose quantity agrees but has damaged stock still needs a decision. */
+export function lineStatusWord(o: LineOutcome): { word: string; tone: 'success' | 'warning' | 'danger' | 'neutral' } {
+  if (o.status === 'to_count') return { word: 'Not counted', tone: 'warning' };
+  if (o.status === 'matched') return { word: 'Matches', tone: 'success' };
+  if (o.status === 'excluded') return { word: 'Left out', tone: 'neutral' };
+  return o.difference === '0' ? { word: 'Damaged', tone: 'warning' } : { word: 'Difference', tone: 'danger' };
+}
+
 export type StocktakeSummary = {
   lines: number;
   toCount: number;
@@ -183,6 +191,11 @@ export function parseCountQty(raw: string): string | null {
   if (text.startsWith('-')) throw new Error('A count is not negative');
   if (/\.\d{5,}$/.test(text)) throw new Error('A count has at most 4 decimals');
   return fromUnits(toUnits(text));
+}
+
+/** Rental fleet places (on rent, repair, wash) are not shelves: a stocktake counts store locations only. */
+export function countableLocation(locationType: string): boolean {
+  return !['on_rent', 'repair', 'wash'].includes(locationType);
 }
 
 export function stocktakeReference(accountingDate: string, sequence: number): string {

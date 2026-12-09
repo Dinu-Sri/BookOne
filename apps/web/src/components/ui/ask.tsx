@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TextField } from '@/components/ui/text-field';
+import { pauseFormPending } from '@/lib/form-pending';
 
 /**
  * BookOne's own pop-ups as promises. Use these instead of window.confirm / alert / prompt,
@@ -20,12 +21,15 @@ type ConfirmOpts = {
 
 function mount<T>(render: (done: (v: T) => void) => React.ReactNode): Promise<T> {
   return new Promise<T>((resolve) => {
+    // The busy overlay would cover the question (staging 2026-12-09); it comes back after the answer.
+    const resume = pauseFormPending();
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
     const done = (v: T) => {
       root.unmount();
       host.remove();
+      resume();
       resolve(v);
     };
     root.render(render(done));

@@ -2856,15 +2856,11 @@ textarea.input {
   padding: 16px 18px 12px;
 }
 
+/* The fieldset only carries "disabled" for view-only users. A fieldset does not pass a
+   height limit to its children, so the tab panel never scrolled and long tabs ran
+   under the Save bar. display: contents lets the panel size against the form. */
 .product-form-fields {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  display: contents;
 }
 
 .party-tab-panel {

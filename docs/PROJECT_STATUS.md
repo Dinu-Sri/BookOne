@@ -1,3 +1,7 @@
+## 2026-12-09 — Add product: long tabs scroll; descriptions in their own tab (v2.48.3)
+
+v2.48.3: Add product descriptions reachable (Description tab, scrolling tabs). Check on staging after deploy.
+
 ## 2026-12-09 — Cheque screens checked on staging, five layout fixes (v2.48.2)
 
 v2.48.2: cheque screens checked on staging (v2.48.1); five small layout fixes. AgentBridge cheque ability switch still unchecked on staging (no connected assistant).

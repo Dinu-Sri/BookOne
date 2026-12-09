@@ -1,3 +1,9 @@
+## 2026-12-09 — Add product: long tabs scroll; descriptions in their own tab (v2.48.3)
+
+- Add product / Edit product: Short and Long description move to a new Description tab; any long tab now scrolls above the Save bar (the fieldset blocked the height limit; now display: contents).
+- Test first: e2e/ui-product-form.spec.ts failed at 1920 and 1366, then 3/3; added to the CI UI browser step.
+- Record: docs/changes/CHG-20261209-product-form-scroll.md
+
 ## 2026-12-09 — Cheque screens checked on staging, five layout fixes (v2.48.2)
 
 - Staging check of cheques on v2.48.1: record, deposit, returned with fee and debit note, post-dated, cancel, tabs and totals all worked; Health check shows G13 in place.

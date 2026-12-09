@@ -16,6 +16,7 @@ import type { ProductCatalogEditor } from '@/app/actions/product-catalog';
 
 const TABS = [
   { id: 'identity', label: 'Identity' },
+  { id: 'description', label: 'Description' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'accounts', label: 'Accounts' },
   { id: 'stock', label: 'Stock' },
@@ -370,6 +371,11 @@ export function ProductForm({
                 Purchasable
               </label>
             </div>
+          </div>
+        </div>
+
+        <div className="party-tab-panel" hidden={tab !== 'description'}>
+          <div className="party-tab-grid">
             <RichTextEditor
               label="Short description"
               hint="One or two lines for lists, POS, and later a website product card."

@@ -72,6 +72,9 @@ export const PERMISSION_KEYS = [
   'inventory.transfers.write',
   'inventory.adjustments.read',
   'inventory.adjustments.write',
+  'inventory.stocktakes.read',
+  'inventory.stocktakes.write',
+  'inventory.stocktakes.count',
   'rental.calendar.read',
   'rental.calendar.write',
   'rental.dispatch.read',
@@ -162,6 +165,7 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'inventory.ledger', label: 'Stock Ledger', href: '/inventory/ledger', module: 'inventory', writeable: false },
   { keyPrefix: 'inventory.transfers', label: 'Stock Transfers', href: '/inventory/transfers', module: 'inventory', writeable: true },
   { keyPrefix: 'inventory.adjustments', label: 'Stock Adjustments', href: '/inventory/adjustments', module: 'inventory', writeable: true },
+  { keyPrefix: 'inventory.stocktakes', label: 'Stocktakes', href: '/inventory/stocktakes', module: 'inventory', writeable: true },
   { keyPrefix: 'rental.calendar', label: 'Rental calendar', href: '/inventory/calendar', module: 'rental', writeable: true },
   { keyPrefix: 'rental.dispatch', label: 'Dispatch / returns', href: '/inventory/on-rent', module: 'rental', writeable: true },
   { keyPrefix: 'company.details', label: 'Company Details', href: '/company/details', module: 'company', writeable: true },
@@ -248,6 +252,7 @@ export const ACTION_PERMISSIONS: {
   { key: 'agent_bridge.design_write', label: 'Let assistants create print designs', module: 'company' },
   { key: 'agent_bridge.cheque_read', label: 'Let assistants read the cheque register', module: 'sales' },
   { key: 'agent_bridge.cheque_write', label: 'Let assistants write received cheques', module: 'sales' },
+  { key: 'inventory.stocktakes.count', label: 'Enter stocktake counts (without seeing expected quantities)', module: 'inventory' },
 ];
 
 export function moduleOfKey(key: string): string {

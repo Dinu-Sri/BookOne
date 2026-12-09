@@ -146,6 +146,8 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       // Cheque register (v2.48.0): assistants read the register and write received cheques; deposit, return and cancel stay human.
       'agent_bridge.cheque_read',
       'agent_bridge.cheque_write',
+      // Stocktake (v2.50.0): a counter enters counts blind; starting, review and closing need inventory.stocktakes.write.
+      'inventory.stocktakes.count',
     ]);
   });
 

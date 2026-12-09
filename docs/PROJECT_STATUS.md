@@ -1,3 +1,7 @@
+## 2026-12-09 — Inventory stocktake Release A: count and review (v2.50.0)
+
+v2.50.0: Stocktake Release A (count and review, G14/G15/CG-I07, CoreGuard 2.10.0). Release B (posting) waits for the owner and accountant decisions in STOCKTAKE_DESIGN.md section 9. Staging check pending.
+
 ## 2026-12-09 — Customers and vendors: brand and location filters, last activity (v2.49.0)
 
 v2.49.0: customers and vendors can be filtered by brand and location of their documents and sorted by last activity. Staging check pending.

@@ -224,7 +224,7 @@ jobs:
         run: pnpm --dir apps/web exec playwright install --with-deps chromium
 
       - name: Browser inbox UI-NAV-01 Dashboard DB-01 COA-01 and UI-02
-        run: pnpm --dir apps/web exec playwright test e2e/agent-bridge-01.spec.ts e2e/agent-bridge-connect.spec.ts e2e/agent-bridge-consent.spec.ts e2e/ui-nav-01.spec.ts e2e/dashboard-db01.spec.ts e2e/coa-01.spec.ts e2e/ui-02.spec.ts e2e/ui-product-form.spec.ts
+        run: pnpm --dir apps/web exec playwright test e2e/agent-bridge-01.spec.ts e2e/agent-bridge-connect.spec.ts e2e/agent-bridge-consent.spec.ts e2e/ui-nav-01.spec.ts e2e/dashboard-db01.spec.ts e2e/coa-01.spec.ts e2e/ui-02.spec.ts e2e/ui-product-form.spec.ts e2e/ui-stocktake.spec.ts
 
       - name: Pilot custom-bank
         run: pnpm coreguard:pilot

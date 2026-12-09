@@ -286,6 +286,11 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM inventory_stock_doc_lines WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_stock_docs WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM cheques WHERE tenant_id = ${tenantId}`;
+        for (const table of ['stocktake_events', 'stocktake_count_attempts', 'stocktake_baselines', 'stocktake_lines', 'stocktake_holds', 'stocktake_sessions']) {
+          // Present once migration 075 has run; older test databases do not have them.
+          const exists = await sql<{ t: string | null }[]>`SELECT to_regclass(${`public.${table}`})::text AS t`;
+          if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
+        }
         await sql`DELETE FROM business_document_lines WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM business_documents WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_stock_levels WHERE tenant_id = ${tenantId}`;

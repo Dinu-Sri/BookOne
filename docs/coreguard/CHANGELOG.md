@@ -2,6 +2,13 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.10.0
+
+- Guard G14 (migration `075_stocktakes.sql`): the stocktake count hold. While a count holds a location, on-hand there does not change and no movement from or to it is written, whoever writes it (sales, purchases, POS, transfers, adjustments, rental, imports, workers). Writers take a shared advisory lock per (company, location); `coreguard.take_stock_hold` takes it exclusively and records the hold at that moment, so a count starts after running writes finish and none slips in before its baselines. One open hold per location (`stocktake_holds_one_open_uq`). Maintenance only.
+- Guard G15 (migration 075): stocktake records. Sessions start counting and move only along the design's states; they leave counting only after the hold is released; closed and cancelled are final; location, type, scope and cut-off are fixed; never deleted. Baselines, count attempts and events are append-only; an attempt only while counting and for the line's current baseline; a hold changes once, when released.
+- Check CG-I07 (high): stock moved at a location while a count held it.
+- Financial surface: `apps/web/src/lib/stocktake.ts`, `apps/web/src/app/actions/stocktakes.ts`, `packages/db/src/schema/stocktakes.ts` (62 entries). Test fixture `inventory_base.sql` (locations, stock levels, products) is loaded for every suite, because 075 references them.
+
 ## 2.9.1
 
 - The guard manifest lists G13: trigger `cg_g13_cheques` on `cheques` and function `trg_g13_cheques` (migration 074). CG-P01 now reports the G13 trigger if it is missing or disabled, and the Control Room Health check shows G13 as in place (2.9.0 showed "1 missing", which failed the CI browser test `coreguard-health.spec.ts`). No other check changed.

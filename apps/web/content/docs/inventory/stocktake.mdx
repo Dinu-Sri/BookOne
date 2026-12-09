@@ -1,0 +1,97 @@
+---
+title: Stocktake
+description: Count a location, compare the shelf with the books, recount, and close or hand over the differences. Release A counts and reviews; it posts nothing.
+---
+
+# Stocktake
+
+A **stocktake** counts what is really on the shelf at one location and compares it with the quantity the books expect. Open **Inventory → Stocktakes**.
+
+> **This release counts and reviews.** Nothing in a stocktake changes stock or posts to the books yet. Posting the differences (shrinkage, damaged stock written down to its realisable value) comes in the next release, after the owner and the accountant agree how it is posted.
+
+## Permissions
+
+| Permission | What the person can do |
+|---|---|
+| **Stocktakes: read** | See stocktakes. Without write, the lines are blind: no expected quantity, no value |
+| **Stocktakes: write** | Start, count, add found items, finish counting, recount, leave lines out, close, hand over and cancel |
+| **Enter stocktake counts** | Enter counts and add found items, **blind**: they never see the expected quantity or cost |
+
+Give counters **Stocktakes: read** and **Enter stocktake counts**. The Warehouse job template includes Stocktakes read and write.
+
+## The life of a stocktake
+
+| Status | What it means |
+|---|---|
+| **Counting** | The location is held: its stock cannot change. Counters enter what they see |
+| **In review** | Counting finished; stock moves again. Compare counted with expected, recount what looks wrong |
+| **Awaiting posting** | The differences were reviewed and wait for posting (next release) |
+| **Closed** | Every line matched (or was left out with a reason). Nothing to post |
+| **Cancelled** | Stopped with a reason. The counts stay on record |
+
+The database refuses any other move (guard G15), and a closed or cancelled stocktake never changes again.
+
+## Starting a count
+
+Choose the **location**, the **count** and the **count date**:
+
+- **Full count**: every physical product with a stock record at the location.
+- **Selected products**: the products you pick.
+- **Spot check**: up to 20 products, for a quick check of fast movers or high-value items.
+
+Rental fleet, services and stock with no location are not counted here.
+
+When you start, BookOne waits for any sale or receipt that is being saved at that location, then **holds the location** and takes the expected quantity of every line at that moment.
+
+## While counting: the location is held
+
+From the start until you **finish counting**, every stock change at the location is refused, whatever records it: sales and POS, purchases and goods received, transfers in or out, adjustments, rental dispatch and imports. The person sees *"This location is being counted. Sales, receipts, transfers and adjustments there wait until counting finishes."* (guard G14). Other locations carry on as usual.
+
+Keep counts short, and finish counting as soon as the shelf has been counted.
+
+## Counting
+
+For each line enter the **good** quantity and, separately, the **damaged** quantity. Both together are what the company owns; only the good stock can be sold.
+
+- Enter **0** when the shelf is empty. A blank line is **not counted**, which is different from zero.
+- **Saving a line again replaces the earlier count.** Two counts of the same line are never added together.
+- Found something that is not on the list? Use **Found something that is not on the list**: pick the product, or describe it if it is not in BookOne.
+
+## Review
+
+After **Finish counting**, the review shows for every line: expected, good, damaged, the **difference** (good + damaged − expected) and an **estimated value** at the cost when the count started (FIFO lots at that location, or the product cost for weighted average).
+
+| Status | Meaning |
+|---|---|
+| **Matches** | Owned equals expected, nothing damaged |
+| **Difference** | More or less than expected, or some stock damaged |
+| **Counted zero** | Counted as zero while stock was expected: check before accepting |
+| **Not counted** | Nobody entered a count |
+| **Left out** | Excluded from this count, with the reason |
+
+**Recount**: tick the lines and choose **Recount chosen lines**. The location is held again, each line gets a **new expected quantity read now**, and the line waits for a new count. Earlier counts stay on record.
+
+**Leave out**: for stock that should not be in this count (for example goods held for a customer). The reason is kept.
+
+Then:
+
+- **Close stocktake** when every line matches or was left out. Nothing is posted.
+- **Hand over differences** when some lines differ. They wait for posting.
+
+## Worked example
+
+At the cut-off the books show **100** hammers at the Colombo store, cost LKR 500 each. The count finds **92 good** and **5 damaged**:
+
+| | Quantity |
+|---|---|
+| Expected | 100 |
+| Owned (good + damaged) | 97 |
+| Shortage | 3 (estimated LKR 1,500) |
+| Damaged | 5 |
+| Saleable | 92 |
+
+In this release the stocktake records this and is handed over. In the next release, posting will record the shrinkage of 3 and write the 5 damaged hammers down to their net realisable value (for example LKR 200 each: a further LKR 1,500), leaving 97 owned and 92 saleable.
+
+## History
+
+Every stocktake keeps a history: who started it, recounts, lines left out, finishing, closing, hand-over and cancelling. Counts, expected quantities and the history are never changed or deleted.

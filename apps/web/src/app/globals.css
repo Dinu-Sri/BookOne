@@ -12332,3 +12332,51 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
   .cheque-grid, .cheque-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .cheque-facts .cheque-wide-fact { grid-column: 1 / -1; }
+
+/* Inventory → Stocktakes (v2.50.0, docs/STOCKTAKE_DESIGN.md) */
+.stk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.stk-grid .field { margin: 0; }
+.stk-grid .stk-wide { grid-column: 1 / -1; }
+.ux-disclosure > form.stk-grid { padding: 0 0 14px; }
+.stk-inline-action { display: flex; align-items: flex-start; padding-top: 22px; }
+.stk-chosen { display: grid; gap: 8px; }
+.stk-chosen .field { max-width: 480px; }
+.stk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.stk-chips li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; background: var(--surface-2, #f6f7f9); }
+.stk-chip-remove { border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 6px; color: var(--ink-muted); border-radius: 999px; }
+.stk-chip-remove:hover { color: var(--ink); background: var(--line); }
+.stk-msg { margin: 0 16px 12px; }
+.stk-table th.num, .stk-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stk-table td { vertical-align: middle; }
+/* The count sheet has four columns and is used on tablets: no shared 720px minimum. */
+.table.stk-count-table { min-width: 0; }
+.stk-table td .field { margin: 0; }
+.stk-table .stk-qty-field { max-width: 120px; margin-left: auto; }
+.stk-table .stk-qty-field > label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.stk-table .stk-qty-field input { text-align: right; }
+.stk-table td:first-child .badge, .stk-table td .stk-sku + .badge { margin-left: 6px; }
+.stk-sku { display: block; font-size: 12px; color: var(--ink-muted); }
+.stk-save-cell { width: 1%; white-space: nowrap; text-align: right; }
+.stk-row-error { display: block; font-size: 12px; margin-top: 2px; }
+.stk-row-muted td { color: var(--ink-muted); }
+.stk-short { color: var(--danger, #b42318); }
+.stk-pick { width: 1%; }
+.stk-row-actions { width: 1%; white-space: nowrap; text-align: right; }
+.stk-link-button { border: 0; background: transparent; cursor: pointer; padding: 0; font: inherit; }
+.stk-review-foot { justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.stk-actions { display: grid; justify-items: end; gap: 4px; }
+.stk-actions .field-help, .stk-actions .field-error { margin: 0; text-align: right; max-width: 360px; }
+.stk-card-extra { padding: 0 16px 4px; }
+.stk-glance dd { white-space: nowrap; }
+.stk-nowrap { white-space: nowrap; }
+.stk-events { list-style: none; margin: 0; padding: 4px 16px 14px; display: grid; gap: 6px; font-size: 13px; }
+.stk-events li { display: grid; grid-template-columns: 140px 1fr; gap: 12px; }
+.stk-events li > span:first-child { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .stk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .stk-grid { grid-template-columns: 1fr; }
+  .stk-inline-action { padding-top: 0; }
+  .stk-events li { grid-template-columns: 1fr; gap: 0; }
+}

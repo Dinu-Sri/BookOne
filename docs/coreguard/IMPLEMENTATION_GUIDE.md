@@ -105,6 +105,8 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G11 | "This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference." |
 | G12 | "Expert review records are permanent. Add a new decision instead." |
 | G13 | "This cheque can't change that way. A cheque is deposited on or after its date, returned only after a deposit, and a returned or cancelled cheque stays as it is." |
+| G14 | "This location is being counted. Sales, receipts, transfers and adjustments there wait until counting finishes." |
+| G15 | "A stocktake can't change that way. Counts and expected quantities stay as they were entered, and a closed or cancelled stocktake stays as it is." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -507,6 +509,8 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G11 | Allocation has an operation key, payer and debtor; payer ≠ debtor only as a flagged third-party payment with reason + reference; allocations immutable | `settlement_allocations` I/U/D | 066 |
 | G12 | Expert review records are append only: decisions, citations, owner resolutions, CA answers, key sign-offs (maintenance may clean up). The review tables are platform only (row-level security without a company policy) | `golden_event_reviews`, `golden_review_citations`, `golden_event_resolutions`, `golden_ca_answers`, `golden_key_signoffs` U/D | 073 |
 | G13 | Cheque register: never deleted; what is written on a cheque never changes; only pending → deposited → dishonoured and pending → cancelled; a deposit has its account, date (not before the cheque date) and receipts; a dishonour has its entry, returned-cheque item and date; one live row per bank and cheque number (`cg_cheques_same_cheque_uq`) | `cheques` I/U/D | 074 |
+| G14 | Stocktake count hold: while `stocktake_holds` has an open hold for (company, location), on-hand there does not change (insert, quantity or location update) and no movement from or to it is written; writers take a shared advisory lock per location, `take_stock_hold` takes it exclusively, so a hold starts after running writes finish; holds are read as definer, so a writer without a company setting is still held; one open hold per location (`stocktake_holds_one_open_uq`) | `inventory_stock_levels` I/U, `inventory_movements` I | 075 |
+| G15 | Stocktake records: a session starts counting and moves only counting → in_review/cancelled, in_review → counting/awaiting_posting/closed/cancelled, awaiting_posting → cancelled; leaves counting only after its hold is released; closed and cancelled are final; location, type, scope and cut-off fixed; never deleted. Baselines, count attempts and events are append-only; an attempt only while counting and for the line's current baseline; a hold changes once (release), never deleted | `stocktake_sessions` I/U/D, `stocktake_holds` U/D, `stocktake_baselines` U/D, `stocktake_count_attempts` I/U/D, `stocktake_events` U/D | 075 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 
@@ -553,6 +557,7 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-I04 | Negative stock (high if the company blocks negative stock, else warning); physical sale with zero cost | warning | 11 |
 | CG-I05 | GRNI ≠ value of goods received not yet billed | high | 11 |
 | CG-I06 | More than one movement for the same document line and movement type | critical | 7 |
+| CG-I07 | A stock movement at a location written while a stocktake held it (movement `created_at` inside a hold interval) | high | stocktake |
 | CG-T01 | Output VAT control movement per month ≠ tax on posted sales documents − returns − payments to the tax authority | high | 11 |
 | CG-T02 | Input VAT control movement per month ≠ tax on posted purchase documents − returns − recoveries | high | 11 |
 | CG-P01 | A trigger, function or index in `guards/manifest.ts` is missing or disabled | critical | 3 |

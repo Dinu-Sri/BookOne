@@ -4,8 +4,6 @@ ALTER TABLE business_documents ADD COLUMN document_number varchar(50);
 CREATE TABLE business_document_lines (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL,
   document_id uuid NOT NULL REFERENCES business_documents(id), description varchar(1000) NOT NULL DEFAULT '',
   line_total numeric(18,2) NOT NULL, created_at timestamptz DEFAULT now(), voided_at timestamptz);
-CREATE TABLE inventory_stock_levels (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, product_id uuid NOT NULL,
-  location_id uuid, qty_on_hand numeric(18,4) NOT NULL DEFAULT 0);
 CREATE TABLE inventory_cost_layers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, product_id uuid NOT NULL,
   location_id uuid, qty_received numeric(18,4) NOT NULL, qty_remaining numeric(18,4) NOT NULL, unit_cost numeric(18,2) NOT NULL DEFAULT 0,
   received_on varchar(10) NOT NULL, voided_at timestamptz);
@@ -29,9 +27,6 @@ ALTER TABLE business_document_lines ADD COLUMN product_id uuid;
 ALTER TABLE business_document_lines ADD COLUMN quantity numeric(18,4) NOT NULL DEFAULT 1;
 ALTER TABLE business_document_lines ADD COLUMN unit_cost numeric(18,2) NOT NULL DEFAULT 0;
 ALTER TABLE inventory_cost_layers ADD COLUMN source_type varchar(40);
-CREATE TABLE inventory_products (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, sku varchar(80) NOT NULL, name varchar(255) NOT NULL DEFAULT '',
-  product_type varchar(20) NOT NULL DEFAULT 'physical', unit_cost numeric(18,2) NOT NULL DEFAULT 0, inventory_account_code varchar(20) NOT NULL DEFAULT '5100',
-  voided_at timestamptz);
 CREATE TABLE opening_balance_runs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, status varchar(20) NOT NULL DEFAULT 'posted',
   debit_total numeric(18,2) NOT NULL DEFAULT 0, credit_total numeric(18,2) NOT NULL DEFAULT 0, source_transaction_id uuid, source_journal_id uuid, voided_at timestamptz);
 CREATE TABLE opening_balance_lines (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, run_id uuid NOT NULL, account_id uuid NOT NULL,

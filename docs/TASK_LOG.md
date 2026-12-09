@@ -1,3 +1,7 @@
+## 2026-12-09 — Inventory stocktake Release A: count and review (v2.50.0)
+
+Stocktake Release A (v2.50.0): Inventory → Stocktakes with full, selected and spot counts at one location; database count hold G14 refuses every stock write at the held location; G15 keeps states and count evidence; CG-I07; blind counting, good/damaged, found items, recount, leave out, close or hand over; nothing posted. CoreGuard 2.10.0. CHG-20261209-stocktake-release-a.
+
 ## 2026-12-09 — Customers and vendors: brand and location filters, last activity (v2.49.0)
 
 - Parties lists: Brand and Location filters (from the brand and location of each party's documents, both on one document when both are set) and a sortable Last activity column.

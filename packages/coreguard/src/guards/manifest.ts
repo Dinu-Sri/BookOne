@@ -43,6 +43,13 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g12_golden_ca_answers', 'golden_ca_answers', '073'),
   t('cg_g12_golden_key_signoffs', 'golden_key_signoffs', '073'),
   t('cg_g13_cheques', 'cheques', '074'),
+  t('cg_g14_stock_hold', 'inventory_stock_levels', '075'),
+  t('cg_g14_movement_hold', 'inventory_movements', '075'),
+  t('cg_g15_sessions', 'stocktake_sessions', '075'),
+  t('cg_g15_holds', 'stocktake_holds', '075'),
+  t('cg_g15_baselines', 'stocktake_baselines', '075'),
+  t('cg_g15_attempts', 'stocktake_count_attempts', '075'),
+  t('cg_g15_events', 'stocktake_events', '075'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -83,6 +90,11 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('cross_company_refs', '070'),
   f('trg_g12_append_only', '073'),
   f('trg_g13_cheques', '074'),
+  f('stock_hold_key', '075'),
+  f('location_held', '075'),
+  f('take_stock_hold', '075'),
+  f('trg_g14_stock_hold', '075'),
+  f('trg_g15_stocktake', '075'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

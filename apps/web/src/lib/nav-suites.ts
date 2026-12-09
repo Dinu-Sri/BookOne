@@ -126,6 +126,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Stock Ledger', icon: BookOpenCheck, href: '/inventory/ledger' },
       { label: 'Stock Transfers', icon: ClipboardList, href: '/inventory/transfers' },
       { label: 'Stock Adjustments', icon: SlidersHorizontal, href: '/inventory/adjustments' },
+      { label: 'Stocktakes', icon: ClipboardList, href: '/inventory/stocktakes' },
       { label: 'Rental calendar', icon: CalendarDays, href: '/inventory/calendar' },
       { label: 'Dispatch / returns', icon: ClipboardList, href: '/inventory/on-rent' },
       { label: 'On rent', icon: CalendarDays, href: '/inventory/levels?fleet=on_rent' },

@@ -21,6 +21,8 @@ describe('CoreGuard error messages', () => {
       G11: 'This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference.',
       G12: 'Expert review records are permanent. Add a new decision instead.',
       G13: "This cheque can't change that way. A cheque is deposited on or after its date, returned only after a deposit, and a returned or cancelled cheque stays as it is.",
+      G14: 'This location is being counted. Sales, receipts, transfers and adjustments there wait until counting finishes.',
+      G15: "A stocktake can't change that way. Counts and expected quantities stay as they were entered, and a closed or cancelled stocktake stays as it is.",
     });
     expect(COREGUARD_GENERIC_MESSAGE).toBe(
       'Nothing was saved because the books would have become inconsistent. The error has been logged.',

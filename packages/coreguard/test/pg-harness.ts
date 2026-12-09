@@ -29,6 +29,7 @@ export const STEP2_MIGRATIONS = [
   '070_coreguard_platform_checks.sql',
   '073_expert_review.sql',
   '074_cheques.sql',
+  '075_stocktakes.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';
@@ -105,6 +106,7 @@ export async function createHarness(suite: string, extraFixtures: readonly strin
   const admin = open(urlFor(base, databaseName, 'admin'));
   try {
     await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/base_real.sql'), 'utf8'));
+    await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/inventory_base.sql'), 'utf8'));
     for (const file of extraFixtures) {
       await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures', file), 'utf8'));
     }

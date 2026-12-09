@@ -36,6 +36,11 @@ Protocol schema `ab-06.1`. Policy `ab-01.purchase-bill.unpaid-service.v1`. Produ
 - Tools: `list_cheques` (filter `status` = pending/deposited/dishonoured/cancelled/due, `dueWithinDays`), `get_cheque_summary`, `record_received_cheque` (writes a **pending** cheque, no journal; money in `amountMinor` cents; strict schema, no status field). The web port is `webChequePort()` in `apps/web/src/lib/cheques.ts`; it runs `recordChequeFor` with the assistant name in `recorded_by_agent`.
 - No deposit, dishonour, cancel or debit-note tool: those post and stay with a person on `/sales/cheques`. Design: [CHEQUE_MANAGEMENT_DESIGN.md](CHEQUE_MANAGEMENT_DESIGN.md). Tests: `packages/agent-bridge/test/cheque-tools.test.ts`.
 
+## Stocktake (v2.50.0): no tools yet
+
+- Inventory stocktake Release A (count and review; [STOCKTAKE_DESIGN.md](STOCKTAKE_DESIGN.md)) has **no AgentBridge tools**. Assistants cannot start a count, enter counts, see expected quantities or close a stocktake.
+- Release D (assistants) is planned after posting (Release B): read-only `list_stocktakes` / `get_stocktake_summary` first, never blind-count entry for a person and never posting. A count hold (guard G14) also refuses an assistant's stock writes at a held location, like any other writer.
+
 ## Out of this build
 
 Stock receipts, mixed stock-service, paid/part-paid invoices, foreign currency, payment execution, arbitrary journals, posted rewrites, folder watchers, autonomous posting, creating suppliers/accounts, minting human approval from an agent.

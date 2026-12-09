@@ -57,6 +57,7 @@ export const MODULES: ModuleDefinition[] = [
       { id: 'ledger', label: 'Stock Ledger', href: '/inventory/ledger' },
       { id: 'transfers', label: 'Stock Transfers', href: '/inventory/transfers' },
       { id: 'adjustments', label: 'Stock Adjustments', href: '/inventory/adjustments' },
+      { id: 'stocktakes', label: 'Stocktakes', href: '/inventory/stocktakes' },
     ],
   },
 ];

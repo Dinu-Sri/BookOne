@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.9.1
+
+- The guard manifest lists G13: trigger `cg_g13_cheques` on `cheques` and function `trg_g13_cheques` (migration 074). CG-P01 now reports the G13 trigger if it is missing or disabled, and the Control Room Health check shows G13 as in place (2.9.0 showed "1 missing", which failed the CI browser test `coreguard-health.spec.ts`). No other check changed.
+- Registry test: every guard in the ratchet has a trigger in the manifest, and new triggers exist in the migrations.
+
 ## 2.9.0
 
 - Guard G13 (migration `074_cheques.sql`): the cheque register. A cheque is never deleted (it is cancelled); what is written on it (customer, number, bank, date, amount) never changes; it moves only pending → deposited → dishonoured or pending → cancelled; a post-dated cheque is not deposited before its date; a deposit carries its bank account, date and receipts and a dishonour its entry, returned-cheque item and date; the same bank and cheque number is in the register once unless the earlier one was cancelled (`cg_cheques_same_cheque_uq`).

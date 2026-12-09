@@ -6,6 +6,7 @@ import { GOLDEN_GAPS } from '../src/golden/gaps';
 import { describe, expect, it } from 'vitest';
 import { REGISTRY, validateRegistry } from '../src/registry';
 import { buildRulesetLock } from '../src/ruleset-lock';
+import { MANIFEST_FUNCTIONS, MANIFEST_TRIGGERS } from '../src/guards/manifest';
 import { FINANCIAL_SURFACE } from '../src/surface';
 import { COREGUARD_VERSION } from '../src/version';
 
@@ -150,4 +151,19 @@ it('docs/coreguard/FINANCIAL_SURFACE.md mirrors surface.ts', () => {
       return m ? m[2]!.split(',').map((name) => `${m[1]}${name}${m[3]}`) : [entry];
     });
   expect([...FINANCIAL_SURFACE].sort()).toEqual(entries.sort());
+});
+
+// v2.48.1: G13 was in the ratchet but not in the manifest, so CG-P01 did not watch its trigger and the Health check showed it missing.
+it('every guard in the ratchet has its triggers and function in the manifest, and they exist in the migrations', () => {
+  const ratchet = json('packages/coreguard/ratchet.json') as { guards: string[] };
+  const sqlText = readdirSync(path.join(ROOT, 'packages/db/migrations'))
+    .filter((f) => f.endsWith('.sql'))
+    .map((f) => readFileSync(path.join(ROOT, 'packages/db/migrations', f), 'utf8'))
+    .join(' ');
+  for (const code of ratchet.guards) {
+    const triggers = MANIFEST_TRIGGERS.filter((t) => t.name.startsWith(`cg_${code.toLowerCase()}_`));
+    expect(triggers.length, `${code} has no trigger in the manifest`).toBeGreaterThan(0);
+  }
+  for (const t of MANIFEST_TRIGGERS.filter((x) => /^cg_g1[3-9]_/.test(x.name))) expect(sqlText).toContain(`CREATE TRIGGER ${t.name} `);
+  expect(MANIFEST_FUNCTIONS.map((f) => f.name)).toContain('trg_g13_cheques');
 });

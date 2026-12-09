@@ -66,6 +66,14 @@ Shared consumers: `sourceDocumentHref` / new `customerItemHref` (aging, payments
 - Gate `npx tsx scripts/coreguard/gate.ts --base HEAD~1` run on the commit before push.
 - Not run locally: the browser specs and the three screen sizes (staging check below).
 
+## v2.48.1 — CI fix (CoreGuard 2.9.1)
+
+The image workflow of v2.48.0 (run 48116586089) failed in "Pilot custom-bank": `coreguard-health.spec.ts` expected Database guards "All in place" and the Health check showed "1 missing". G13 had a label on the Health check and was in the ratchet, but its trigger `cg_g13_cheques` and function `trg_g13_cheques` were not in the guard manifest (`packages/coreguard/src/guards/manifest.ts`). So the page expected nothing for G13 and called it missing, and CG-P01 did not watch the G13 trigger. Production Check passed; no image of v2.48.0 was published.
+
+- Fix: both added to the manifest (migration 074). CG-P01 hash changed, so CoreGuard 2.9.1 and the lock is regenerated; no check revision changed.
+- Test first: a registry test that every ratchet guard has a manifest trigger and every new trigger exists in the migrations failed on G13, then passed.
+- Checks: registry and CG-P01 on Postgres 15/15; full workspace lint, typecheck and test; CoreGuard Postgres suite; gate against the previous commit.
+
 ## Staging check
 
 To be done on https://bookone.clossyan.com after the v2.48.0 image is published: register, record, deposit (before and on the date), returned with fee and recharge, cancel, debit note, AgentBridge abilities switch; at 1920, 1366×768 and tablet with the layout check. Results and fixes go in a follow-up record.

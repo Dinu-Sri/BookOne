@@ -42,6 +42,7 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g12_golden_event_resolutions', 'golden_event_resolutions', '073'),
   t('cg_g12_golden_ca_answers', 'golden_ca_answers', '073'),
   t('cg_g12_golden_key_signoffs', 'golden_key_signoffs', '073'),
+  t('cg_g13_cheques', 'cheques', '074'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -81,6 +82,7 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('apply_retention', '068'),
   f('cross_company_refs', '070'),
   f('trg_g12_append_only', '073'),
+  f('trg_g13_cheques', '074'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

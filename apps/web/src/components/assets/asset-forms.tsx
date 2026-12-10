@@ -570,7 +570,7 @@ export function DisposeAssetForm({
   }
 
   return (
-    <form className="ux-card" onSubmit={save} aria-label="Dispose of this asset">
+    <form className="ux-card" id="dispose" onSubmit={save} aria-label="Dispose of this asset">
       <div className="ux-card-head">
         <h2>Dispose</h2>
         <span>Book value now {formatLKR2(asset.bookValue)}</span>
@@ -667,7 +667,7 @@ export function AssetDetailsForm({
   }
 
   return (
-    <form className="ux-card" onSubmit={save} aria-label="Details">
+    <form className="ux-card" id="details" onSubmit={save} aria-label="Details">
       <div className="ux-card-head">
         <h2>Details</h2>
         <span>The cost and life stay as they are</span>

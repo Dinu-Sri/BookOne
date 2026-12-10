@@ -12446,6 +12446,15 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .asset-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .asset-run { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
 .asset-form-page > .ux-card { max-width: 1100px; }
+.asset-waiting { margin: -2px 0 10px; }
+.asset-sub { font-size: 12px; color: var(--ink-muted); }
+.asset-toolbar .button svg { vertical-align: -2px; margin-right: 4px; }
+.asset-print h1 { margin: 0 0 4px; font-size: 20px; }
+.asset-print-meta { margin: 0 0 14px; font-size: 12px; color: var(--ink-soft); }
+.asset-print-table { width: 100%; font-size: 12px; }
+.asset-print-table th.num, .asset-print-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.asset-print-table tfoot th { border-top: 2px solid var(--line); }
+@media print { .asset-print-table { font-size: 10px; } }
 @media (max-width: 1100px) {
   .asset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

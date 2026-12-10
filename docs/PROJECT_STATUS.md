@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset register list pattern (v2.53.3)
+
+v2.53.3 asset lists match the Products list; staging check in progress.
+
 ## 2026-12-10 — Usual fixed asset categories (v2.53.2)
 
 v2.53.2 adds the usual asset categories button; staging check in progress.

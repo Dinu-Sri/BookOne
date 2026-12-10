@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake: plain costing names, no-location help, write-down quantity (v2.51.3)
+
+- Staging v2.51.2: first real stocktake posting (STK-20261210-0001: ADJ 100, TRF 1 to quarantine, WDN 60; journal balanced). Wording fixes: costing change blocker uses Inventory settings names; Start screen says no-location stock counts as Default; write-down qty without decimals; confirm says the count date. CHG-20261210-stocktake-staging-wording.
+
 ## 2026-12-09 — Stocktake: leave a line out before posting; Jobs page no longer fails on an unknown job (v2.51.2)
 
 - Staging v2.51.1 check: a found item that is not a product blocked posting but could not be left out once awaiting posting; now Leave out works there and raises the version. Damaged note no longer mentions average costing under last-price costing. Team Jobs page with ?role= of another company (log digest 2462135565) now opens the default job. CI pilot now runs stocktake-posting-postgres. CHG-20261210-stocktake-leave-out-jobs-page.

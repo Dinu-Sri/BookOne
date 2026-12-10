@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake: plain costing names, no-location help, write-down quantity (v2.51.3)
+
+- v2.51.3: stocktake wording after first staging posting. Follow-up: Stock Levels values at last cost even under FIFO.
+
 ## 2026-12-09 — Stocktake: leave a line out before posting; Jobs page no longer fails on an unknown job (v2.51.2)
 
 - v2.51.2: stocktake leave-out before posting; Jobs page fix. Next: post a stocktake on staging (needs FIFO or average costing in the test company).

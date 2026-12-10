@@ -567,7 +567,7 @@ export function PostStocktakePanel({
       ].filter(Boolean);
       const ok = await askConfirm({
         title: 'Post this stocktake?',
-        message: `${parts.join('; ')}. Stock and the books change on ${placeName}'s count date. A posted stocktake cannot be edited.${
+        message: `${parts.join('; ')}. Stock and the books change on the count date. A posted stocktake cannot be edited.${
           posting.countedByMe ? ' You counted this stocktake: the history records that the owner approved their own count.' : ''
         }`,
         confirmLabel: 'Post stocktake',
@@ -710,7 +710,7 @@ export function PostedDocuments({ posting }: { posting: StocktakePostingView }) 
           <li key={w.product}>
             <span className="stk-nowrap">{formatLKR2(Number(w.amount))}</span>
             <span>
-              {w.product}: {w.qty} written down from {formatLKR2(Number(w.cost))} to {formatLKR2(Number(w.value))}
+              {w.product}: {Number(w.qty)} written down from {formatLKR2(Number(w.cost))} to {formatLKR2(Number(w.value))}
             </span>
           </li>
         ))}

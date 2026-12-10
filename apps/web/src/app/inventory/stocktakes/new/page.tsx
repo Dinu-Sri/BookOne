@@ -43,7 +43,7 @@ export default async function StartStocktakePage() {
               list can be added while counting.
             </p>
             <p>
-              <strong>Not counted here:</strong> rental fleet, services, and stock that has no location.
+              <strong>Not counted here:</strong> rental fleet and services. Stock with no location is counted as <strong>Default (no location)</strong>.
             </p>
           </aside>
         </div>

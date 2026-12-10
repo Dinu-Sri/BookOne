@@ -268,6 +268,9 @@ export function postingPlan(lines: readonly StocktakeLineInput[]): PostingPlanLi
   return out;
 }
 
+/** Costing method names as Inventory settings shows them. */
+const COSTING_NAME: Record<string, string> = { last: 'Last cost', average: 'Weighted average', fifo: 'FIFO lots' };
+
 /** Why a handed-over count cannot be posted yet (empty: it can). */
 export function postingBlockers(input: {
   costingMethod: string;
@@ -280,7 +283,9 @@ export function postingBlockers(input: {
   if (input.costingMethod !== 'fifo' && input.costingMethod !== 'average') {
     out.push('Posting needs FIFO or average cost: last purchase price cannot value stock (LKAS 2). Change the costing method in Inventory settings first.');
   } else if (input.costingMethod !== input.startedWith) {
-    out.push(`The costing method changed since this count started (${input.startedWith} → ${input.costingMethod}). Count again with the current method.`);
+    out.push(
+      `The costing method changed from ${COSTING_NAME[input.startedWith] ?? input.startedWith} to ${COSTING_NAME[input.costingMethod] ?? input.costingMethod} after this count started, so its expected quantities were valued the old way. Cancel it and start a new count.`,
+    );
   }
   const toCount = input.lines.filter((l) => lineOutcome(l).status === 'to_count').length;
   if (toCount) out.push(`${toCount} line${toCount === 1 ? ' is' : 's are'} still to count. Count ${toCount === 1 ? 'it' : 'them'} or leave ${toCount === 1 ? 'it' : 'them'} out with a reason.`);

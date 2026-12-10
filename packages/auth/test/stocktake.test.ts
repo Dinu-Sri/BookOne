@@ -172,6 +172,13 @@ describe('Release B: posting (docs/STOCKTAKE_DESIGN.md 11.2)', () => {
     expect(postingBlockers({ ...ok, costingMethod: 'average', lines: [counted({}, '92')] })[0]).toMatch(/costing method changed/);
   });
 
+  it('names the costing methods as Inventory settings does, not by code (staging 2026-12-10)', () => {
+    const msg = postingBlockers({ ...ok, startedWith: 'last', costingMethod: 'fifo', lines: [counted({}, '92')] })[0];
+    expect(msg).toContain('Last cost to FIFO lots');
+    expect(msg).toMatch(/Cancel it and start a new count/);
+    expect(msg).not.toMatch(/\blast\b|\bfifo\b/);
+  });
+
   it('every line is counted or left out, and found items that are not products are left out', () => {
     const b = postingBlockers({ ...ok, lines: [line({ id: 'x' }), counted({ id: 'y', productName: null, sku: null, foundDescription: 'Blue box', source: 'found' }, '2')] });
     expect(b.join(' ')).toMatch(/1 line is still to count/);

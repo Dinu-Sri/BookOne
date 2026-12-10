@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import {
   addFoundItem,
   cancelStocktake,
@@ -12,9 +12,11 @@ import {
   handOverForPosting,
   postStocktake,
   requestRecount,
+  undoStocktake,
   saveCount,
   startStocktake,
   type StocktakeLineView,
+  type StocktakeDetail,
   type StocktakePostingView,
 } from '@/app/actions/stocktakes';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -24,8 +26,9 @@ import { Badge, Button } from '@/components/ui/bookone-ui';
 import { DateField } from '@/components/ui/date-field';
 import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
-import { TextField } from '@/components/ui/text-field';
-import { DEFAULT_PLACE, lineStatusWord, parseNrvUnit, quarantineName, type BlindLine, type StocktakeSummary } from '@/lib/stocktake';
+import { Pager } from '@/components/ui/paged-table';
+import { SearchField, TextField } from '@/components/ui/text-field';
+import { DEFAULT_PLACE, lineForScan, lineStatusWord, matchesCountSearch, parseNrvUnit, quarantineName, type BlindLine, type StocktakeSummary } from '@/lib/stocktake';
 
 /** Inventory → Stocktakes forms (docs/STOCKTAKE_DESIGN.md, Release A). Every write runs under withFormPending. */
 
@@ -50,23 +53,28 @@ const opId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? cr
 const TYPES = [
   { value: 'full', label: 'Full count: everything at the location' },
   { value: 'selected', label: 'Selected products' },
+  { value: 'category', label: 'A product category' },
   { value: 'spot', label: 'Spot check: up to 20 products' },
 ];
 
 export function StartStocktakeForm({
   locations,
   products,
+  categories = [],
   today,
   costingMethod,
 }: {
   locations: { id: string; name: string; counting: string | null }[];
   products: { id: string; label: string }[];
+  categories?: { id: string; label: string }[];
   today: string;
   costingMethod: string;
 }) {
   const { router, pending, error, run } = useWrite();
   const [locationId, setLocationId] = useState('');
-  const [countType, setCountType] = useState<'full' | 'selected' | 'spot'>('full');
+  const [countType, setCountType] = useState<'full' | 'selected' | 'spot' | 'category'>('full');
+  const [categoryId, setCategoryId] = useState('');
+  const picksProducts = countType === 'selected' || countType === 'spot';
   const [date, setDate] = useState(today);
   const [chosen, setChosen] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -76,7 +84,14 @@ export function StartStocktakeForm({
   function save(e: React.FormEvent) {
     e.preventDefault();
     run(async () => {
-      const r = await startStocktake({ locationId, countType, productIds: countType === 'full' ? [] : chosen, accountingDate: date, note });
+      const r = await startStocktake({
+        locationId,
+        countType,
+        productIds: picksProducts ? chosen : [],
+        categoryId: countType === 'category' ? categoryId : undefined,
+        accountingDate: date,
+        note,
+      });
       if (r.ok) {
         pushStatusToast({ kind: 'success', message: 'Counting started. Stock at this location is held until counting finishes.' });
         router.push(`/inventory/stocktakes/${r.id}`);
@@ -104,7 +119,21 @@ export function StartStocktakeForm({
         />
         <SelectField id="stk-type" label="Count" value={countType} onChange={(v) => setCountType(v as typeof countType)} options={TYPES} required />
         <DateField id="stk-date" label="Count date" value={date} onChange={setDate} required help="The date the count is for." />
-        {countType !== 'full' ? (
+        {countType === 'category' ? (
+          <SelectField
+            id="stk-category"
+            label="Category"
+            value={categoryId}
+            onChange={setCategoryId}
+            options={categories.map((c) => ({ value: c.id, label: c.label }))}
+            searchable
+            required
+            className="stk-wide"
+            help="Every stocked product in the category and its sub-categories, as they are when counting starts."
+            emptyReason="Add product categories first under Inventory → Categories."
+          />
+        ) : null}
+        {picksProducts ? (
           <div className="stk-wide stk-chosen">
             <SelectField
               id="stk-add-product"
@@ -145,7 +174,7 @@ export function StartStocktakeForm({
         <Link href="/inventory/stocktakes" className="pdh-quiet">
           Cancel
         </Link>
-        <Button type="submit" variant="primary" disabled={pending || !locationId || Boolean(busy) || (countType !== 'full' && chosen.length === 0)}>
+        <Button type="submit" variant="primary" disabled={pending || !locationId || Boolean(busy) || (picksProducts && chosen.length === 0) || (countType === 'category' && !categoryId)}>
           Start counting
         </Button>
       </div>
@@ -213,28 +242,109 @@ function CountRow({ sessionId, line, expected }: { sessionId: string; line: Blin
   );
 }
 
+type SheetTab = 'to_count' | 'counted' | 'all';
+
+/**
+ * Release C: the count sheet in three tabs (to count, counted, all), searched by name, SKU or barcode, 10 lines a page.
+ * A scanner types the code and Enter: the line opens with its Good field ready.
+ */
 export function CountSheet({ sessionId, lines, expectedById }: { sessionId: string; lines: BlindLine[]; expectedById?: Record<string, string> }) {
   const showExpected = Boolean(expectedById);
+  const [tab, setTab] = useState<SheetTab>('to_count');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [scanMsg, setScanMsg] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.getElementById(`stk-good-${focusId}`) as HTMLInputElement | null;
+    el?.focus();
+    el?.select();
+    setFocusId(null);
+  }, [focusId]);
   if (!lines.length) return <p className="ux-empty">Nothing on the count list yet. Add what you find on the shelf below.</p>;
+  const open = lines.filter((l) => l.resolution === 'open');
+  const toCount = open.filter((l) => !l.counted);
+  const counted = open.filter((l) => l.counted);
+  const inTab = tab === 'to_count' ? toCount : tab === 'counted' ? counted : lines;
+  const shown = inTab.filter((l) => matchesCountSearch(l, query));
+  const pages = Math.max(1, Math.ceil(shown.length / 10));
+  const safe = Math.min(page, pages);
+  const choose = (t: SheetTab) => {
+    setTab(t);
+    setPage(1);
+  };
+  function scan(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement) || e.target.id !== 'stk-sheet-search') return;
+    e.preventDefault();
+    const hit = lineForScan(lines, query);
+    if (!hit) {
+      setScanMsg(query.trim() ? `${query.trim()} is not on this count list. Add it under "Found something that is not on the list".` : null);
+      return;
+    }
+    setScanMsg(null);
+    setTab('all');
+    setPage(1);
+    setFocusId(hit.id);
+  }
   return (
-    <div className="table-wrap">
-      <table className="table stk-table stk-count-table">
-        <thead>
-          <tr>
-            <th>Item</th>
-            {showExpected ? <th className="num">Expected</th> : null}
-            <th className="num">Good</th>
-            <th className="num">Damaged</th>
-            <th aria-label="Save" />
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <CountRow key={`${l.id}-${l.counted?.qtyGood ?? ''}-${l.counted?.qtyDamaged ?? ''}`} sessionId={sessionId} line={l} expected={expectedById?.[l.id]} />
+    <>
+      <div className="stk-sheet-tools" onKeyDown={scan}>
+        <nav className="ux-tabs" aria-label="Count sheet view">
+          {(
+            [
+              ['to_count', 'To count', toCount.length],
+              ['counted', 'Counted', counted.length],
+              ['all', 'All', lines.length],
+            ] as const
+          ).map(([id, label, n]) => (
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => choose(id)}>
+              {label} <span className="ux-count">{n}</span>
+            </button>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </nav>
+        <SearchField
+          id="stk-sheet-search"
+          label="Search or scan"
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            setPage(1);
+            setScanMsg(null);
+          }}
+          placeholder="Search or scan a barcode"
+          className="stk-sheet-search"
+        />
+      </div>
+      {scanMsg ? (
+        <p className="field-error stk-msg" role="alert">
+          {scanMsg}
+        </p>
+      ) : null}
+      {shown.length === 0 ? (
+        <p className="ux-empty">{query.trim() ? 'No line matches the search.' : tab === 'to_count' ? 'Every line has a count.' : 'Nothing here yet.'}</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table stk-table stk-count-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                {showExpected ? <th className="num">Expected</th> : null}
+                <th className="num">Good</th>
+                <th className="num">Damaged</th>
+                <th aria-label="Save" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.slice((safe - 1) * 10, safe * 10).map((l) => (
+                <CountRow key={`${l.id}-${l.counted?.qtyGood ?? ''}-${l.counted?.qtyDamaged ?? ''}`} sessionId={sessionId} line={l} expected={expectedById?.[l.id]} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager total={shown.length} page={safe} setPage={setPage} />
+    </>
   );
 }
 
@@ -520,6 +630,9 @@ const PURPOSE_WORDS: Record<string, string> = {
   difference: 'Difference at the location',
   damaged_move: 'Damaged stock moved to quarantine',
   write_down: 'Write-down to value',
+  undo_difference: 'Undo: difference at the location',
+  undo_damaged_move: 'Undo: damaged stock moved back',
+  undo_write_down: 'Undo: write-down reversed',
 };
 
 /**
@@ -726,3 +839,120 @@ export function PostedDocuments({ posting }: { posting: StocktakePostingView }) 
     </section>
   );
 }
+
+/**
+ * Release C: undo a posted stocktake (docs/STOCKTAKE_DESIGN.md section 12). Approvers only, with a reason, once.
+ * Refused when the counted goods have moved since posting; then a new stocktake or an adjustment corrects stock.
+ */
+export function UndoStocktakeForm({ sessionId, version, reference }: { sessionId: string; version: number; reference: string }) {
+  const { router, pending, error, run } = useWrite();
+  const [reason, setReason] = useState('');
+  const [key] = useState(opId);
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    run(async () => {
+      const ok = await askConfirm({
+        title: `Undo ${reference}?`,
+        message:
+          'Stock, its cost and the journal go back to how they were before posting, with new reversing documents dated today. The posted documents stay on record. This can be done once.',
+        confirmLabel: 'Undo stocktake',
+        tone: 'danger',
+      });
+      if (!ok) return;
+      const r = await undoStocktake({ sessionId, expectedVersion: version, reason, operationKey: key });
+      if (r.ok) {
+        pushStatusToast({ kind: 'success', message: `${reference} was undone.` });
+        router.refresh();
+      }
+      return r;
+    });
+  }
+  return (
+    <details className="ux-disclosure">
+      <summary>Undo this stocktake</summary>
+      <form className="ux-form-grid stk-grid" onSubmit={save} aria-label="Undo stocktake">
+        <TextField
+          id="stk-undo-reason"
+          label="Why"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={500}
+          required
+          help='For example "Counted the wrong shelf". Works only while the counted goods have not moved since posting.'
+        />
+        <div className="stk-inline-action">
+          <Button type="submit" variant="secondary" disabled={pending || reason.trim().length < 3}>
+            Undo stocktake
+          </Button>
+        </div>
+        {error ? (
+          <p className="field-error stk-wide" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </details>
+  );
+}
+
+/** Release C: every count saved on this stocktake, newest first, 10 a page. The count in use for each line is marked. */
+export function CountAttempts({ log }: { log: StocktakeDetail['attemptLog'] }) {
+  const [page, setPage] = useState(1);
+  if (!log.length) return <p className="ux-empty">No count has been saved yet.</p>;
+  const pages = Math.max(1, Math.ceil(log.length / 10));
+  const safe = Math.min(page, pages);
+  return (
+    <>
+      <div className="table-wrap">
+        <table className="table stk-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Round</th>
+              <th className="num">Good</th>
+              <th className="num">Damaged</th>
+              <th>Counted by</th>
+              <th>Saved</th>
+              <th>Used</th>
+            </tr>
+          </thead>
+          <tbody>
+            {log.slice((safe - 1) * 10, safe * 10).map((a, i) => (
+              <tr key={`${a.lineId}-${a.at}-${i}`} className={a.accepted ? undefined : 'stk-row-muted'}>
+                <td>
+                  <strong>{a.item}</strong>
+                </td>
+                <td className="stk-nowrap">{a.recount ? `Recount ${a.recount}` : 'First count'}</td>
+                <td className="num">{Number(a.good)}</td>
+                <td className="num">{Number(a.damaged)}</td>
+                <td>{a.countedBy ?? '—'}</td>
+                <td className="stk-nowrap">{a.at.slice(0, 16)}</td>
+                <td>{a.accepted ? <Badge tone="success">In use</Badge> : <span className="stk-sku">Replaced</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pager total={log.length} page={safe} setPage={setPage} />
+    </>
+  );
+}
+
+/** Release C: the stocktake's record in two tabs: what happened (events) and every count saved. */
+export function StocktakeRecord({ events, attempts }: { events: ReactNode; attempts: StocktakeDetail['attemptLog'] }) {
+  const [tab, setTab] = useState<'history' | 'attempts'>('history');
+  return (
+    <section className="ux-card" aria-label="Record">
+      <nav className="ux-tabs stk-record-tabs" aria-label="Record view">
+        <button type="button" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>
+          History
+        </button>
+        <button type="button" aria-pressed={tab === 'attempts'} onClick={() => setTab('attempts')}>
+          Count attempts <span className="ux-count">{attempts.length}</span>
+        </button>
+      </nav>
+      {tab === 'history' ? events : <CountAttempts log={attempts} />}
+    </section>
+  );
+}
+

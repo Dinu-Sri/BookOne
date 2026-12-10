@@ -23,6 +23,8 @@ export type StocktakeLineInput = {
   expectedQty: string;
   unitCostEstimate: string;
   attempts: StocktakeAttempt[];
+  /** Release C: the product's barcodes, so a scan finds the line on the count sheet. */
+  barcodes?: string[];
 };
 
 export type LineStatus = 'to_count' | 'matched' | 'difference' | 'excluded';
@@ -167,6 +169,7 @@ export type BlindLine = {
   source: 'expected' | 'found';
   resolution: 'open' | 'excluded';
   counted: { qtyGood: string; qtyDamaged: string } | null;
+  barcodes: string[];
 };
 
 /** What a counter sees: the item and their own accepted count, never the expected quantity or cost. */
@@ -180,6 +183,7 @@ export function blindLine(line: StocktakeLineInput): BlindLine {
     source: line.source,
     resolution: line.resolution,
     counted: a ? { qtyGood: fromUnits(toUnits(a.qtyGood)), qtyDamaged: fromUnits(toUnits(a.qtyDamaged)) } : null,
+    barcodes: line.barcodes ?? [],
   };
 }
 
@@ -209,6 +213,7 @@ export const STOCKTAKE_STATE_LABELS: Readonly<Record<string, string>> = {
   posted: 'Posted',
   closed: 'Closed',
   cancelled: 'Cancelled',
+  reversed: 'Undone',
 };
 
 export const STOCKTAKE_TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -224,6 +229,7 @@ export const STOCKTAKE_STATE_TONE: Readonly<Record<string, 'success' | 'warning'
   posted: 'success',
   closed: 'success',
   cancelled: 'neutral',
+  reversed: 'neutral',
 };
 
 // ── Release B: posting (docs/STOCKTAKE_DESIGN.md 11.2) ──
@@ -305,4 +311,23 @@ export function postingBlockers(input: {
     else if (!l || toUnits(lineOutcome(l).damaged ?? '0') <= 0n) out.push(`${name}: a value is entered but nothing is damaged.`);
   }
   return out;
+}
+
+/** Release C: the count sheet's search. Name, SKU or description contain the text; a barcode matches whole. */
+export function matchesCountSearch(line: Pick<BlindLine, 'productName' | 'sku' | 'foundDescription' | 'barcodes'>, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (line.barcodes.some((b) => b.toLowerCase() === q)) return true;
+  return [line.productName, line.sku, line.foundDescription].some((t) => Boolean(t) && String(t).toLowerCase().includes(q));
+}
+
+/** A scanned code (typed then Enter) that names exactly one line on the sheet: by barcode, else by SKU. */
+export function lineForScan<T extends Pick<BlindLine, 'id' | 'sku' | 'barcodes'>>(lines: readonly T[], code: string): T | null {
+  const c = code.trim().toLowerCase();
+  if (!c) return null;
+  const byBarcode = lines.filter((l) => l.barcodes.some((b) => b.toLowerCase() === c));
+  if (byBarcode.length === 1) return byBarcode[0]!;
+  if (byBarcode.length > 1) return null;
+  const bySku = lines.filter((l) => (l.sku ?? '').toLowerCase() === c);
+  return bySku.length === 1 ? bySku[0]! : null;
 }

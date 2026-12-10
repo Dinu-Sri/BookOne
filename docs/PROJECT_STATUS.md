@@ -1,3 +1,7 @@
+## 2026-12-10 — Stocktake Release C1 (v2.59.0)
+
+v2.59.0 stocktake undo, category counts, count sheet search and scan, attempt history; scheduled counts, campaigns, reminders and AgentBridge read tools next.
+
 ## 2026-12-10 — Backup covers four more modules (v2.58.1)
 
 v2.58.1: cheques, withholding tax, stocktakes and fixed assets are in Company → Backup; stocktake Release C next.

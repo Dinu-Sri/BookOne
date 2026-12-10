@@ -11562,7 +11562,7 @@ a.bih-card:hover {
   display: inline-flex; align-items: center; gap: 6px;
 }
 .ux-tabs a:hover, .ux-tabs button:hover { color: var(--ink); }
-.ux-tabs [aria-current='page'], .ux-tabs [aria-selected='true'] { color: var(--brand-ink); border-bottom-color: var(--brand); }
+.ux-tabs [aria-current='page'], .ux-tabs [aria-selected='true'], .ux-tabs [aria-pressed='true'] { color: var(--brand-ink); border-bottom-color: var(--brand); }
 .ux-tabs .ux-count { padding: 0 7px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); font-size: 11px; font-weight: 750; }
 .ux-copy { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-muted); border: 1px solid var(--line); font-size: 13px; }
 .ux-copy code { font-family: var(--font-mono); font-size: 12px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
@@ -12393,6 +12393,13 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .stk-actions { display: grid; justify-items: end; gap: 4px; }
 .stk-actions .field-help, .stk-actions .field-error { margin: 0; text-align: right; max-width: 360px; }
 .stk-card-extra { padding: 0 16px 4px; }
+/* Release C: count sheet tabs + search/scan on one row; record tabs. */
+.stk-sheet-tools { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 0 16px 10px; }
+.stk-sheet-tools .ux-tabs { flex: 1 1 auto; min-width: 0; }
+.stk-sheet-tools .ux-tabs .ux-count { background: var(--bg-subtle); color: var(--ink-soft); }
+.stk-sheet-search { flex: 0 1 300px; min-width: 220px; margin: 0; }
+.stk-record-tabs { padding: 0 16px; margin-bottom: 8px; }
+.stk-record-tabs .ux-count { background: var(--bg-subtle); color: var(--ink-soft); }
 .stk-glance dd { white-space: nowrap; }
 .stk-nowrap { white-space: nowrap; }
 .stk-events { list-style: none; margin: 0; padding: 4px 16px 14px; display: grid; gap: 6px; font-size: 13px; }

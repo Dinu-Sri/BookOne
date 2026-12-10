@@ -198,4 +198,104 @@ describe.skipIf(!runPg)('stocktake posting (Release B)', () => {
     expect(wd).toEqual({ cost_total: '1000.00', nrv_total: '300.00', amount: '700.00' });
     expect(await findings()).toEqual([]);
   });
+
+  // Release C (design section 12): undo a posted count.
+  const undo = async (id: string, reason = 'Counted the wrong shelf') =>
+    (await st()).undoStocktake!({ sessionId: id, expectedVersion: (await detail(id)).version, reason, operationKey: randomUUID() } as never);
+  const lotValue = async (productId: string) =>
+    (await sql`SELECT coalesce(l.name, '-') AS place, SUM(c.qty_remaining * c.unit_cost)::numeric(14,2)::text AS v FROM inventory_cost_layers c LEFT JOIN locations l ON l.id = c.location_id
+                WHERE c.product_id = ${productId} AND c.voided_at IS NULL AND c.qty_remaining > 0 GROUP BY 1 ORDER BY 1`).map((r) => `${r.place} ${r.v}`);
+
+  it('undo: the stock, its lots and the entry go back exactly; once only; needs a reason and the approve permission', async () => {
+    asOwner();
+    await method('fifo');
+    const tile = await product('TILE-U', '500.00');
+    await stockIn(tile, 10, shop);
+    expect(await lotValue(tile)).toEqual(['Shop 5000.00']);
+    const { id, version } = await counted(shop, { 'TILE-U': ['6', '2'] }, [tile]);
+    const line = (await detail(id)).lines[0].id;
+    expect(await post(id, version, [{ lineId: line, nrvUnit: '150' }])).toMatchObject({ ok: true });
+    expect(await level(tile)).toEqual(['Shop 6', 'Shop · Damaged 2']);
+
+    expect((await undo(id, '  ')).error).toMatch(/reason/);
+    job.denied = ['inventory.stocktakes.approve'];
+    try {
+      expect((await undo(id)).error).toMatch(/permission/);
+    } finally {
+      job.denied = [];
+    }
+    const done = await undo(id);
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true });
+    expect(await level(tile)).toEqual(['Shop 10']);
+    expect(await lotValue(tile)).toEqual(['Shop 5000.00']);
+    const [s] = await sql`SELECT state, reversal_reason FROM stocktake_sessions WHERE id = ${id}`;
+    expect(s).toEqual({ state: 'reversed', reversal_reason: 'Counted the wrong shelf' });
+    const [entry] = await sql`
+      SELECT t.reversed_by_transaction_id IS NOT NULL AS reversed FROM stocktake_postings p JOIN inventory_stock_docs d ON d.id = p.stock_doc_id
+        JOIN transactions t ON t.id = d.transaction_id WHERE p.session_id = ${id} AND p.purpose = 'difference'`;
+    expect(entry!.reversed).toBe(true);
+    const net = await sql`
+      SELECT a.code, SUM(CASE WHEN l.side = 'debit' THEN l.amount ELSE -l.amount END)::numeric(14,2)::text AS net
+        FROM journal_lines l JOIN journal_entries e ON e.id = l.journal_entry_id JOIN transactions t ON t.id = e.transaction_id JOIN accounts a ON a.id = l.account_id
+       WHERE t.id IN (SELECT d.transaction_id FROM stocktake_postings p JOIN inventory_stock_docs d ON d.id = p.stock_doc_id WHERE p.session_id = ${id} AND d.transaction_id IS NOT NULL)
+       GROUP BY a.code ORDER BY a.code`;
+    expect(net.map((r) => `${r.code} ${r.net}`)).toEqual(['5100 0.00', '6800 0.00']);
+    expect((await detail(id)).state).toBe('reversed');
+    expect((await undo(id)).error).toMatch(/only a posted stocktake/i);
+    expect(await findings()).toEqual([]);
+  });
+
+  it('undo is refused once the counted goods have moved on; the count stays posted', async () => {
+    asOwner();
+    await method('fifo');
+    const tap = await product('TAP-U', '200.00');
+    await stockIn(tap, 4, shop);
+    const { id, version } = await counted(shop, { 'TAP-U': ['7', '0'] }, [tap]);
+    expect(await post(id, version)).toMatchObject({ ok: true });
+    expect(await level(tap)).toEqual(['Shop 7']);
+    await stockIn(tap, -7, shop); // every tap leaves, the 3 found ones too
+    expect((await undo(id)).error).toMatch(/moved since/);
+    expect((await detail(id)).state).toBe('posted');
+    expect(await findings()).toEqual([]);
+  });
+
+  it('undo on average costing with stock that has no location: found goods leave again and the entry is reversed', async () => {
+    asOwner();
+    await method('average');
+    const nail = await product('NAIL-U', '20.00');
+    await stockIn(nail, 5, '');
+    const { id, version } = await counted('none', { 'NAIL-U': ['8', '0'] }, [nail]);
+    expect(await post(id, version)).toMatchObject({ ok: true });
+    expect(await level(nail)).toEqual(['- 8']);
+    expect(await undo(id)).toMatchObject({ ok: true });
+    expect(await level(nail)).toEqual(['- 5']);
+    expect((await detail(id)).state).toBe('reversed');
+    expect(await findings()).toEqual([]);
+  });
+
+  it('a category count lists the stocked products of the category and its sub-categories, and records the category', async () => {
+    asAdmin();
+    const top = randomUUID();
+    const sub = randomUUID();
+    await sql`INSERT INTO inventory_product_categories(id, tenant_id, name) VALUES (${top}, ${who.tenantId}, 'ZZ Tiles')`;
+    await sql`INSERT INTO inventory_product_categories(id, tenant_id, name, parent_id) VALUES (${sub}, ${who.tenantId}, 'ZZ Floor tiles', ${top})`;
+    const a = await product('CAT-A', '10.00');
+    const b = await product('CAT-B', '10.00');
+    const other = await product('CAT-X', '10.00');
+    await sql`UPDATE inventory_products SET category_id = ${top} WHERE id = ${a}`;
+    await sql`UPDATE inventory_products SET category_id = ${sub} WHERE id = ${b}`;
+    const started = await (await st()).startStocktake!({ locationId: shop, countType: 'category', categoryId: top, accountingDate: DAY } as never);
+    expect(started.ok, JSON.stringify(started)).toBe(true);
+    const d = await detail(String(started.id));
+    expect(d.lines.map((l: { sku: string }) => l.sku).sort()).toEqual(['CAT-A', 'CAT-B']);
+    expect(d.countType).toBe('selected');
+    expect(d.categoryName).toBe('ZZ Tiles');
+    expect(d.lines.some((l: { sku: string }) => l.sku === 'CAT-X')).toBe(false);
+    expect(other).toBeTruthy();
+    expect((await (await st()).cancelStocktake!({ sessionId: d.id, expectedVersion: d.version, reason: 'test done' } as never)).ok).toBe(true);
+    const empty = randomUUID();
+    await sql`INSERT INTO inventory_product_categories(id, tenant_id, name) VALUES (${empty}, ${who.tenantId}, 'ZZ Empty')`;
+    expect(await (await st()).startStocktake!({ locationId: shop, countType: 'category', categoryId: empty, accountingDate: DAY } as never)).toMatchObject({ ok: false, error: expect.stringMatching(/no products/i) });
+  });
 });
+

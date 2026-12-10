@@ -5,8 +5,10 @@ import {
   closeBlockers,
   countableLocation,
   handOverBlockers,
+  lineForScan,
   lineOutcome,
   lineStatusWord,
+  matchesCountSearch,
   parseCountQty,
   parseNrvUnit,
   postingBlockers,
@@ -98,7 +100,7 @@ describe('stocktake counting (docs/STOCKTAKE_DESIGN.md)', () => {
 
   it('a blind line shows the counter nothing about expected quantity or cost', () => {
     const blind = blindLine(line({ attempts: [attempt(1, '92', '5')] }));
-    expect(blind).toEqual({ id: 'l1', productName: 'Hammer', sku: 'HW-001', foundDescription: null, source: 'expected', resolution: 'open', counted: { qtyGood: '92', qtyDamaged: '5' } });
+    expect(blind).toEqual({ id: 'l1', productName: 'Hammer', sku: 'HW-001', foundDescription: null, source: 'expected', resolution: 'open', counted: { qtyGood: '92', qtyDamaged: '5' }, barcodes: [] });
     expect(JSON.stringify(blind)).not.toMatch(/expected"?:\s*"?100|500|unitCost/);
   });
 
@@ -213,3 +215,29 @@ describe('Release B: posting (docs/STOCKTAKE_DESIGN.md 11.2)', () => {
     expect(() => locationIdOf('')).toThrow(/Choose the location/);
   });
 });
+
+describe('count sheet search and scan (Release C)', () => {
+  const line = (id: string, sku: string | null, name: string | null, barcodes: string[] = [], foundDescription: string | null = null) => ({ id, sku, productName: name, foundDescription, barcodes });
+  const lines = [line('1', 'TILE-1', 'Floor tile', ['4790001']), line('2', 'TILE-2', 'Wall tile', ['4790002', '99']), line('3', null, null, [], 'Blue bucket'), line('4', '99', 'Grout')];
+
+  it('search matches name, SKU or description by part, case ignored; a barcode only whole', () => {
+    expect(lines.filter((l) => matchesCountSearch(l, 'tile')).map((l) => l.id)).toEqual(['1', '2']);
+    expect(lines.filter((l) => matchesCountSearch(l, 'BUCKET')).map((l) => l.id)).toEqual(['3']);
+    expect(lines.filter((l) => matchesCountSearch(l, '4790001')).map((l) => l.id)).toEqual(['1']);
+    expect(lines.filter((l) => matchesCountSearch(l, '479')).map((l) => l.id)).toEqual([]);
+    expect(lines.filter((l) => matchesCountSearch(l, '  ')).length).toBe(4);
+  });
+
+  it('a scan finds one line by barcode first, then by SKU; nothing when unknown', () => {
+    expect(lineForScan(lines, ' 4790002 ')?.id).toBe('2');
+    expect(lineForScan(lines, 'tile-1')?.id).toBe('1');
+    expect(lineForScan(lines, '99')?.id).toBe('2');
+    expect(lineForScan(lines, 'nope')).toBeNull();
+    expect(lineForScan(lines, '')).toBeNull();
+  });
+
+  it('two lines with the same barcode: the scan does not guess', () => {
+    expect(lineForScan([line('a', 'A', 'A', ['5']), line('b', 'B', 'B', ['5'])], '5')).toBeNull();
+  });
+});
+

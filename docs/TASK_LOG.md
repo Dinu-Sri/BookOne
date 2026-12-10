@@ -1,3 +1,7 @@
+## 2026-12-10 — Stocktake Release C1 (v2.59.0)
+
+v2.59.0: undo a posted stocktake (G15 via migration 080, CG-I08 revision 2, CoreGuard 2.15.0); count a product category; count sheet tabs, search and barcode scan; count attempts tab; posted stocktakes listed under Finished. CHG-20261210-stocktake-release-c.
+
 ## 2026-12-10 — Backup covers four more modules (v2.58.1)
 
 v2.58.1: company backup includes cheques, withholding tax, stocktakes and fixed assets (with photos, documents and signatures); Postgres round-trip test. CHG-20261210-backup-four-modules.

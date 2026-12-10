@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.15.0
+
+- Guard G15 extended (migration `080_stocktake_undo.sql`, docs/STOCKTAKE_DESIGN.md section 12, owner decision 2026-12-10, stocktake Release C): a posted stocktake can be undone once. Only `posted` becomes `reversed`, with `reversed_at`, `reversed_by`, `reversal_operation_key` (unique per company) and a `reversal_reason`; the undo changes nothing else (posting details never change); `reversed` is final; undo details are written only by the undo. Undo links in `stocktake_postings` (`undo_difference`, `undo_damaged_move`, `undo_write_down`) are written while the stocktake is still posted, in the step that undoes it; posting links stay only while awaiting posting. Migration 076 no longer narrows the state check on start once 080 has widened it. Eight guard tests.
+- CG-I08 revision 2 (high, unchanged severity): also an undone stocktake whose undo documents do not move every posted quantity back (the difference, the damaged stock out of quarantine, the write-down's lots), or whose entry is not reversed. Five new detector cases (nine in all).
+
 ## 2.14.0
 
 - Guard G18 (migration `079_asset_tracking.sql`, docs/ASSETS_MODULE_DESIGN.md phase B): where an asset is and who has it. An asset's brand, location, area and custodian (staff member or department) are its company's, its area is in its location, and an asset at a location of a brand belongs to that brand (`trg_g18_asset_places`). `asset_events` is append only and names only the company's assets, places, people, entries and acceptances; it goes with an asset added by mistake only when no brand transfer was posted for it (`trg_g18_asset_events`). Label codes (`asset_codes`, one live code per asset) keep their asset and text and a retired code stays retired (`trg_g18_asset_codes`). A signed acceptance stays as signed and is never deleted (`trg_g18_asset_acceptances`). CHECK `asset_events_transfer_ck`: a move between brands carries its transfer entry and amounts; any other event carries none.

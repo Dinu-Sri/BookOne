@@ -11,6 +11,8 @@ import {
   PostedDocuments,
   PostStocktakePanel,
   ReviewTable,
+  StocktakeRecord,
+  UndoStocktakeForm,
 } from '@/components/inventory/stocktake-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR2 } from '@/components/module/list-page';
@@ -32,6 +34,7 @@ const EVENT_WORDS: Record<string, string> = {
   approved_own_count: 'Owner approved their own count',
   posted: 'Posted',
   cancelled: 'Cancelled',
+  reversed: 'Undone',
 };
 
 export default async function StocktakePage({ params }: { params: Promise<{ id: string }> }) {
@@ -61,7 +64,9 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
           ? 'The differences were reviewed and wait for posting by an Owner or Admin. Stock and the books have not changed yet.'
           : st.state === 'posted'
             ? 'Posted: stock and the books now match the count. A posted stocktake cannot be edited.'
-            : st.state === 'closed'
+            : st.state === 'reversed'
+              ? `Undone: stock, its cost and the journal went back to how they were before posting. ${st.posting?.reversalReason ? `Why: ${st.posting.reversalReason}` : ''}`.trim()
+              : st.state === 'closed'
               ? 'Closed: the count matched the books. Nothing was posted.'
               : `Cancelled: ${st.cancelReason ?? ''}`;
   const accountOptions = st.posting?.canApprove && st.state === 'awaiting_posting' ? await getDocumentFormOptions() : null;
@@ -91,7 +96,7 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
               <div className="ux-card-head">
                 <h2>{counting ? 'Count sheet' : 'Counted against expected'}</h2>
                 <span>
-                  {st.locationName} · {STOCKTAKE_TYPE_LABELS[st.countType] ?? st.countType}
+                  {st.locationName} · {st.categoryName ? `Category: ${st.categoryName}` : (STOCKTAKE_TYPE_LABELS[st.countType] ?? st.countType)}
                 </span>
               </div>
               {counting ? (
@@ -121,25 +126,26 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
                 incomeAccounts={accountOptions?.revenueAccounts ?? []}
               />
             ) : null}
-            {st.posting && st.state === 'posted' ? <PostedDocuments posting={st.posting} /> : null}
+            {st.posting && (st.state === 'posted' || st.state === 'reversed') ? <PostedDocuments posting={st.posting} /> : null}
+            {st.posting?.canApprove && st.state === 'posted' ? <UndoStocktakeForm sessionId={st.id} version={st.version} reference={st.reference} /> : null}
             {st.canManage && st.events.length ? (
-              <section className="ux-card" aria-label="History">
-                <div className="ux-card-head">
-                  <h2>History</h2>
-                </div>
-                <ul className="stk-events">
-                  {st.events.map((e, i) => (
-                    <li key={i}>
-                      <span className="stk-nowrap">{e.at.slice(0, 16)}</span>
-                      <span>
-                        {EVENT_WORDS[e.action] ?? e.action}
-                        {e.actor ? ` · ${e.actor}` : ''}
-                        {typeof e.detail.reason === 'string' ? ` · ${e.detail.reason}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <StocktakeRecord
+                attempts={st.attemptLog}
+                events={
+                  <ul className="stk-events">
+                    {st.events.map((e, i) => (
+                      <li key={i}>
+                        <span className="stk-nowrap">{e.at.slice(0, 16)}</span>
+                        <span>
+                          {EVENT_WORDS[e.action] ?? e.action}
+                          {e.actor ? ` · ${e.actor}` : ''}
+                          {typeof e.detail.reason === 'string' ? ` · ${e.detail.reason}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                }
+              />
             ) : null}
             {st.canManage && ['counting', 'in_review', 'awaiting_posting'].includes(st.state) ? (
               <CancelStocktakeForm sessionId={st.id} version={st.version} />
@@ -189,7 +195,7 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
             </dl>
             {st.canManage ? (
               <p>
-                {st.state === 'posted' ? (
+                {st.state === 'posted' || st.state === 'reversed' ? (
                   <>
                     <strong>Posted:</strong> the amounts in the journal use the actual lot cost at posting.
                   </>

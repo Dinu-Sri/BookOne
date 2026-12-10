@@ -114,6 +114,7 @@ export async function listStocktakes(filter: { state?: string } = {}): Promise<S
 export async function getStocktakeFormData(): Promise<{
   locations: { id: string; name: string; counting: string | null }[];
   products: { id: string; label: string }[];
+  categories: { id: string; label: string }[];
   costingMethod: string;
 }> {
   const user = await reader();
@@ -131,6 +132,9 @@ export async function getStocktakeFormData(): Promise<{
       SELECT EXISTS (SELECT 1 FROM inventory_stock_levels WHERE tenant_id = ${user.tenantId}::uuid AND location_id IS NULL AND qty_on_hand <> 0) AS has_stock,
              (SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
                WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id IS NULL AND h.released_at IS NULL LIMIT 1) AS counting`);
+    const cats = await rows<Row>(sql`
+      SELECT c.id, c.name, p.name AS parent FROM inventory_product_categories c LEFT JOIN inventory_product_categories p ON p.id = c.parent_id
+       WHERE c.tenant_id = ${user.tenantId}::uuid AND c.voided_at IS NULL ORDER BY coalesce(p.name, c.name), p.name NULLS FIRST, c.name LIMIT 1000`);
     const { getInventorySettings } = await import('@/app/actions/inventory-settings');
     const cfg = await getInventorySettings();
     const places = locations.filter((l) => countableLocation(String(l.location_type))).map((l) => ({ id: String(l.id), name: String(l.name), counting: l.counting ? String(l.counting) : null }));
@@ -139,6 +143,7 @@ export async function getStocktakeFormData(): Promise<{
         ? [{ id: NO_LOCATION, name: DEFAULT_PLACE, counting: none?.counting ? String(none.counting) : null }, ...places]
         : places,
       products: products.map((p) => ({ id: String(p.id), label: `${p.name || p.sku} (${p.sku})` })),
+      categories: cats.map((c) => ({ id: String(c.id), label: c.parent ? `${String(c.parent)} › ${String(c.name)}` : String(c.name) })),
       costingMethod: cfg.costingMethod,
     };
   });
@@ -179,18 +184,21 @@ async function baselineFor(tenantId: string, locationId: string | null, productI
  */
 export async function startStocktake(input: {
   locationId: string;
-  countType: 'full' | 'selected' | 'spot';
+  /** Release C: 'category' counts every stocked product of a category and its sub-categories (kept as a selected count). */
+  countType: 'full' | 'selected' | 'spot' | 'category';
   productIds?: string[];
+  categoryId?: string;
   accountingDate: string;
   note?: string;
 }): Promise<Result<{ id: string }>> {
   try {
     const user = await manager();
     const locationId = locationIdOf(input.locationId);
-    need(['full', 'selected', 'spot'].includes(input.countType), 'Choose what to count.');
+    need(['full', 'selected', 'spot', 'category'].includes(input.countType), 'Choose what to count.');
+    if (input.countType === 'category') need(UUID.test(String(input.categoryId ?? '')), 'Choose the category to count.');
     need(DATE.test(input.accountingDate), 'Enter the count date.');
     const chosen = [...new Set((input.productIds ?? []).filter((id) => UUID.test(id)))];
-    if (input.countType !== 'full') need(chosen.length > 0, 'Choose at least one product to count.');
+    if (input.countType === 'selected' || input.countType === 'spot') need(chosen.length > 0, 'Choose at least one product to count.');
     if (input.countType === 'spot') need(chosen.length <= 20, 'A spot check counts at most 20 products. Use Selected products for more.');
     const { getInventorySettings } = await import('@/app/actions/inventory-settings');
     const cfg = await getInventorySettings();
@@ -205,13 +213,33 @@ export async function startStocktake(input: {
           SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
            WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id IS NOT DISTINCT FROM ${locationId}::uuid AND h.released_at IS NULL`);
         need(!open, `This location is already being counted (${open?.reference}).`);
+        // A category becomes the list of its products now; later changes to the category do not change this count.
+        let category: { id: string; name: string } | null = null;
+        if (input.countType === 'category') {
+          const [cat] = await rows<Row>(sql`
+            SELECT id, name FROM inventory_product_categories WHERE id = ${input.categoryId!}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
+          need(Boolean(cat), 'This category was not found.');
+          category = { id: String(cat!.id), name: String(cat!.name) };
+          const inCategory = await rows<Row>(sql`
+            WITH RECURSIVE tree AS (
+              SELECT id FROM inventory_product_categories WHERE id = ${category.id}::uuid AND tenant_id = ${user.tenantId}::uuid
+              UNION
+              SELECT c.id FROM inventory_product_categories c JOIN tree t ON c.parent_id = t.id WHERE c.tenant_id = ${user.tenantId}::uuid AND c.voided_at IS NULL
+            )
+            SELECT p.id FROM inventory_products p
+             WHERE p.tenant_id = ${user.tenantId}::uuid AND p.category_id IN (SELECT id FROM tree)
+               AND p.voided_at IS NULL AND p.product_type IN ('physical', 'stocked')`);
+          need(inCategory.length > 0, `${category.name} has no products to count.`);
+          chosen.splice(0, chosen.length, ...inCategory.map((r) => String(r.id)));
+        }
+        const countType = input.countType === 'category' ? 'selected' : input.countType;
         const [seq] = await rows<Row>(sql`
           SELECT count(*)::int + 1 AS n FROM stocktake_sessions WHERE tenant_id = ${user.tenantId}::uuid AND accounting_date = ${input.accountingDate}`);
         const reference = stocktakeReference(input.accountingDate, Number(seq?.n ?? 1));
-        const scope = input.countType === 'full' ? {} : { productIds: chosen };
+        const scope = input.countType === 'full' ? {} : category ? { productIds: chosen, categoryId: category.id, categoryName: category.name } : { productIds: chosen };
         const [made] = await rows<Row>(sql`
           INSERT INTO stocktake_sessions(tenant_id, reference, count_type, state, location_id, scope, accounting_date, costing_method, note, started_by)
-          VALUES (${user.tenantId}::uuid, ${reference}, ${input.countType}, 'counting', ${locationId}::uuid, ${JSON.stringify(scope)}::jsonb,
+          VALUES (${user.tenantId}::uuid, ${reference}, ${countType}, 'counting', ${locationId}::uuid, ${JSON.stringify(scope)}::jsonb,
                   ${input.accountingDate}, ${cfg.costingMethod}, ${input.note?.trim().slice(0, 500) || null}, ${user.id}::uuid)
           RETURNING id`);
         const sessionId = String(made!.id);
@@ -237,7 +265,7 @@ export async function startStocktake(input: {
             INSERT INTO stocktake_baselines(tenant_id, line_id, revision, expected_qty, unit_cost_estimate, cost_basis)
             VALUES (${user.tenantId}::uuid, ${String(line!.id)}::uuid, 1, ${b.qty}::numeric, ${b.cost}::numeric, ${b.basis})`);
         }
-        await logEvent(user.tenantId, sessionId, user.id, 'started', { reference, lines: products.length, countType: input.countType });
+        await logEvent(user.tenantId, sessionId, user.id, 'started', { reference, lines: products.length, countType, ...(category ? { category: category.name } : {}) });
         return sessionId;
       }),
     );
@@ -272,6 +300,9 @@ export type StocktakePostingView = {
   blockers: string[];
   plan: { lineId: string; product: string; difference: string; damaged: string; unitCostEstimate: string }[];
   postedAt: string | null;
+  /** Release C: when it was undone, and why. */
+  reversedAt: string | null;
+  reversalReason: string | null;
   documents: { number: string; purpose: string; docType: string }[];
   writeDowns: { product: string; qty: string; cost: string; value: string; amount: string }[];
 };
@@ -280,6 +311,8 @@ export type StocktakeDetail = {
   id: string;
   reference: string;
   countType: string;
+  /** Release C: the category a 'selected' count was started from. */
+  categoryName: string | null;
   state: string;
   locationName: string;
   accountingDate: string;
@@ -296,8 +329,46 @@ export type StocktakeDetail = {
   posting: StocktakePostingView | null;
   lines: StocktakeLineView[] | BlindLine[];
   summary: StocktakeSummary | null;
+  /** Release C: every count saved, oldest first, with who counted (managers only). The accepted one per line is marked. */
+  attemptLog: { lineId: string; item: string; recount: number; good: string; damaged: string; countedBy: string | null; at: string; accepted: boolean }[];
   events: { at: string; action: string; actor: string | null; detail: Record<string, unknown> }[];
 };
+
+function categoryOf(scope: unknown): string | null {
+  const v = (typeof scope === 'string' ? JSON.parse(scope) : scope) as { categoryName?: unknown } | null;
+  return v && typeof v.categoryName === 'string' ? v.categoryName : null;
+}
+
+function barcodesOf(main: unknown, extra: unknown): string[] {
+  const list = typeof extra === 'string' ? (JSON.parse(extra) as unknown) : extra;
+  return [main, ...(Array.isArray(list) ? list : [])].map((b) => String(b ?? '').trim()).filter(Boolean);
+}
+
+/** Each saved count in order; the accepted one is the latest for the line's current expected quantity (lib/stocktake acceptedAttempt). */
+function attemptLog(inputs: StocktakeLineInput[], attempts: Row[]): StocktakeDetail['attemptLog'] {
+  const byId = new Map(inputs.map((l) => [l.id, l]));
+  const accepted = new Map<string, string>();
+  for (const a of attempts) {
+    const line = byId.get(String(a.line_id));
+    if (line && Number(a.baseline_revision) === line.currentBaseline) accepted.set(line.id, String(a.id));
+  }
+  return attempts
+    .filter((a) => byId.has(String(a.line_id)))
+    .map((a) => {
+      const l = byId.get(String(a.line_id))!;
+      return {
+        lineId: l.id,
+        item: l.productName || l.foundDescription || l.sku || 'Item',
+        recount: Number(a.baseline_revision) - 1,
+        good: String(a.qty_good),
+        damaged: String(a.qty_damaged),
+        countedBy: a.counted_by_name ? String(a.counted_by_name) : null,
+        at: String(a.observed_at),
+        accepted: accepted.get(l.id) === String(a.id),
+      };
+    })
+    .reverse();
+}
 
 export async function getStocktake(id: string): Promise<StocktakeDetail | null> {
   // Read opens the screen; without write the lines are blind (no expected quantity, value or summary).
@@ -307,12 +378,13 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
   return withTenantContext(user.tenantId, async () => {
     const [s] = await rows<Row>(sql`
       SELECT s.*, s.cut_off_at::text AS cut_off_text, s.finished_at::text AS finished_text, s.closed_at::text AS closed_text,
-             s.posted_at::text AS posted_text, coalesce(l.name, ${DEFAULT_PLACE}) AS location_name
+             s.posted_at::text AS posted_text, s.reversed_at::text AS reversed_text, coalesce(l.name, ${DEFAULT_PLACE}) AS location_name
         FROM stocktake_sessions s LEFT JOIN locations l ON l.id = s.location_id
        WHERE s.id = ${id}::uuid AND s.tenant_id = ${user.tenantId}::uuid`);
     if (!s) return null;
     const lines = await rows<Row>(sql`
       SELECT x.id, x.source, x.resolution, x.exclude_reason, x.current_baseline, x.found_description, p.name AS product_name, p.sku,
+             p.barcode, p.extra_barcodes,
              b.expected_qty::text AS expected_qty, b.unit_cost_estimate::text AS unit_cost
         FROM stocktake_lines x
         LEFT JOIN inventory_products p ON p.id = x.product_id
@@ -320,9 +392,11 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
        WHERE x.session_id = ${id}::uuid AND x.tenant_id = ${user.tenantId}::uuid
        ORDER BY x.source, coalesce(p.name, x.found_description), p.sku`);
     const attempts = await rows<Row>(sql`
-      SELECT a.line_id, a.baseline_revision, a.qty_good::text AS qty_good, a.qty_damaged::text AS qty_damaged, a.observed_at::text AS observed_at
-        FROM stocktake_count_attempts a JOIN stocktake_lines x ON x.id = a.line_id
-       WHERE x.session_id = ${id}::uuid AND a.tenant_id = ${user.tenantId}::uuid`);
+      SELECT a.id, a.line_id, a.baseline_revision, a.qty_good::text AS qty_good, a.qty_damaged::text AS qty_damaged, a.observed_at::text AS observed_at,
+             u.name AS counted_by_name
+        FROM stocktake_count_attempts a JOIN stocktake_lines x ON x.id = a.line_id LEFT JOIN users u ON u.id = a.counted_by
+       WHERE x.session_id = ${id}::uuid AND a.tenant_id = ${user.tenantId}::uuid
+       ORDER BY a.observed_at, a.id`);
     const byLine = new Map<string, StocktakeLineInput['attempts']>();
     for (const a of attempts) {
       const list = byLine.get(String(a.line_id)) ?? [];
@@ -341,9 +415,10 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
       expectedQty: String(l.expected_qty),
       unitCostEstimate: String(l.unit_cost ?? '0'),
       attempts: byLine.get(String(l.id)) ?? [],
+      barcodes: barcodesOf(l.barcode, l.extra_barcodes),
     }));
     let posting: StocktakePostingView | null = null;
-    if (manage && ['awaiting_posting', 'posted'].includes(String(s.state))) {
+    if (manage && ['awaiting_posting', 'posted', 'reversed'].includes(String(s.state))) {
       const access = await getMyAccess();
       const { getInventorySettings } = await import('@/app/actions/inventory-settings');
       const { isPrimaryCompanyOwner } = await import('@/lib/tenant-archive');
@@ -361,6 +436,8 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
       const byId = new Map(inputs.map((l) => [l.id, l]));
       posting = {
         canApprove: Boolean(access?.allows('inventory.stocktakes.approve', 'write')),
+        reversedAt: s.reversed_text ? String(s.reversed_text) : null,
+        reversalReason: s.reversal_reason ? String(s.reversal_reason) : null,
         countedByMe: Boolean(mine?.mine),
         isOwner: isPrimaryCompanyOwner(user),
         currentCostingMethod: cfg.costingMethod,
@@ -384,6 +461,7 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
       id: String(s.id),
       reference: String(s.reference),
       countType: String(s.count_type),
+      categoryName: categoryOf(s.scope),
       state: String(s.state),
       locationName: String(s.location_name),
       accountingDate: String(s.accounting_date),
@@ -412,6 +490,7 @@ export async function getStocktake(id: string): Promise<StocktakeDetail | null> 
           }))
         : inputs.map(blindLine),
       summary: manage ? summarise(inputs) : null,
+      attemptLog: manage ? attemptLog(inputs, attempts) : [],
       events: events.map((e) => ({
         at: String(e.at),
         action: String(e.action),
@@ -738,5 +817,52 @@ export async function postStocktake(input: {
     return out;
   } catch (error) {
     return { ok: false, error: userMessageForError(error, 'Could not post the stocktake.') };
+  }
+}
+
+/** Release C (docs/STOCKTAKE_DESIGN.md section 12): undo a posted count, once, with a reason. Approvers only. */
+export async function undoStocktake(input: {
+  sessionId: string;
+  expectedVersion: number;
+  reason: string;
+  operationKey: string;
+}): Promise<Result<{ documents: string[] }>> {
+  try {
+    await assertModuleWrite('inventory');
+    await assertPermission('inventory.stocktakes.approve', 'write');
+    const user = await requireTenantContext();
+    need(UUID.test(input.sessionId), 'This stocktake was not found.');
+    const reason = String(input.reason ?? '').trim();
+    need(reason.length >= 3, 'Give a reason for undoing the stocktake.');
+    need(typeof input.operationKey === 'string' && input.operationKey.length >= 8, 'Reload the page and try again.');
+    const { getInventorySettings } = await import('@/app/actions/inventory-settings');
+    const cfg = await getInventorySettings();
+    const { oncePerForm } = await import('@/lib/operation');
+    const { undoPostedStocktake } = await import('@/lib/stocktake-posting');
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+    const request = { sessionId: input.sessionId, expectedVersion: input.expectedVersion, reason };
+    const out = await withTenantContext(user.tenantId, () =>
+      oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'stocktake_undo', request }, async () => {
+        const done = await undoPostedStocktake({
+          tenantId: user.tenantId,
+          user,
+          sessionId: input.sessionId,
+          expectedVersion: input.expectedVersion,
+          reason,
+          date,
+          operationKey: `stocktake:${input.sessionId}:undo`,
+          costingMethod: cfg.costingMethod,
+        });
+        return { ok: true as const, documents: done.documents };
+      }),
+    );
+    refresh(input.sessionId);
+    revalidatePath('/inventory/adjustments');
+    revalidatePath('/inventory/transfers');
+    revalidatePath('/inventory/levels');
+    revalidatePath('/journal');
+    return out;
+  } catch (error) {
+    return { ok: false, error: userMessageForError(error, 'Could not undo the stocktake.') };
   }
 }

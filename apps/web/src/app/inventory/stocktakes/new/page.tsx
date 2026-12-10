@@ -31,7 +31,7 @@ export default async function StartStocktakePage() {
           </div>
         </header>
         <div className="ux-split">
-          <StartStocktakeForm locations={data.locations} products={data.products} today={todayString()} costingMethod={data.costingMethod} />
+          <StartStocktakeForm locations={data.locations} products={data.products} categories={data.categories} today={todayString()} costingMethod={data.costingMethod} />
           <aside className="ux-guide" aria-label="Before you start">
             <h2>Before you start</h2>
             <p>

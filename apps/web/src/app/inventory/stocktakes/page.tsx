@@ -4,6 +4,7 @@ import { listStocktakes } from '@/app/actions/stocktakes';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge, Button } from '@/components/ui/bookone-ui';
+import { PagedTable } from '@/components/ui/paged-table';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 import { STOCKTAKE_STATE_LABELS, STOCKTAKE_STATE_TONE as STATE_TONE, STOCKTAKE_TYPE_LABELS } from '@/lib/stocktake';
 
@@ -13,7 +14,7 @@ type Tab = 'open' | 'awaiting_posting' | 'closed' | 'cancelled';
 const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: 'open', label: 'Open', empty: 'No count is running. Start a stocktake to count a location.' },
   { key: 'awaiting_posting', label: 'Awaiting posting', empty: 'No differences are waiting for posting.' },
-  { key: 'closed', label: 'Closed', empty: 'No stocktake has been closed yet.' },
+  { key: 'closed', label: 'Finished', empty: 'No stocktake has been closed or posted yet.' },
   { key: 'cancelled', label: 'Cancelled', empty: 'No stocktake was cancelled.' },
 ];
 
@@ -29,7 +30,10 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
   }
   await assertScreenAccess('/inventory/stocktakes', 'read');
   const canWrite = jobCanWrite(tenant, 'Stocktakes');
-  const rows = all.filter((r) => (tab === 'open' ? r.state === 'counting' || r.state === 'in_review' : r.state === tab));
+  // Finished: closed (matched), posted, and posted then undone.
+  const rows = all.filter((r) =>
+    tab === 'open' ? r.state === 'counting' || r.state === 'in_review' : tab === 'closed' ? ['closed', 'posted', 'reversed'].includes(r.state) : r.state === tab,
+  );
   const counting = all.filter((r) => r.state === 'counting');
   const current = TABS.find((t) => t.key === tab)!;
 
@@ -67,38 +71,35 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
               {rows.length === 0 ? (
                 <p className="ux-empty">{current.empty}</p>
               ) : (
-                <div className="table-wrap">
-                  <table className="table stk-table">
-                    <thead>
-                      <tr>
-                        <th>Reference</th>
-                        <th>Location</th>
-                        <th>Count</th>
-                        <th>Count date</th>
-                        <th className="num">Lines</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <tr key={r.id}>
-                          <td>
-                            <Link href={`/inventory/stocktakes/${r.id}`}>
-                              <strong>{r.reference}</strong>
-                            </Link>
-                          </td>
-                          <td>{r.locationName}</td>
-                          <td>{STOCKTAKE_TYPE_LABELS[r.countType] ?? r.countType}</td>
-                          <td className="stk-nowrap">{r.accountingDate}</td>
-                          <td className="num">{r.lines}</td>
-                          <td>
-                            <Badge tone={STATE_TONE[r.state] ?? 'neutral'}>{STOCKTAKE_STATE_LABELS[r.state] ?? r.state}</Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PagedTable
+                  className="table stk-table"
+                  head={
+                    <tr>
+                      <th>Reference</th>
+                      <th>Location</th>
+                      <th>Count</th>
+                      <th>Count date</th>
+                      <th className="num">Lines</th>
+                      <th>Status</th>
+                    </tr>
+                  }
+                  rows={rows.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <Link href={`/inventory/stocktakes/${r.id}`}>
+                          <strong>{r.reference}</strong>
+                        </Link>
+                      </td>
+                      <td>{r.locationName}</td>
+                      <td>{STOCKTAKE_TYPE_LABELS[r.countType] ?? r.countType}</td>
+                      <td className="stk-nowrap">{r.accountingDate}</td>
+                      <td className="num">{r.lines}</td>
+                      <td>
+                        <Badge tone={STATE_TONE[r.state] ?? 'neutral'}>{STOCKTAKE_STATE_LABELS[r.state] ?? r.state}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                />
               )}
             </section>
           </div>

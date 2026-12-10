@@ -334,6 +334,7 @@ export const ARCHIVE_USER_FK_KEYS = [
   'overlapOverriddenBy',
   'startedBy',
   'postedBy',
+  'reversedBy',
   'releasedBy',
   'countedBy',
   'actor',

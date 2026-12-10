@@ -21,9 +21,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS stocktake_holds_one_place_uq
 ALTER TABLE stocktake_sessions ADD COLUMN IF NOT EXISTS posted_at timestamptz;
 ALTER TABLE stocktake_sessions ADD COLUMN IF NOT EXISTS posted_by uuid REFERENCES users(id);
 ALTER TABLE stocktake_sessions ADD COLUMN IF NOT EXISTS posting_operation_key varchar(120);
-ALTER TABLE stocktake_sessions DROP CONSTRAINT IF EXISTS stocktake_sessions_state_ck;
-ALTER TABLE stocktake_sessions ADD CONSTRAINT stocktake_sessions_state_ck
-  CHECK (state IN ('counting', 'in_review', 'awaiting_posting', 'posted', 'closed', 'cancelled'));
+-- Only when the check does not know 'posted' yet: 080 widens it (reversed), and this file runs before 080 on every start.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'stocktake_sessions_state_ck' AND pg_get_constraintdef(oid) LIKE '%posted%') THEN
+    ALTER TABLE stocktake_sessions DROP CONSTRAINT IF EXISTS stocktake_sessions_state_ck;
+    ALTER TABLE stocktake_sessions ADD CONSTRAINT stocktake_sessions_state_ck
+      CHECK (state IN ('counting', 'in_review', 'awaiting_posting', 'posted', 'closed', 'cancelled'));
+  END IF;
+END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS stocktake_sessions_posting_key_uq ON stocktake_sessions (tenant_id, posting_operation_key)
   WHERE posting_operation_key IS NOT NULL;
 

@@ -161,7 +161,7 @@ Per product line, with owned = good + damaged and difference = owned − expecte
 - Average costing: damaged stock is moved to quarantine at the product cost; a write-down is not offered (one average cost per product cannot carry a lower value for some units). The screen says to ask the accountant for a journal if needed.
 - Accounts (decision 2), chosen on the posting screen from the chart, defaults: shortage **6800**, surplus **6800** (credit: reduces the loss), write-down **6800**. The accountant can pick other expense accounts (and income accounts for a surplus).
 - A value per unit at or above cost is refused for that line (lower of cost and value: nothing to write down).
-- No reversal button: a posted count is corrected by a new stocktake or an adjustment (like every adjustment in BookOne). Reversal is Release C.
+- No reversal button in Release B. Release C (section 12) adds **Undo**.
 
 ### 11.3 CoreGuard
 
@@ -172,3 +172,45 @@ Per product line, with owned = good + damaged and difference = owned − expecte
 | **CG-I08** (new) | Sentinel check, high | a posted stocktake whose documents do not match its count: per line, net quantity moved at the counted place ≠ good − expected, or into quarantine ≠ damaged; or a write-down whose cost is not the cost of the lots it issued |
 | CG-I01, CG-I02, CG-I03, CG-I06 | Existing | stay silent after a posting (tested) |
 | Golden GC-010 | Answer key | E22 purchase of 100 boxes of floor tiles at 500.00; E23 stocktake: 92 good, 5 damaged, value 200.00 a box → shrinkage 1,500.00 (Dr 6800), write-down 1,500.00 (Dr 6810 Inventory write-down), 97 owned, 92 saleable, stock value 47,000.00 (owner's example in the brief) |
+
+## 12. Release C (v2.59.0): undo, category counts, count sheet tools, attempt history
+
+Owner decision 2026-12-10: "Core C + D". Release C1 is this section; scheduled counts, campaigns and reminders (C2/D) follow.
+
+### 12.1 Undo a posted stocktake (state `reversed`)
+
+- Who: `inventory.stocktakes.approve` (Owner, Admin). A reason (3+ characters) is required. Once only: `reversed` is final.
+- When: only while the counted goods have not moved since posting. Checked inside the transaction, with the places and products locked:
+  - every lot the posting created (`created_at = posted_at`, same doc) is untouched (`qty_remaining = qty_received`, no other consumption);
+  - stock levels can go back without going below zero (a shortage put back is an increase; found surplus and quarantine stock are decreases).
+  Otherwise *"The counted goods have moved since this stocktake was posted … Correct the stock with a new stocktake or an adjustment."*
+- What it writes (one operation, `oncePerForm` kind `stocktake_undo`):
+  - FIFO: negative consumption rows restore the lots the posting consumed; the lots it created are consumed in full. `syncFifoMasterCost` afterwards.
+  - Stock levels: netted per product and place, increases first.
+  - The journal: `reverseOperation` on every posting transaction (mirror entry, `reverses_transaction_id`).
+  - Mirror documents dated today (Asia/Colombo) with their lines and movements, linked as `undo_difference`, `undo_damaged_move`, `undo_write_down` in `stocktake_postings`. The posted documents are not changed.
+  - The session: `reversed_at`, `reversed_by`, `reversal_operation_key`, `reversal_reason`; event `reversed`.
+
+### 12.2 Category counts
+
+Start form option **A product category**. The category and its sub-categories (recursive, not voided) are read at start into the product list; stored as `count_type = 'selected'` with `scope = {productIds, categoryId, categoryName}` (no schema change; G15 keeps scope fixed after start). The screen says "Category: name".
+
+### 12.3 Count sheet
+
+Tabs To count / Counted / All with counts, 10 lines a page (`Pager`), `SearchField` matching name, SKU or description by part and a barcode whole (`matchesCountSearch`). Enter in the search is a scan: one line by barcode, else by SKU (`lineForScan`); its Good field gets focus. Two lines with the same barcode: no guess. Blind lines carry barcodes (not sensitive).
+
+### 12.4 Attempt history and list
+
+- Record card with tabs **History** and **Count attempts** (every attempt, newest first, who counted, round, "In use" for the accepted attempt of each line, 10 a page). Managers only.
+- Stocktakes list: tab **Finished** holds closed, posted and undone (posted stocktakes had no tab before); 10 rows a page.
+
+### 12.5 CoreGuard
+
+| Rule | Kind | What |
+|---|---|---|
+| **G15** (extended) | DB guard, migration 080 | `posted → reversed` only with `reversed_at`, `reversed_by`, `reversal_operation_key`, `reversal_reason`, posting details unchanged and nothing else changed; `reversed` is final; undo fields never written otherwise or on insert; `undo_*` posting links only while the stocktake is `posted`; postings and write-downs stay append-only |
+| **CG-I08** (revision 2) | Sentinel check | an undone stocktake: per line the undo documents move exactly the inverse of the posting (difference, damaged move, write-down), and every posting entry is reversed |
+| CG-I01, I02, I03, I06 | Existing | silent after an undo (tested) |
+
+Known gap: no golden answer-key event for an undo yet (needs the owner's expected figures).
+

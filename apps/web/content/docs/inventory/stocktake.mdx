@@ -40,6 +40,7 @@ Choose the **location**, the **count** and the **count date**:
 - **Full count**: every physical product with a stock record at the location.
 - **Selected products**: the products you pick.
 - **Spot check**: up to 20 products, for a quick check of fast movers or high-value items.
+- **A product category**: every stocked product in the category and its sub-categories, as they are when counting starts (for example one aisle or one supplier's range). Products added to the category later are not on that count.
 
 **Default (no location)** is listed first when some stock has no location (documents saved without one). Rental fleet places, the **· Damaged** quarantine places and services are not counted here.
 
@@ -58,6 +59,8 @@ For each line enter the **good** quantity and, separately, the **damaged** quant
 - Enter **0** when the shelf is empty. A blank line is **not counted**, which is different from zero.
 - **Saving a line again replaces the earlier count.** Two counts of the same line are never added together.
 - Found something that is not on the list? Use **Found something that is not on the list**: pick the product, or describe it if it is not in BookOne.
+
+The count sheet has three tabs, **To count**, **Counted** and **All**, ten lines a page. Type in **Search or scan** to find a line by name, SKU or barcode. With a barcode scanner, scan the item: the line opens with its **Good** box ready to type the count. A code that is not on the list says so; add it as a found item.
 
 ## Review
 
@@ -102,7 +105,19 @@ Posting is refused, with the reason on screen, when:
 - the count date is in a closed month;
 - someone changed the stocktake after you opened it (reload).
 
-A posted stocktake is not undone; correct it with an adjustment or a new stocktake.
+## Undoing a posted stocktake
+
+An Owner or Admin can undo a posted stocktake once, for example when the wrong shelf was counted. Open it, use **Undo this stocktake**, give the reason and confirm. BookOne then, in one go:
+
+- puts the stock back at the location and takes damaged stock back out of quarantine;
+- puts back the cost lots the posting used (FIFO) and removes the ones it created;
+- reverses the journal of the posting;
+- writes reversing documents dated today, so the posted ADJ-, TRF- and WDN- documents stay on record next to them.
+
+The stocktake then shows **Undone** with the reason, and it cannot be posted or undone again. Count again if needed.
+
+Undo is refused when the counted goods have **moved since** the posting (sold, transferred, adjusted, or a later count): stock would no longer go back exactly. Correct it with a new stocktake or an adjustment instead.
+
 
 ## Worked example
 
@@ -128,4 +143,4 @@ Afterwards 97 are owned (92 saleable at the store, 5 in quarantine) and the stoc
 
 ## History
 
-Every stocktake keeps a history: who started it, recounts, lines left out, finishing, closing, hand-over, posting and cancelling. Counts, expected quantities and the history are never changed or deleted.
+Every stocktake keeps a history: who started it, recounts, lines left out, finishing, closing, hand-over, posting, undoing and cancelling. The **Count attempts** tab lists every count saved, newest first, with who counted, the round (first count or recount) and which count is in use. Counts, expected quantities and the history are never changed or deleted.

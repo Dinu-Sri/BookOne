@@ -13,8 +13,8 @@ import { assertPermission } from '@/lib/access';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { oncePerForm } from '@/lib/operation';
 import { assertEligiblePaymentTender } from '@/lib/payment-tender';
-import { ratePercent } from '@/lib/withholding';
-import { monthsOf, planWithholding, registerRows, withholdingAccount, type WithholdingMonth, type WithholdingRow } from '@/lib/withholding-db';
+import { ratePercent, withholdingSchedule, type WithholdingSchedule } from '@/lib/withholding';
+import { monthTotals, monthsOf, planWithholding, registerRows, withholdingAccount, type WithholdingMonth, type WithholdingRow } from '@/lib/withholding-db';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -139,8 +139,72 @@ export async function listWithholding(filter?: { month?: string }): Promise<{ ro
   });
 }
 
+/** The company's name, TIN and address for certificates and the IRD schedule. */
+async function companyFacts(tenantId: string) {
+  const company = (await db().execute(sql`
+    SELECT t.name, cp.tin, cp.address FROM tenants t
+      LEFT JOIN LATERAL (SELECT to_jsonb(c) ->> 'tin' AS tin, to_jsonb(c) ->> 'address' AS address FROM company_profiles c WHERE c.tenant_id = t.id LIMIT 1) cp ON true
+     WHERE t.id = ${tenantId}::uuid
+  `)) as unknown as { name: string; tin: string | null; address: string | null }[];
+  return { name: company[0]?.name ?? '', tin: company[0]?.tin ?? null, address: company[0]?.address ?? null };
+}
+
+export type WithholdingScheduleView = WithholdingSchedule & {
+  company: { name: string; tin: string | null; address: string | null };
+  remittance: { on: string; reference: string | null } | null;
+};
+
+/** The month's schedule for the IRD: one line per supplier (what they were paid in the month, tax kept, certificates). */
+export async function getWithholdingSchedule(month: string): Promise<WithholdingScheduleView> {
+  const user = await requireTenantContext();
+  await assertPermission('purchase.payments', 'read');
+  const m = monthSchema.parse(month);
+  return withTenantContext(user.tenantId, async () => {
+    const rows = await registerRows(user.tenantId, { month: m });
+    const ids = [...new Set(rows.map((r) => r.partyId))];
+    const people = ids.length
+      ? await db()
+          .select({ id: parties.id, tin: parties.tin, taxId: parties.taxId, nic: parties.nic, address: parties.address, line1: parties.addressLine1, city: parties.city })
+          .from(parties)
+          .where(inArray(parties.id, ids))
+      : [];
+    const gross = new Map<string, number>();
+    for (const id of ids) gross.set(id, (await monthTotals(user.tenantId, id, m)).gross);
+    const schedule = withholdingSchedule(
+      m,
+      rows.map((r) => {
+        const p = people.find((x) => x.id === r.partyId);
+        return {
+          partyId: r.partyId,
+          supplier: r.supplier,
+          tin: p?.tin ?? p?.taxId ?? null,
+          nic: p?.nic ?? null,
+          address: p?.address ?? ([p?.line1, p?.city].filter(Boolean).join(', ') || null),
+          kind: r.kind,
+          ratePercent: r.ratePercent,
+          certificateNumber: r.certificateNumber,
+          deductedOn: r.deductedOn,
+          monthGross: gross.get(r.partyId) ?? r.gross,
+          amount: r.amount,
+          status: r.status,
+        };
+      }),
+    );
+    const paid = rows.find((r) => r.status === 'paid' && r.remittedOn);
+    return {
+      ...schedule,
+      company: await companyFacts(user.tenantId),
+      remittance: paid ? { on: paid.remittedOn!, reference: paid.remittanceReference } : null,
+    };
+  });
+}
+
 export type WithholdingCertificate = WithholdingRow & {
   company: { name: string; tin: string | null; address: string | null };
+  /** What the supplier was paid in the month and the tax kept in the month: the basis of the tax. */
+  month: string;
+  monthGross: number;
+  monthKept: number;
   supplierTin: string | null;
   supplierAddress: string | null;
   paidToSupplier: number;
@@ -157,14 +221,12 @@ export async function getWithholdingCertificate(id: string): Promise<Withholding
       .from(parties)
       .where(eq(parties.id, row.partyId))
       .limit(1);
-    const company = (await db().execute(sql`
-      SELECT t.name, cp.tin, cp.address FROM tenants t
-        LEFT JOIN LATERAL (SELECT to_jsonb(c) ->> 'tin' AS tin, to_jsonb(c) ->> 'address' AS address FROM company_profiles c WHERE c.tenant_id = t.id LIMIT 1) cp ON true
-       WHERE t.id = ${user.tenantId}::uuid
-    `)) as unknown as { name: string; tin: string | null; address: string | null }[];
+    const totals = await monthTotals(user.tenantId, row.partyId, row.month);
     return {
       ...row,
-      company: { name: company[0]?.name ?? '', tin: company[0]?.tin ?? null, address: company[0]?.address ?? null },
+      company: await companyFacts(user.tenantId),
+      monthGross: totals.gross,
+      monthKept: totals.kept,
       supplierTin: p?.tin ?? p?.taxId ?? null,
       supplierAddress: p?.address ?? ([p?.line1, p?.city].filter(Boolean).join(', ') || null),
       paidToSupplier: round2(row.gross - row.amount),

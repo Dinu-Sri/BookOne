@@ -1,7 +1,7 @@
 # Withholding tax on payments (roadmap item 3)
 
 > Owner instruction 2026-12-10: "do everything up to the asset module stage at once". Golden: GC-006 E12x, E12, E20, E22 (rule IT-06).
-> Status: built in v2.52.0. Rates and thresholds are company data, not code: the accountant sets them per supplier.
+> Status: built in v2.52.0; checked on staging and completed (IRD schedule, supplier tab, menu fix) in v2.58.0. Rates and thresholds are company data, not code: the accountant sets them per supplier.
 
 ## 1. What it is
 
@@ -45,7 +45,9 @@ A deduction is **To pay to the IRD** until its month is paid, then **Paid to the
 
 - Supplier form: section **Withholding tax** — "Keep tax from payments" switch, rate %, monthly threshold, what it is for.
 - **Pay suppliers**: under the bills, for a supplier with withholding: "Tax kept (5 %)" and "Paid to supplier", recalculated when the date or amounts change.
-- **Purchase → Withholding tax** (`/purchase/withholding`): a month panel (kept, paid to the IRD, to pay, due date 15th of next month), the list of deductions, **Pay to the IRD** for one month (bank account, date, IRD reference), and a printable certificate per deduction.
+- **Purchase → Withholding tax** (`/purchase/withholding`, tabs since v2.58.0): months and the month's kept / paid / to pay in the head; tabs **Tax kept** (deductions, certificate links), **Pay the IRD** (bank account, date, IRD reference), **IRD schedule** and **What it posts**. A printable certificate per deduction shows the basis (payment, month paid, month kept).
+- **IRD schedule** (v2.58.0): one line per supplier for the month (TIN, NIC, address, nature, rate, paid in the month, tax kept, certificates) and totals, as `/purchase/withholding/schedule?month=` (print) and `/api/withholding/schedule?month=` (CSV). Pure: `withholdingSchedule`, `withholdingScheduleCsv` in `lib/withholding.ts`. Suppliers with neither TIN nor NIC are named.
+- Supplier settings are the **Withholding tax** tab of the vendor form (v2.58.0).
 
 ## 7. CoreGuard (Rule Zero)
 
@@ -59,4 +61,4 @@ Read only: `list_withholding` (deductions of a month, kept / paid / to pay) unde
 
 ## 9. Out of scope (later)
 
-WHT on receipts from customers (tax certificates received), several rates per supplier, e-filing of the IRD schedule, WHT on payroll (APIT is payroll), foreign-supplier WHT with tax treaties.
+WHT on receipts from customers (tax certificates received), several rates per supplier, filing the schedule online with the IRD (the CSV is the hand-over), WHT on payroll (APIT is payroll), foreign-supplier WHT with tax treaties.

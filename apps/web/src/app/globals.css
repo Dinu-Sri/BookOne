@@ -12434,7 +12434,7 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .wht-table td { white-space: nowrap; }
 .wht-table td.wht-wrap { white-space: normal; }
 .wht-months dd { white-space: nowrap; }
-.wht-cert { max-width: 760px; }
+.wht-cert { max-width: 1100px; }
 .wht-cert-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
 .wht-cert-facts > div { display: grid; gap: 2px; }
 .wht-cert-facts dt { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
@@ -12663,3 +12663,22 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 }
 .screen-tab-panel .ux-card-head { flex-wrap: wrap; }
 .screen-tab-panel .ux-card-head > h2 { white-space: nowrap; }
+/* Withholding tax sheets (certificate, IRD schedule) and tabs: v2.58.0 staging findings. */
+.wht-sheet-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+.wht-sheet-head h1 { margin: 0 0 4px; font-size: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wht-sheet-head p { margin: 0; color: var(--ink-muted); font-size: 13px; }
+.wht-sheet-head .wht-cert-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wht-sheet-head .wht-cert-actions .button { white-space: nowrap; }
+.wht-basis { max-width: 560px; margin: 20px 0 0; }
+.wht-sheet-sum { max-width: 560px; margin: 14px 20px; }
+.wht-note { margin: 12px 0 0; font-size: 12px; color: var(--ink-muted); max-width: 720px; }
+.wht-sub { display: block; font-size: 12px; color: var(--ink-muted); font-weight: 400; }
+.wht-table tfoot th { border-top: 2px solid var(--line); font-weight: 700; }
+.wht-table a.wht-cert-link { color: var(--brand); font-weight: 600; }
+.wht-schedule-page .wht-cert-sign { margin: 32px 20px 20px; }
+.wht-head-months { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.wht-head-months a { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.wht-head-months a[aria-current='page'] { background: var(--brand-soft); border-color: transparent; color: var(--brand-ink, var(--brand)); }
+.wht-head-sum { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-muted); }
+.wht-head-sum strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+@media print { .wht-sheet { border: 0; box-shadow: none; } .wht-sheet-head .wht-cert-actions { display: none; } }

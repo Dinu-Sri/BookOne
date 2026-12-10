@@ -109,7 +109,7 @@ export function SupplierWithholdingCard({ settings, canWrite }: { settings: Supp
       ) : null}
       {canWrite ? (
         <div className="ux-card-foot">
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Save withholding tax
           </Button>
         </div>
@@ -207,7 +207,7 @@ export function RemitWithholdingForm({
         </p>
       ) : null}
       <div className="ux-card-foot">
-        <Button type="submit" disabled={pending || tooEarly || !accountCode || !reference.trim()}>
+        <Button type="submit" variant="primary" disabled={pending || tooEarly || !accountCode || !reference.trim()}>
           Record payment to the IRD
         </Button>
       </div>

@@ -37,16 +37,20 @@ export function PartyForm({
   roleContext,
   party,
   backHref,
+  extraTabs = [],
 }: {
   mode: 'create' | 'edit';
   roleContext: 'customer' | 'vendor';
   party?: PartyRow | null;
   backHref: string;
+  /** Tabs with their own form and save (e.g. a supplier's withholding tax); the party form stays as typed while one is open. */
+  extraTabs?: { id: string; label: string; content: ReactNode }[];
 }) {
   const action = mode === 'edit' ? updatePartyFromForm : createPartyFromForm;
   const isCustomerDefault = party?.isCustomer ?? roleContext === 'customer';
   const isVendorDefault = party?.isVendor ?? roleContext === 'vendor';
-  const [tab, setTab] = useState<TabId>('identity');
+  const [tab, setTab] = useState<TabId | string>('identity');
+  const extraOpen = extraTabs.some((t) => t.id === tab);
 
   return (
     <div className="party-form-shell">
@@ -61,7 +65,7 @@ export function PartyForm({
           </span>
         </Link>
         <div className="party-tabs" role="tablist">
-          {TABS.map((t) => (
+          {[...TABS, ...extraTabs].map((t) => (
             <button
               key={t.id}
               type="button"
@@ -76,7 +80,7 @@ export function PartyForm({
         </div>
       </div>
 
-      <form action={action} className="party-form-body">
+      <form action={action} className="party-form-body" hidden={extraOpen}>
         {mode === 'edit' && party ? <input type="hidden" name="id" value={party.id} /> : null}
         {mode === 'create' && roleContext === 'customer' ? (
           <input type="hidden" name="forceCustomer" value="1" />
@@ -294,6 +298,11 @@ export function PartyForm({
           </Button>
         </div>
       </form>
+      {extraTabs.map((t) => (
+        <div key={t.id} className="party-form-body party-extra-body" hidden={tab !== t.id}>
+          <div className="party-tab-panel screen-tab-panel">{t.content}</div>
+        </div>
+      ))}
     </div>
   );
 }

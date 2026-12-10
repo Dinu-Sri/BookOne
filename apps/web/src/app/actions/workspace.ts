@@ -195,16 +195,8 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       else accessByLabel[screen.label] = 'none';
     }
     accessByLabel.Documentation = 'read';
-    accessByLabel['Low Stock'] = accessByLabel['Stock Levels'] ?? 'none';
-    accessByLabel['On rent'] = accessByLabel['Stock Levels'] ?? 'none';
-    accessByLabel.Suppliers = accessByLabel.Vendors ?? 'none';
-    accessByLabel.Groups = accessByLabel.Team ?? 'none';
-    accessByLabel.Activity = accessByLabel.Journal ?? 'none';
-    accessByLabel.Advances = accessByLabel.Accounts ?? 'none';
-    accessByLabel.Cheques = accessByLabel['Receive Payments'] ?? 'none';
-    for (const label of ['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings']) {
-      accessByLabel[label] = accessByLabel['Fixed assets'] ?? 'none';
-    }
+    const { NAV_ACCESS_ALIASES } = await import('@/lib/nav-access-aliases');
+    for (const [label, from] of Object.entries(NAV_ACCESS_ALIASES)) accessByLabel[label] = accessByLabel[from] ?? 'none';
     accessByLabel.AgentBridge = accessByLabel['Purchase Settings'] ?? 'none';
     if (accessByLabel.AgentBridge === 'none' && (accessByLabel['Document Inbox'] ?? 'none') !== 'none') {
       accessByLabel.AgentBridge = 'read';

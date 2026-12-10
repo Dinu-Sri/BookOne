@@ -85,3 +85,94 @@ export function remittanceDueDate(month: string): string {
   const nm = m === 12 ? 1 : m + 1;
   return `${ny}-${String(nm).padStart(2, '0')}-15`;
 }
+
+// ── The monthly schedule for the IRD ──
+
+/** One deduction as the schedule needs it; `monthGross` is what the supplier was paid in the month (full bill amounts). */
+export type ScheduleDeduction = {
+  partyId: string;
+  supplier: string;
+  tin: string | null;
+  nic: string | null;
+  address: string | null;
+  kind: string | null;
+  ratePercent: string;
+  certificateNumber: string;
+  deductedOn: string;
+  monthGross: number;
+  amount: number;
+  status: 'to_pay' | 'paid' | 'reversed';
+};
+
+export type ScheduleLine = {
+  partyId: string;
+  supplier: string;
+  tin: string | null;
+  nic: string | null;
+  address: string | null;
+  kind: string | null;
+  ratePercent: string;
+  paymentsInMonth: number;
+  taxKept: number;
+  certificates: string[];
+};
+
+export type WithholdingSchedule = {
+  month: string;
+  dueOn: string;
+  lines: ScheduleLine[];
+  total: { paymentsInMonth: number; taxKept: number; suppliers: number; certificates: number };
+  /** Suppliers with neither TIN nor NIC: the IRD needs one of them. */
+  missingId: string[];
+};
+
+/** One line per supplier: what they were paid in the month, the tax kept and its certificates. Undone payments are left out. */
+export function withholdingSchedule(month: string, deductions: ScheduleDeduction[]): WithholdingSchedule {
+  const by = new Map<string, ScheduleLine>();
+  for (const d of deductions.filter((x) => x.status !== 'reversed').sort((a, b) => a.certificateNumber.localeCompare(b.certificateNumber))) {
+    const line = by.get(d.partyId) ?? {
+      partyId: d.partyId,
+      supplier: d.supplier,
+      tin: d.tin,
+      nic: d.nic,
+      address: d.address,
+      kind: d.kind,
+      ratePercent: d.ratePercent,
+      paymentsInMonth: 0,
+      taxKept: 0,
+      certificates: [],
+    };
+    line.paymentsInMonth = Math.max(line.paymentsInMonth, d.monthGross);
+    line.taxKept = round2(line.taxKept + d.amount);
+    line.certificates.push(d.certificateNumber);
+    by.set(d.partyId, line);
+  }
+  const lines = [...by.values()].sort((a, b) => a.supplier.localeCompare(b.supplier));
+  return {
+    month,
+    dueOn: remittanceDueDate(month),
+    lines,
+    total: {
+      paymentsInMonth: round2(lines.reduce((t, l) => t + l.paymentsInMonth, 0)),
+      taxKept: round2(lines.reduce((t, l) => t + l.taxKept, 0)),
+      suppliers: lines.length,
+      certificates: lines.reduce((t, l) => t + l.certificates.length, 0),
+    },
+    missingId: lines.filter((l) => !l.tin && !l.nic).map((l) => l.supplier),
+  };
+}
+
+const csvCell = (v: string | number | null) => {
+  const s = v === null ? '' : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** The schedule as CSV (CRLF), amounts with 2 decimals and no thousands separators, a total line last. */
+export function withholdingScheduleCsv(s: WithholdingSchedule): string {
+  const rows: (string | number | null)[][] = [
+    ['Month', 'Supplier', 'TIN', 'NIC', 'Address', 'Nature of payment', 'Rate %', 'Payments in month', 'Tax kept', 'Certificates'],
+    ...s.lines.map((l) => [s.month, l.supplier, l.tin, l.nic, l.address, l.kind, l.ratePercent, l.paymentsInMonth.toFixed(2), l.taxKept.toFixed(2), l.certificates.join(' ')]),
+    [s.month, 'Total', '', '', '', '', '', s.total.paymentsInMonth.toFixed(2), s.total.taxKept.toFixed(2), s.total.certificates],
+  ];
+  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}

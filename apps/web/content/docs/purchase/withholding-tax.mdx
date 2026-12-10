@@ -11,7 +11,7 @@ Some payments must not be paid in full. For example, a company that pays a **res
 
 ## 1. Set the rate on the supplier
 
-Open **Parties → Vendors**, choose the supplier, **Edit**, and scroll to **Withholding tax**:
+Open **Parties → Vendors**, choose the supplier, **Edit**, and open the **Withholding tax** tab (save a new supplier first):
 
 | Field | What to enter |
 |---|---|
@@ -53,11 +53,16 @@ Account **2180 Withholding tax payable** is created the first time tax is kept (
 
 ## 4. Pay the IRD
 
-Open **Purchase → Withholding tax**. The months are tabs; the side panel shows **Tax kept**, **Paid to the IRD** and **To pay by the 15th**. Under the list, **Pay … to the IRD** asks for the bank account, the date and the **IRD payment reference**, and pays every deduction of that month still open in one entry.
+Open **Purchase → Withholding tax**. Pick the month at the top; the line beside it shows **Kept**, **Paid to the IRD** and **To pay by the 15th**. The screen has four tabs:
+
+- **Tax kept**: every deduction of the month with its certificate.
+- **Pay the IRD**: the bank account, the date and the **IRD payment reference**. It pays every deduction of that month still open in one entry.
+- **IRD schedule**: one line per supplier (TIN, NIC, nature of payment, rate, what they were paid in the month, tax kept, certificate numbers) and the totals. **Download CSV** gives a file for your accountant or the IRD upload; **Open printable schedule** prints it with your company name and TIN. A supplier with neither TIN nor NIC is named in red: add one on the supplier's **Tax** tab first.
+- **What it posts**: the entries, for your accountant.
 
 ## 5. Certificates
 
-Click a certificate number (e.g. **WHT-202605-0001**) to open the certificate: who paid, who was paid, both TINs, the bill, the amount, the rate, the tax kept, the amount paid to the supplier and, once paid, the IRD date and reference. **Print certificate** prints it for the supplier. Put your TIN in **Company profile** so it prints.
+Click a certificate number (e.g. **WHT-202605-0001**) to open the certificate: who paid, who was paid, both TINs, the nature of payment, the date and bill, and how the tax was worked out: this payment, what the supplier was paid in the month, the tax kept in the month, the tax on this certificate, the amount paid to the supplier and, once paid, the IRD date and reference. When the payment that crosses the threshold also carries the earlier payments' tax, the certificate shows why its tax is more than the rate times its bill. **Print certificate** prints it for the supplier. Put your TIN in **Company profile** so it prints.
 
 ## Mistakes and how to undo them
 
@@ -75,4 +80,4 @@ Assistants connected through AgentBridge can read the register with `list_withho
 
 ## Not in this version
 
-WHT on money customers pay you (certificates you receive), several rates for one supplier, e-filing the IRD schedule, payroll tax (APIT), and treaty rates for foreign suppliers.
+WHT on money customers pay you (certificates you receive), several rates for one supplier, filing the schedule online with the IRD (download the CSV instead), payroll tax (APIT), and treaty rates for foreign suppliers.

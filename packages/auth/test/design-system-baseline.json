@@ -58,7 +58,6 @@
     "components/inventory/product-brands-card.tsx": 1,
     "components/inventory/product-gallery.tsx": 1,
     "components/purchase/supplier-rebate-card.tsx": 1,
-    "components/purchase/withholding-forms.tsx": 1,
     "components/sales/cheque-forms.tsx": 3
   },
   "ownTablist": [

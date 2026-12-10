@@ -36,8 +36,15 @@ export default async function EditVendorPage({ params }: { params: Promise<{ id:
   return (
     <BookOneShell active="Vendors" tenant={tenant}>
       <div className="workspace party-workspace">
-        <PartyForm mode="edit" roleContext="vendor" party={party} backHref="/parties/vendors" />
-        {wht ? <SupplierWithholdingCard settings={wht} canWrite={jobCanWrite(tenant, 'Pay Vendors')} /> : null}
+        <PartyForm
+          mode="edit"
+          roleContext="vendor"
+          party={party}
+          backHref="/parties/vendors"
+          extraTabs={
+            wht ? [{ id: 'withholding', label: 'Withholding tax', content: <SupplierWithholdingCard settings={wht} canWrite={jobCanWrite(tenant, 'Pay Vendors')} /> }] : []
+          }
+        />
       </div>
     </BookOneShell>
   );

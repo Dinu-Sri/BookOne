@@ -1,3 +1,7 @@
+## 2026-12-10 — Withholding tax completed (v2.58.0)
+
+v2.58.0 withholding tax checked on staging and completed; stocktake Releases C and D next.
+
 ## 2026-12-10 — Design system recheck 2 (v2.57.2)
 
 v2.57.2 tablet table wrapping in tabs; recheck after deploy.

@@ -7,7 +7,7 @@ import { companyEventStatuses, goldenCompany, STATUS_WORDS } from '@/lib/golden-
 import { requireReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Expert review · BookOne' };
+export const metadata = { title: 'Expert review' };
 
 export default async function ReviewCompanyPage({ params }: { params: Promise<{ code: string }> }) {
   const expert = await requireReviewExpert();

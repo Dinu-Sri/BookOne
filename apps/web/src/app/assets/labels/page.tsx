@@ -12,7 +12,7 @@ import { registerRows } from '@/lib/asset-rows';
 import { code128Svg, LABEL_SIZES, labelPages, type LabelSize } from '@/lib/asset-tracking';
 import { toQrDataUrl } from '@/lib/qr-dataurl';
 
-export const metadata = { title: 'Asset labels · BookOne' };
+export const metadata = { title: 'Asset labels' };
 export const dynamic = 'force-dynamic';
 
 type Params = { ids?: string; size?: string; skip?: string; show?: string; q?: string; status?: string; category?: string; location?: string; from?: string; to?: string; sort?: string; dir?: string };

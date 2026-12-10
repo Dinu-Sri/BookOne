@@ -8,7 +8,7 @@ import { formatLKR2 } from '@/components/module/list-page';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Add assets from a purchase · BookOne' };
+export const metadata = { title: 'Add assets from a purchase' };
 
 /** Purchases posted to an asset cost account and not yet (fully) in the register; pick one to add its assets. */
 export default async function AddFromPurchasePage({ searchParams }: { searchParams: Promise<{ tx?: string; account?: string }> }) {

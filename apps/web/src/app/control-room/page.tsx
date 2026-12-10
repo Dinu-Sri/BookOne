@@ -9,6 +9,8 @@ import { companyStatusWord, planWord, platformEventWord, shortDateTime } from '@
 import { entityKindLabel } from '@/lib/entity-labels';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 
+export const metadata = { title: 'Control Room' };
+
 export default async function ControlRoomOverviewPage() {
   let tenant;
   let data;

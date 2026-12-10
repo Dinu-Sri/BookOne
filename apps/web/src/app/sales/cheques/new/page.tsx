@@ -7,7 +7,7 @@ import { RecordChequeForm } from '@/components/sales/cheque-forms';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess } from '@/lib/access';
 
-export const metadata = { title: 'Record cheque · BookOne' };
+export const metadata = { title: 'Record cheque' };
 
 export default async function RecordChequePage() {
   let tenant;

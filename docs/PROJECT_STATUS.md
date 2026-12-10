@@ -1,3 +1,7 @@
+## 2026-12-10 — Design system recheck (v2.57.1)
+
+v2.57.1 fixes found rechecking v2.57.0 on staging; recheck after deploy.
+
 ## 2026-12-10 — BookOne design system (v2.57.0)
 
 v2.57.0: every new or restructured screen follows the BookOne design system (UI_DESIGN_RULEBOOK), enforced by design-system.test.ts; recheck on staging next.

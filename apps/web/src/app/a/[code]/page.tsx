@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { resolveAssetCode } from '@/app/actions/asset-media';
 import { FormBackLink } from '@/components/ui/form-shell';
 
-export const metadata = { title: 'Asset label · BookOne', robots: { index: false, follow: false } };
+export const metadata = { title: 'Asset label', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 /**

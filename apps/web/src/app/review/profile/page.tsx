@@ -4,7 +4,7 @@ import { expertProfile } from '@/lib/golden-review';
 import { requireReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'My profile · Expert review · BookOne' };
+export const metadata = { title: 'My profile · Expert review' };
 
 export default async function ReviewProfilePage() {
   const expert = await requireReviewExpert();

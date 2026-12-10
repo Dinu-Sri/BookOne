@@ -5,7 +5,7 @@ import { reviewOverview, STATUS_WORDS } from '@/lib/golden-review';
 import { requireReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Golden companies · Expert review · BookOne' };
+export const metadata = { title: 'Golden companies · Expert review' };
 
 export default async function ReviewHomePage() {
   const expert = await requireReviewExpert();

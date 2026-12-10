@@ -16,7 +16,7 @@ import { DISPOSAL_WORDS, METHOD_WORDS } from '@/lib/assets';
 import { EVENT_WORDS } from '@/lib/asset-tracking';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Fixed asset · BookOne' };
+export const metadata = { title: 'Fixed asset' };
 
 const SOURCE_WORDS = {
   purchase: 'From a purchase',

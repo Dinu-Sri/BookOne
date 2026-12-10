@@ -10,7 +10,7 @@ import { eventDecisions, goldenRules, librarySources, STATUS_WORDS } from '@/lib
 import { requireReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Expert review · BookOne' };
+export const metadata = { title: 'Expert review' };
 
 export default async function ReviewEventPage({ params }: { params: Promise<{ code: string; id: string }> }) {
   const expert = await requireReviewExpert();

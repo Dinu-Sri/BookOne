@@ -8,7 +8,7 @@ import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR2 } from '@/components/module/list-page';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Run depreciation · BookOne' };
+export const metadata = { title: 'Run depreciation' };
 
 export default async function RunDepreciationPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { month: raw } = await searchParams;

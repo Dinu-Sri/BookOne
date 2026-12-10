@@ -5,7 +5,7 @@ import { AssetSettingsForm } from '@/components/assets/asset-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Asset settings · BookOne' };
+export const metadata = { title: 'Asset settings' };
 
 export default async function AssetSettingsPage() {
   let tenant;

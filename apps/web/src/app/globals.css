@@ -12648,3 +12648,11 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .screen-tab-panel > .ux-guide { border: 0; background: transparent; box-shadow: none; position: static; }
 .screen-tab-panel > .screen-tab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 24px; }
 .ux-page.screen-page .party-form-shell { min-height: calc(100dvh - 120px); }
+/* Recheck 2026-12-10: tab labels never wrap; under 1100 px the tabs take their own row and scroll sideways; statements stay readable on wide screens; attention counts stay red on the selected tab. */
+.screen-tabs .party-tab { white-space: nowrap; }
+@media (max-width: 1100px) {
+  .screen-tabs .party-tabs { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+}
+.screen-tab-panel .ux-statement { max-width: 640px; }
+.party-tab .screen-tab-count.is-danger { background: var(--danger-soft, #fff0f0); color: var(--danger, #b42318); }
+.party-tab .screen-tab-count.is-warning { background: var(--warning-soft, #fff5df); color: var(--warning-ink, #92400e); }

@@ -3,7 +3,7 @@ import { ReviewLoginForm } from '@/components/review/review-login-form';
 import { currentReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Expert review sign in · BookOne' };
+export const metadata = { title: 'Expert review sign in' };
 
 export default async function ReviewLoginPage() {
   const expert = await currentReviewExpert();

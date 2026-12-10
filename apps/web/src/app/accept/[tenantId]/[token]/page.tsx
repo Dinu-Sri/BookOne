@@ -1,7 +1,7 @@
 import { getAcceptance } from '@/app/actions/asset-tracking';
 import { AcceptForm } from '@/components/assets/accept-form';
 
-export const metadata = { title: 'Sign for items · BookOne', robots: { index: false, follow: false } };
+export const metadata = { title: 'Sign for items', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 /**

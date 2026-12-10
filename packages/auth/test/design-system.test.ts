@@ -58,6 +58,13 @@ describe('BookOne design system', () => {
     });
   }
 
+  it('a page title is the screen name only: the layout adds "| BookOne"', () => {
+    const doubled = files(SRC)
+      .filter((f) => /title: ['`][^'`]*BookOne['`]/.test(readFileSync(f, 'utf8')) && !f.endsWith(path.join('app', 'layout.tsx')))
+      .map((f) => path.relative(SRC, f).replace(/\\/g, '/'));
+    expect(doubled).toEqual([]);
+  });
+
   it('tabbed screens use the shared ScreenTabs, not their own tab bar', () => {
     const own = files(SRC)
       .filter((f) => !f.endsWith(path.join('ui', 'screen-tabs.tsx')))

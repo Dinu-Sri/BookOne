@@ -3,7 +3,7 @@ import { BrandLockup } from '@/components/ui/bookone-ui';
 import { requireSetupExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Set up your reviewer account · BookOne' };
+export const metadata = { title: 'Set up your reviewer account' };
 
 export default async function ReviewSetupPage() {
   const expert = await requireSetupExpert();

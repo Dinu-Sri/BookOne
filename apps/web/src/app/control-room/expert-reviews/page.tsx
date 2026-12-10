@@ -16,7 +16,7 @@ import { disputedEvents, eventDecisions, expertList, librarySources, reviewOverv
 import { storageReady } from '@/lib/review-storage';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Expert reviews · Control Room · BookOne' };
+export const metadata = { title: 'Expert reviews · Control Room' };
 
 type Tab = 'companies' | 'experts' | 'library' | 'disputes';
 const TABS: { key: Tab; label: string }[] = [

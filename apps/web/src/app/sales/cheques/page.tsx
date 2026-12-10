@@ -8,7 +8,7 @@ import { Badge, Button } from '@/components/ui/bookone-ui';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 import { CHEQUE_STATUS } from '@/lib/cheque-words';
 
-export const metadata = { title: 'Cheques · BookOne' };
+export const metadata = { title: 'Cheques' };
 
 type Tab = 'due' | 'pending' | 'deposited' | 'dishonoured' | 'cancelled';
 const TABS: { key: Tab; label: string; empty: string }[] = [

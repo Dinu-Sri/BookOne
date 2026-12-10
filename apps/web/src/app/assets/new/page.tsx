@@ -7,7 +7,7 @@ import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR2 } from '@/components/module/list-page';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Add a fixed asset · BookOne' };
+export const metadata = { title: 'Add a fixed asset' };
 
 export default async function NewAssetPage({ searchParams }: { searchParams: Promise<{ tx?: string; account?: string; category?: string }> }) {
   const { tx, account, category } = await searchParams;

@@ -9,7 +9,7 @@ import { ASSET_STATUS_WORDS, filterAssetList, filterDisposalList, listTotals } f
 import { registerRows } from '@/lib/asset-rows';
 import { DISPOSAL_WORDS } from '@/lib/assets';
 
-export const metadata = { title: 'Print fixed assets · BookOne' };
+export const metadata = { title: 'Print fixed assets' };
 
 type Params = { list?: string; q?: string; status?: string; category?: string; kind?: string; from?: string; to?: string; sort?: string; dir?: string };
 

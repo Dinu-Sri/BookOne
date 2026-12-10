@@ -7,7 +7,7 @@ import { PlaceAddForm } from '@/components/assets/asset-tracking-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Areas and departments · BookOne' };
+export const metadata = { title: 'Areas and departments' };
 
 /**
  * Areas inside locations and departments, for where assets are and who holds them (docs/ASSETS_MODULE_DESIGN.md section 3).

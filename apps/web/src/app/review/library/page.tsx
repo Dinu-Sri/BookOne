@@ -4,7 +4,7 @@ import { librarySources } from '@/lib/golden-review';
 import { requireReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Standards library · Expert review · BookOne' };
+export const metadata = { title: 'Standards library · Expert review' };
 
 export default async function ReviewLibraryPage() {
   const expert = await requireReviewExpert();

@@ -7,7 +7,7 @@ import { Badge, Button } from '@/components/ui/bookone-ui';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 import { STOCKTAKE_STATE_LABELS, STOCKTAKE_STATE_TONE as STATE_TONE, STOCKTAKE_TYPE_LABELS } from '@/lib/stocktake';
 
-export const metadata = { title: 'Stocktakes · BookOne' };
+export const metadata = { title: 'Stocktakes' };
 
 type Tab = 'open' | 'awaiting_posting' | 'closed' | 'cancelled';
 const TABS: { key: Tab; label: string; empty: string }[] = [

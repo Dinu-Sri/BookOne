@@ -7,7 +7,7 @@ import { todayString } from '@/components/module/list-page';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess } from '@/lib/access';
 
-export const metadata = { title: 'Start stocktake · BookOne' };
+export const metadata = { title: 'Start stocktake' };
 
 export default async function StartStocktakePage() {
   let tenant;

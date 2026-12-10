@@ -9,7 +9,7 @@ import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 import { sourceDocumentHref } from '@/lib/source-document';
 
-export const metadata = { title: 'Returned cheque or debit note · BookOne' };
+export const metadata = { title: 'Returned cheque or debit note' };
 
 export default async function CustomerItemPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

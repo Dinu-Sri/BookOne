@@ -150,6 +150,7 @@ Check every changed screen at the three sizes below. Phone sizes are not require
 
 - A tabbed screen has **no big page heading**: the `h1` is `sr-only`, and the head strip under the tabs says what the screen is about (name and status in one line, a short sentence at most).
 - List and form screens keep the calm head: title, one sentence, actions.
+- The browser tab title (`metadata.title`) is the screen name only ("Health check"); the root layout adds "| BookOne".
 - Section headings are `h2` in `.ux-card-head` with their one-line meta on the right. Sentence case; never ALL-CAPS.
 
 ### Buttons

@@ -10,7 +10,7 @@ import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 import { CHEQUE_STATUS } from '@/lib/cheque-words';
 
-export const metadata = { title: 'Cheque · BookOne' };
+export const metadata = { title: 'Cheque' };
 
 export default async function ChequePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

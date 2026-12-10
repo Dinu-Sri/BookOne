@@ -8,7 +8,7 @@ import { Badge, Button } from '@/components/ui/bookone-ui';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Returned cheques and debit notes · BookOne' };
+export const metadata = { title: 'Returned cheques and debit notes' };
 
 export default async function DebitNotesPage() {
   let tenant;

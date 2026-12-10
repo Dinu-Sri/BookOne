@@ -13,6 +13,7 @@ import { nextFullCheck, statusWord } from '@/lib/coreguard-labels';
 import { shortDateTime } from '@/lib/platform-labels';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Health check' };
 
 const SUITE: Record<string, string> = {
   migrate: 'Database set-up',

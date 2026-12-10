@@ -5,7 +5,7 @@ import { CategoryList } from '@/components/assets/category-list';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Asset categories · BookOne' };
+export const metadata = { title: 'Asset categories' };
 
 export default async function AssetCategoriesPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const { edit } = await searchParams;

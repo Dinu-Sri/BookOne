@@ -7,7 +7,7 @@ import { caAnswersFor, goldenRules, librarySources, qualificationLabel } from '@
 import { requireReviewExpert } from '@/lib/review-session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Expert review · BookOne' };
+export const metadata = { title: 'Expert review' };
 
 export default async function ReviewQuestionsPage({ params }: { params: Promise<{ code: string }> }) {
   const expert = await requireReviewExpert();

@@ -6,7 +6,7 @@ import { DisposalList } from '@/components/assets/asset-list';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess } from '@/lib/access';
 
-export const metadata = { title: 'Asset disposals · BookOne' };
+export const metadata = { title: 'Asset disposals' };
 
 export default async function AssetDisposalsPage() {
   let tenant;

@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/bookone-ui';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess } from '@/lib/access';
 
-export const metadata = { title: 'Withholding tax certificate · BookOne' };
+export const metadata = { title: 'Withholding tax certificate' };
 
 export default async function WithholdingCertificatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

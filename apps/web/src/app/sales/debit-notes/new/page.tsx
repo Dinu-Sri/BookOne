@@ -7,7 +7,7 @@ import { DebitNoteForm } from '@/components/sales/cheque-forms';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess } from '@/lib/access';
 
-export const metadata = { title: 'New debit note · BookOne' };
+export const metadata = { title: 'New debit note' };
 
 export default async function NewDebitNotePage() {
   let tenant;

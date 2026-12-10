@@ -4,7 +4,7 @@ import { AssetScanner } from '@/components/assets/asset-scanner';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess } from '@/lib/access';
 
-export const metadata = { title: 'Scan asset · BookOne' };
+export const metadata = { title: 'Scan asset' };
 
 /** Phone first: point the camera at an asset label (QR code or barcode), or type its tag, to open the asset. */
 export default async function AssetScanPage() {

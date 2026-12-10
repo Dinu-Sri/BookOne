@@ -8,7 +8,7 @@ import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 import { registerRows } from '@/lib/asset-rows';
 
-export const metadata = { title: 'Asset register · BookOne' };
+export const metadata = { title: 'Asset register' };
 
 export default async function AssetsPage() {
   let tenant;

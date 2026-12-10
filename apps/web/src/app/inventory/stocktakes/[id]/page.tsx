@@ -19,7 +19,7 @@ import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, getMyAccess } from '@/lib/access';
 import { STOCKTAKE_STATE_LABELS, STOCKTAKE_STATE_TONE as STATE_TONE, STOCKTAKE_TYPE_LABELS, type BlindLine } from '@/lib/stocktake';
 
-export const metadata = { title: 'Stocktake · BookOne' };
+export const metadata = { title: 'Stocktake' };
 
 const EVENT_WORDS: Record<string, string> = {
   started: 'Counting started',

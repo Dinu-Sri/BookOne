@@ -9,7 +9,7 @@ import { RemitWithholdingForm } from '@/components/purchase/withholding-forms';
 import { Badge } from '@/components/ui/bookone-ui';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Withholding tax · BookOne' };
+export const metadata = { title: 'Withholding tax' };
 
 const STATUS: Record<WithholdingRow['status'], { word: string; tone: 'warning' | 'success' | 'neutral' }> = {
   to_pay: { word: 'To pay to the IRD', tone: 'warning' },

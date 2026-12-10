@@ -1,3 +1,7 @@
+## 2026-12-10 — Design system staging recheck (v2.57.1)
+
+v2.57.1: tabs on their own scrolling row under 1100 px, red attention counts, statements capped at 640 px, page titles without a doubled BookOne (38 screens, now tested). CHG-20261210-design-system-recheck.
+
 ## 2026-12-10 — BookOne design system and shared tabs (v2.57.0)
 
 v2.57.0: design system section in the UI rule book with a ratchet test; shared ScreenTabs and PagedTable; Control Room and Health check in tabs; depreciation tables paged; one-line dropdowns; list_assets gives brand, place and custodian. CHG-20261210-design-system-tabs.

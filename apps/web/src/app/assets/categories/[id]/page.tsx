@@ -6,7 +6,7 @@ import { BookOneShell } from '@/components/layout/bookone-shell';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
-export const metadata = { title: 'Asset category · BookOne' };
+export const metadata = { title: 'Asset category' };
 
 export default async function EditAssetCategoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

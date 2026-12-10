@@ -21,4 +21,4 @@ Status: ready-for-QA.
 
 ## CoreGuard impact
 
-- Financial surface touched: `apps/web/src/lib/stocktake.ts`, message text only. No rule, check, posting or amount changes. Before → after (LKR): none.
+- Financial surface touched: `apps/web/src/lib/stocktake.ts`, message text only. No rule, check, posting or amount changes. Guards that still apply unchanged: G15 (posted stocktakes are final) and CG-I08 (a posted stocktake's documents match its count); the costing-change blocker still refuses posting exactly as before. Before → after (LKR): none.

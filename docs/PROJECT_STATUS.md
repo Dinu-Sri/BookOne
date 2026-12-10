@@ -1,3 +1,7 @@
+## 2026-12-10 — Stock Levels values FIFO stock by its own lots (v2.51.4)
+
+v2.51.4: Stock Levels FIFO valuation fixed; staging check pending.
+
 ## 2026-12-09 — Stocktake: plain costing names, no-location help, write-down quantity (v2.51.3)
 
 - v2.51.3: stocktake wording after first staging posting. Follow-up: Stock Levels values at last cost even under FIFO.

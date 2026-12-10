@@ -58,6 +58,8 @@ import {
   transferCostLayers,
 } from '@/lib/inventory-costing';
 import { applyQtyDelta, lockLocationsForUpdate, lockTransferStock } from '@/lib/stock-moves';
+import { loadInventorySettings } from '@/lib/tenant-settings';
+import { stockLevelValue } from '@/lib/stock-level-value';
 
 const productTypeSchema = z.enum(['physical', 'digital', 'service', 'stocked', 'rental']);
 
@@ -1362,6 +1364,7 @@ export async function listStockLevels(filter?: { q?: string }): Promise<StockLev
   const user = await requireTenantContext();
   const q = filter?.q?.trim().toLowerCase() ?? '';
   const today = new Date().toISOString().slice(0, 10);
+  const { costingMethod } = await loadInventorySettings(user.tenantId);
   return withTenantContext(user.tenantId, async () => {
     const scope = await currentDimensionScope();
     const locScope = columnInScope(inventoryStockLevels.locationId, scope.locationIds);
@@ -1396,6 +1399,29 @@ export async function listStockLevels(filter?: { q?: string }): Promise<StockLev
       )
       .orderBy(asc(inventoryProducts.name));
 
+    const lotByPlace = new Map<string, { qty: number; value: number }>();
+    if (costingMethod === 'fifo') {
+      const lots = await db()
+        .select({
+          productId: inventoryCostLayers.productId,
+          locationId: inventoryCostLayers.locationId,
+          qty: sql<string>`coalesce(sum(${inventoryCostLayers.qtyRemaining}::numeric), 0)`,
+          value: sql<string>`coalesce(sum(${inventoryCostLayers.qtyRemaining}::numeric * ${inventoryCostLayers.unitCost}::numeric), 0)`,
+        })
+        .from(inventoryCostLayers)
+        .where(
+          and(
+            eq(inventoryCostLayers.tenantId, user.tenantId),
+            isNull(inventoryCostLayers.voidedAt),
+            sql`${inventoryCostLayers.qtyRemaining}::numeric > 0`,
+          ),
+        )
+        .groupBy(inventoryCostLayers.productId, inventoryCostLayers.locationId);
+      for (const l of lots) {
+        lotByPlace.set(`${l.productId}|${l.locationId ?? ''}`, { qty: Number(l.qty), value: Number(l.value) });
+      }
+    }
+
     const { currentlyOnRentQty } = await import('@/app/actions/rental-bookings');
     const rentalIds = [...new Set(rows.filter((r) => r.productType === 'rental').map((r) => r.productId))];
     const onRentMap = new Map<string, number>();
@@ -1425,7 +1451,14 @@ export async function listStockLevels(filter?: { q?: string }): Promise<StockLev
       })
       .map((r) => {
         const qty = Number(r.qtyOnHand);
-        const cost = Number(r.unitCost);
+        const lot = lotByPlace.get(`${r.productId}|${r.locationId ?? ''}`);
+        const valued = stockLevelValue({
+          method: costingMethod,
+          qty,
+          masterCost: Number(r.unitCost),
+          lotQty: lot?.qty ?? 0,
+          lotValue: lot?.value ?? 0,
+        });
         const reorder = r.reorderLevel != null ? Number(r.reorderLevel) : null;
         const onRent = r.productType === 'rental' ? onRentMap.get(r.productId) ?? 0 : 0;
         const inRepair = r.productType === 'rental' ? repairByProduct.get(r.productId) ?? 0 : 0;
@@ -1444,8 +1477,8 @@ export async function listStockLevels(filter?: { q?: string }): Promise<StockLev
           qtyInWash: inWash,
           qtyAvailable: available,
           productType: r.productType,
-          unitCost: cost,
-          stockValue: Math.round(qty * cost * 100) / 100,
+          unitCost: valued.unitCost,
+          stockValue: valued.value,
           reorderLevel: reorder,
           belowReorder: reorder != null && qty <= reorder,
         };

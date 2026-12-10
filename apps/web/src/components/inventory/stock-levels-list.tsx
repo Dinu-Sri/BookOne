@@ -11,7 +11,13 @@ const PAGE_SIZE = 10;
 
 type SortKey = 'sku' | 'name' | 'qtyOnHand' | 'qtyOnRent' | 'qtyAvailable' | 'unitCost' | 'stockValue';
 
-export function StockLevelsList({ rows }: { rows: StockLevelRow[] }) {
+export function StockLevelsList({
+  rows,
+  costingMethod = 'last',
+}: {
+  rows: StockLevelRow[];
+  costingMethod?: 'last' | 'average' | 'fifo';
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const lowOnly = searchParams.get('low') === '1';
@@ -195,7 +201,7 @@ export function StockLevelsList({ rows }: { rows: StockLevelRow[] }) {
                         className="th-sort-btn"
                         onClick={() => toggleSort('unitCost')}
                       >
-                        Last cost
+                        {costingMethod === 'last' ? 'Last cost' : 'Unit cost'}
                       </button>
                     </th>
                     <th>
@@ -305,8 +311,21 @@ export function StockLevelsList({ rows }: { rows: StockLevelRow[] }) {
         </div>
       </Card>
       <p style={{ fontSize: 12, color: 'var(--ink-soft)', marginTop: 8 }}>
-        Unit cost is <strong>last purchase cost</strong> (updated when you buy physical goods). Stock
-        value = qty × last cost.
+        {costingMethod === 'fifo' ? (
+          <>
+            Costing is <strong>FIFO lots</strong>. Each place is valued by its own lots, so written-down
+            stock shows its lower cost. Unit cost = value ÷ quantity.
+          </>
+        ) : costingMethod === 'average' ? (
+          <>
+            Costing is <strong>weighted average</strong>. Stock value = qty × average cost.
+          </>
+        ) : (
+          <>
+            Unit cost is <strong>last purchase cost</strong> (updated when you buy physical goods). Stock
+            value = qty × last cost.
+          </>
+        )}
       </p>
     </div>
   );

@@ -1,3 +1,7 @@
+## 2026-12-10 — Stock Levels values FIFO stock by its own lots (v2.51.4)
+
+Stock Levels now values each place by its open FIFO lots (written-down quarantine stock shows its lower cost); average and last cost unchanged. CHG-20261210-stock-levels-fifo-value.
+
 ## 2026-12-09 — Stocktake: plain costing names, no-location help, write-down quantity (v2.51.3)
 
 - Staging v2.51.2: first real stocktake posting (STK-20261210-0001: ADJ 100, TRF 1 to quarantine, WDN 60; journal balanced). Wording fixes: costing change blocker uses Inventory settings names; Start screen says no-location stock counts as Default; write-down qty without decimals; confirm says the count date. CHG-20261210-stocktake-staging-wording.

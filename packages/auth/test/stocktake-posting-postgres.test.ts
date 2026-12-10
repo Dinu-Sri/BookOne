@@ -167,6 +167,12 @@ describe.skipIf(!runPg)('stocktake posting (Release B)', () => {
     } finally {
       await method('average');
     }
+    // A line can still be left out while awaiting posting (staging 2026-12-10: a found item that is not a product); the plan changed,
+    // so a posting screen opened before is stale.
+    const out = await (await st()).excludeLine!({ sessionId: id, lineId: line, reason: 'Belongs to a customer' } as never);
+    expect(out, JSON.stringify(out)).toMatchObject({ ok: true });
+    expect((await detail(id)).version).toBe(version + 1);
+    expect((await post(id, version)).error).toMatch(/changed by someone else/);
   });
 
   it('FIFO at a place: shortage at lot cost, damaged written down; a value at or above cost is refused; no permission, no posting', async () => {

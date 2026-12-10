@@ -101,7 +101,7 @@ export default async function StocktakePage({ params }: { params: Promise<{ id: 
                   <p className="ux-empty">You can see this stocktake but not enter counts.</p>
                 )
               ) : manageLines && st.summary ? (
-                <ReviewTable sessionId={st.id} version={st.version} lines={manageLines} summary={st.summary} editable={st.state === 'in_review'} />
+                <ReviewTable sessionId={st.id} version={st.version} lines={manageLines} summary={st.summary} editable={st.state === 'in_review'} leaveOut={st.state === 'in_review' || st.state === 'awaiting_posting'} />
               ) : (
                 <p className="ux-empty">Counting has finished. The review is for people who manage stocktakes.</p>
               )}

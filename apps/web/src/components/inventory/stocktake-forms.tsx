@@ -319,12 +319,15 @@ export function ReviewTable({
   lines,
   summary,
   editable,
+  leaveOut = editable,
 }: {
   sessionId: string;
   version: number;
   lines: StocktakeLineView[];
   summary: StocktakeSummary;
   editable: boolean;
+  /** Awaiting posting: lines can still be left out (for example a found item that is not a product), nothing else. */
+  leaveOut?: boolean;
 }) {
   const { router, pending, error, run } = useWrite();
   const [picked, setPicked] = useState<string[]>([]);
@@ -375,7 +378,7 @@ export function ReviewTable({
               <th className="num">Difference</th>
               <th className="num">Est. value</th>
               <th>Status</th>
-              {editable ? <th aria-label="Actions" /> : null}
+              {leaveOut ? <th aria-label="Actions" /> : null}
             </tr>
           </thead>
           <tbody>
@@ -405,7 +408,7 @@ export function ReviewTable({
                   <td>
                     <Badge tone={st.tone}>{l.outcome.zeroCount && l.outcome.status === 'difference' ? 'Counted zero' : st.word}</Badge>
                   </td>
-                  {editable ? (
+                  {leaveOut ? (
                     <td className="stk-row-actions">
                       {l.resolution === 'open' ? (
                         <button type="button" className="pdh-quiet stk-link-button" onClick={() => exclude(l)} disabled={pending}>
@@ -667,7 +670,9 @@ export function PostStocktakePanel({
           <p className="field-help">
             {fifo
               ? 'Damaged stock stays yours and moves to its quarantine place, not offered for sale. Leave the value empty to keep it at cost, or enter what it will sell for (net realisable value) to write it down.'
-              : 'Damaged stock stays yours and moves to its quarantine place at cost. With average costing there is no write-down here; ask the accountant for a journal if it is worth less.'}
+              : posting.currentCostingMethod === 'average'
+                ? 'Damaged stock stays yours and moves to its quarantine place at cost. With average costing there is no write-down here; ask the accountant for a journal if it is worth less.'
+                : 'Damaged stock stays yours and moves to its quarantine place at cost.'}
           </p>
         ) : null}
       </div>

@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake: leave a line out before posting; Jobs page no longer fails on an unknown job (v2.51.2)
+
+- v2.51.2: stocktake leave-out before posting; Jobs page fix. Next: post a stocktake on staging (needs FIFO or average costing in the test company).
+
 ## 2026-12-09 — Stocktake help page builds again (v2.51.1)
 
 - v2.51.1: fixes the v2.51.0 web build (help page text). Next: staging check of stocktake posting.

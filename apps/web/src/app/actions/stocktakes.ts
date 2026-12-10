@@ -586,12 +586,14 @@ export async function excludeLine(input: { sessionId: string; lineId: string; re
     await withTenantContext(user.tenantId, () =>
       db().transaction(async () => {
         const s = await lockSession(user.tenantId, input.sessionId);
-        need(s.state === 'counting' || s.state === 'in_review', 'This stocktake can no longer change.');
+        need(['counting', 'in_review', 'awaiting_posting'].includes(s.state), 'This stocktake can no longer change.');
         const done = await rows<Row>(sql`
           UPDATE stocktake_lines SET resolution = 'excluded', exclude_reason = ${reason}, updated_at = now()
            WHERE id = ${input.lineId}::uuid AND session_id = ${input.sessionId}::uuid AND tenant_id = ${user.tenantId}::uuid AND resolution = 'open'
           RETURNING id`);
         need(done.length === 1, 'This line was not found or is already excluded.');
+        // Awaiting posting: the plan changed, so a posting screen opened before this is refused as stale.
+        if (s.state === 'awaiting_posting') await db().execute(sql`UPDATE stocktake_sessions SET version = version + 1 WHERE id = ${input.sessionId}::uuid`);
         await logEvent(user.tenantId, input.sessionId, user.id, 'line_excluded', { reason }, input.lineId);
       }),
     );

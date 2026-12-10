@@ -3,6 +3,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { listJobMatrix, listTeamJobs, listTeamPeople, saveJobMatrix } from '@/app/actions/team';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { TeamJobsScreen } from '@/components/team/team-jobs-screen';
+import { jobToShow } from '@/lib/job-descriptions';
 
 export default async function TeamJobsPage({
   searchParams,
@@ -20,7 +21,8 @@ export default async function TeamJobsPage({
   const [jobs, people] = await Promise.all([listTeamJobs(), listTeamPeople()]);
   const peopleByJob: Record<string, number> = {};
   for (const p of people) if (p.status !== 'disabled' && p.jobSlug) peopleByJob[p.jobSlug] = (peopleByJob[p.jobSlug] ?? 0) + 1;
-  const roleId = params.role || jobs.find((j) => j.slug === 'cashier')?.id || jobs[0]?.id || '';
+  // A job of another company (after switching company) or an old link opens the default job instead of failing.
+  const roleId = jobToShow(jobs, params.role);
   const matrix = roleId ? await listJobMatrix(roleId) : null;
 
   return (

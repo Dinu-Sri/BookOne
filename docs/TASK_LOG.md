@@ -1,3 +1,7 @@
+## 2026-12-09 — Stocktake: leave a line out before posting; Jobs page no longer fails on an unknown job (v2.51.2)
+
+- Staging v2.51.1 check: a found item that is not a product blocked posting but could not be left out once awaiting posting; now Leave out works there and raises the version. Damaged note no longer mentions average costing under last-price costing. Team Jobs page with ?role= of another company (log digest 2462135565) now opens the default job. CI pilot now runs stocktake-posting-postgres. CHG-20261210-stocktake-leave-out-jobs-page.
+
 ## 2026-12-09 — Stocktake help page builds again (v2.51.1)
 
 - v2.51.0 CI web build failed on the stocktake help page: MDX read '<location>' as a tag. Text now '(location name) · Damaged'. CHG-20261209-stocktake-help-mdx.

@@ -14,3 +14,9 @@ export function jobDescription(job: { slug?: string | null; templateKey?: string
   const key = String(job.templateKey || job.slug || '').toLowerCase();
   return JOB_TEXT[key] ?? 'A custom job: open Jobs to see exactly what it allows.';
 }
+
+/** Which job's permission grid the Jobs screen opens: the linked job if it is this company's, else Cashier, else the first job. */
+export function jobToShow(jobs: readonly { id: string; slug: string | null }[], linked: string | undefined): string {
+  if (linked && jobs.some((j) => j.id === linked)) return linked;
+  return jobs.find((j) => j.slug === 'cashier')?.id ?? jobs[0]?.id ?? '';
+}

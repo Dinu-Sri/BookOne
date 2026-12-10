@@ -316,72 +316,53 @@ export function AssetWherePanel({
   );
 }
 
-/** Add an area to a location, or a department. */
-export function PlaceForms({ locations, canWrite }: { locations: { id: string; name: string }[]; canWrite: boolean }) {
+/** Add an area to a location, or a department: one line above its list, with the list's one primary button. */
+export function PlaceAddForm({ kind, locations }: { kind: 'area' | 'department'; locations: { id: string; name: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [locationId, setLocationId] = useState(locations[0]?.id ?? '');
-  const [area, setArea] = useState('');
-  const [department, setDepartment] = useState('');
-  const [error, setError] = useState<{ area?: string; department?: string }>({});
-  if (!canWrite) return null;
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  function save(kind: 'area' | 'department', e: React.FormEvent) {
+  function save(e: React.FormEvent) {
     e.preventDefault();
-    setError({});
+    setError(null);
     start(() => {
       void withFormPending(async () => {
-        const r = kind === 'area' ? await saveAssetArea({ locationId, name: area }) : await saveAssetDepartment({ name: department });
-        if (!r.ok) return setError({ [kind]: r.error });
-        pushStatusToast({ kind: 'success', message: kind === 'area' ? `Area ${area} added.` : `Department ${department} added.` });
-        if (kind === 'area') setArea('');
-        else setDepartment('');
+        const r = kind === 'area' ? await saveAssetArea({ locationId, name }) : await saveAssetDepartment({ name });
+        if (!r.ok) return setError(r.error);
+        pushStatusToast({ kind: 'success', message: kind === 'area' ? `Area ${name} added.` : `Department ${name} added.` });
+        setName('');
         router.refresh();
       });
     });
   }
 
   return (
-    <div className="asset-place-forms">
-      <form className="ux-card" onSubmit={(e) => save('area', e)} aria-label="Add an area">
-        <div className="ux-card-head">
-          <h2>Add an area</h2>
-          <span>A floor, room or bay inside a location</span>
-        </div>
-        <div className="ux-card-body ux-form-grid asset-grid asset-grid-2">
-          <SelectField
-            id="area-location"
-            label="Location"
-            value={locationId}
-            onChange={setLocationId}
-            searchable
-            options={locations.map((l) => ({ value: l.id, label: l.name }))}
-            emptyReason="Add locations in Company → Locations first."
-          />
-          <TextField id="area-name" label="Area" value={area} onChange={(e) => setArea(e.target.value)} maxLength={80} placeholder="e.g. Floor 2, Server room" />
-        </div>
-        <Message error={error.area ?? null} />
-        <div className="ux-card-foot">
-          <Button type="submit" variant="secondary" disabled={pending || !locationId}>
-            Add area
-          </Button>
-        </div>
-      </form>
-      <form className="ux-card" onSubmit={(e) => save('department', e)} aria-label="Add a department">
-        <div className="ux-card-head">
-          <h2>Add a department</h2>
-          <span>Assets can be with a department instead of a person</span>
-        </div>
-        <div className="ux-card-body ux-form-grid">
-          <TextField id="department-name" label="Department" value={department} onChange={(e) => setDepartment(e.target.value)} maxLength={80} placeholder="e.g. Workshop" />
-        </div>
-        <Message error={error.department ?? null} />
-        <div className="ux-card-foot">
-          <Button type="submit" variant="secondary" disabled={pending}>
-            Add department
-          </Button>
-        </div>
-      </form>
-    </div>
+    <form className="asset-inline-add" onSubmit={save} aria-label={kind === 'area' ? 'Add an area' : 'Add a department'}>
+      {kind === 'area' ? (
+        <SelectField
+          id="area-location"
+          label="Location"
+          value={locationId}
+          onChange={setLocationId}
+          searchable
+          options={locations.map((l) => ({ value: l.id, label: l.name }))}
+          emptyReason="Add locations in Company → Locations first."
+        />
+      ) : null}
+      <TextField
+        id={`${kind}-name`}
+        label={kind === 'area' ? 'New area' : 'New department'}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={80}
+        placeholder={kind === 'area' ? 'e.g. Floor 2, Server room' : 'e.g. Workshop'}
+      />
+      <Button type="submit" variant="primary" disabled={pending || !name.trim() || (kind === 'area' && !locationId)}>
+        {kind === 'area' ? 'Add area' : 'Add department'}
+      </Button>
+      <Message error={error} />
+    </form>
   );
 }

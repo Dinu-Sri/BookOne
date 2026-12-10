@@ -86,7 +86,7 @@ export function AssetScanner() {
           <video ref={video} className="asset-scan-video" playsInline muted hidden={camera !== 'on'} aria-label="Camera" />
           {camera === 'off' ? (
             <div>
-              <Button type="button" onClick={() => void startCamera()}>
+              <Button type="button" variant="primary" onClick={() => void startCamera()}>
                 Start camera
               </Button>
             </div>

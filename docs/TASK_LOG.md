@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset screens as tabs (v2.56.1)
+
+v2.56.1: staging pass with 40 ZZ-TEST assets; asset page and Areas and departments as tabs, blue main buttons, rental bays no longer asset places, wrapping toasts, full-width forms, photo drop area, labels toolbar. CHG-20261210-asset-screens-tabs.
+
 ## 2026-12-10 — Asset labels, photos and scan page (v2.56.0)
 
 v2.56.0: asset photos and files (private, R2), QR code per asset behind /a/<code>, new label with the old code still resolving, Code 128 barcode, labels 50×25 mm and A4 3×8 from the register and the asset page, phone scan page. CHG-20261210-asset-labels.

@@ -88,7 +88,7 @@ export function StatusToast() {
   const Icon = kind === 'error' ? XCircle : kind === 'info' ? Info : CheckCircle2;
 
   return (
-    <div className={`status-toast status-toast-${kind}`} role="status" aria-live="polite">
+    <div className={`status-toast status-toast-${kind}`} role="status" aria-live="polite" title={toast.message}>
       <Icon size={15} />
       <span>{toast.message}</span>
     </div>

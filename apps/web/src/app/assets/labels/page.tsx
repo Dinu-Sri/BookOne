@@ -51,7 +51,7 @@ export default async function AssetLabelsPage({ searchParams }: { searchParams: 
         <Link href={back}>← {chosen.length === 1 ? 'Asset' : 'Asset register'}</Link>
         <LabelOptions size={size} skip={skip} show={[...show]} count={items.length} />
         <span>{items.length === 500 ? 'The first 500 assets. ' : ''}Print at 100% (actual size), no headers or footers.</span>
-        <PrintSheetButton label={items.length === 1 ? 'Print label' : `Print ${items.length} labels`} />
+        <PrintSheetButton primary label={items.length === 1 ? 'Print label' : `Print ${items.length} labels`} />
       </div>
       <h1 className="sr-only">Asset labels</h1>
       {items.length === 0 ? (

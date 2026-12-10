@@ -110,14 +110,18 @@ describe.skipIf(!runPg)('where assets are and who has them', () => {
     expect(await findings()).toEqual([]);
   });
 
-  it('areas and departments are named once per place', async () => {
+  it('areas and departments are named once per place; rental bays are not asset places', async () => {
     const t = await tracking();
     const area = await t.saveAssetArea!({ locationId: ids.locA, name: 'Server room' } as never);
     expect(area.ok, JSON.stringify(area)).toBe(true);
     expect((await t.saveAssetArea!({ locationId: ids.locA, name: 'server room' } as never)).ok).toBe(false);
     const dept = await t.saveAssetDepartment!({ name: 'ZZ-TEST Workshop' } as never);
     expect(dept.ok, JSON.stringify(dept)).toBe(true);
+    const bay = randomUUID();
+    await sql`INSERT INTO locations (id, tenant_id, name, location_type) VALUES (${bay}, ${who.tenantId}, 'ZZ-TEST On rent', 'on_rent')`;
+    expect((await t.saveAssetArea!({ locationId: bay, name: 'Shelf' } as never)).ok).toBe(false);
     const places = await t.getAssetPlaces!();
+    expect(places.locations.map((l: { id: string }) => l.id)).not.toContain(bay);
     expect(places.locations.find((l: { id: string }) => l.id === ids.locA)).toMatchObject({ brandId: ids.brandA });
     expect(places.areas.map((a: { name: string }) => a.name)).toContain('Server room');
     expect(places.staff.map((s: { id: string }) => s.id)).toContain(ids.staff);

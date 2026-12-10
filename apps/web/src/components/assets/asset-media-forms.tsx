@@ -69,7 +69,7 @@ export function AssetLabelPanel({ assetId, tag, code, canWrite, replaced }: { as
         </div>
       </div>
       <div className="asset-where-actions asset-media-actions">
-        <Link className="button secondary" href={`/assets/labels?ids=${assetId}`}>
+        <Link className={`button ${open ? 'secondary' : 'primary'}`} href={`/assets/labels?ids=${assetId}`}>
           Print label
         </Link>
         {canWrite ? (
@@ -84,7 +84,7 @@ export function AssetLabelPanel({ assetId, tag, code, canWrite, replaced }: { as
           <TextField id="retag-reason" label="Why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="For example: label damaged" />
           <Message error={error} />
           <div className="asset-where-actions asset-media-actions">
-            <Button type="button" onClick={save} disabled={pending}>
+            <Button type="button" variant="primary" onClick={save} disabled={pending}>
               Make new label
             </Button>
           </div>
@@ -106,6 +106,7 @@ export function AssetFilesPanel({ assetId, files, canWrite }: { assetId: string;
   const [error, setError] = useState<string | null>(null);
   const [key, renew] = useOperationKey();
   const [removing, setRemoving] = useState<AssetFile | null>(null);
+  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const photos = files.filter((f) => f.kind === 'photo');
   const documents = files.filter((f) => f.kind === 'document');
@@ -209,20 +210,53 @@ export function AssetFilesPanel({ assetId, files, canWrite }: { assetId: string;
             />
             <TextField id="asset-file-note" label="Note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="For example: warranty card" />
           </div>
-          <div className="asset-upload-row">
+          <div
+            className={`asset-drop ${dragging ? 'is-dragging' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              setChosen(Array.from(e.dataTransfer.files ?? []));
+            }}
+          >
+            <div className="asset-drop-text">
+              <strong>{chosen.length ? (chosen.length === 1 ? chosen[0]!.name : `${chosen.length} files chosen`) : kind === 'photo' ? 'Drop photos here' : 'Drop files here'}</strong>
+              <span>{chosen.length ? kb(chosen.reduce((n, f) => n + f.size, 0)) : 'or choose them; on a phone the camera opens'}</span>
+            </div>
+            <div className="asset-drop-actions">
+              <Button type="button" variant="secondary" onClick={() => input.current?.click()}>
+                {kind === 'photo' ? 'Choose photos' : 'Choose files'}
+              </Button>
+              {chosen.length ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setChosen([]);
+                    if (input.current) input.current.value = '';
+                  }}
+                >
+                  Clear
+                </Button>
+              ) : null}
+              <Button type="button" variant="primary" onClick={upload} disabled={pending || chosen.length === 0}>
+                {chosen.length > 1 ? `Add ${chosen.length} files` : 'Add'}
+              </Button>
+            </div>
             <input
               ref={input}
               type="file"
               multiple
-              className="asset-file-input"
+              hidden
               aria-label={kind === 'photo' ? 'Choose photos' : 'Choose documents'}
               accept={kind === 'photo' ? 'image/*' : 'application/pdf,image/*'}
               capture={kind === 'photo' ? 'environment' : undefined}
               onChange={(e) => setChosen(Array.from(e.target.files ?? []))}
             />
-            <Button type="button" onClick={upload} disabled={pending || chosen.length === 0}>
-              {chosen.length > 1 ? `Add ${chosen.length} files` : 'Add'}
-            </Button>
           </div>
           <p className="asset-muted">Up to 10 at a time, 12 MB each. Photos are turned upright and made smaller; documents are kept as they are.</p>
           <Message error={error} />

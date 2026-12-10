@@ -113,8 +113,8 @@ export function code128Svg(text: string, height = 40): string {
 
 export type LabelSize = '50x25' | 'a4-3x8';
 export const LABEL_SIZES: Record<LabelSize, { label: string; widthMm: number; heightMm: number; columns: number; rows: number; perPage: number; pageMm: [number, number] }> = {
-  '50x25': { label: 'Label printer roll, 50 × 25 mm', widthMm: 50, heightMm: 25, columns: 1, rows: 1, perPage: 1, pageMm: [50, 25] },
-  'a4-3x8': { label: 'A4 sheet, 3 × 8 labels (70 × 37 mm)', widthMm: 70, heightMm: 37.125, columns: 3, rows: 8, perPage: 24, pageMm: [210, 297] },
+  '50x25': { label: 'Label printer, 50 × 25 mm', widthMm: 50, heightMm: 25, columns: 1, rows: 1, perPage: 1, pageMm: [50, 25] },
+  'a4-3x8': { label: 'A4 sheet, 3 × 8 (70 × 37 mm)', widthMm: 70, heightMm: 37.125, columns: 3, rows: 8, perPage: 24, pageMm: [210, 297] },
 };
 
 /** The labels page by page; `skip` leaves the first places of the first sheet empty (a sheet already partly used). */

@@ -61,7 +61,7 @@ async function placesOf(tenantId: string): Promise<AssetPlaces> {
     rows(sql`SELECT id, name FROM brands WHERE tenant_id = ${tenantId}::uuid AND voided_at IS NULL ORDER BY name`),
     rows(sql`
       SELECT l.id, l.name, l.brand_id, b.name AS brand FROM locations l LEFT JOIN brands b ON b.id = l.brand_id
-       WHERE l.tenant_id = ${tenantId}::uuid AND l.voided_at IS NULL AND COALESCE(l.location_type, '') <> 'quarantine' ORDER BY l.name`),
+       WHERE l.tenant_id = ${tenantId}::uuid AND l.voided_at IS NULL AND COALESCE(l.location_type, 'branch') NOT IN ('quarantine', 'on_rent', 'repair', 'wash') ORDER BY l.name`),
     rows(sql`
       SELECT r.id, r.location_id, r.name, (SELECT count(*) FROM assets a WHERE a.area_id = r.id AND a.status = 'active')::int AS assets
         FROM asset_areas r WHERE r.tenant_id = ${tenantId}::uuid AND r.archived_at IS NULL ORDER BY r.name`),
@@ -81,7 +81,7 @@ async function placesOf(tenantId: string): Promise<AssetPlaces> {
   };
 }
 
-/** Brands, locations, areas, departments and staff members to choose from. */
+/** Brands, locations, areas, departments and staff members to choose from. Rental bays (on rent, repair, wash) and quarantine places hold stock, not assets, so they are left out. */
 export async function getAssetPlaces(): Promise<AssetPlaces> {
   const user = await reader();
   return withTenantContext(user.tenantId, () => placesOf(user.tenantId));
@@ -95,7 +95,8 @@ export async function saveAssetArea(input: z.input<typeof areaSchema>): Promise<
     const user = await writer();
     const a = areaSchema.parse(input);
     return await withTenantContext(user.tenantId, async () => {
-      const [loc] = await rows(sql`SELECT id FROM locations WHERE id = ${a.locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
+      const [loc] = await rows(sql`SELECT id FROM locations WHERE id = ${a.locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL
+         AND COALESCE(location_type, 'branch') NOT IN ('quarantine', 'on_rent', 'repair', 'wash')`);
       if (!loc) throw new Error('Choose a location.');
       if (a.id) {
         await db().execute(sql`UPDATE asset_areas SET name = ${a.name} WHERE id = ${a.id}::uuid AND tenant_id = ${user.tenantId}::uuid`);

@@ -111,7 +111,7 @@ export function AssetSettingsForm({ settings, canWrite }: { settings: { deprecia
       <Message error={error} />
       {canWrite ? (
         <div className="ux-card-foot">
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Save rules
           </Button>
         </div>
@@ -135,7 +135,7 @@ export function StandardCategoriesButton({ extra }: { extra?: React.ReactNode } 
         if (!r.ok) return setError(r.error);
         pushStatusToast({
           kind: 'success',
-          message: r.accounts.length ? `${r.categories} categories added; new accounts ${r.accounts.join(', ')}.` : `${r.categories} categories added.`,
+          message: r.accounts.length ? `${r.categories} categories added, with new accounts ${r.accounts.join(', ')}.` : `${r.categories} categories added.`,
         });
         router.refresh();
       });
@@ -296,7 +296,7 @@ export function CategoryForm({ category, accounts, canWrite }: { category: Categ
       <Message error={error} />
       {canWrite ? (
         <div className="ux-card-foot">
-          <Button type="submit" disabled={pending || !name.trim() || !cost || !dis}>
+          <Button type="submit" variant="primary" disabled={pending || !name.trim() || !cost || !dis}>
             Save category
           </Button>
         </div>
@@ -349,7 +349,7 @@ export function AddFromPurchaseForm({
         const left = Math.round((source.left - (num(cost) ?? 0)) * 100) / 100;
         pushStatusToast({
           kind: 'success',
-          message: `${tagWords(r.tags)} ${name} added.${left > 0 ? ` ${formatLKR2(left)} of this purchase is left to add.` : ''}`,
+          message: `${r.tags.length > 1 ? `${r.tags.length} assets added: ${tagWords(r.tags)}.` : `${tagWords(r.tags)} added.`}${left > 0 ? ` ${formatLKR2(left)} of this purchase is left to add.` : ''}`,
         });
         if (left > 0) router.refresh();
         else router.push('/assets');
@@ -398,7 +398,7 @@ export function AddFromPurchaseForm({
       </div>
       <Message error={error} />
       <div className="ux-card-foot">
-        <Button type="submit" disabled={pending || !categoryId || !name.trim()}>
+        <Button type="submit" variant="primary" disabled={pending || !categoryId || !name.trim()}>
           Add to the register
         </Button>
       </div>
@@ -449,7 +449,7 @@ export function OpeningAssetForm({ categories, today, categoryId: initialCategor
           operationKey,
         });
         if (!r.ok) return setError(r.error);
-        pushStatusToast({ kind: 'success', message: `${tagWords(r.tags)} ${name} added to the register.` });
+        pushStatusToast({ kind: 'success', message: r.tags.length > 1 ? `${r.tags.length} assets added: ${tagWords(r.tags)}.` : `${tagWords(r.tags)} added to the register.` });
         if (another) {
           // Keep the category, dates and choices; clear what differs from one asset to the next.
           setAdded((list) => [`${tagWords(r.tags)} ${name}`, ...list].slice(0, 8));
@@ -524,7 +524,7 @@ export function OpeningAssetForm({ categories, today, categoryId: initialCategor
         <Button type="submit" variant="secondary" disabled={pending || !categoryId || !name.trim() || !acquiredOn || !cost} data-another="1">
           Save and add another
         </Button>
-        <Button type="submit" disabled={pending || !categoryId || !name.trim() || !acquiredOn || !cost}>
+        <Button type="submit" variant="primary" disabled={pending || !categoryId || !name.trim() || !acquiredOn || !cost}>
           Add to the register
         </Button>
       </div>
@@ -562,7 +562,7 @@ export function RunDepreciationForm({ month, total, count }: { month: string; to
   return (
     <form onSubmit={save} className="asset-run">
       <Message error={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         Post depreciation for {month}
       </Button>
     </form>
@@ -663,7 +663,7 @@ export function DisposeAssetForm({
       </div>
       <Message error={error} />
       <div className="ux-card-foot">
-        <Button type="submit" variant="secondary" disabled={pending || !date || (sale && !num(proceeds))}>
+        <Button type="submit" variant="primary" disabled={pending || !date || (sale && !num(proceeds))}>
           {sale ? 'Record the sale' : 'Record the disposal'}
         </Button>
       </div>
@@ -738,7 +738,7 @@ export function AssetDetailsForm({
         ) : (
           <span />
         )}
-        <Button type="submit" variant="secondary" disabled={pending || !name.trim()}>
+        <Button type="submit" variant="primary" disabled={pending || !name.trim()}>
           Save details
         </Button>
       </div>

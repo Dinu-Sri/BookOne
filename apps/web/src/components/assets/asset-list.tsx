@@ -314,7 +314,8 @@ export function AssetRegisterList({
             className="input party-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by tag, name, place, custodian, serial or purchase…"
+            placeholder="Search tag, name, place or person…"
+            title="Search by tag, name, place, custodian, serial or purchase"
             aria-label="Search assets"
             autoComplete="off"
           />

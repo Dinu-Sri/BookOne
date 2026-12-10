@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset screens as tabs (v2.56.1)
+
+v2.56.1 asset screens reworked after the staging pass; recheck on staging next.
+
 ## 2026-12-10 — Asset labels, photos and scan page (v2.56.0)
 
 v2.56.0 fixed assets phase B complete; phase C (verification rounds) next.

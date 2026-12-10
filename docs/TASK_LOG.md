@@ -1,3 +1,7 @@
+## 2026-12-10 — Second design system recheck (v2.57.2)
+
+v2.57.2: tables in tabs wrap on tablets; section headings never break. CHG-20261210-design-system-recheck-2.
+
 ## 2026-12-10 — Design system staging recheck (v2.57.1)
 
 v2.57.1: tabs on their own scrolling row under 1100 px, red attention counts, statements capped at 640 px, page titles without a doubled BookOne (38 screens, now tested). CHG-20261210-design-system-recheck.

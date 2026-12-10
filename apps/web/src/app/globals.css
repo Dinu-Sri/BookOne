@@ -12656,3 +12656,10 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .screen-tab-panel .ux-statement { max-width: 640px; }
 .party-tab .screen-tab-count.is-danger { background: var(--danger-soft, #fff0f0); color: var(--danger, #b42318); }
 .party-tab .screen-tab-count.is-warning { background: var(--warning-soft, #fff5df); color: var(--warning-ink, #92400e); }
+/* Recheck of v2.57.1: tables in any tab wrap their text instead of scrolling sideways under 1100 px; a section heading never breaks. */
+@media (max-width: 1100px) {
+  .screen-tab-panel .table td, .screen-tab-panel .table th { white-space: normal; }
+  .screen-tab-panel .table td.num, .screen-tab-panel .table td.th-num { white-space: nowrap; }
+}
+.screen-tab-panel .ux-card-head { flex-wrap: wrap; }
+.screen-tab-panel .ux-card-head > h2 { white-space: nowrap; }

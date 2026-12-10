@@ -1,3 +1,7 @@
+## 2026-12-10 — Design system recheck 2 (v2.57.2)
+
+v2.57.2 tablet table wrapping in tabs; recheck after deploy.
+
 ## 2026-12-10 — Design system recheck (v2.57.1)
 
 v2.57.1 fixes found rechecking v2.57.0 on staging; recheck after deploy.

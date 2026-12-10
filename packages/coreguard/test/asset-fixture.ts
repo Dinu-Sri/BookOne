@@ -16,12 +16,51 @@ export function assetBook(c: Company, lifeMonths = 10) {
   /** A bill that puts `amount` on the cost account. */
   const bill = (amount: number, date = '2026-02-15') => postingSql(co, date, [['1500', 'debit', String(amount)], ['2100', 'credit', String(amount)]] as never);
 
-  const asset = (q: { tag: string; cost: number; tx: string | null; quantity?: number; start?: string; residual?: number; status?: string; disposedOn?: string; life?: number }) => {
+  const asset = (q: {
+    tag: string; cost: number; tx: string | null; quantity?: number; start?: string; residual?: number; status?: string; disposedOn?: string; life?: number;
+    brand?: string; location?: string; area?: string; staff?: string;
+  }) => {
     const id = randomUUID();
-    const sql = `INSERT INTO assets(id,tenant_id,tag,name,category_id,quantity,acquired_on,start_month,cost,residual,life_months,method,source,source_transaction_id,status,disposed_on)
+    const v = (x: string | undefined) => (x ? `'${x}'` : 'NULL');
+    const sql = `INSERT INTO assets(id,tenant_id,tag,name,category_id,quantity,acquired_on,start_month,cost,residual,life_months,method,source,source_transaction_id,status,disposed_on,
+        brand_id,location_id,area_id,custodian_party_id)
       VALUES ('${id}','${t}','${q.tag}','${q.tag}','${ids.cat}',${q.quantity ?? 1},'2026-02-15','${q.start ?? '2026-03'}',${q.cost},${q.residual ?? 0},${q.life ?? lifeMonths},
-        'straight_line',${q.tx ? `'purchase','${q.tx}'` : "'in_books',NULL"},'${q.status ?? 'active'}',${q.disposedOn ? `'${q.disposedOn}'` : 'NULL'});`;
+        'straight_line',${q.tx ? `'purchase','${q.tx}'` : "'in_books',NULL"},'${q.status ?? 'active'}',${q.disposedOn ? `'${q.disposedOn}'` : 'NULL'},
+        ${v(q.brand)},${v(q.location)},${v(q.area)},${v(q.staff)});`;
     return { id, sql };
+  };
+
+  /** Two brands with a location each, an area at the first, a staff member and a department (phase B). */
+  const place = { brandA: randomUUID(), brandB: randomUUID(), locA: randomUUID(), locB: randomUUID(), locFree: randomUUID(), area: randomUUID(), staff: randomUUID(), dept: randomUUID() };
+  const places = `INSERT INTO brands(id,tenant_id,name) VALUES ('${place.brandA}','${t}','Transport'),('${place.brandB}','${t}','Office services');
+    INSERT INTO locations(id,tenant_id,name,brand_id) VALUES ('${place.locA}','${t}','Depot','${place.brandA}'),('${place.locB}','${t}','Office','${place.brandB}'),('${place.locFree}','${t}','Store',NULL);
+    INSERT INTO asset_areas(id,tenant_id,location_id,name) VALUES ('${place.area}','${t}','${place.locA}','Bay 1');
+    INSERT INTO parties(id,tenant_id,name) VALUES ('${place.staff}','${t}','Nimal Perera');
+    INSERT INTO asset_departments(id,tenant_id,name) VALUES ('${place.dept}','${t}','Workshop');`;
+
+  /**
+   * A move between brands: the transfer entry (cost and accumulated depreciation from one brand to the other) and its event.
+   * `lines` overrides the entry, to plant a wrong one.
+   */
+  const transfer = (q: {
+    asset: string; from: string | null; to: string | null; cost: number; accumulated?: number; date?: string;
+    lines?: Array<[string, string, string, string | null]>; toLocation?: string;
+  }) => {
+    const acc = q.accumulated ?? 0;
+    const date = q.date ?? '2026-04-10';
+    const lines = q.lines ?? [
+      ['1500', 'debit', String(q.cost), q.to],
+      ['1500', 'credit', String(q.cost), q.from],
+      ...(acc ? [['1510', 'debit', String(acc), q.from], ['1510', 'credit', String(acc), q.to]] : []),
+    ];
+    const entry = postingSql(co, date, lines as never);
+    const v = (x: string | null | undefined) => (x ? `'${x}'` : 'NULL');
+    return {
+      tx: entry.posting.tx,
+      sql: `${entry.sql}
+      INSERT INTO asset_events(tenant_id,asset_id,kind,happened_on,from_brand_id,to_brand_id,to_location_id,transaction_id,cost_moved,accumulated_moved)
+        VALUES ('${t}','${q.asset}','moved','${date}',${v(q.from)},${v(q.to)},${v(q.toLocation)},'${entry.posting.tx}',${q.cost},${acc});`,
+    };
   };
 
   /** A depreciation run of one month: the entry and the lines. */
@@ -47,5 +86,5 @@ export function assetBook(c: Company, lifeMonths = 10) {
     };
   };
 
-  return { co, ids, setup, bill, asset, run, writeOff };
+  return { co, ids, setup, bill, asset, run, writeOff, place, places, transfer };
 }

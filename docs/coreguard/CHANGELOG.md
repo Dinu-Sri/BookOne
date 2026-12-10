@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.14.0
+
+- Guard G18 (migration `079_asset_tracking.sql`, docs/ASSETS_MODULE_DESIGN.md phase B): where an asset is and who has it. An asset's brand, location, area and custodian (staff member or department) are its company's, its area is in its location, and an asset at a location of a brand belongs to that brand (`trg_g18_asset_places`). `asset_events` is append only and names only the company's assets, places, people, entries and acceptances; it goes with an asset added by mistake only when no brand transfer was posted for it (`trg_g18_asset_events`). Label codes (`asset_codes`, one live code per asset) keep their asset and text and a retired code stays retired (`trg_g18_asset_codes`). A signed acceptance stays as signed and is never deleted (`trg_g18_asset_acceptances`). CHECK `asset_events_transfer_ck`: a move between brands carries its transfer entry and amounts; any other event carries none.
+- New checks (revision 1): CG-F08 (critical) an asset's place or custodian of another company, an area outside its location, or a brand other than its location's; CG-F09 (high) a move between brands whose brand transfer entry is undone or does not move exactly the recorded cost and depreciation between the two brands (and nothing else), or an asset not in the brand of its last move. Five detector cases.
+- Owner decision 2026-12-10: a move between brands posts the zero-net brand transfer entry (ledger-core kind `asset_brand_transfer`); depreciation of the move month is charged to the brand the asset began the month in and sits under the new brand; disposals post in the asset's brand.
+- Test fixtures: `brands` table and `locations.brand_id`; `postingSql` lines can carry a brand. The pilot clean-up deletes the new asset tables.
+- Financial surface: `apps/web/src/lib/asset-tracking.ts`, `apps/web/src/app/actions/asset-tracking.ts` (73 entries).
+
 ## 2.13.0
 
 - Guard G17 (migration `078_fixed_assets.sql`, docs/ASSETS_MODULE_DESIGN.md phase A): the fixed asset register. Depreciation runs, depreciation lines and disposals are never changed or deleted; an asset is depreciated from its first month, after the months its opening depreciation covers, while it is in use, once a month (`asset_depreciation_once`); no more units leave than it has; once it has depreciation or a disposal its cost, units, residual, life, method, rate, dates, category, source and opening depreciation never change and it is not deleted (nor is an asset with an opening entry); it becomes disposed only when all units have left, and stays disposed.

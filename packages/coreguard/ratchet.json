@@ -1,5 +1,5 @@
 {
-  "checks": 53,
+  "checks": 55,
   "severities": {
     "CG-A01": "critical",
     "CG-A02": "critical",
@@ -20,6 +20,8 @@
     "CG-F04": "high",
     "CG-F05": "high",
     "CG-F06": "high",
+    "CG-F08": "critical",
+    "CG-F09": "high",
     "CG-I01": "critical",
     "CG-I02": "critical",
     "CG-I03": "high",
@@ -73,7 +75,8 @@
     "G14",
     "G15",
     "G16",
-    "G17"
+    "G17",
+    "G18"
   ],
   "ledgerWriterFiles": 0,
   "goldenScenarios": [
@@ -107,5 +110,5 @@
   ],
   "propertyRunsCi": 200,
   "mutationScore": null,
-  "financialSurfaceEntries": 71
+  "financialSurfaceEntries": 73
 }

@@ -109,6 +109,7 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G15 | "A stocktake can't change that way. Counts and expected quantities stay as they were entered, and a closed or cancelled stocktake stays as it is." |
 | G16 | "Tax kept from a payment stays as it was recorded, and a month paid to the IRD stays paid. To correct a payment, undo it and pay again." |
 | G17 | "An asset's depreciation and disposals stay as they were posted, and its cost and life stay fixed once it has them. Record a correction as a new entry." |
+| G18 | "An asset's history, label codes and signatures are kept as recorded, and an asset at a location of a brand belongs to that brand. Move it to change where it is." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -515,6 +516,7 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G15 | Stocktake records: a session starts counting and moves only counting → in_review/cancelled, in_review → counting/awaiting_posting/closed/cancelled, awaiting_posting → cancelled; leaves counting only after its hold is released; closed and cancelled are final; location, type, scope and cut-off fixed; never deleted. Baselines, count attempts and events are append-only; an attempt only while counting and for the line's current baseline; a hold changes once (release), never deleted | `stocktake_sessions` I/U/D, `stocktake_holds` U/D, `stocktake_baselines` U/D, `stocktake_count_attempts` I/U/D, `stocktake_events` U/D | 075 |
 | G16 | Withholding tax deductions: never deleted; a new one is not yet paid to the IRD; payment, supplier, bill, dates, gross, rate, amount, kind and certificate fixed; the IRD payment (entry, date, reference) is written once, on or after the deduction date, and never changes | `withholding_deductions` I/U/D | 077 |
 | G17 | Fixed asset register: depreciation runs, lines and disposals never changed or deleted; depreciation from the first month, after the opening depreciation, while in use, once a month; no more units leave than the asset has; money facts fixed and no delete once it has history (or an opening entry); disposed only when no units are left, for good | `assets`, `asset_depreciation_runs`, `asset_depreciation_lines`, `asset_disposals` I/U/D | 078 |
+| G18 | Where an asset is and who has it: brand, location, area and custodian are the company's, the area is in the location, an asset at a location of a brand belongs to it; `asset_events` append only and naming only the company's places, people and entries (removed with an asset added by mistake unless a brand transfer was posted); label codes kept, a retired code stays retired; a signed acceptance stays as signed, never deleted | `assets` I/U (place columns), `asset_events`, `asset_codes`, `asset_acceptances` I/U/D | 079 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 
@@ -572,6 +574,8 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-F04 | A closed month without the depreciation of an asset in use | high | assets |
 | CG-F05 | An asset whose purchase or opening entry was voided or reversed; more added to the register from one entry than it put on the cost account | high | assets |
 | CG-F06 | A disposed asset with cost or depreciation left; a disposal whose entry does not credit the cost account by the cost removed, or was reversed | high | assets |
+| CG-F08 | An asset's brand, location, area or custodian of another company; an area outside its location; an asset whose brand is not its location's | critical | assets |
+| CG-F09 | A move between brands whose brand transfer entry is undone, or does not move exactly the cost and depreciation recorded between the two brands (or touches other accounts); an asset not in the brand of its last move | high | assets |
 | CG-P01 | A trigger, function or index in `guards/manifest.ts` is missing or disabled | critical | 3 |
 | CG-P02 | Latest boot has a `failed` row in `coreguard.migration_runs` | critical | 3 |
 | CG-P03 | Web login is superuser, BYPASSRLS or table owner; a table with `tenant_id` has RLS off | high | 11 |

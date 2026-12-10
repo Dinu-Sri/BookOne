@@ -1,6 +1,8 @@
 import { isLiquidTenderCode } from '@bookone/accounting';
 import { notFound, redirect } from 'next/navigation';
 import { getAsset, getAssetSetup } from '@/app/actions/assets';
+import { getAssetHistory, getAssetPlaces } from '@/app/actions/asset-tracking';
+import { AssetWherePanel } from '@/components/assets/asset-tracking-forms';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { AssetDetailsForm, DisposeAssetForm } from '@/components/assets/asset-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
@@ -8,6 +10,7 @@ import { formatLKR2 } from '@/components/module/list-page';
 import { Badge } from '@/components/ui/bookone-ui';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { DISPOSAL_WORDS, METHOD_WORDS } from '@/lib/assets';
+import { EVENT_WORDS } from '@/lib/asset-tracking';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
 export const metadata = { title: 'Fixed asset · BookOne' };
@@ -19,8 +22,10 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   let tenant;
   let found;
   let setup;
+  let places;
+  let history;
   try {
-    [tenant, found, setup] = await Promise.all([getTenantInfo(), getAsset(id), getAssetSetup()]);
+    [tenant, found, setup, places, history] = await Promise.all([getTenantInfo(), getAsset(id), getAssetSetup(), getAssetPlaces(), getAssetHistory(id)]);
   } catch {
     redirect(`/login?from=/assets/${id}`);
   }
@@ -49,6 +54,30 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         </section>
         <div className="ux-split">
           <div className="ux-main">
+            <AssetWherePanel
+              asset={{
+                id: asset.id,
+                tag: asset.tag,
+                acquiredOn: asset.acquiredOn,
+                brandId: asset.brandId,
+                brand: asset.brand,
+                locationId: asset.locationId,
+                location: asset.location,
+                areaId: asset.areaId,
+                area: asset.area,
+                custodian: asset.custodian,
+                custodianPartyId: asset.custodianPartyId,
+                custodianDepartmentId: asset.custodianDepartmentId,
+                assignedOn: asset.assignedOn,
+                acceptance: asset.acceptance,
+                cost: asset.now.cost,
+                accumulated: asset.now.accumulated,
+              }}
+              places={places}
+              tenantId={tenant.id}
+              canWrite={canWrite && asset.status === 'active'}
+              today={new Date().toISOString().slice(0, 10)}
+            />
             <section className="ux-card" aria-label="Depreciation">
               <div className="ux-card-head">
                 <h2>Depreciation</h2>
@@ -132,6 +161,52 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
                 </div>
               </section>
             ) : null}
+            <section className="ux-card" aria-label="History">
+              <div className="ux-card-head">
+                <h2>History</h2>
+                <span>Added {asset.acquiredOn}; every move, assignment and signature is kept</span>
+              </div>
+              {history.length === 0 ? (
+                <p className="ux-empty">No moves or assignments yet.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table asset-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>What happened</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Note</th>
+                        <th>By</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((e) => (
+                        <tr key={e.id}>
+                          <td>{e.date}</td>
+                          <td className="asset-wrap">
+                            {EVENT_WORDS[e.kind] ?? e.kind}
+                            {e.transactionId ? (
+                              <span className="asset-sub">
+                                {' '}
+                                · brand transfer: cost {formatLKR2(e.costMoved ?? 0)}
+                                {e.accumulatedMoved ? `, depreciation ${formatLKR2(e.accumulatedMoved)}` : ''}
+                              </span>
+                            ) : null}
+                            {e.signed ? <span className="asset-sub"> · signed by {e.signed.name}</span> : e.acceptanceId && e.kind === 'assigned' ? <span className="asset-sub"> · signature asked</span> : null}
+                          </td>
+                          <td className="asset-wrap">{e.from ?? '—'}</td>
+                          <td className="asset-wrap">{e.to ?? '—'}</td>
+                          <td className="asset-wrap">{e.note ?? ''}</td>
+                          <td className="asset-wrap">{e.by ?? (e.kind === 'accepted' ? 'On their phone' : '')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
             {canWrite && asset.status === 'active' ? (
               <DisposeAssetForm
                 asset={{ id: asset.id, tag: asset.tag, units: asset.now.units, bookValue: asset.now.bookValue, acquiredOn: asset.acquiredOn }}

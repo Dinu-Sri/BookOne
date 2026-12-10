@@ -19,7 +19,7 @@ const labels = (suites: ReturnType<typeof filterVisibleSuites>, id: string) => s
 describe('Fixed assets menu', () => {
   it('is a main menu with its own items when the module is on', () => {
     const shown = filterVisibleSuites({ ...base, modules: { ...modulesForPlan('business'), assets: true } });
-    expect(labels(shown, 'assets')).toEqual(['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories']);
+    expect(labels(shown, 'assets')).toEqual(['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments']);
     expect(labels(shown, 'company')).toContain('Asset Settings');
     expect(labels(shown, 'accounting')).not.toContain('Fixed assets');
   });
@@ -35,7 +35,7 @@ describe('Fixed assets menu', () => {
     const shown = filterVisibleSuites({ ...base, modules: { ...modulesForPlan('business'), assets: true }, accessByLabel: access });
     expect(shown.find((s) => s.id === 'assets')).toBeUndefined();
     for (const l of ASSET_NAV_LABELS) expect(navHrefToPermissionPrefix('/x', l)).toBe('assets.register');
-    for (const href of ['/assets', '/assets/new', '/assets/depreciation', '/assets/disposals', '/assets/categories', '/company/assets']) {
+    for (const href of ['/assets', '/assets/new', '/assets/depreciation', '/assets/disposals', '/assets/categories', '/assets/places', '/company/assets']) {
       expect(screenKeyFromHref(href)).toBe('assets.register');
     }
   });

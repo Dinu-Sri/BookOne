@@ -36,7 +36,7 @@ export async function processInspectPhoto(input: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
-function s3Configured(): boolean {
+export function s3Configured(): boolean {
   return Boolean(
     process.env.S3_ENDPOINT &&
       process.env.S3_ACCESS_KEY &&
@@ -45,7 +45,7 @@ function s3Configured(): boolean {
   );
 }
 
-function makeS3Client(): S3Client {
+export function makeS3Client(): S3Client {
   return new S3Client({
     region: process.env.S3_REGION ?? 'auto',
     endpoint: process.env.S3_ENDPOINT,

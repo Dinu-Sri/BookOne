@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getAssetSetup, listAssets } from '@/app/actions/assets';
+import { getAssetPlaces } from '@/app/actions/asset-tracking';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { AssetRegisterList } from '@/components/assets/asset-list';
 import { BookOneShell } from '@/components/layout/bookone-shell';
@@ -13,8 +14,9 @@ export default async function AssetsPage() {
   let tenant;
   let register;
   let setup;
+  let places;
   try {
-    [tenant, register, setup] = await Promise.all([getTenantInfo(), listAssets(), getAssetSetup()]);
+    [tenant, register, setup, places] = await Promise.all([getTenantInfo(), listAssets(), getAssetSetup(), getAssetPlaces()]);
   } catch {
     redirect('/login?from=/assets');
   }
@@ -28,6 +30,7 @@ export default async function AssetsPage() {
         <AssetRegisterList
           rows={registerRows(register.assets)}
           categories={setup.categories.map((c) => ({ id: c.id, name: c.name }))}
+          locations={places.locations.map((l) => ({ id: l.id, name: l.name }))}
           toAdd={register.toAdd.length}
           nextMonth={register.nextMonth}
           canWrite={canWrite}

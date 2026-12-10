@@ -72,3 +72,6 @@ coreguard-gate.json
 # StrykerJS (mutation tests)
 .stryker-tmp/
 packages/*/reports/
+
+# Asset files stored locally when S3 is not configured (development only)
+.data/

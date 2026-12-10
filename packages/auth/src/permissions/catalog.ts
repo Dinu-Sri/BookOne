@@ -300,7 +300,7 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Advances') return 'accounting.accounts';
   if (label === 'Cheques') return 'sales.payments';
   if (label === 'Withholding tax') return 'purchase.payments';
-  if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Asset Settings'].includes(label ?? '')) return 'assets.register';
+  if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Asset Settings'].includes(label ?? '')) return 'assets.register';
   return screenKeyFromHref(href);
 }
 

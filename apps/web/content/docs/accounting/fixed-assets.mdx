@@ -78,9 +78,32 @@ Open the asset from the **Asset register** and use **Dispose**. Choose what happ
 
 Record depreciation up to the month before the disposal first. When all units have left, the asset is **Disposed**. **Fixed assets → Disposals** lists every disposal with its gain or loss.
 
+## 6. Where it is and who has it
+
+Open **Fixed assets → Areas and departments** to add **areas** inside your locations (for example *Floor 2* in *Head office*) and **departments** (for example *Accounts*). Locations themselves are the ones you already use for stock.
+
+On the asset page, **Where and with whom** has three actions:
+
+- **Move** to another location or area, with the date. An asset at a location of a brand belongs to that brand.
+- **Assign** to an employee or a department. Tick **Ask them to sign** and BookOne shows a link and a QR code: the person opens it on their phone, checks the items and signs with a finger. The link works for 7 days and can be shown again while unsigned.
+- **Return** takes the asset back from its custodian.
+
+Every move, assignment, return and signature goes into the asset's **History**, which cannot be changed. The **Asset register** shows **Where** and **With** columns and filters by location.
+
+**Moving to another brand's location** posts a brand transfer entry on the move date, at book value, with the same accounts: the cost leaves the old brand and arrives at the new one, and so does its accumulated depreciation. It nets to zero, with no gain or loss. Depreciation from the next month is charged to the new brand. Moves within one brand post nothing. Record depreciation up to the month before the move first; a move cannot be dated before a month already depreciated.
+
+| Account | Brand | Debit | Credit |
+|---|---|---|---|
+| Asset cost account | new brand | cost | |
+| Asset cost account | old brand | | cost |
+| Accumulated depreciation | old brand | depreciation to date | |
+| Accumulated depreciation | new brand | | depreciation to date |
+
+To undo a move, move the asset back: the transfer entry itself cannot be reversed.
+
 ## What BookOne checks
 
-CoreGuard compares the register with the books every day: the cost and accumulated depreciation accounts must agree with the register, no asset is depreciated after it left, past its life or below its residual value, every closed month has its depreciation, and a purchase that was undone cannot stay in the register. Posted depreciation and disposals cannot be changed or deleted.
+CoreGuard compares the register with the books every day: the cost and accumulated depreciation accounts must agree with the register, no asset is depreciated after it left, past its life or below its residual value, every closed month has its depreciation, and a purchase that was undone cannot stay in the register. Each asset's brand must match its location's brand and its cost in the books, and every brand transfer must move exactly the asset's cost and depreciation. Posted depreciation and disposals cannot be changed or deleted.
 
 ## For assistants
 

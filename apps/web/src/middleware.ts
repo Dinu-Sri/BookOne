@@ -27,6 +27,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return true;
   // Expert review of the golden companies: its own reviewer cookie, checked by every /review page and action.
   if (pathname === '/review' || pathname.startsWith('/review/')) return true;
+  // A custodian signs for assigned assets on their phone (fixed assets phase B): the random token in the link is the key.
+  if (pathname.startsWith('/accept/')) return true;
   // Sample files linked from the public docs (e.g. the practice bank statement).
   if (pathname.startsWith('/samples/')) return true;
   if (pathname === '/api/search') return true;

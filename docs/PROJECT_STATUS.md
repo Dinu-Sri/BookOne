@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset places, custodians and moves (v2.55.0)
+
+v2.55.0 asset where/who with signatures and brand transfers; phase B part 2 (photos, files, QR, barcodes, labels, scan page) next.
+
 ## 2026-12-10 — Separate assets in one save (v2.54.0)
 
 v2.54.0 many assets in one save; phase B (photos, tags, QR, locations) next.

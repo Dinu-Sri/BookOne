@@ -203,6 +203,14 @@ function AssetSnapshot({ asset, onClose }: { asset: AssetRegisterRow; onClose: (
             <p>{asset.units}</p>
           </div>
           <div className="party-snapshot-item">
+            <div className="party-snapshot-item-label">Where</div>
+            <p>{asset.where ?? 'Not placed yet'}</p>
+          </div>
+          <div className="party-snapshot-item">
+            <div className="party-snapshot-item-label">With</div>
+            <p>{asset.custodian ?? 'No one'}</p>
+          </div>
+          <div className="party-snapshot-item">
             <div className="party-snapshot-item-label">Depreciation</div>
             <p>
               {asset.method}
@@ -243,12 +251,14 @@ function AssetSnapshot({ asset, onClose }: { asset: AssetRegisterRow; onClose: (
 export function AssetRegisterList({
   rows,
   categories,
+  locations = [],
   toAdd,
   nextMonth,
   canWrite,
 }: {
   rows: AssetRegisterRow[];
   categories: { id: string; name: string }[];
+  locations?: { id: string; name: string }[];
   toAdd: number;
   nextMonth: string | null;
   canWrite: boolean;
@@ -266,7 +276,7 @@ export function AssetRegisterList({
   const dir = get('dir') || (sort === 'tag' || sort === 'acquiredOn' ? 'desc' : 'asc');
 
   const filtered = useMemo(
-    () => filterAssetList(rows, { q: get('q'), status, category: get('category'), from: get('from'), to: get('to'), sort, dir }),
+    () => filterAssetList(rows, { q: get('q'), status, category: get('category'), location: get('location'), from: get('from'), to: get('to'), sort, dir }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, urlQuery],
   );
@@ -275,7 +285,7 @@ export function AssetRegisterList({
   const safe = Math.min(page, pages);
   const pageRows = filtered.slice((safe - 1) * PAGE_SIZE, safe * PAGE_SIZE);
   const totals = listTotals(filtered);
-  const searched = Boolean(get('q') || get('category') || get('from') || get('to'));
+  const searched = Boolean(get('q') || get('category') || get('location') || get('from') || get('to'));
   const onSort = (k: string) => set({ sort: k, dir: sort === k ? (dir === 'asc' ? 'desc' : 'asc') : ['cost', 'accumulated', 'bookValue', 'units', 'acquiredOn', 'tag'].includes(k) ? 'desc' : 'asc' });
   const printParams = new URLSearchParams(urlQuery);
   printParams.delete('page');
@@ -304,7 +314,7 @@ export function AssetRegisterList({
             className="input party-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by tag, name, category, serial or purchase…"
+            placeholder="Search by tag, name, place, custodian, serial or purchase…"
             aria-label="Search assets"
             autoComplete="off"
           />
@@ -330,6 +340,17 @@ export function AssetRegisterList({
             onChange={(v) => set({ category: v })}
             placeholder="All categories"
             options={[{ value: '', label: 'All categories' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
+          />
+        ) : null}
+        {locations.length ? (
+          <SelectField
+            id="asset-location-filter"
+            label="Location"
+            className="party-toolbar-filter"
+            value={get('location')}
+            onChange={(v) => set({ location: v })}
+            placeholder="All locations"
+            options={[{ value: '', label: 'All locations' }, { value: 'none', label: 'No location yet' }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
           />
         ) : null}
         <div className="party-toolbar-period" title="Date bought">
@@ -383,10 +404,10 @@ export function AssetRegisterList({
                     <SortHead label="Tag" k="tag" sort={sort} dir={dir} onSort={onSort} />
                     <SortHead label="Name" k="name" sort={sort} dir={dir} onSort={onSort} />
                     <SortHead label="Category" k="category" sort={sort} dir={dir} onSort={onSort} />
+                    <SortHead label="Where" k="where" sort={sort} dir={dir} onSort={onSort} />
+                    <SortHead label="With" k="custodian" sort={sort} dir={dir} onSort={onSort} />
                     <SortHead label="Bought" k="acquiredOn" sort={sort} dir={dir} onSort={onSort} />
-                    <SortHead label="Units" k="units" sort={sort} dir={dir} onSort={onSort} num />
                     <SortHead label="Cost" k="cost" sort={sort} dir={dir} onSort={onSort} num />
-                    <SortHead label="Depreciation" k="accumulated" sort={sort} dir={dir} onSort={onSort} num />
                     <SortHead label="Book value" k="bookValue" sort={sort} dir={dir} onSort={onSort} num />
                     <SortHead label="Status" k="status" sort={sort} dir={dir} onSort={onSort} />
                     <th className="th-actions" style={{ width: 132 }} aria-label="Actions" />
@@ -402,10 +423,10 @@ export function AssetRegisterList({
                       </td>
                       <td className="asset-wrap">{a.name}</td>
                       <td className="asset-wrap">{a.category}</td>
+                      <td className="asset-wrap">{a.where ?? <span className="asset-muted">Not placed</span>}</td>
+                      <td className="asset-wrap">{a.custodian ?? <span className="asset-muted">—</span>}</td>
                       <td>{a.acquiredOn}</td>
-                      <td className="num">{a.units}</td>
                       <td className="num">{formatLKR2(a.cost)}</td>
-                      <td className="num">{formatLKR2(a.accumulated)}</td>
                       <td className="num">{formatLKR2(a.bookValue)}</td>
                       <td>{a.status === 'active' ? <Badge tone="success">In use</Badge> : <Badge tone="neutral">Disposed</Badge>}</td>
                       <td className="td-actions">
@@ -417,6 +438,11 @@ export function AssetRegisterList({
                             <Link href={`/assets/${a.id}`} className="doc-action-item" role="menuitem">
                               Open asset and schedule
                             </Link>
+                            {canWrite && a.status === 'active' ? (
+                              <Link href={`/assets/${a.id}#where`} className="doc-action-item" role="menuitem">
+                                Move, assign or return
+                              </Link>
+                            ) : null}
                             {canWrite && a.status === 'active' ? (
                               <Link href={`/assets/${a.id}#dispose`} className="doc-action-item" role="menuitem">
                                 Sell or write off

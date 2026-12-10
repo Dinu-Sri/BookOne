@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset places, custodians and moves (v2.55.0)
+
+v2.55.0: areas and departments, move/assign/return with phone signature, append-only asset history, brand transfer entry for moves between brands, migration 079, guard G18, CoreGuard CG-F08/CG-F09 (2.14.0). CHG-20261210-asset-tracking.
+
 ## 2026-12-10 — Separate assets in one save (v2.54.0)
 
 v2.54.0: Separate assets count on Add asset (direct and from a purchase): N tagged assets, totals split to the cent, one opening entry. CHG-20261210-asset-separate-copies.

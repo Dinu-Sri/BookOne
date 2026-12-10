@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Harness, Role } from './pg-harness';
 
-type Line = [account: string, side: string, amount: string];
+type Line = [account: string, side: string, amount: string, brand?: string | null];
 export type Posting = { tx: string; entry: string; lines: string[] };
 
 export type Company = {
@@ -59,8 +59,8 @@ export function postingSql(
     INSERT INTO journal_entries(id,tenant_id,user_id,transaction_id,entry_date,created_at)
       VALUES ('${posting.entry}','${c.tenant}','${c.user}','${posting.tx}','${date}',${at});
     INSERT INTO audit_log(tenant_id,user_id,action,table_name,record_id,created_at) VALUES ('${c.tenant}','${c.user}','CREATE','transactions','${posting.tx}',${at});
-    INSERT INTO journal_lines(id,tenant_id,journal_entry_id,account_id,side,amount,party_id,created_at) VALUES ${lines
-      .map(([code, side, amount], i) => `('${posting.lines[i]}','${c.tenant}','${posting.entry}','${c.accounts[code]}','${side}',${amount},${party(code)},${at})`)
+    INSERT INTO journal_lines(id,tenant_id,journal_entry_id,account_id,side,amount,party_id,created_at,brand_id) VALUES ${lines
+      .map(([code, side, amount, brand], i) => `('${posting.lines[i]}','${c.tenant}','${posting.entry}','${c.accounts[code]}','${side}',${amount},${party(code)},${at},${brand ? `'${brand}'` : 'NULL'})`)
       .join(',')};`;
   return { sql, posting };
 }

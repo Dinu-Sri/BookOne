@@ -30,6 +30,7 @@ import {
   Tags,
   Users,
   type LucideIcon,
+  MapPin,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -148,6 +149,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Depreciation', icon: CalendarCheck, href: '/assets/depreciation' },
       { label: 'Disposals', icon: CircleMinus, href: '/assets/disposals' },
       { label: 'Asset categories', icon: Tags, href: '/assets/categories' },
+      { label: 'Areas and departments', icon: MapPin, href: '/assets/places' },
     ],
   },
   {

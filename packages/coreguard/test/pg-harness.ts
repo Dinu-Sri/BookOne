@@ -33,6 +33,7 @@ export const STEP2_MIGRATIONS = [
   '076_stocktake_posting.sql',
   '077_withholding_tax.sql',
   '078_fixed_assets.sql',
+  '079_asset_tracking.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

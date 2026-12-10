@@ -10,16 +10,21 @@ export type AssetListRow = {
   status: 'active' | 'disposed';
   serialNumber: string | null;
   sourceDocument: string | null;
+  /** Location and area, phase B. */
+  where: string | null;
+  locationId: string | null;
+  /** Staff member or department holding it. */
+  custodian: string | null;
   units: number;
   cost: number;
   accumulated: number;
   bookValue: number;
 };
 
-export type AssetSortKey = 'tag' | 'name' | 'category' | 'acquiredOn' | 'units' | 'cost' | 'accumulated' | 'bookValue' | 'status';
-export type AssetListFilter = { q?: string; status?: string; category?: string; from?: string; to?: string; sort?: string; dir?: string };
+export type AssetSortKey = 'tag' | 'name' | 'category' | 'where' | 'custodian' | 'acquiredOn' | 'units' | 'cost' | 'accumulated' | 'bookValue' | 'status';
+export type AssetListFilter = { q?: string; status?: string; category?: string; location?: string; from?: string; to?: string; sort?: string; dir?: string };
 
-export const ASSET_SORT_KEYS: readonly AssetSortKey[] = ['tag', 'name', 'category', 'acquiredOn', 'units', 'cost', 'accumulated', 'bookValue', 'status'];
+export const ASSET_SORT_KEYS: readonly AssetSortKey[] = ['tag', 'name', 'category', 'where', 'custodian', 'acquiredOn', 'units', 'cost', 'accumulated', 'bookValue', 'status'];
 export const ASSET_STATUS_WORDS = { active: 'In use', disposed: 'Disposed', all: 'All' } as const;
 
 const inRange = (date: string, from?: string, to?: string) => (!from || date >= from) && (!to || date <= to);
@@ -35,8 +40,9 @@ export function filterAssetList<T extends AssetListRow>(rows: T[], f: AssetListF
     (r) =>
       (status === 'all' || r.status === status) &&
       (!f.category || r.categoryId === f.category) &&
+      (!f.location || (f.location === 'none' ? !r.locationId : r.locationId === f.location)) &&
       inRange(r.acquiredOn, f.from, f.to) &&
-      (!q || [r.tag, r.name, r.category, r.serialNumber, r.sourceDocument].filter(Boolean).join(' ').toLowerCase().includes(q)),
+      (!q || [r.tag, r.name, r.category, r.serialNumber, r.sourceDocument, r.where, r.custodian].filter(Boolean).join(' ').toLowerCase().includes(q)),
   );
   return [...list].sort((a, b) => cmp(a[sort], b[sort]) * (dir === 'asc' ? 1 : -1) || cmp(b.tag, a.tag));
 }

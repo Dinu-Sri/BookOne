@@ -10,6 +10,7 @@ import { requireTenantContext } from '@bookone/auth';
 import { accounts, and, db, eq, isNull, sql, withTenantContext } from '@bookone/db';
 import { childKey, postOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
+import { depreciationBrands } from '@/lib/asset-tracking';
 import { planStandardAssetSetup, addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, splitAmount, type AssetMethod } from '@/lib/assets';
 import {
   assetCategories,
@@ -362,6 +363,8 @@ async function insertAsset(
     depreciatedThrough: string | null;
     serialNumber?: string;
     note?: string;
+    /** The brand its cost was posted under (phase B); null for no brand. */
+    brandId?: string | null;
   },
 ) {
   const settings = await assetSettings(tenantId);
@@ -372,10 +375,10 @@ async function insertAsset(
   if (q.residual >= q.cost) throw new Error('The residual value is less than the cost.');
   const [made] = await rows(sql`
     INSERT INTO assets(tenant_id, tag, name, category_id, quantity, acquired_on, start_month, cost, residual, life_months, method, rate_bp, source,
-                       source_transaction_id, source_document_id, opening_accumulated, depreciated_through, serial_number, note, created_by)
+                       source_transaction_id, source_document_id, opening_accumulated, depreciated_through, serial_number, note, created_by, brand_id)
     VALUES (${tenantId}::uuid, ${tag}, ${q.name}, ${q.category.id}::uuid, ${q.quantity}, ${q.acquiredOn}, ${q.startMonth}, ${q.cost.toFixed(2)},
             ${q.residual.toFixed(2)}, ${life}, ${method}, ${q.category.rateBp}, ${q.source}, ${q.sourceTransactionId}::uuid, ${q.sourceDocumentId}::uuid,
-            ${q.openingAccumulated.toFixed(2)}, ${q.depreciatedThrough}, ${q.serialNumber || null}, ${q.note || null}, ${userId}::uuid)
+            ${q.openingAccumulated.toFixed(2)}, ${q.depreciatedThrough}, ${q.serialNumber || null}, ${q.note || null}, ${userId}::uuid, ${q.brandId ?? null}::uuid)
     RETURNING id`);
   return { id: String(made!.id), tag };
 }
@@ -411,6 +414,11 @@ export async function addAssetFromPurchase(input: z.input<typeof fromPurchaseSch
         if (round2(p.cost) > source.left) throw new Error(`Only ${source.left.toFixed(2)} of this purchase is left to add on ${category.cost.code}.`);
         const settings = await assetSettings(user.tenantId);
         const shares = copyShares(p.copies, p.cost, p.residual, 0);
+        // The asset belongs to the brand its cost was posted under, so the register and each brand's books agree (CG-F09).
+        const [posted] = await rows<{ brand_id: string | null }>(sql`
+          SELECT jl.brand_id FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_entry_id
+           WHERE je.transaction_id = ${p.transactionId}::uuid AND jl.account_id = ${category.cost.id}::uuid AND jl.side = 'debit' AND jl.voided_at IS NULL
+           ORDER BY jl.amount DESC LIMIT 1`);
         const made = [];
         for (const share of shares) {
           made.push(
@@ -430,6 +438,7 @@ export async function addAssetFromPurchase(input: z.input<typeof fromPurchaseSch
               depreciatedThrough: null,
               serialNumber: p.copies === 1 ? p.serialNumber : undefined,
               note: p.note,
+              brandId: posted?.brand_id ?? null,
             }),
           );
         }
@@ -571,6 +580,8 @@ export async function removeAsset(id: string): Promise<Result<object>> {
       if (!a) throw new Error('Asset not found.');
       if (a.hasHistory) throw new Error('This asset has depreciation or a disposal; dispose of it instead.');
       if (a.source === 'opening') throw new Error('This asset posted an opening entry; dispose of it as written off instead.');
+      const [moved] = await rows(sql`SELECT 1 FROM asset_events WHERE asset_id = ${assetId}::uuid AND transaction_id IS NOT NULL LIMIT 1`);
+      if (moved) throw new Error('This asset was moved between brands, which posted an entry; dispose of it instead.');
       await db().execute(sql`DELETE FROM assets WHERE id = ${assetId}::uuid AND tenant_id = ${user.tenantId}::uuid`);
       refresh();
       return { ok: true as const };
@@ -596,18 +607,32 @@ export async function runDepreciation(input: z.input<typeof runSchema>): Promise
         if (plan.earlier) throw new Error(`Run depreciation for ${plan.earlier.month} first (asset ${plan.earlier.tag}); months are posted in order.`);
         if (!plan.lines.length) throw new Error(`Nothing to depreciate for ${r.month}.`);
         const categories = new Map((await assetCategories(user.tenantId)).map((c) => [c.id, c]));
-        const byAccounts = new Map<string, { expense: string; accumulated: string; amount: number }>();
+        // Moves between brands in this month: the month's charge stays with the brand the asset began it in (phase B).
+        const moves = await rows<{ asset_id: string; from_brand_id: string | null; to_brand_id: string | null }>(sql`
+          SELECT asset_id, from_brand_id, to_brand_id FROM asset_events
+           WHERE tenant_id = ${user.tenantId}::uuid AND kind = 'moved' AND from_brand_id IS DISTINCT FROM to_brand_id AND substr(happened_on, 1, 7) = ${r.month}
+           ORDER BY happened_on, created_at`);
+        const debits = new Map<string, { account: string; brandId: string | null; amount: number }>();
+        const credits = new Map<string, { account: string; brandId: string | null; amount: number }>();
+        const add = (to: typeof debits, account: string, brandId: string | null, amount: number) => {
+          const k = `${account}:${brandId ?? ''}`;
+          const g = to.get(k) ?? { account, brandId, amount: 0 };
+          g.amount = round2(g.amount + amount);
+          to.set(k, g);
+        };
         for (const l of plan.lines) {
           const c = categories.get(l.asset.categoryId);
           if (!c?.expense || !c.accumulated) throw new Error(`Category ${l.asset.category} has no depreciation accounts.`);
-          const k = `${c.expense.id}:${c.accumulated.id}`;
-          const g = byAccounts.get(k) ?? { expense: c.expense.id, accumulated: c.accumulated.id, amount: 0 };
-          g.amount = round2(g.amount + l.amount);
-          byAccounts.set(k, g);
+          const brands = depreciationBrands(
+            l.asset.brandId,
+            moves.filter((m) => m.asset_id === l.asset.id).map((m) => ({ from: m.from_brand_id, to: m.to_brand_id })),
+          );
+          add(debits, c.expense.id, brands.expense, l.amount);
+          add(credits, c.accumulated.id, brands.accumulated, l.amount);
         }
         const total = round2(plan.lines.reduce((s, l) => s + l.amount, 0));
         const memo = `Depreciation ${r.month}`;
-        const first = [...byAccounts.values()][0]!;
+        const first = { accumulated: [...credits.values()][0]!.account };
         const posted = await postOperation({
           tenantId: user.tenantId,
           userId: user.id,
@@ -624,10 +649,10 @@ export async function runDepreciation(input: z.input<typeof runSchema>): Promise
             categorySource: 'assets',
           },
           memo,
-          lines: [...byAccounts.values()].flatMap((g) => [
-            { accountId: g.expense, side: 'debit' as const, amount: g.amount.toFixed(2), memo },
-            { accountId: g.accumulated, side: 'credit' as const, amount: g.amount.toFixed(2), memo },
-          ]),
+          lines: [
+            ...[...debits.values()].map((g) => ({ accountId: g.account, side: 'debit' as const, amount: g.amount.toFixed(2), memo, brandId: g.brandId ?? undefined })),
+            ...[...credits.values()].map((g) => ({ accountId: g.account, side: 'credit' as const, amount: g.amount.toFixed(2), memo, brandId: g.brandId ?? undefined })),
+          ],
           audit: { action: 'CREATE', tableName: 'asset_depreciation_runs', newValues: { month: r.month, total, assets: plan.lines.length }, notes: memo },
         });
         const [run] = await rows(sql`
@@ -709,7 +734,8 @@ export async function disposeAsset(input: z.input<typeof disposeSchema>): Promis
             notes: d.reason,
           },
           memo,
-          lines: lines.map((l) => ({ accountId: l.account, side: l.side, amount: l.amount.toFixed(2), memo })),
+          // The whole entry is in the brand the asset is in (phase B), where its cost and depreciation now sit.
+          lines: lines.map((l) => ({ accountId: l.account, side: l.side, amount: l.amount.toFixed(2), memo, brandId: a.brandId ?? undefined })),
           audit: { action: 'CREATE', tableName: 'asset_disposals', newValues: { asset: a.tag, kind: d.kind, units: d.units, gain }, notes: memo },
         });
         await db().execute(sql`

@@ -79,6 +79,20 @@ export type AssetRow = {
   disposedOn: string | null;
   serialNumber: string | null;
   note: string | null;
+  /** Phase B (migration 079): where it is and who has it. */
+  brandId: string | null;
+  brand: string | null;
+  locationId: string | null;
+  location: string | null;
+  areaId: string | null;
+  area: string | null;
+  custodianPartyId: string | null;
+  custodianDepartmentId: string | null;
+  custodian: string | null;
+  assignedOn: string | null;
+  /** Signature state of the current assignment: none asked, waiting, or signed. */
+  acceptance: 'none' | 'waiting' | 'signed';
+  code: string | null;
   state: AssetState;
   postedMonths: string[];
   hasHistory: boolean;
@@ -90,12 +104,22 @@ export async function assetRows(tenantId: string, filter: { id?: string } = {}):
   const found = await rows(sql`
     SELECT a.*, c.name AS category, c.kind,
            bd.document_number AS source_document,
+           br.name AS brand_name, lo.name AS location_name, ar.name AS area_name, COALESCE(pa.name, de.name) AS custodian_name,
+           (SELECT ac.code FROM asset_codes ac WHERE ac.asset_id = a.id AND ac.retired_at IS NULL LIMIT 1) AS code,
+           (SELECT CASE WHEN e.acceptance_id IS NULL THEN 'none' WHEN acc.accepted_at IS NULL THEN 'waiting' ELSE 'signed' END
+              FROM asset_events e LEFT JOIN asset_acceptances acc ON acc.id = e.acceptance_id
+             WHERE e.asset_id = a.id AND e.kind = 'assigned' ORDER BY e.created_at DESC LIMIT 1) AS acceptance,
            COALESCE((SELECT SUM(l.amount) FROM asset_depreciation_lines l WHERE l.asset_id = a.id), 0) AS depreciated,
            COALESCE((SELECT string_agg(l.month, ',' ORDER BY l.month) FROM asset_depreciation_lines l WHERE l.asset_id = a.id), '') AS months,
            COALESCE(d.units, 0) AS units_out, COALESCE(d.cost, 0) AS cost_out, COALESCE(d.acc, 0) AS acc_out, COALESCE(d.n, 0) AS disposals
       FROM assets a
       JOIN asset_categories c ON c.id = a.category_id
       LEFT JOIN business_documents bd ON bd.id = a.source_document_id
+      LEFT JOIN brands br ON br.id = a.brand_id
+      LEFT JOIN locations lo ON lo.id = a.location_id
+      LEFT JOIN asset_areas ar ON ar.id = a.area_id
+      LEFT JOIN parties pa ON pa.id = a.custodian_party_id
+      LEFT JOIN asset_departments de ON de.id = a.custodian_department_id
       LEFT JOIN (SELECT asset_id, SUM(units) AS units, SUM(cost_removed) AS cost, SUM(accumulated_removed) AS acc, count(*) AS n
                    FROM asset_disposals GROUP BY asset_id) d ON d.asset_id = a.id
      WHERE a.tenant_id = ${tenantId}::uuid ${filter.id ? sql`AND a.id = ${filter.id}::uuid` : sql``}
@@ -131,6 +155,18 @@ export async function assetRows(tenantId: string, filter: { id?: string } = {}):
       disposedOn: str(r.disposed_on),
       serialNumber: str(r.serial_number),
       note: str(r.note),
+      brandId: str(r.brand_id),
+      brand: str(r.brand_name),
+      locationId: str(r.location_id),
+      location: str(r.location_name),
+      areaId: str(r.area_id),
+      area: str(r.area_name),
+      custodianPartyId: str(r.custodian_party_id),
+      custodianDepartmentId: str(r.custodian_department_id),
+      custodian: str(r.custodian_name),
+      assignedOn: str(r.assigned_on),
+      acceptance: r.custodian_party_id || r.custodian_department_id ? ((r.acceptance as AssetRow['acceptance']) ?? 'none') : 'none',
+      code: str(r.code),
       state,
       postedMonths,
       hasHistory: postedMonths.length > 0 || n(r.disposals) > 0,
@@ -230,8 +266,10 @@ export async function assetReversalProblem(tenantId: string, transactionId: stri
     SELECT (SELECT month FROM asset_depreciation_runs WHERE transaction_id = ${transactionId}::uuid LIMIT 1) AS run_month,
            (SELECT a.tag FROM asset_disposals d JOIN assets a ON a.id = d.asset_id WHERE d.transaction_id = ${transactionId}::uuid LIMIT 1) AS disposed,
            (SELECT string_agg(tag, ', ' ORDER BY tag) FROM assets WHERE tenant_id = ${tenantId}::uuid AND source_transaction_id = ${transactionId}::uuid) AS assets,
-           (SELECT bool_or(source = 'opening') FROM assets WHERE tenant_id = ${tenantId}::uuid AND source_transaction_id = ${transactionId}::uuid) AS opening`);
+           (SELECT bool_or(source = 'opening') FROM assets WHERE tenant_id = ${tenantId}::uuid AND source_transaction_id = ${transactionId}::uuid) AS opening,
+           (SELECT a.tag FROM asset_events e JOIN assets a ON a.id = e.asset_id WHERE e.transaction_id = ${transactionId}::uuid LIMIT 1) AS transferred`);
   if (!r) return null;
+  if (r.transferred) return `This entry moved asset ${String(r.transferred)} to another brand. It stays as it is; move the asset back in Fixed assets instead.`;
   if (r.run_month) return `This is the depreciation of ${String(r.run_month)} from Fixed assets. It stays as it is; ask your accountant to correct depreciation with a new entry.`;
   if (r.disposed) return `This entry disposed of asset ${String(r.disposed)} in Fixed assets. It stays as it is; record a correction as a new entry.`;
   if (r.assets && r.opening) return `This is the opening entry of asset ${String(r.assets)}. Dispose of the asset in Fixed assets instead.`;

@@ -23,6 +23,7 @@ export const NAV_HINTS: Record<string, string> = {
   Depreciation: "Post the month's depreciation for every asset in use.",
   Disposals: 'Assets sold, scrapped, lost or written off, with their gain or loss.',
   'Asset categories': 'Asset groups with their accounts and how they lose value.',
+  'Areas and departments': 'Rooms and bays inside locations, and departments that can hold assets.',
   'Asset Settings': 'When depreciation starts and the asset tag prefix.',
   Reconciliation: 'Check your bank statement against your books.',
   Cashbook: 'Your personal money in and out.',

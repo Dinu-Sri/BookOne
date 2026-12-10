@@ -10716,6 +10716,17 @@ a.bih-card:hover {
   width: 100%;
   cursor: pointer;
 }
+/* A chosen option stays on one line; the whole text is in its tooltip (design system: dropdowns never wrap). */
+.select-field-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-field-trigger > .select-chevron {
+  flex: none;
+}
 .select-field-placeholder {
   color: var(--ink-soft);
   font-weight: 600;
@@ -12590,17 +12601,17 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .asset-scan-form .field { flex: 1; min-width: 0; }
 .asset-scan-hit { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 /* Asset page and Areas and departments as tabs in the product page's shell (owner request 2026-12-10: tabs, not long scrolls). */
-.asset-tabs-shell .party-form-top { gap: 12px 16px; }
-.asset-tabs-shell .party-tabs { min-width: 0; }
-.asset-tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--bg-subtle, #eef2f7); color: var(--ink-muted); font-size: 11px; line-height: 18px; text-align: center; }
-.party-tab.active .asset-tab-count { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-ink, var(--brand)); }
-.asset-tabs-shell .asset-ident { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
-.asset-tabs-shell .asset-ident strong { min-width: 0; max-width: 100%; font-size: 15px; overflow-wrap: anywhere; }
-.asset-tabs-body { padding: 0; }
-.asset-tab-panel { padding: 4px 4px 12px; }
+.screen-tabs .party-form-top { gap: 12px 16px; }
+.screen-tabs .party-tabs { min-width: 0; }
+.screen-tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--bg-subtle, #eef2f7); color: var(--ink-muted); font-size: 11px; line-height: 18px; text-align: center; }
+.party-tab.active .screen-tab-count { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-ink, var(--brand)); }
+.screen-tabs .asset-ident { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.screen-tabs .asset-ident strong { min-width: 0; max-width: 100%; font-size: 15px; overflow-wrap: anywhere; }
+.screen-tabs-body { padding: 0; }
+.screen-tab-panel { padding: 4px 4px 12px; }
 /* Each tab holds one section: its card frame goes, so there is no card inside the shell's card. */
-.asset-tab-panel > .ux-card, .asset-tab-panel > form.ux-card, .asset-tab-panel > section.ux-card { border: 0; border-radius: 0; background: transparent; overflow: visible; }
-.asset-tab-panel > .ux-card > .ux-card-foot, .asset-tab-panel > form.ux-card > .ux-card-foot { position: sticky; bottom: 0; background: var(--surface); z-index: 1; }
+.screen-tab-panel > .ux-card, .screen-tab-panel > form.ux-card, .screen-tab-panel > section.ux-card { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.screen-tab-panel > .ux-card > .ux-card-foot, .screen-tab-panel > form.ux-card > .ux-card-foot { position: sticky; bottom: 0; background: var(--surface); z-index: 1; }
 .asset-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 14px 14px 4px; align-items: start; }
 .asset-overview-card { border: 1px solid var(--line); border-radius: var(--radius-md, 10px); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
 .asset-overview-card h2 { margin: 0; font-size: 15px; font-weight: 750; color: var(--ink); }
@@ -12608,12 +12619,12 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .asset-overview-card .asset-glance dd { white-space: normal; text-align: right; overflow-wrap: anywhere; }
 .asset-page .party-form-shell { min-height: calc(100dvh - 120px); }
 @media (max-width: 900px) { .asset-overview { grid-template-columns: 1fr; } }
-@media (max-width: 720px) { .asset-tabs-shell .party-tabs { flex-wrap: nowrap; overflow-x: auto; } .party-tab { white-space: nowrap; } }
+@media (max-width: 720px) { .screen-tabs .party-tabs { flex-wrap: nowrap; overflow-x: auto; } .party-tab { white-space: nowrap; } }
 .asset-inline-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 4px 16px 14px; border-bottom: 1px solid var(--line); }
 .asset-inline-add > .select-field, .asset-inline-add > .field { flex: 0 1 300px; min-width: 200px; margin: 0; }
 .asset-inline-add > .button { flex: none; }
 .asset-inline-add > .field-error { flex-basis: 100%; margin: 0; }
-.asset-tab-panel .ux-card-head > span a { color: var(--brand); }
+.screen-tab-panel .ux-card-head > span a { color: var(--brand); }
 .tax-invoice-toolbar > button.is-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
 .tax-invoice-toolbar > button.is-primary:hover { filter: brightness(0.95); }
 .asset-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 14px 16px; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--surface-muted, #f8fafc); }
@@ -12622,3 +12633,18 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .asset-drop-text strong { font-size: 14px; overflow-wrap: anywhere; }
 .asset-drop-text span { font-size: 12px; color: var(--ink-muted); }
 .asset-drop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1100px) {
+  .screen-tab-panel .asset-table td, .screen-tab-panel .asset-table th { white-space: normal; }
+  .screen-tab-panel .asset-table td.asset-wrap { min-width: 0; }
+}
+/* A toggle that opens a form stays a secondary button; "on" is shown softly so the form's submit is the one primary. */
+.button.secondary.is-on { background: var(--brand-soft); color: var(--brand-ink, var(--brand)); border-color: color-mix(in srgb, var(--brand) 35%, transparent); }
+/* Design system: ScreenTabs (components/ui/screen-tabs.tsx). */
+.screen-tabs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.screen-tab-count.is-danger { background: var(--danger-soft, #fde8e8); color: var(--danger, #b42318); }
+.screen-tab-count.is-warning { background: var(--warning-soft, #fef3c7); color: var(--warning-ink, #92400e); }
+.screen-tabs .screen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.screen-tabs .screen-head > p { margin: 0; color: var(--ink-muted); font-size: 13px; }
+.screen-tab-panel > .ux-guide { border: 0; background: transparent; box-shadow: none; position: static; }
+.screen-tab-panel > .screen-tab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 24px; }
+.ux-page.screen-page .party-form-shell { min-height: calc(100dvh - 120px); }

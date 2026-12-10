@@ -12,6 +12,8 @@ Layout and wording follow [UI_DESIGN_RULEBOOK](UI_DESIGN_RULEBOOK.md). Use its `
 |---|---|---|
 | `apps/web/src/components/ui/text-field.tsx` | `TextField`, `AmountField`, `TextAreaField`, `SearchField` | Visible text, money, multiline, list search. `SearchField showLabel` for CoA filter groups that sit next to labelled selects |
 | `apps/web/src/components/ui/select-field.tsx` | `SelectField` | Real labelled combobox (portal, keyboard, search from 8 options, hidden `name` input) |
+| `apps/web/src/components/ui/screen-tabs.tsx` | `ScreenTabs` | Tabbed screen in the product page shell: optional Back, tabs with counts, actions, head strip, `#tab` links (design system) |
+| `apps/web/src/components/ui/paged-table.tsx` | `PagedTable` | A server-built table shown 10 rows a page with the standard pager; `startAt` opens the page that matters now |
 | `apps/web/src/components/ui/date-field.tsx` | `DateField` | Single calendar date, ISO `YYYY-MM-DD`. Labelled calendar uses `.date-field.date-quick`; compact keeps the calendar in-flow |
 | `apps/web/src/components/ui/form-shell.tsx` | `FormBackLink`, `FormShell`, `FormFooter` | Create/detail/opening/import top Back and footer. `size="form"` (42rem) or `size="wide"` (56rem) |
 

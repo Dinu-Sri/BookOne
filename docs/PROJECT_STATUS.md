@@ -1,3 +1,7 @@
+## 2026-12-10 — BookOne design system (v2.57.0)
+
+v2.57.0: every new or restructured screen follows the BookOne design system (UI_DESIGN_RULEBOOK), enforced by design-system.test.ts; recheck on staging next.
+
 ## 2026-12-10 — Asset screens as tabs (v2.56.1)
 
 v2.56.1 asset screens reworked after the staging pass; recheck on staging next.

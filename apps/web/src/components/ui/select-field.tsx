@@ -239,7 +239,9 @@ export function SelectField({
         }}
         onKeyDown={onTriggerKey}
       >
-        <span className={selected ? '' : 'select-field-placeholder'}>{selected ? selected.label : placeholder}</span>
+        <span className={`select-field-value${selected ? '' : ' select-field-placeholder'}`} title={selected ? selected.label : undefined}>
+          {selected ? selected.label : placeholder}
+        </span>
         <ChevronDown className="select-chevron" size={15} aria-hidden />
       </button>
       {locked && (disabledReason || emptyReason) ? (

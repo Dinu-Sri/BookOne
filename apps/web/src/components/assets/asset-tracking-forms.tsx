@@ -211,14 +211,14 @@ export function AssetWherePanel({
       ) : null}
       {canWrite ? (
         <div className="ux-card-foot asset-where-actions">
-          <Button type="button" variant={mode === 'move' ? 'primary' : 'secondary'} onClick={() => open('move')} aria-expanded={mode === 'move'}>
+          <Button type="button" variant="secondary" className={mode === 'move' ? 'is-on' : ''} aria-pressed={mode === 'move'} onClick={() => open('move')} aria-expanded={mode === 'move'}>
             Move
           </Button>
-          <Button type="button" variant={mode === 'assign' ? 'primary' : 'secondary'} onClick={() => open('assign')} aria-expanded={mode === 'assign'}>
+          <Button type="button" variant="secondary" className={mode === 'assign' ? 'is-on' : ''} aria-pressed={mode === 'assign'} onClick={() => open('assign')} aria-expanded={mode === 'assign'}>
             {asset.custodian ? 'Assign to someone else' : 'Assign'}
           </Button>
           {asset.custodian ? (
-            <Button type="button" variant={mode === 'return' ? 'primary' : 'secondary'} onClick={() => open('return')} aria-expanded={mode === 'return'}>
+            <Button type="button" variant="secondary" className={mode === 'return' ? 'is-on' : ''} aria-pressed={mode === 'return'} onClick={() => open('return')} aria-expanded={mode === 'return'}>
               Return
             </Button>
           ) : null}

@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { RequestCheckButton } from '@/components/control-room/coreguard-actions';
 import { CoreguardCompanies } from '@/components/control-room/coreguard-companies';
 import { CheckActivity, FindingRow, HealthUnavailable } from '@/components/control-room/coreguard-parts';
 import { Badge } from '@/components/ui/bookone-ui';
+import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { bookoneVersionLabel } from '@/lib/build-id';
 import { requireControlRoomPage } from '@/lib/control-room-gate';
 import { getCheckActivity, getHealthOverview, type HealthOverview } from '@/lib/coreguard-health';
@@ -36,100 +38,126 @@ export default async function ControlRoomHealthCheckPage() {
   } catch (error) {
     console.error('Health check could not read CoreGuard:', error);
   }
+  const actions = (
+    <>
+      <Link className="button secondary" href="/control-room/expert-reviews">
+        Expert reviews
+      </Link>
+      {data ? <RequestCheckButton tenantId={null} label="Run full check now" disabled={Boolean(activity)} /> : null}
+    </>
+  );
   return (
     <BookOneShell active="ERP Health Check" tenant={tenant}>
-      <div className="workspace ux-page">
-        <header className="ux-head">
-          <div className="ux-head-text">
-            <div>
-              <h1 className="page-title">Health check</h1>
-              <p>Recalculates every company&apos;s books a second way and shows where they do not add up.</p>
-              {data ? (
-                <p>
-                  <span data-testid="cg-overall">
-                    <Badge tone={statusWord(data.status).tone}>{statusWord(data.status).label}</Badge>
-                  </span>{' '}
-                  {statusWord(data.status).meaning}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <div className="ux-head-actions">
-            <Link className="button secondary" href="/control-room/expert-reviews">
-              Expert reviews
-            </Link>
-            {data ? <RequestCheckButton tenantId={null} label="Run full check now" disabled={Boolean(activity)} /> : null}
-          </div>
-        </header>
-        {data ? <Overview data={data} activity={activity} /> : <HealthUnavailable />}
+      <div className="workspace ux-page screen-page">
+        <h1 className="sr-only">Health check</h1>
+        {data ? (
+          <Overview data={data} activity={activity} actions={actions} />
+        ) : (
+          <>
+            <p className="ux-muted">Recalculates every company&apos;s books a second way and shows where they do not add up.</p>
+            <HealthUnavailable />
+          </>
+        )}
       </div>
     </BookOneShell>
   );
 }
 
-function Overview({ data, activity }: { data: HealthOverview; activity: Activity }) {
+/** One tab per part (owner request 2026-12-10): companies first, the rest one click away instead of one long scroll. */
+function Overview({ data, activity, actions }: { data: HealthOverview; activity: Activity; actions: ReactNode }) {
   const worker = data.workers[0];
   const workerOk = Boolean(worker && worker.age < 120);
+  const word = statusWord(data.status);
+  const missing = data.guards.filter((g) => !g.present).length;
+  const certPassed = data.certificateSuites.filter((s) => s.outcome === 'passed').length;
+  const toLook = data.companies.filter((c) => c.status === 'red' || c.status === 'amber' || c.status === 'check_failed').length + data.system.length;
   return (
-    <div className="ux-split">
-      <div className="ux-main">
-        <CheckActivity activity={activity} workerOk={workerOk} />
-        {data.system.length ? (
-          <section className="ux-card" aria-label="System findings">
+    <ScreenTabs
+      label="Health check"
+      actions={actions}
+      head={
+        <div className="screen-head">
+          <span data-testid="cg-overall">
+            <Badge tone={word.tone}>{word.label}</Badge>
+          </span>
+          <p>
+            {word.meaning} BookOne recalculates every company&apos;s books a second way and shows where they do not add up.
+          </p>
+        </div>
+      }
+      tabs={[
+        { id: 'companies', label: 'Companies', count: toLook || data.companies.length, tone: toLook ? 'danger' : undefined },
+        { id: 'guards', label: 'Database guards', count: missing || undefined, tone: missing ? 'danger' : undefined },
+        { id: 'build', label: 'Build and worker', count: workerOk ? undefined : 1, tone: workerOk ? undefined : 'danger' },
+        { id: 'golden', label: 'Golden companies', count: data.golden.length },
+        ...(data.certificateSuites.length ? [{ id: 'certificate', label: 'Build certificate', count: certPassed }] : []),
+        { id: 'developers', label: 'For developers' },
+      ]}
+      panels={{
+        companies: (
+          <>
+            <CheckActivity activity={activity} workerOk={workerOk} />
+            {data.system.length ? (
+              <section className="ux-card" aria-label="System findings">
+                <div className="ux-card-head">
+                  <h2>System</h2>
+                  <span>{data.system.length} to look at</span>
+                </div>
+                <div className="ux-rows">
+                  {data.system.map((f) => (
+                    <FindingRow key={f.id} finding={f} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+            <CoreguardCompanies rows={data.companies} />
+          </>
+        ),
+        guards: <GuardsCard data={data} />,
+        build: <StatusAside data={data} workerOk={workerOk} />,
+        golden: (
+          <section className="ux-card" aria-label="Golden companies">
             <div className="ux-card-head">
-              <h2>System</h2>
-              <span>{data.system.length} to look at</span>
+              <h2>Golden companies</h2>
+              <span>Practice companies with an answer key, compared to the cent before a build is published</span>
             </div>
-            <div className="ux-rows">
-              {data.system.map((f) => (
-                <FindingRow key={f.id} finding={f} />
-              ))}
+            <div className="table-wrap">
+              <table className="table cg-table">
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th>Events</th>
+                    <th>Answer key</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.golden.map((g) => (
+                    <tr key={g.code}>
+                      <td>
+                        {g.name} ({g.code})
+                      </td>
+                      <td>
+                        {g.events} · {g.result ?? 'not run for this build'}
+                      </td>
+                      <td>
+                        <Badge tone={g.signedBy ? 'success' : 'warning'}>{g.signedBy ? `Signed by ${g.signedBy}` : 'Draft — pending CA sign-off'}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
-        ) : null}
-        <CoreguardCompanies rows={data.companies} />
-        <GuardsCard data={data} />
-        <details className="ux-disclosure">
-          <summary>
-            Golden companies <span>{data.golden.length}</span>
-          </summary>
-          <p className="ux-muted">
-            Practice companies with an answer key. Before a build is published, BookOne does every event of these companies and the books are compared with
-            the key, to the cent.
-          </p>
-          <div className="table-wrap">
-            <table className="table cg-table">
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th>Events</th>
-                  <th>Answer key</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.golden.map((g) => (
-                  <tr key={g.code}>
-                    <td>
-                      {g.name} ({g.code})
-                    </td>
-                    <td>
-                      {g.events} · {g.result ?? 'not run for this build'}
-                    </td>
-                    <td>
-                      <Badge tone={g.signedBy ? 'success' : 'warning'}>{g.signedBy ? `Signed by ${g.signedBy}` : 'Draft — pending CA sign-off'}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-        {data.certificateSuites.length ? (
-          <details className="ux-disclosure">
-            <summary>
-              Build certificate <span>{data.certificateSuites.filter((s) => s.outcome === 'passed').length} of {data.certificateSuites.length} passed</span>
-            </summary>
-            <p className="ux-muted">What was tested before this build was published. &quot;Did not run&quot; does not count as passed.</p>
+        ),
+        certificate: (
+          <section className="ux-card" aria-label="Build certificate">
+            <div className="ux-card-head">
+              <h2>Build certificate</h2>
+              <span>
+                {certPassed} of {data.certificateSuites.length} passed. What was tested before this build was published; &quot;Did not run&quot; does not count as
+                passed.
+              </span>
+            </div>
             <div className="table-wrap">
               <table className="table cg-table" data-testid="cg-certificate">
                 <thead>
@@ -154,32 +182,35 @@ function Overview({ data, activity }: { data: HealthOverview; activity: Activity
                 </tbody>
               </table>
             </div>
-          </details>
-        ) : null}
-        <details className="ux-disclosure">
-          <summary>Guardrails for developers</summary>
-          <dl className="ux-statement">
-            <div>
-              <dt>Files that write to the ledger (target 0) </dt>
-              <dd>{data.ledgerWriterFiles}</dd>
+          </section>
+        ),
+        developers: (
+          <section className="ux-card" aria-label="Guardrails for developers">
+            <div className="ux-card-head">
+              <h2>Guardrails for developers</h2>
             </div>
-            <div>
-              <dt>Active waivers </dt>
-              <dd>{data.waivers}</dd>
-            </div>
-            <div>
-              <dt>Next waiver expiry </dt>
-              <dd>{data.waiverExpires ?? 'None'}</dd>
-            </div>
-            <div>
-              <dt>Gate result on recent financial changes </dt>
-              <dd>Not set up yet</dd>
-            </div>
-          </dl>
-        </details>
-      </div>
-      <StatusAside data={data} workerOk={workerOk} />
-    </div>
+            <dl className="ux-statement">
+              <div>
+                <dt>Files that write to the ledger (target 0) </dt>
+                <dd>{data.ledgerWriterFiles}</dd>
+              </div>
+              <div>
+                <dt>Active waivers </dt>
+                <dd>{data.waivers}</dd>
+              </div>
+              <div>
+                <dt>Next waiver expiry </dt>
+                <dd>{data.waiverExpires ?? 'None'}</dd>
+              </div>
+              <div>
+                <dt>Gate result on recent financial changes </dt>
+                <dd>Not set up yet</dd>
+              </div>
+            </dl>
+          </section>
+        ),
+      }}
+    />
   );
 }
 
@@ -229,7 +260,7 @@ function StatusAside({ data, workerOk }: { data: HealthOverview; workerOk: boole
   const worker = data.workers[0];
   const checked = data.companies.filter((c) => c.status !== 'not_checked' && c.status !== 'check_failed').length;
   return (
-    <aside className="ux-guide" aria-label="Build and worker">
+    <aside className="ux-guide cg-build" aria-label="Build and worker">
       <h2>This build</h2>
       <dl className="ux-statement">
         <div>

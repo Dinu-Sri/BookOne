@@ -130,6 +130,71 @@ Check every changed screen at the three sizes below. Phone sizes are not require
 | Laptop 1366×768 | the work screen does not scroll the page |
 | Tablet 768×1024 | no sideways scroll; asides drop below the main column under 1100 px |
 
+## BookOne design system (owner 2026-12-10)
+
+**Every new module, new screen and restructured screen follows this section.** It is how BookOne looks and works, one way everywhere: fewest clicks, quick access to the next thing, nothing overlapping, and separate tasks on their own screen. `packages/auth/test/design-system.test.ts` fails a change that adds a native select or date input, a submit button that does not say its variant, or a tab bar of its own.
+
+### Pick the screen type first
+
+| Screen | Shape | Reference |
+|---|---|---|
+| **List** (register, documents, parties) | Toolbar with search, filters and one primary action; sortable table; 10 rows a page; one Actions menu per row | Asset register, Products, Chart of accounts |
+| **Record** (one asset, one product, one company) with more than two sections | `ScreenTabs`: Back to list, tabs, a head strip (name, status), one tab at a time | Asset page, Product form |
+| **Overview** (control room, health, a module home) | `ScreenTabs` without Back; the most urgent tab first; counts on tabs; actions at the right of the tab bar | Control Room, Health check |
+| **Settings with several lists** | `ScreenTabs`, one tab per list, its add line above the list | Areas and departments |
+| **Form** (create one thing) | Full width, fields in a grid (2 columns, 3 from 1100 px, 4 from 1600 px), footer with Cancel and the primary | Sales invoice, Add asset |
+| **Work screen** (matching, scanning, mapping) | Fills the window under the top bar; lists scroll inside | Bank reconciliation |
+| **Separate task** (sign, scan, print labels, a wizard) | Its own route and screen, linked from where it starts; never a panel squeezed into another screen | Asset scan, Labels, Signature |
+
+### Headings
+
+- A tabbed screen has **no big page heading**: the `h1` is `sr-only`, and the head strip under the tabs says what the screen is about (name and status in one line, a short sentence at most).
+- List and form screens keep the calm head: title, one sentence, actions.
+- Section headings are `h2` in `.ux-card-head` with their one-line meta on the right. Sentence case; never ALL-CAPS.
+
+### Buttons
+
+| Variant | When | States |
+|---|---|---|
+| `primary` (blue) | The one action that moves the screen or tab forward: Save, Post, Add, Print | hover darker; `disabled` grey and not clickable while required fields are empty; `aria-busy` with spinner while saving (`withFormPending`) |
+| `secondary` (white) | Every other action: Cancel, Save and add another, Choose files, Previous / Next | same states |
+| `ghost` | Quiet or destructive-second actions: Clear, Remove (then ConfirmDialog) | same states |
+| toggle (`secondary` + `is-on`, `aria-pressed`) | A button that opens a form in place (Move / Assign / Return). It is **not** blue when on: the form's submit is the primary | soft blue when on |
+
+- One primary per screen or per tab. A submit button always says its variant.
+- Links that act as buttons use `className="button primary|secondary"`.
+
+### Tabs (`ScreenTabs`, `components/ui/screen-tabs.tsx`)
+
+- Use tabs when a screen has more than two sections or would scroll more than one window at 1366×768.
+- Tab labels are short nouns; a count shows how many rows (red when something needs attention).
+- `#tab` in the link opens a tab, so a menu item or a row action lands on the right one. The tab is kept in the address when changed.
+- Each tab is one section: its card frame is dropped inside the shell (no card inside a card) and its save bar sticks to the bottom.
+
+### Tables
+
+- `.table` inside `.table-wrap`; header in sentence case; money right-aligned with 2 decimals (`num` / `th-num`).
+- Long names wrap inside their cell (`asset-wrap`); short codes, dates and money never wrap.
+- Columns that are empty for every row are not shown. A list of things inside a cell (comma-joined) is a sign the screen needs its own table.
+
+### Pagination, filtering and sorting
+
+- **10 rows a page** with `party-pagination`: "{n} total · page X of Y", Previous and Next (`Pager`, `PagedTable`). Long schedules (depreciation months, history) page too, and open on the page that matters now (the next month to come).
+- Search is debounced; filters are `SelectField`s in the toolbar; changing either goes back to page 1. Filters and sort are kept in the address so Back returns to the same list.
+- Sort by clicking the column head (`SortHead`): first click the sensible direction (dates and money newest or largest first), second click reverses.
+
+### Dropdowns and fields
+
+- `SelectField`, `DateField`, `TextField`, `SearchField` only. A chosen option shows on **one line** with an ellipsis and its full text on hover; the open list may wrap.
+- Placeholders are short examples ("e.g. Floor 2"), never the whole help text; help goes under the field.
+- A file choice is a drop area with a **Choose** button, never the browser's own "Choose files / No file chosen".
+
+### Fewest clicks, quick access, no overlap
+
+- The next step is one click from where the user is: row Actions open the right tab; a saved item offers "Add another"; a list filters to what was just changed.
+- Toasts wrap to two lines and never cover the date or the bell; dialogs and dropdown panels open above everything and inside the window.
+- Nothing touches a card or screen edge; nothing is cut off; asides and second columns drop below under 1100 px; the tab bar scrolls sideways on a phone instead of wrapping under the Back link.
+
 ## Shared layout kit (globals.css "Calm screen kit")
 
 Build new screens from these classes before inventing module CSS. They only use existing tokens (`--ink`, `--line`, `--brand`, status colours, radii, shadows).
@@ -179,6 +244,7 @@ Every suite and sub-menu item in the sidebar shows the dark tooltip (`NavIconHin
 - [ ] Layout looked at in every UI test (owner rule 2026-12-08): nothing misaligned, no text or buttons overlapping (toasts, sticky bars and dialogs included), nothing cut off or pressed against a screen or card edge. Each one found is a finding and is fixed in the same work, not left as "minor"
 - [ ] Registry controls only; test ids and accessible names kept or migrated in the same commit
 - [ ] Back link: `FormBackLink` first, top left, as wide as its words (not stretched); new menu items have a tooltip hint
+- [ ] Design system: screen type chosen from the table; tabs (`ScreenTabs`) instead of a long scroll; one blue button per screen or tab, every submit says its variant; tables paged 10 rows a page with sort and filters; dropdowns on one line; separate tasks on their own screen; `design-system.test.ts` passes
 
 ## Applying this to legacy screens
 

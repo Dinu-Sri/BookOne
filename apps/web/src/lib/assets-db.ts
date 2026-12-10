@@ -253,6 +253,10 @@ export function webAssetPort() {
           bookValueMinor: Math.round(a.now.bookValue * 100),
           status: a.status,
           disposedOn: a.disposedOn,
+          brand: a.brand,
+          location: a.location,
+          area: a.area,
+          custodian: a.custodian,
           lastDepreciatedMonth: a.postedMonths.at(-1) ?? a.state.depreciatedThrough,
         }));
       return { ok: true, items, note: 'A person adds, depreciates and disposes assets in BookOne (Fixed assets).' };

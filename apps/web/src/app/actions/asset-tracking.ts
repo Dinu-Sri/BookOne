@@ -64,7 +64,9 @@ async function placesOf(tenantId: string): Promise<AssetPlaces> {
        WHERE l.tenant_id = ${tenantId}::uuid AND l.voided_at IS NULL AND COALESCE(l.location_type, 'branch') NOT IN ('quarantine', 'on_rent', 'repair', 'wash') ORDER BY l.name`),
     rows(sql`
       SELECT r.id, r.location_id, r.name, (SELECT count(*) FROM assets a WHERE a.area_id = r.id AND a.status = 'active')::int AS assets
-        FROM asset_areas r WHERE r.tenant_id = ${tenantId}::uuid AND r.archived_at IS NULL ORDER BY r.name`),
+        FROM asset_areas r JOIN locations l ON l.id = r.location_id
+       WHERE r.tenant_id = ${tenantId}::uuid AND r.archived_at IS NULL
+         AND COALESCE(l.location_type, 'branch') NOT IN ('quarantine', 'on_rent', 'repair', 'wash') ORDER BY r.name`),
     rows(sql`
       SELECT d.id, d.name, (SELECT count(*) FROM assets a WHERE a.custodian_department_id = d.id AND a.status = 'active')::int AS assets
         FROM asset_departments d WHERE d.tenant_id = ${tenantId}::uuid AND d.archived_at IS NULL ORDER BY d.name`),

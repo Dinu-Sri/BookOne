@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { listAssets, previewDepreciation } from '@/app/actions/assets';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { RunDepreciationForm } from '@/components/assets/asset-forms';
+import { PagedTable } from '@/components/ui/paged-table';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR2 } from '@/components/module/list-page';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
@@ -54,28 +55,24 @@ export default async function RunDepreciationPage({ searchParams }: { searchPara
                 {preview.lines.length} asset{preview.lines.length === 1 ? '' : 's'} · one entry dated the month’s last day: Dr depreciation expense, Cr accumulated depreciation
               </span>
             </div>
-            <div className="table-wrap">
-              <table className="table asset-table">
-                <thead>
-                  <tr>
-                    <th>Tag</th>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th className="num">Depreciation</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.lines.map((l) => (
-                    <tr key={l.tag}>
-                      <td>{l.tag}</td>
-                      <td className="asset-wrap">{l.name}</td>
-                      <td className="asset-wrap">{l.category}</td>
-                      <td className="num">{formatLKR2(l.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <PagedTable
+              head={
+                <tr>
+                  <th>Tag</th>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th className="num">Depreciation</th>
+                </tr>
+              }
+              rows={preview.lines.map((l) => (
+                <tr key={l.tag}>
+                  <td>{l.tag}</td>
+                  <td className="asset-wrap">{l.name}</td>
+                  <td className="asset-wrap">{l.category}</td>
+                  <td className="num">{formatLKR2(l.amount)}</td>
+                </tr>
+              ))}
+            />
             {canWrite ? (
               <div className="ux-card-foot">
                 <RunDepreciationForm month={preview.month} total={preview.total} count={preview.lines.length} />

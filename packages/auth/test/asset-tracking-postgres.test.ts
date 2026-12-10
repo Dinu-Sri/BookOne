@@ -122,6 +122,8 @@ describe.skipIf(!runPg)('where assets are and who has them', () => {
     expect((await t.saveAssetArea!({ locationId: bay, name: 'Shelf' } as never)).ok).toBe(false);
     const places = await t.getAssetPlaces!();
     expect(places.locations.map((l: { id: string }) => l.id)).not.toContain(bay);
+    await sql`INSERT INTO asset_areas (tenant_id, location_id, name) VALUES (${who.tenantId}, ${bay}, 'ZZ-TEST Bay shelf')`;
+    expect((await t.getAssetPlaces!()).areas.map((a: { name: string }) => a.name)).not.toContain('ZZ-TEST Bay shelf');
     expect(places.locations.find((l: { id: string }) => l.id === ids.locA)).toMatchObject({ brandId: ids.brandA });
     expect(places.areas.map((a: { name: string }) => a.name)).toContain('Server room');
     expect(places.staff.map((s: { id: string }) => s.id)).toContain(ids.staff);

@@ -71,7 +71,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   save_print_design_version:
     'Save a changed copy of an existing design as the next version of the same design (the earlier version is kept unchanged). Pass basedOnDesignId and designJson. Requires design_write.',
   list_assets:
-    'Fixed assets in the register: tag, name, category, acquired date, units, cost, accumulated depreciation and book value (cents), status and the last month depreciated. Optional status active, disposed or all. Read only: a person adds, depreciates and disposes of assets in BookOne.',
+    'Fixed assets in the register: tag, name, category, acquired date, units, cost, accumulated depreciation and book value (cents), status, the last month depreciated, and brand, location, area and custodian (person or department). Optional status active, disposed or all. Read only: a person adds, depreciates and disposes of assets in BookOne.',
   list_withholding:
     'Withholding tax kept from supplier payments: per month the tax kept, paid to the IRD and still to pay (due the 15th of the next month), and each deduction (certificate, supplier, bill, amount, rate, tax kept, status). Optional month YYYY-MM. Read only: a person keeps tax and pays the IRD in BookOne.',
   list_cheques:

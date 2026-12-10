@@ -34,7 +34,7 @@ Protocol schema `ab-06.1`. Policy `ab-01.purchase-bill.unpaid-service.v1`. Produ
 
 Read only, with the base `read` capability: `list_withholding` (optional `month` YYYY-MM) returns per month the tax kept, paid to the IRD and still to pay (`*Minor`, cents; due the 15th of the next month) and each deduction (certificate, supplier, bill, rate, tax kept, status). No tool keeps tax, changes a supplier's rate or pays the IRD (docs/WITHHOLDING_TAX_DESIGN.md section 8). Wired by `webWithholdingPort()` in `apps/web/src/lib/withholding-db.ts`.
 
-Read only, with the base `read` capability: `list_assets` (optional `status` active, disposed or all) returns the fixed asset register: tag, name, category, acquired date, units, cost, accumulated depreciation and book value (`*Minor`, cents), status and the last month depreciated. No tool adds, depreciates or disposes of assets (docs/ASSETS_MODULE_DESIGN.md). Wired by `webAssetPort()` in `apps/web/src/lib/assets-db.ts`.
+Read only, with the base `read` capability: `list_assets` (optional `status` active, disposed or all) returns the fixed asset register: tag, name, category, acquired date, units, cost, accumulated depreciation and book value (`*Minor`, cents), status, the last month depreciated, and brand, location, area and custodian (v2.56.2). No tool adds, moves, assigns, depreciates or disposes of assets (docs/ASSETS_MODULE_DESIGN.md). Wired by `webAssetPort()` in `apps/web/src/lib/assets-db.ts`.
 
 ## Cheque register (v2.48.0)
 

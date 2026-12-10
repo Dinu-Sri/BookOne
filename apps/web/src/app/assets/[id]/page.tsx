@@ -11,6 +11,7 @@ import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR2 } from '@/components/module/list-page';
 import { Badge } from '@/components/ui/bookone-ui';
 import { AssetTabs, type AssetTab } from '@/components/assets/asset-tabs';
+import { PagedTable } from '@/components/ui/paged-table';
 import { DISPOSAL_WORDS, METHOD_WORDS } from '@/lib/assets';
 import { EVENT_WORDS } from '@/lib/asset-tracking';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
@@ -189,40 +190,40 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                 {lines.length === 0 && schedule.length === 0 ? (
                   <p className="ux-empty">{s.method === 'none' ? 'This asset is not depreciated.' : 'No depreciation posted yet.'}</p>
                 ) : (
-                  <div className="table-wrap">
-                    <table className="table asset-table">
-                      <thead>
-                        <tr>
-                          <th>Month</th>
-                          <th className="num">Depreciation</th>
-                          <th className="num">Book value after</th>
-                          <th>Status</th>
+                  <PagedTable
+                    startAt={lines.length}
+                    head={
+                      <tr>
+                        <th>Month</th>
+                        <th className="num">Depreciation</th>
+                        <th className="num">Book value after</th>
+                        <th>Status</th>
+                      </tr>
+                    }
+                    rows={[
+                      ...lines.map((l) => (
+                        <tr key={l.month}>
+                          <td>{l.month}</td>
+                          <td className="num">{formatLKR2(l.amount)}</td>
+                          <td className="num asset-muted">—</td>
+                          <td>
+                            <Badge tone="success">Posted</Badge>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {lines.map((l) => (
-                          <tr key={l.month}>
-                            <td>{l.month}</td>
-                            <td className="num">{formatLKR2(l.amount)}</td>
-                            <td className="num asset-muted">—</td>
-                            <td>
-                              <Badge tone="success">Posted</Badge>
-                            </td>
-                          </tr>
-                        ))}
-                        {schedule.map((l) => (
-                          <tr key={l.month}>
-                            <td>{l.month}</td>
-                            <td className="num">{formatLKR2(l.amount)}</td>
-                            <td className="num">{formatLKR2(l.bookValue)}</td>
-                            <td>
-                              <Badge tone="neutral">To come</Badge>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      )),
+                      ...schedule.map((l) => (
+                        <tr key={l.month}>
+                          <td>{l.month}</td>
+                          <td className="num">{formatLKR2(l.amount)}</td>
+                          <td className="num">{formatLKR2(l.bookValue)}</td>
+                          <td>
+                            <Badge tone="neutral">To come</Badge>
+                          </td>
+                        </tr>
+                      )),
+                    ]}
+                    extra={` · ${lines.length} posted, ${schedule.length} to come`}
+                  />
                 )}
               </section>
             ),

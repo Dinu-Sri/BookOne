@@ -67,7 +67,9 @@ test('a super admin follows a finding: red, acknowledged and still red, rechecke
   await expect(page.getByTestId('cg-overall')).toHaveText('Books disagree');
   const row = page.getByRole('row').filter({ has: page.locator(`a[href$="${tenantId}"]`) });
   await expect(row).toContainText('Books disagree');
+  await page.getByRole('tab', { name: /Database guards/ }).click();
   await expect(page.getByRole('region', { name: 'Database guards' })).toContainText('All in place');
+  await page.getByRole('tab', { name: /Companies/ }).click();
 
   await row.getByRole('link').click();
   await expect(page.getByRole('region', { name: 'Customers & suppliers' })).toContainText('LKR 50.00');

@@ -1,3 +1,7 @@
+## 2026-12-10 — BookOne design system and shared tabs (v2.57.0)
+
+v2.57.0: design system section in the UI rule book with a ratchet test; shared ScreenTabs and PagedTable; Control Room and Health check in tabs; depreciation tables paged; one-line dropdowns; list_assets gives brand, place and custodian. CHG-20261210-design-system-tabs.
+
 ## 2026-12-10 — Asset screens as tabs (v2.56.1)
 
 v2.56.1: staging pass with 40 ZZ-TEST assets; asset page and Areas and departments as tabs, blue main buttons, rental bays no longer asset places, wrapping toasts, full-width forms, photo drop area, labels toolbar. CHG-20261210-asset-screens-tabs.

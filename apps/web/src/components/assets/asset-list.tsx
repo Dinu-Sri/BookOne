@@ -10,6 +10,7 @@ import { DateRangePicker } from '@/components/layout/date-range-picker';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { formatLKR2 } from '@/components/module/list-page';
 import { Badge, Button, Card } from '@/components/ui/bookone-ui';
+import { Pager } from '@/components/ui/paged-table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SelectField } from '@/components/ui/select-field';
 import {
@@ -80,28 +81,7 @@ export function SortHead({ label, k, sort, dir, onSort, num }: { label: string; 
   );
 }
 
-export function Pager({ total, page, setPage, extra }: { total: number; page: number; setPage: (p: number) => void; extra?: ReactNode }) {
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  return (
-    <div className="party-pagination">
-      <span>
-        {total} total
-        {total > PAGE_SIZE ? ` · page ${page} of ${pages}` : ''}
-        {extra}
-      </span>
-      {total > PAGE_SIZE ? (
-        <div className="party-pagination-actions">
-          <Button variant="secondary" type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
-          <Button variant="secondary" type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Next
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
+export { Pager };
 
 /** One Actions menu per row, portaled and placed like the Products list (LIST_TABLE_UX_GUIDE §D). */
 export function RowMenu({ id, openId, setOpenId, children }: { id: string; openId: string | null; setOpenId: (id: string | null) => void; children: ReactNode }) {

@@ -12461,3 +12461,26 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 @media (max-width: 700px) {
   .asset-grid { grid-template-columns: 1fr; }
 }
+
+/* Printable sheets (purchase print, vendor remittance, asset register): a white A4 page on a grey desk, a sticky toolbar. */
+.tax-invoice-print-root { background: #eef2f7; min-height: 100dvh; padding: 0 0 32px; color: #111827; }
+.tax-invoice-toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #dde5ef; font-size: 14px; }
+.tax-invoice-toolbar > span { color: #5b6b7f; font-size: 12px; margin-left: auto; }
+.tax-invoice-toolbar > button { border: 1px solid var(--line, #d5dde8); background: #fff; border-radius: 8px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+.tax-invoice-sheet { box-sizing: border-box; width: 210mm; max-width: calc(100% - 32px); min-height: 297mm; margin: 20px auto; padding: 16mm 14mm; background: #fff; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12); font-size: 10pt; }
+.tax-invoice-sheet.asset-print { width: 297mm; min-height: 210mm; }
+@media print {
+  .tax-invoice-print-root { background: #fff; padding: 0; min-height: 0; }
+  .tax-invoice-sheet { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+}
+/* Asset lists: the filter values name themselves ("In use", "All categories"), so their labels are for screen readers only. */
+.asset-toolbar.party-toolbar { align-items: center; }
+.asset-toolbar .select-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.asset-source { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; }
+.asset-source-text { display: grid; gap: 2px; font-size: 13px; }
+.asset-source-text span { color: var(--ink-muted); }
+@media (max-width: 640px) { .asset-source { flex-direction: column; align-items: stretch; } }
+.asset-added { margin: 0; padding: 8px 16px; font-size: 12px; color: var(--ink-muted); border-top: 1px solid var(--line); }
+.asset-ident { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; }
+.asset-ident strong { font-size: 15px; }
+.asset-ident-status { margin-left: auto; }

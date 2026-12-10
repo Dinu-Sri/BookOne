@@ -34,21 +34,19 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   return (
     <BookOneShell active="Asset register" tenant={tenant}>
       <div className="workspace ux-page">
-        <FormBackLink href="/assets" parent="Fixed assets" />
-        <header className="ux-head">
-          <div className="ux-head-text">
-            <div>
-              <h1 className="page-title">
-                {asset.tag} {asset.name}
-              </h1>
-              <p>
-                {asset.category} · bought {asset.acquiredOn}
-                {asset.sourceDocument ? ` · ${asset.sourceDocument}` : ''}
-              </p>
-            </div>
-          </div>
-          <div className="ux-head-actions">{asset.status === 'active' ? <Badge tone="success">In use</Badge> : <Badge tone="neutral">Disposed {asset.disposedOn}</Badge>}</div>
-        </header>
+        <FormBackLink href="/assets" parent="Asset register" />
+        <h1 className="sr-only">
+          {asset.tag} {asset.name}
+        </h1>
+        <section className="ux-card asset-ident" aria-label="Asset">
+          <span className="party-snapshot-chip">{asset.tag}</span>
+          <strong>{asset.name}</strong>
+          <span className="asset-sub">
+            {asset.category} · bought {asset.acquiredOn}
+            {asset.sourceDocument ? ` · ${asset.sourceDocument}` : ''}
+          </span>
+          <span className="asset-ident-status">{asset.status === 'active' ? <Badge tone="success">In use</Badge> : <Badge tone="neutral">Disposed {asset.disposedOn}</Badge>}</span>
+        </section>
         <div className="ux-split">
           <div className="ux-main">
             <section className="ux-card" aria-label="Depreciation">

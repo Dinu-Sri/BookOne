@@ -22,14 +22,7 @@ export default async function AssetSettingsPage() {
   return (
     <BookOneShell active="Asset Settings" tenant={tenant}>
       <div className="workspace ux-page asset-form-page">
-        <header className="ux-head">
-          <div className="ux-head-text">
-            <div>
-              <h1 className="page-title">Asset settings</h1>
-              <p>Company rules for fixed assets. Accounts and useful lives are set on each category under Fixed assets → Asset categories.</p>
-            </div>
-          </div>
-        </header>
+        <h1 className="sr-only">Asset settings</h1>
         <AssetSettingsForm settings={setup.settings} canWrite={canWrite} />
       </div>
     </BookOneShell>

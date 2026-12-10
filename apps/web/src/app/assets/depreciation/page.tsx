@@ -27,14 +27,7 @@ export default async function RunDepreciationPage({ searchParams }: { searchPara
   return (
     <BookOneShell active="Depreciation" tenant={tenant}>
       <div className="workspace ux-page asset-form-page">
-        <header className="ux-head">
-          <div className="ux-head-text">
-            <div>
-              <h1 className="page-title">Depreciation for {month}</h1>
-              <p>One entry for the month, dated its last day: Dr depreciation expense, Cr accumulated depreciation, by category.</p>
-            </div>
-          </div>
-        </header>
+        <h1 className="sr-only">Depreciation for {month}</h1>
         {!preview.ok ? (
           <p className="field-error asset-msg" role="alert">
             {preview.error}
@@ -47,14 +40,18 @@ export default async function RunDepreciationPage({ searchParams }: { searchPara
           </section>
         ) : preview.lines.length === 0 ? (
           <section className="ux-card">
-            <p className="ux-empty">Nothing to depreciate for {month}: it is posted already, or no asset in use has depreciation that month.</p>
+            <p className="ux-empty">
+              Nothing to depreciate for {month}: it is posted already, or no asset in use has depreciation that month. <Link href="/assets">Asset register</Link>
+            </p>
           </section>
         ) : (
           <section className="ux-card" aria-label="Depreciation preview">
             <div className="ux-card-head">
-              <h2>{formatLKR2(preview.total)}</h2>
+              <h2>
+                Depreciation for {preview.month} · {formatLKR2(preview.total)}
+              </h2>
               <span>
-                {preview.lines.length} asset{preview.lines.length === 1 ? '' : 's'}
+                {preview.lines.length} asset{preview.lines.length === 1 ? '' : 's'} · one entry dated the month’s last day: Dr depreciation expense, Cr accumulated depreciation
               </span>
             </div>
             <div className="table-wrap">

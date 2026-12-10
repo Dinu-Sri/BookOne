@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset screens rework (v2.53.6)
+
+v2.53.6 asset screens reworked; bulk asset creation next.
+
 ## 2026-12-10 — Stock Levels cost label (v2.53.5)
 
 v2.53.5 Stock Levels cost label follows costing method; staging asset flow checked.

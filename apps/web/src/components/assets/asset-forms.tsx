@@ -22,6 +22,7 @@ import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
 import { AmountField, TextField } from '@/components/ui/text-field';
 import { useOperationKey } from '@/lib/use-operation-key';
+import { lifeWords } from '@/lib/asset-category-list';
 
 const num = (raw: string) => {
   const t = raw.replace(/,/g, '').trim();
@@ -78,8 +79,8 @@ export function AssetSettingsForm({ settings, canWrite }: { settings: { deprecia
   return (
     <form className="ux-card" onSubmit={save} aria-label="Fixed asset rules">
       <div className="ux-card-head">
-        <h2>Company rules</h2>
-        <span>Apply to assets added from now on</span>
+        <h2>Fixed asset rules</h2>
+        <span>Apply to assets added from now on · accounts and lives are set on each Asset category</span>
       </div>
       <div className="ux-card-body ux-form-grid asset-grid">
         <SelectField
@@ -109,7 +110,7 @@ export function AssetSettingsForm({ settings, canWrite }: { settings: { deprecia
 }
 
 /** Creates the usual fixed asset accounts and three categories, for a company starting with none. */
-export function StandardCategoriesButton() {
+export function StandardCategoriesButton({ extra }: { extra?: React.ReactNode } = {}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +145,7 @@ export function StandardCategoriesButton() {
       </div>
       <Message error={error} />
       <div className="ux-card-foot">
+        {extra}
         <Button type="submit" variant="primary" disabled={pending}>
           Add the usual categories
         </Button>
@@ -237,7 +239,7 @@ export function CategoryForm({ category, accounts, canWrite }: { category: Categ
             value={life}
             onChange={(e) => setLife(e.target.value)}
             required={method === 'straight_line'}
-            help="48 months = 4 years."
+            help={lifeWords(Number(life)) || 'e.g. 60 months = 5 years.'}
             disabled={!canWrite}
           />
         ) : null}
@@ -331,9 +333,13 @@ export function AddFromPurchaseForm({
           operationKey,
         });
         if (!r.ok) return setError(r.error);
-        pushStatusToast({ kind: 'success', message: `${r.tag} ${name} added to the register.` });
-        router.push('/assets');
-        router.refresh();
+        const left = Math.round((source.left - (num(cost) ?? 0)) * 100) / 100;
+        pushStatusToast({
+          kind: 'success',
+          message: left > 0 ? `${r.tag} ${name} added. ${formatLKR2(left)} of this purchase is left to add.` : `${r.tag} ${name} added to the register.`,
+        });
+        if (left > 0) router.refresh();
+        else router.push('/assets');
       });
     });
   }
@@ -380,14 +386,15 @@ export function AddFromPurchaseForm({
 }
 
 /** An asset owned before BookOne: in the opening balances already, or posted now against equity. */
-export function OpeningAssetForm({ categories, today }: { categories: Category[]; today: string }) {
+export function OpeningAssetForm({ categories, today, categoryId: initialCategory }: { categories: Category[]; today: string; categoryId?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [operationKey] = useOperationKey();
-  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
+  const [operationKey, resetKey] = useOperationKey();
+  const [categoryId, setCategoryId] = useState(categories.find((c) => c.id === initialCategory)?.id ?? categories[0]?.id ?? '');
   const category = categories.find((c) => c.id === categoryId);
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [added, setAdded] = useState<string[]>([]);
   const [acquiredOn, setAcquiredOn] = useState('');
   const [cost, setCost] = useState('');
   const [accumulated, setAccumulated] = useState('0');
@@ -398,9 +405,10 @@ export function OpeningAssetForm({ categories, today }: { categories: Category[]
   const [entryDate, setEntryDate] = useState(today);
   const [error, setError] = useState<string | null>(null);
 
-  function save(e: React.FormEvent) {
+  function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    const another = ((e.nativeEvent as SubmitEvent).submitter as HTMLElement | null)?.dataset.another === '1';
     start(() => {
       void withFormPending(async () => {
         const r = await addOpeningAsset({
@@ -419,6 +427,17 @@ export function OpeningAssetForm({ categories, today }: { categories: Category[]
         });
         if (!r.ok) return setError(r.error);
         pushStatusToast({ kind: 'success', message: `${r.tag} ${name} added to the register.` });
+        if (another) {
+          // Keep the category, dates and choices; clear what differs from one asset to the next.
+          setAdded((list) => [`${r.tag} ${name}`, ...list].slice(0, 8));
+          setName('');
+          setCost('');
+          setAccumulated('0');
+          setQuantity('1');
+          resetKey();
+          router.refresh();
+          return;
+        }
         router.push('/assets');
         router.refresh();
       });
@@ -429,7 +448,7 @@ export function OpeningAssetForm({ categories, today }: { categories: Category[]
     <form className="ux-card" onSubmit={save} aria-label="Add an asset owned before BookOne">
       <div className="ux-card-head">
         <h2>Asset owned before BookOne</h2>
-        <span>Its cost and depreciation to date</span>
+        <span>Its cost and depreciation to date · Save and add another keeps the category and dates</span>
       </div>
       <div className="ux-card-body ux-form-grid asset-grid">
         <SelectField
@@ -471,7 +490,15 @@ export function OpeningAssetForm({ categories, today }: { categories: Category[]
         {inBooks === 'no' ? <DateField id="open-entry" label="Entry date" value={entryDate} onChange={setEntryDate} required /> : null}
       </div>
       <Message error={error} />
+      {added.length ? (
+        <p className="asset-added" role="status">
+          Added this session: {added.join(', ')}
+        </p>
+      ) : null}
       <div className="ux-card-foot">
+        <Button type="submit" variant="secondary" disabled={pending || !categoryId || !name.trim() || !acquiredOn || !cost} data-another="1">
+          Save and add another
+        </Button>
         <Button type="submit" disabled={pending || !categoryId || !name.trim() || !acquiredOn || !cost}>
           Add to the register
         </Button>

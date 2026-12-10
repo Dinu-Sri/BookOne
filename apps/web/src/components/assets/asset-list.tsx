@@ -34,7 +34,7 @@ export type AssetRegisterRow = AssetListRow & {
 };
 
 /** URL-held list state (search, filters, sort), as the Products list keeps `q`. */
-function useListParams() {
+export function useListParams() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -50,7 +50,7 @@ function useListParams() {
   return { get, set, query: searchParams.toString() };
 }
 
-function useDebouncedQuery(get: (k: string) => string, set: (c: Record<string, string>) => void) {
+export function useDebouncedQuery(get: (k: string) => string, set: (c: Record<string, string>) => void) {
   const [query, setQuery] = useState(get('q'));
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -62,7 +62,7 @@ function useDebouncedQuery(get: (k: string) => string, set: (c: Record<string, s
   return [query, setQuery] as const;
 }
 
-function SortHead({ label, k, sort, dir, onSort, num }: { label: string; k: string; sort: string; dir: string; onSort: (k: string) => void; num?: boolean }) {
+export function SortHead({ label, k, sort, dir, onSort, num }: { label: string; k: string; sort: string; dir: string; onSort: (k: string) => void; num?: boolean }) {
   const active = sort === k;
   return (
     <th className={num ? 'num' : undefined} aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
@@ -80,7 +80,7 @@ function SortHead({ label, k, sort, dir, onSort, num }: { label: string; k: stri
   );
 }
 
-function Pager({ total, page, setPage, extra }: { total: number; page: number; setPage: (p: number) => void; extra?: ReactNode }) {
+export function Pager({ total, page, setPage, extra }: { total: number; page: number; setPage: (p: number) => void; extra?: ReactNode }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
     <div className="party-pagination">
@@ -104,7 +104,7 @@ function Pager({ total, page, setPage, extra }: { total: number; page: number; s
 }
 
 /** One Actions menu per row, portaled and placed like the Products list (LIST_TABLE_UX_GUIDE §D). */
-function RowMenu({ id, openId, setOpenId, children }: { id: string; openId: string | null; setOpenId: (id: string | null) => void; children: ReactNode }) {
+export function RowMenu({ id, openId, setOpenId, children }: { id: string; openId: string | null; setOpenId: (id: string | null) => void; children: ReactNode }) {
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
@@ -275,6 +275,7 @@ export function AssetRegisterList({
   const safe = Math.min(page, pages);
   const pageRows = filtered.slice((safe - 1) * PAGE_SIZE, safe * PAGE_SIZE);
   const totals = listTotals(filtered);
+  const searched = Boolean(get('q') || get('category') || get('from') || get('to'));
   const onSort = (k: string) => set({ sort: k, dir: sort === k ? (dir === 'asc' ? 'desc' : 'asc') : ['cost', 'accumulated', 'bookValue', 'units', 'acquiredOn', 'tag'].includes(k) ? 'desc' : 'asc' });
   const printParams = new URLSearchParams(urlQuery);
   printParams.delete('page');
@@ -355,7 +356,7 @@ export function AssetRegisterList({
       {toAdd > 0 ? (
         <p className="party-filter-note asset-waiting" role="status">
           {toAdd} purchase{toAdd === 1 ? ' is' : 's are'} posted to an asset account but not yet in the register.{' '}
-          {canWrite ? <Link href="/assets/new">Add {toAdd === 1 ? 'it' : 'them'}</Link> : null}
+          {canWrite ? <Link href="/assets/new/purchase">Add {toAdd === 1 ? 'it' : 'them'}</Link> : null}
         </p>
       ) : null}
 
@@ -363,13 +364,15 @@ export function AssetRegisterList({
         <div className="card-body" style={{ padding: 0 }}>
           {pageRows.length === 0 ? (
             <div className="empty-state" style={{ padding: 28 }}>
-              <h3>{rows.length === 0 ? 'No assets yet' : 'No matches'}</h3>
+              <h3>{rows.length === 0 ? 'No assets yet' : searched ? 'No matches' : status === 'active' ? 'No assets in use' : 'None here'}</h3>
               <p>
                 {rows.length === 0
                   ? categories.length === 0
                     ? 'Set up Asset categories first; bills and cash purchases posted to their cost accounts then wait here to be added.'
                     : 'Add an asset from a posted purchase, or one owned before BookOne.'
-                  : 'Try another search, status, category or date range.'}
+                  : searched
+                    ? 'Try another search, category or date range.'
+                    : 'Choose All assets to see disposed ones too.'}
               </p>
             </div>
           ) : (

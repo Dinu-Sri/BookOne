@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset screens rework (v2.53.6)
+
+v2.53.6: categories list + own add/edit screens, add-from-purchase screen, save and add another, no sub-screen headings, shared print styles. CHG-20261210-asset-screens-rework.
+
 ## 2026-12-10 — Stock Levels cost label (v2.53.5)
 
 v2.53.5: Stock Levels shows FIFO lots / average / last purchase under each unit cost by costing method. CHG-20261210-stock-levels-cost-label.

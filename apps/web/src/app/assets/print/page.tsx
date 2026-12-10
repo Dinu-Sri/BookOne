@@ -164,6 +164,7 @@ export default async function AssetPrintPage({ searchParams }: { searchParams: P
         <PrintSheetButton />
       </div>
       <article className="tax-invoice-sheet asset-print">{body}</article>
+      <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>
     </div>
   );
 }

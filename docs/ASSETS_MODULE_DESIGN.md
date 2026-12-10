@@ -28,7 +28,7 @@ Snipe-IT (github.com/grokability/snipe-it, Laravel, **AGPL-3.0**) was studied fo
 | Locations with parent and manager | Location tree | **Improve.** Company → brand → location → area (floor, room) in one tree, using BookOne's brands and locations |
 | Departments, users | Who has it | **Adopt.** The custodian is an employee or a department; a person need not be a BookOne user |
 | Check-out / check-in, expected check-in | Lending to people or places | **Adopt** as **Assign / Return** and **Move** |
-| Checkout acceptance with EULA and signature | The person confirms receipt | **Adopt** in phase D: the custodian accepts on their phone with a signature |
+| Checkout acceptance with EULA and signature | The person confirms receipt | **Adopt** in phase B (owner decision 2026-12-10): the custodian accepts on their phone with a signature |
 | Requestable assets, requests | Staff ask for an item | Later |
 | Licences with seats, assigned to users or assets | Software tracking | **Adopt and improve.** Licence = digital asset with seats, renewal date, cost spread over time |
 | Accessories, consumables | Small items in quantities | **Skip.** BookOne Inventory already does stock |
@@ -54,7 +54,7 @@ Each asset has: **company** (the tenant), **brand** (optional), **location** (a 
   - between locations of one brand;
   - between brands, which needs approval when brands keep separate books.
 - Every move is kept in the history: from, to, by whom, why, date, optional photo.
-- A move between brands can post a transfer entry when brands are reported separately (decided in phase B with the owner).
+- **A move between brands posts a brand transfer entry** (owner decision 2026-12-10, section 12): journal lines carry `brand_id`, so without it brand balance sheets would keep the asset under the old brand. The entry is dated the move date and moves the asset at book value between brands on the same accounts: Dr cost (new brand) / Cr cost (old brand) for its cost, Dr accumulated depreciation (old brand) / Cr accumulated depreciation (new brand) for its depreciation to date. It nets to zero for the company: no gain or loss, no profit effect, no tax effect. From the next depreciation month, depreciation is charged to the new brand. Moves within a brand (area to area, location to location) post nothing and are kept in the history only.
 
 ## 4. Kinds of assets
 
@@ -204,9 +204,9 @@ Plus:
 | Phase | Contents | Proves |
 |---|---|---|
 | A — Accounting core | Categories, register, capitalise from bill or cash purchase, opening assets, monthly depreciation, disposal and write-off, reports, CG-F01–F06 | GC-003 E02, E08b, E14, E19 pass; the ledger agrees with the register |
-| B — Where and who | Brands, locations, areas, custodians, assign/return, moves, history, photos and files, tags, QR and barcodes, labels, scan page, CG-F08 | Assets can be found, labelled and moved |
+| B — Where and who | Brands, locations, areas, custodians, assign/return with the custodian's signature, moves (brand transfer entry between brands), history, photos and files, tags, QR and barcodes, labels, scan page, CG-F08 | Assets can be found, labelled and moved |
 | C — Verification | Rounds, phone counting, photos per round, differences, approvals and write-offs, report for the auditor, CG-F07 | Yearly verification end to end |
-| D — Care and digital | Maintenance, service plans and meter readings for every physical asset, upgrades and parts, warranty and AMC, vehicle documents and expiry reminders, licences with seats, subscriptions, acceptance with signature | Machines, vehicles and software fully tracked |
+| D — Care and digital | Maintenance, service plans and meter readings for every physical asset, upgrades and parts, warranty and AMC, vehicle documents and expiry reminders, licences with seats, subscriptions | Machines, vehicles and software fully tracked |
 | E — Scale | CSV import, bulk actions, notifications, more reports | Large companies |
 | F — Tax and value | Capital allowance tax book, revaluation, GC-013 | Tax return support |
 
@@ -216,5 +216,5 @@ Each phase is its own release with a CHG, tests first, and the UI checklist. Scr
 
 - Depreciation start: month after purchase (GC-003) or month of purchase as the default?
 - Low-value threshold for expensing small items (e.g. LKR 50,000)?
-- Do moves between brands post an entry (brands with separate books) or only change the record?
-- Should a custodian accept assigned items with a signature from phase B, or wait for phase D?
+- ~~Do moves between brands post an entry?~~ **Decided 2026-12-10:** yes, the zero-net brand transfer entry in section 3 (owner asked for advice; recommended because BookOne already reports by brand). Moves within a brand post nothing.
+- ~~Custodian signature in phase B or phase D?~~ **Decided 2026-12-10:** phase B. The custodian accepts assigned items on their phone with a signature; the acceptance is kept in the asset history.

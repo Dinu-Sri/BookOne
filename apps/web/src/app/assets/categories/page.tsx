@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAssetSetup } from '@/app/actions/assets';
 import { getTenantInfo } from '@/app/actions/workspace';
-import { CategoryForm } from '@/components/assets/asset-forms';
+import { CategoryForm, StandardCategoriesButton } from '@/components/assets/asset-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { METHOD_WORDS } from '@/lib/assets';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
@@ -38,7 +38,7 @@ export default async function AssetCategoriesPage({ searchParams }: { searchPara
           <div className="ux-main">
             <section className="ux-card" aria-label="Categories">
               {setup.categories.length === 0 ? (
-                <p className="ux-empty">No categories yet. Add one below; for example Furniture on 1500, depreciated straight line over 5 years.</p>
+                <p className="ux-empty">No categories yet. Start with the usual ones below, or add your own.</p>
               ) : (
                 <div className="table-wrap">
                   <table className="table asset-table">
@@ -77,6 +77,7 @@ export default async function AssetCategoriesPage({ searchParams }: { searchPara
                 </div>
               )}
             </section>
+            {canWrite && setup.categories.length === 0 ? <StandardCategoriesButton /> : null}
             {canWrite ? <CategoryForm key={editing?.id ?? 'new'} category={editing} accounts={setup.accounts} canWrite={canWrite} /> : null}
           </div>
           <aside className="ux-guide" aria-label="About categories">

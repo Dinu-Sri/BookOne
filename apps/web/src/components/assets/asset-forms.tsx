@@ -11,6 +11,7 @@ import {
   saveAssetCategory,
   saveAssetDetails,
   saveAssetSettings,
+  setUpStandardCategories,
 } from '@/app/actions/assets';
 import { formatLKR2 } from '@/components/module/list-page';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -103,6 +104,50 @@ export function AssetSettingsForm({ settings, canWrite }: { settings: { deprecia
           </Button>
         </div>
       ) : null}
+    </form>
+  );
+}
+
+/** Creates the usual fixed asset accounts and three categories, for a company starting with none. */
+export function StandardCategoriesButton() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function run(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    start(() => {
+      void withFormPending(async () => {
+        const r = await setUpStandardCategories();
+        if (!r.ok) return setError(r.error);
+        pushStatusToast({
+          kind: 'success',
+          message: r.accounts.length ? `${r.categories} categories added; new accounts ${r.accounts.join(', ')}.` : `${r.categories} categories added.`,
+        });
+        router.refresh();
+      });
+    });
+  }
+
+  return (
+    <form className="ux-card" onSubmit={run} aria-label="Start with the usual categories">
+      <div className="ux-card-head">
+        <h2>Start with the usual categories</h2>
+        <span>You can change or add categories after</span>
+      </div>
+      <div className="ux-card-body">
+        <p className="asset-lead">
+          Adds Furniture and equipment (5 years), Motor vehicles (5 years) and Computers and IT equipment (3 years), straight line, with their cost and accumulated depreciation accounts
+          (1500–1550), Depreciation (6950) and Gain or loss on disposal of assets (6960). Accounts you already have with these names are used; nothing is posted.
+        </p>
+      </div>
+      <Message error={error} />
+      <div className="ux-card-foot">
+        <Button type="submit" variant="primary" disabled={pending}>
+          Add the usual categories
+        </Button>
+      </div>
     </form>
   );
 }

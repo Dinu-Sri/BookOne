@@ -164,3 +164,61 @@ export function disposalLines<A extends string>(
 export function assetTag(prefix: string, n: number): string {
   return `${prefix}-${String(n).padStart(6, '0')}`;
 }
+
+// ── Standard setup ("Start with the usual categories") ──
+
+type ChartAccount = { code: string; name: string; type: string };
+export type StandardAccount = ChartAccount & { normalSide: 'debit' | 'credit' };
+export type StandardCategory = { name: string; kind: 'equipment' | 'vehicle'; lifeMonths: number; cost: string; accumulated: string; expense: string; disposal: string };
+
+const STANDARD_ACCOUNTS = {
+  furniture: { code: 1500, name: 'Furniture and equipment', type: 'asset', normalSide: 'debit' },
+  furnitureAcc: { code: 1510, name: 'Accumulated depreciation - furniture and equipment', type: 'asset', normalSide: 'credit' },
+  vehicles: { code: 1520, name: 'Motor vehicles', type: 'asset', normalSide: 'debit' },
+  vehiclesAcc: { code: 1530, name: 'Accumulated depreciation - motor vehicles', type: 'asset', normalSide: 'credit' },
+  computers: { code: 1540, name: 'Computers and IT equipment', type: 'asset', normalSide: 'debit' },
+  computersAcc: { code: 1550, name: 'Accumulated depreciation - computers and IT equipment', type: 'asset', normalSide: 'credit' },
+  depreciation: { code: 6950, name: 'Depreciation', type: 'expense', normalSide: 'debit' },
+  disposal: { code: 6960, name: 'Gain or loss on disposal of assets', type: 'expense', normalSide: 'debit' },
+} as const;
+
+const STANDARD_CATEGORIES: { name: string; kind: StandardCategory['kind']; lifeMonths: number; cost: keyof typeof STANDARD_ACCOUNTS; accumulated: keyof typeof STANDARD_ACCOUNTS }[] = [
+  { name: 'Furniture and equipment', kind: 'equipment', lifeMonths: 60, cost: 'furniture', accumulated: 'furnitureAcc' },
+  { name: 'Motor vehicles', kind: 'vehicle', lifeMonths: 60, cost: 'vehicles', accumulated: 'vehiclesAcc' },
+  { name: 'Computers and IT equipment', kind: 'equipment', lifeMonths: 36, cost: 'computers', accumulated: 'computersAcc' },
+];
+
+/**
+ * The accounts to create and the categories to add for a company starting fixed assets. An account of the same name and
+ * type is reused; a code taken by another account moves to the next free code. Categories that exist by name are skipped.
+ */
+export function planStandardAssetSetup(chart: ChartAccount[], existingCategories: string[] = []): { create: StandardAccount[]; categories: StandardCategory[] } {
+  const taken = new Set(chart.map((a) => a.code));
+  const create: StandardAccount[] = [];
+  const codes = {} as Record<keyof typeof STANDARD_ACCOUNTS, string>;
+  for (const [key, want] of Object.entries(STANDARD_ACCOUNTS) as [keyof typeof STANDARD_ACCOUNTS, (typeof STANDARD_ACCOUNTS)[keyof typeof STANDARD_ACCOUNTS]][]) {
+    const same = chart.find((a) => a.type === want.type && a.name.trim().toLowerCase() === want.name.toLowerCase());
+    if (same) {
+      codes[key] = same.code;
+      continue;
+    }
+    let code = want.code;
+    while (taken.has(String(code))) code += 1;
+    taken.add(String(code));
+    codes[key] = String(code);
+    create.push({ code: String(code), name: want.name, type: want.type, normalSide: want.normalSide });
+  }
+  const have = new Set(existingCategories.map((n) => n.trim().toLowerCase()));
+  const categories = STANDARD_CATEGORIES.filter((c) => !have.has(c.name.toLowerCase())).map((c) => ({
+    name: c.name,
+    kind: c.kind,
+    lifeMonths: c.lifeMonths,
+    cost: codes[c.cost],
+    accumulated: codes[c.accumulated],
+    expense: codes.depreciation,
+    disposal: codes.disposal,
+  }));
+  // Accounts only the skipped categories would use are not created.
+  const used = new Set(categories.flatMap((c) => [c.cost, c.accumulated, c.expense, c.disposal]));
+  return { create: create.filter((a) => used.has(a.code)), categories };
+}

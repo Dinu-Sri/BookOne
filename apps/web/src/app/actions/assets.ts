@@ -10,7 +10,7 @@ import { requireTenantContext } from '@bookone/auth';
 import { accounts, and, db, eq, isNull, sql, withTenantContext } from '@bookone/db';
 import { childKey, postOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
-import { addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, type AssetMethod } from '@/lib/assets';
+import { planStandardAssetSetup, addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, type AssetMethod } from '@/lib/assets';
 import {
   assetCategories,
   assetRows,
@@ -264,6 +264,58 @@ export async function saveAssetCategory(input: z.input<typeof categorySchema>): 
     });
   } catch (e) {
     if (String((e as Error)?.message ?? '').includes('asset_categories_name_uq')) return { ok: false, error: 'A category with this name already exists.' };
+    return fail(e);
+  }
+}
+
+/**
+ * "Start with the usual categories": creates the fixed asset accounts the chart lacks (reusing any of the same name)
+ * and three straight-line categories. Nothing is posted.
+ */
+export async function setUpStandardCategories(): Promise<Result<{ categories: number; accounts: string[] }>> {
+  try {
+    const user = await writer();
+    return await withTenantContext(user.tenantId, async () => {
+      const chart = await db()
+        .select({ code: accounts.code, name: accounts.name, type: accounts.type, voidedAt: accounts.voidedAt })
+        .from(accounts)
+        .where(eq(accounts.tenantId, user.tenantId));
+      const live = chart.filter((a) => !a.voidedAt);
+      const have = (await assetCategories(user.tenantId)).map((c) => c.name);
+      // Every code is taken while it exists, voided or not (codes are unique per company).
+      const plan = planStandardAssetSetup([...live, ...chart.filter((a) => a.voidedAt).map((a) => ({ ...a, name: '', type: 'voided' }))], have);
+      if (plan.categories.length === 0) return { ok: true as const, categories: 0, accounts: [] };
+      const { classifiedSeedValues } = await import('@bookone/accounting');
+      for (const a of plan.create) {
+        const v = classifiedSeedValues(a);
+        await db()
+          .insert(accounts)
+          .values({
+            tenantId: user.tenantId,
+            code: v.code,
+            name: v.name,
+            type: v.type,
+            normalSide: v.normalSide,
+            subtype: v.subtype,
+            purpose: v.purpose,
+            isContra: v.isContra,
+            cashFlowClass: v.cashFlowClass,
+            liquidity: v.liquidity,
+            reconcilable: v.reconcilable,
+            controlRole: v.controlRole,
+          } as never);
+      }
+      for (const c of plan.categories) {
+        const [cost, acc, exp, dis] = await Promise.all([c.cost, c.accumulated, c.expense, c.disposal].map((code) => accountByCode(user.tenantId, code)));
+        await db().execute(sql`
+          INSERT INTO asset_categories(tenant_id, name, kind, method, life_months, cost_account_id, accumulated_account_id, expense_account_id, disposal_account_id)
+          VALUES (${user.tenantId}::uuid, ${c.name}, ${c.kind}, 'straight_line', ${c.lifeMonths}, ${cost!.id}::uuid, ${acc!.id}::uuid, ${exp!.id}::uuid, ${dis!.id}::uuid)`);
+      }
+      refresh();
+      revalidatePath('/accounts');
+      return { ok: true as const, categories: plan.categories.length, accounts: plan.create.map((a) => `${a.code} ${a.name}`) };
+    });
+  } catch (e) {
     return fail(e);
   }
 }

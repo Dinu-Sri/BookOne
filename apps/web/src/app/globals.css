@@ -12436,6 +12436,7 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .asset-grid .field { margin: 0; }
 .asset-grid .asset-wide { grid-column: 1 / -1; }
 .asset-msg { margin: 0 16px 12px; }
+.asset-lead { margin: 0; font-size: 14px; color: var(--ink-soft); max-width: 900px; }
 .asset-note { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft, var(--surface)); color: var(--ink-soft); font-size: 13px; }
 .asset-table th.num, .asset-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .asset-table td { white-space: nowrap; }

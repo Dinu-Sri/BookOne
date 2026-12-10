@@ -1,3 +1,7 @@
+## 2026-12-10 — Usual fixed asset categories (v2.53.2)
+
+v2.53.2: Asset categories offers Start with the usual categories - creates missing 1500-1550, 6950, 6960 accounts and three straight-line categories. CHG-20261210-asset-standard-categories.
+
 ## 2026-12-10 — Fixed assets main menu (v2.53.1)
 
 v2.53.1: Fixed assets is its own main menu (Asset register, Add asset, Depreciation, Disposals, Asset categories) plus Company -> Asset Settings, hidden when the module is off; new Disposals list; one permission assets.register. CHG-20261210-fixed-assets-menu.

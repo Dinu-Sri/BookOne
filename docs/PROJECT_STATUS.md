@@ -1,3 +1,7 @@
+## 2026-12-10 — Usual fixed asset categories (v2.53.2)
+
+v2.53.2 adds the usual asset categories button; staging check in progress.
+
 ## 2026-12-10 — Fixed assets main menu (v2.53.1)
 
 v2.53.1 Fixed assets has its own menu; staging check of v2.53.0 in progress.

@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset labels, photos and scan page (v2.56.0)
+
+v2.56.0: asset photos and files (private, R2), QR code per asset behind /a/<code>, new label with the old code still resolving, Code 128 barcode, labels 50×25 mm and A4 3×8 from the register and the asset page, phone scan page. CHG-20261210-asset-labels.
+
 ## 2026-12-10 — Asset places, custodians and moves (v2.55.0)
 
 v2.55.0: areas and departments, move/assign/return with phone signature, append-only asset history, brand transfer entry for moves between brands, migration 079, guard G18, CoreGuard CG-F08/CG-F09 (2.14.0). CHG-20261210-asset-tracking.

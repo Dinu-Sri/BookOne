@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowDown, ArrowUp, ArrowUpDown, Armchair, ChevronDown, Eye, Printer, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Armchair, ChevronDown, Eye, Printer, QrCode, X } from 'lucide-react';
 import { removeAsset } from '@/app/actions/assets';
 import { DateRangePicker } from '@/components/layout/date-range-picker';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -359,6 +359,9 @@ export function AssetRegisterList({
         <Link href={`/assets/print${printParams.toString() ? `?${printParams}` : ''}`} className="button secondary" target="_blank" rel="noopener">
           <Printer size={15} aria-hidden /> Print
         </Link>
+        <Link href={`/assets/labels${printParams.toString() ? `?${printParams}` : ''}`} className="button secondary" title="Print labels for the assets listed">
+          <QrCode size={15} aria-hidden /> Labels
+        </Link>
         {canWrite && nextMonth ? (
           <Link href={`/assets/depreciation?month=${nextMonth}`}>
             <Button variant="secondary" type="button">
@@ -437,6 +440,9 @@ export function AssetRegisterList({
                           <RowMenu id={a.id} openId={openId} setOpenId={setOpenId}>
                             <Link href={`/assets/${a.id}`} className="doc-action-item" role="menuitem">
                               Open asset and schedule
+                            </Link>
+                            <Link href={`/assets/labels?ids=${a.id}`} className="doc-action-item" role="menuitem">
+                              Print label
                             </Link>
                             {canWrite && a.status === 'active' ? (
                               <Link href={`/assets/${a.id}#where`} className="doc-action-item" role="menuitem">

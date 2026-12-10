@@ -1,6 +1,6 @@
 # Assets module — design
 
-> Status: phase A built (v2.53–2.54); phase B part 1 (places, custodians, signatures, moves with brand transfer, history, CG-F08/F09) built in v2.55.0. Written 2026-12-08 at the owner's request.
+> Status: phase A built (v2.53–2.54); phase B built: part 1 (places, custodians, signatures, moves with brand transfer, history, CG-F08/F09) in v2.55.0, part 2 (photos and files, QR codes, barcodes, labels, scan page) in v2.56.0. Written 2026-12-08 at the owner's request.
 > Companions: `docs/RENTAL_CATERING_DESIGN.md` (dispatch/return ideas), `docs/UI_DESIGN_RULEBOOK.md`, `docs/coreguard/`, `CLOUDFLARE_R2_SETUP.md` (photos and files).
 
 ## 1. Goal

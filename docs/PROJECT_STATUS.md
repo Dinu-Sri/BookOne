@@ -1,3 +1,7 @@
+## 2026-12-10 — Asset labels, photos and scan page (v2.56.0)
+
+v2.56.0 fixed assets phase B complete; phase C (verification rounds) next.
+
 ## 2026-12-10 — Asset places, custodians and moves (v2.55.0)
 
 v2.55.0 asset where/who with signatures and brand transfers; phase B part 2 (photos, files, QR, barcodes, labels, scan page) next.

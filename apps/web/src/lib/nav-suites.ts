@@ -31,6 +31,7 @@ import {
   Users,
   type LucideIcon,
   MapPin,
+  ScanLine,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -150,6 +151,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Disposals', icon: CircleMinus, href: '/assets/disposals' },
       { label: 'Asset categories', icon: Tags, href: '/assets/categories' },
       { label: 'Areas and departments', icon: MapPin, href: '/assets/places' },
+      { label: 'Scan asset', icon: ScanLine, href: '/assets/scan' },
     ],
   },
   {

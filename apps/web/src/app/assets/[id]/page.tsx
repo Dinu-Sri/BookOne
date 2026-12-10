@@ -3,6 +3,8 @@ import { notFound, redirect } from 'next/navigation';
 import { getAsset, getAssetSetup } from '@/app/actions/assets';
 import { getAssetHistory, getAssetPlaces } from '@/app/actions/asset-tracking';
 import { AssetWherePanel } from '@/components/assets/asset-tracking-forms';
+import { listAssetFiles } from '@/app/actions/asset-media';
+import { AssetFilesPanel, AssetLabelPanel } from '@/components/assets/asset-media-forms';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { AssetDetailsForm, DisposeAssetForm } from '@/components/assets/asset-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
@@ -17,15 +19,24 @@ export const metadata = { title: 'Fixed asset · BookOne' };
 
 const SOURCE_WORDS = { purchase: 'From a purchase', opening: 'Owned before BookOne (posted against equity)', in_books: 'Owned before BookOne (in the opening balances)' } as const;
 
-export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AssetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ label?: string }> }) {
   const { id } = await params;
+  const { label } = await searchParams;
   let tenant;
   let found;
   let setup;
   let places;
   let history;
+  let files;
   try {
-    [tenant, found, setup, places, history] = await Promise.all([getTenantInfo(), getAsset(id), getAssetSetup(), getAssetPlaces(), getAssetHistory(id)]);
+    [tenant, found, setup, places, history, files] = await Promise.all([
+      getTenantInfo(),
+      getAsset(id),
+      getAssetSetup(),
+      getAssetPlaces(),
+      getAssetHistory(id),
+      listAssetFiles(id),
+    ]);
   } catch {
     redirect(`/login?from=/assets/${id}`);
   }
@@ -78,6 +89,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
               canWrite={canWrite && asset.status === 'active'}
               today={new Date().toISOString().slice(0, 10)}
             />
+            <AssetLabelPanel assetId={asset.id} tag={asset.tag} code={asset.code} canWrite={canWrite} replaced={label === 'replaced'} />
+            <AssetFilesPanel assetId={asset.id} files={files} canWrite={canWrite} />
             <section className="ux-card" aria-label="Depreciation">
               <div className="ux-card-head">
                 <h2>Depreciation</h2>
@@ -164,10 +177,10 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             <section className="ux-card" aria-label="History">
               <div className="ux-card-head">
                 <h2>History</h2>
-                <span>Added {asset.acquiredOn}; every move, assignment and signature is kept</span>
+                <span>Added {asset.acquiredOn}; every move, assignment, signature, label and file is kept</span>
               </div>
               {history.length === 0 ? (
-                <p className="ux-empty">No moves or assignments yet.</p>
+                <p className="ux-empty">Nothing yet.</p>
               ) : (
                 <div className="table-wrap">
                   <table className="table asset-table">
@@ -194,7 +207,21 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
                                 {e.accumulatedMoved ? `, depreciation ${formatLKR2(e.accumulatedMoved)}` : ''}
                               </span>
                             ) : null}
-                            {e.signed ? <span className="asset-sub"> · signed by {e.signed.name}</span> : e.acceptanceId && e.kind === 'assigned' ? <span className="asset-sub"> · signature asked</span> : null}
+                            {e.signed ? (
+                              <span className="asset-sub">
+                                {' '}
+                                · signed by {e.signed.name}
+                                {e.acceptanceId ? (
+                                  <>
+                                    {' '}
+                                    ·{' '}
+                                    <a href={`/api/assets/files/sig-${e.acceptanceId}`} target="_blank" rel="noreferrer">
+                                      signature
+                                    </a>
+                                  </>
+                                ) : null}
+                              </span>
+                            ) : e.acceptanceId && e.kind === 'assigned' ? <span className="asset-sub"> · signature asked</span> : null}
                           </td>
                           <td className="asset-wrap">{e.from ?? '—'}</td>
                           <td className="asset-wrap">{e.to ?? '—'}</td>

@@ -16,13 +16,9 @@ VAT-registered event company: hires out chairs and tables and caters weddings an
 | `expected.v1.json` | The answer key in integer cents: journal per event, rejections, month-end trial balance, statements, cash flow, aging, stock layers, VAT, advances. |
 | `expected.v1.xlsx` | The same answer key as a workbook for the chartered accountant (formulas, checks, sign-off box). |
 
-## Events that need a BookOne module that is not built yet
+## Events that needed a module
 
-These events carry `requiresModule`. The golden suite reports them as *waiting for module* until that module exists; the PR that builds the module must make them pass (Rule Zero).
-
-| Module | Events |
-|---|---|
-| fixed assets | E02, E08b, E14, E19 |
+The fixed asset events E02, E08b, E14 and E19 waited for the fixed assets module until v2.53.0; they now run through Fixed assets (add from the cash purchase, write off, monthly depreciation).
 
 ## Regenerating
 

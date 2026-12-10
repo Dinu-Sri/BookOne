@@ -70,6 +70,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G14: 'Stock changes at a location while it is being counted',
   G15: 'Stocktake counts changed, deleted or moved out of order',
   G16: 'Withholding tax kept from payments changed or deleted',
+  G17: 'Fixed asset depreciation or disposal changed or deleted',
   G11: 'Payments for someone else without payer, reason and reference',
 };
 

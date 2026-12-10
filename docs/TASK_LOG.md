@@ -1,3 +1,7 @@
+## 2026-12-10 — Fixed assets module phase A (v2.53.0)
+
+v2.53.0: Fixed assets phase A - categories, register (add from purchase or opening), monthly depreciation, disposals with gain or loss, month-close and undo checks; guard G17, checks CG-F01-F06; AgentBridge list_assets; GC-003 E02/E08b/E14/E19 pass. Also adds v2.52.0's withholding CHECKs on push-first starts. CHG-20261210-fixed-assets.
+
 ## 2026-12-10 — Withholding tax on supplier payments (v2.52.0)
 
 Roadmap item 3: supplier WHT rate and monthly threshold, Pay Vendors keeps the tax (Dr AP full / Cr bank / Cr 2180), register with certificates, pay a month to the IRD, AgentBridge list_withholding. CoreGuard 2.12.0: G16, CG-T03. GC-006 E12x/E12/E20/E22 off waiting. CHG-20261210-withholding-tax.

@@ -1,3 +1,7 @@
+## 2026-12-10 — Fixed assets module phase A (v2.53.0)
+
+v2.53.0 Fixed assets phase A built (module off by default); staging check pending.
+
 ## 2026-12-10 — Withholding tax on supplier payments (v2.52.0)
 
 v2.52.0: withholding tax built; DB tests and golden replay to run where Postgres is available; staging check pending.

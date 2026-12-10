@@ -55,6 +55,7 @@ export interface TenantInfo {
     inventory: boolean;
     pos: boolean;
     rental: boolean;
+    assets: boolean;
     hr: boolean;
   };
   userEmail?: string;

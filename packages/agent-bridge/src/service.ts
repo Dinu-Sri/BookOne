@@ -60,6 +60,11 @@ export type WithholdingPort = {
   list(tenantId: string, filter: { month?: string }): Promise<unknown>;
 };
 
+/** Fixed asset register (docs/ASSETS_MODULE_DESIGN.md): read only. */
+export type AssetPort = {
+  list(tenantId: string, filter: { status?: string }): Promise<unknown>;
+};
+
 export type ChequePort = {
   list(tenantId: string, filter: { status?: string; dueWithinDays?: number }): Promise<unknown>;
   summary(tenantId: string): Promise<unknown>;
@@ -160,6 +165,7 @@ export type AgentBridgeDeps = {
   printDesigns?: PrintDesignPort;
   cheques?: ChequePort;
   withholding?: WithholdingPort;
+  assets?: AssetPort;
   policyFor(tenantId: string): Promise<CompanyPolicy>;
   now?: () => number;
   authorizeActor?(actor: Actor): Promise<Actor>;
@@ -248,6 +254,16 @@ export class AgentBridgeService {
     const port = this.deps.withholding;
     if (!port) return fail('FEATURE_DISABLED', 'The withholding tax register is not wired on this runtime.');
     if (filter.month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month)) return fail('INVALID_ARGUMENT', 'month must be YYYY-MM.');
+    return port.list(next.tenantId, filter);
+  }
+
+  /** The asset register: cost, depreciation and book value. Read only: a person adds, depreciates and disposes in BookOne. */
+  async listAssets(actor: Actor, filter: { status?: string }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.assets;
+    if (!port) return fail('FEATURE_DISABLED', 'The fixed asset register is not wired on this runtime.');
+    if (filter.status !== undefined && !['active', 'disposed', 'all'].includes(filter.status)) return fail('INVALID_ARGUMENT', 'status must be active, disposed or all.');
     return port.list(next.tenantId, filter);
   }
 
@@ -1388,6 +1404,7 @@ export const TOOL_NAMES = [
   'get_operation_status',
   'get_receipt',
   'list_withholding',
+  'list_assets',
 ] as const;
 
 export const COMMERCE_READ_TOOL_NAMES = [

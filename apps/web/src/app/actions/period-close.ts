@@ -65,6 +65,13 @@ export async function closeMonth(period: string): Promise<{ ok: boolean; error?:
     const parsedPeriod = periodSchema.parse(period);
     const user = await requireTenantContext();
     await withTenantContext(user.tenantId, async () => {
+      // A month closes with its depreciation posted (CG-F04).
+      const { assetRows, depreciationPlan } = await import('@/lib/assets-db');
+      const plan = depreciationPlan(await assetRows(user.tenantId), parsedPeriod);
+      if (plan.earlier || plan.lines.length) {
+        const first = plan.earlier?.month ?? parsedPeriod;
+        throw new Error(`Run depreciation for ${first} in Fixed assets first; then close ${parsedPeriod}.`);
+      }
       await db().transaction(async () => {
         const rows = (await db().execute(
           sql`SELECT coreguard.lock_period(${user.tenantId}::uuid, ${parsedPeriod}, ${user.id}::uuid, ${'Closed from Accounts → Closed months.'}) AS id`,

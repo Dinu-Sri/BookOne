@@ -69,6 +69,12 @@ const GUIDE: Record<string, string> = {
   'CG-T01': 'high',
   'CG-T02': 'high',
   'CG-T03': 'high',
+  'CG-F01': 'critical',
+  'CG-F02': 'critical',
+  'CG-F03': 'high',
+  'CG-F04': 'high',
+  'CG-F05': 'high',
+  'CG-F06': 'high',
   'CG-P03': 'high',
   'CG-P04': 'warning',
   'CG-P05': 'high',
@@ -131,7 +137,7 @@ describe('version, lock and ratchet', () => {
       checks: REGISTRY.length,
       severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G14', 'G15', 'G16'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G14', 'G15', 'G16', 'G17'],
       ledgerWriterFiles: writers.length,
       // The companies without a difference that has no waiver.
       goldenScenarios: goldenCodes().filter((code) => !GOLDEN_GAPS.some((g) => g.code === code && !g.waiver)),
@@ -170,4 +176,5 @@ it('every guard in the ratchet has its triggers and function in the manifest, an
   for (const t of MANIFEST_TRIGGERS.filter((x) => /^cg_g1[3-9]_/.test(x.name))) expect(sqlText).toContain(`CREATE TRIGGER ${t.name} `);
   expect(MANIFEST_FUNCTIONS.map((f) => f.name)).toContain('trg_g13_cheques');
   expect(MANIFEST_FUNCTIONS.map((f) => f.name)).toContain('trg_g16_withholding');
+  expect(MANIFEST_FUNCTIONS.map((f) => f.name)).toEqual(expect.arrayContaining(['trg_g17_assets', 'trg_g17_asset_history']));
 });

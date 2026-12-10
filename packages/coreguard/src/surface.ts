@@ -23,6 +23,9 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/lib/stocktake-posting.ts',
   'apps/web/src/lib/stock-moves.ts',
   'apps/web/src/lib/withholding.ts',
+  'apps/web/src/lib/withholding-db.ts',
+  'apps/web/src/lib/assets.ts',
+  'apps/web/src/lib/assets-db.ts',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/withholding.ts',
   'packages/db/src/schema/transactions.ts',
@@ -70,4 +73,6 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/app/actions/pos-registers.ts',
   'apps/web/src/app/actions/commerce.ts',
   'apps/web/src/app/actions/agent-bridge.ts',
+  'apps/web/src/app/actions/withholding.ts',
+  'apps/web/src/app/actions/assets.ts',
 ];

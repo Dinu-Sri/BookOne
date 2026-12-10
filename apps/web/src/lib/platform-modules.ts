@@ -1,5 +1,5 @@
 /** Sellable / nav modules (accounting + company are always on). */
-export const MODULE_KEYS = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'hr'] as const;
+export const MODULE_KEYS = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'assets', 'hr'] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
 export type TenantModules = Record<ModuleKey, boolean>;
@@ -51,6 +51,11 @@ export const MODULE_CATALOG: {
     summary: 'Event hire, calendar, deposits, dispatch and returns.',
   },
   {
+    key: 'assets',
+    name: 'Fixed assets',
+    summary: 'Asset register, monthly depreciation, disposals and write-offs.',
+  },
+  {
     key: 'hr',
     name: 'HR',
     summary: 'Employees and payroll (coming soon).',
@@ -60,12 +65,12 @@ export const MODULE_CATALOG: {
 export function modulesForPlan(plan: string): TenantModules {
   const p = (plan || 'starter').toLowerCase();
   if (p === 'pro') {
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false };
   }
   if (p === 'growth') {
-    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, assets: false, hr: false };
   }
-  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, hr: false };
+  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false };
 }
 
 export function modulesFromForm(formData: FormData, plan: string): TenantModules {
@@ -91,7 +96,7 @@ export function normalizeModules(raw: unknown, plan = 'starter'): TenantModules 
   const hasAny = MODULE_KEYS.some((k) => k in obj);
   if (!hasAny) {
     // Legacy tenants with no flags: keep everything sellable on (except HR).
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: false, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: false, assets: false, hr: false };
   }
   const out = { ...base };
   for (const key of MODULE_KEYS) {
@@ -110,6 +115,10 @@ export function suiteModuleKey(suiteId: string): ModuleKey | null {
 
 export function isPosNavItem(label: string): boolean {
   return label === 'POS' || label === 'POS History';
+}
+
+export function isAssetsNavItem(label: string): boolean {
+  return label === 'Fixed assets';
 }
 
 export function isRentalNavItem(label: string): boolean {

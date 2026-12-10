@@ -69,7 +69,7 @@ export function ceilingAllows(
 ): boolean {
   const mod = moduleOfKey(key);
   const kind = parseEntityKind(tenant.entityKind);
-  if (mod === 'pos' || mod === 'inventory' || mod === 'sales' || mod === 'purchase' || mod === 'rental') {
+  if (mod === 'pos' || mod === 'inventory' || mod === 'sales' || mod === 'purchase' || mod === 'rental' || mod === 'assets') {
     if (need === 'read') return entityCanReadModularHistory(kind);
     return canWriteModule(kind, tenant.capabilityTier, tenant.modules, mod);
   }

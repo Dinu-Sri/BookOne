@@ -13,6 +13,7 @@ export type TenantModulesShape = {
   inventory: boolean;
   pos: boolean;
   rental: boolean;
+  assets: boolean;
   hr: boolean;
 };
 
@@ -34,11 +35,11 @@ export function modulesForEntityKind(
   },
 ): TenantModulesShape {
   if (entityKind === 'personal' || entityKind === 'pending') {
-    return { sales: false, purchase: false, inventory: false, pos: false, rental: false, hr: false };
+    return { sales: false, purchase: false, inventory: false, pos: false, rental: false, assets: false, hr: false };
   }
   if (entityKind === 'sole_prop') {
     if (capability === 'full') {
-      return { sales: true, purchase: true, inventory: true, pos: true, rental: true, hr: false };
+      return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false };
     }
     // lite: sales/purchase on; inventory/pos only if preserving view after downgrade
     return {
@@ -47,14 +48,15 @@ export function modulesForEntityKind(
       inventory: !!opts?.preserveAdvancedView,
       pos: !!opts?.preserveAdvancedView,
       rental: false,
+      assets: false,
       hr: false,
     };
   }
   // company — starter-like defaults
-  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, hr: false };
+  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false };
 }
 
-export type ModuleWriteKey = 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'hr';
+export type ModuleWriteKey = 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'assets' | 'hr';
 
 /**
  * May open the module in the nav (including read-only after downgrade).

@@ -1,5 +1,5 @@
 export type EntityKind = 'personal' | 'sole_prop' | 'company' | 'pending';
-export type ModuleWriteKey = 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'hr';
+export type ModuleWriteKey = 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'assets' | 'hr';
 
 export function parseEntityKind(raw: unknown): EntityKind {
   const v = String(raw ?? 'company').toLowerCase();
@@ -46,18 +46,18 @@ export function canWriteModule(
   return true;
 }
 
-export const MODULE_WRITE_KEYS: ModuleWriteKey[] = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'hr'];
+export const MODULE_WRITE_KEYS: ModuleWriteKey[] = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'assets', 'hr'];
 
 /** Declared sellable defaults for a billed plan. Inventory/POS stay off on Starter. */
 export function modulesForPlan(plan: string | null | undefined): Record<ModuleWriteKey, boolean> {
   const p = (plan || 'starter').toLowerCase();
   if (p === 'pro') {
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false };
   }
   if (p === 'growth') {
-    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, assets: false, hr: false };
   }
-  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, hr: false };
+  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false };
 }
 
 /**

@@ -59,6 +59,13 @@ describe.skipIf(!runPostgres)('G16 the withholding tax register', () => {
     expect(await h.exec('admin', readFileSync(FILE, 'utf8'))).toBeNull();
   });
 
+  it('adds its checks when the schema push made the table first, as production starts do', async () => {
+    expect(await h.exec('admin', 'ALTER TABLE withholding_deductions DROP CONSTRAINT withholding_amounts_ck, DROP CONSTRAINT withholding_dates_ck')).toBeNull();
+    expect(await h.exec('admin', readFileSync(FILE, 'utf8'))).toBeNull();
+    await expect(deduction(h, { amount: '0' })).rejects.toThrow(/withholding_amounts_ck/);
+    await expect(deduction(h, { month: '2026-06' })).rejects.toThrow(/withholding_dates_ck/);
+  });
+
   it('a supplier keeps a rate between 0 and 50 % and a threshold of 0 or more', async () => {
     expect(await h.exec('admin', `UPDATE parties SET wht_rate_bp = 500, wht_threshold = 100000 WHERE id = '${P}'`)).toBeNull();
     expect(await h.exec('admin', `UPDATE parties SET wht_rate_bp = 0 WHERE id = '${P}'`)).toMatch(/parties_wht_ck/);

@@ -9,7 +9,8 @@ import { fromCents, toCents, toQuantity } from './money';
 export type OperationKind =
   | 'simple_entry' | 'sales_invoice' | 'customer_invoice' | 'pos_sale' | 'sales_return' | 'purchase_bill' | 'purchase_return'
   | 'cash_purchase' | 'grn' | 'receipt' | 'payment' | 'opening_balance' | 'advance' | 'advance_settlement' | 'rental'
-  | 'stock_adjustment' | 'stock_transfer' | 'bank_recon' | 'incorporation' | 'cheque_dishonour' | 'customer_debit_note';
+  | 'stock_adjustment' | 'stock_transfer' | 'bank_recon' | 'incorporation' | 'cheque_dishonour' | 'customer_debit_note'
+  | 'asset_opening' | 'asset_depreciation' | 'asset_disposal';
 
 export interface PostOperationInput {
   tenantId: string;

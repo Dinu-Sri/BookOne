@@ -17,6 +17,7 @@ export const NAV_HINTS: Record<string, string> = {
   Reports: 'Profit, financial position and cash flow statements.',
   Accounts: 'Your chart of accounts: where money is filed.',
   Advances: 'Money paid or received before the invoice.',
+  'Fixed assets': 'What the company owns and keeps: the asset register, monthly depreciation and disposals.',
   Reconciliation: 'Check your bank statement against your books.',
   Cashbook: 'Your personal money in and out.',
   // Parties

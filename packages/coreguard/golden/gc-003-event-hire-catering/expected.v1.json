@@ -117,8 +117,7 @@
         "net": 100800000,
         "vat": 18144000,
         "total": 118944000
-      },
-      "requiresModule": "fixed assets"
+      }
     },
     {
       "id": "E03a",
@@ -453,8 +452,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "fixed assets"
+      "stock": []
     },
     {
       "id": "E09a",
@@ -724,8 +722,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "fixed assets"
+      "stock": []
     },
     {
       "id": "E15",
@@ -917,8 +914,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "fixed assets"
+      "stock": []
     }
   ],
   "snapshots": {

@@ -16,5 +16,6 @@ export default defineConfig({
   // Guarded by packages/auth/test/drizzle-push-table-filter.test.ts.
   // ledger_operations: CoreGuard operation keys (060). The coreguard.* schema is outside the default
   // schemaFilter ('public'), so push-additive never sees those tables.
-  tablesFilter: ['*', '!auth_*', '!ledger_operations'],
+  // assets, asset_*: the fixed asset register (078) is SQL-only so its checks and guard come with the tables.
+  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*'],
 });

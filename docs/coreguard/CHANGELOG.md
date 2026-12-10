@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.13.0
+
+- Guard G17 (migration `078_fixed_assets.sql`, docs/ASSETS_MODULE_DESIGN.md phase A): the fixed asset register. Depreciation runs, depreciation lines and disposals are never changed or deleted; an asset is depreciated from its first month, after the months its opening depreciation covers, while it is in use, once a month (`asset_depreciation_once`); no more units leave than it has; once it has depreciation or a disposal its cost, units, residual, life, method, rate, dates, category, source and opening depreciation never change and it is not deleted (nor is an asset with an opening entry); it becomes disposed only when all units have left, and stays disposed.
+- New checks (revision 1): CG-F01 (critical) register cost = cost accounts; CG-F02 (critical) register accumulated depreciation = accumulated depreciation accounts; CG-F03 (high) depreciation after disposal, after the life or below the residual; CG-F04 (high) a closed month without the depreciation of an asset in use; CG-F05 (high) an asset whose purchase or opening entry was undone, or more added from one entry than it capitalised; CG-F06 (high) a disposed asset with cost or depreciation left, or a disposal whose entry does not take its cost off (or was undone). Eleven detector cases.
+- Migration 077 now adds `withholding_amounts_ck` and `withholding_dates_ck` when the schema push created `withholding_deductions` first (production start order); test added.
+- Golden GC-003 E02, E08b, E14 and E19 are no longer waiting for a module (answer key unchanged). The pilot clean-up deletes the withholding and asset tables.
+- Financial surface: `apps/web/src/lib/{withholding-db,assets,assets-db}.ts`, `apps/web/src/app/actions/{withholding,assets}.ts` (71 entries).
+
 ## 2.12.0
 
 - Guard G16 (migration `077_withholding_tax.sql`, docs/WITHHOLDING_TAX_DESIGN.md): the withholding tax register `withholding_deductions`. A deduction is never deleted; it starts not yet paid to the IRD; its payment, supplier, bill, account, dates, gross, rate, amount, kind and certificate never change; the IRD payment (entry, date, reference) is written once, on or after the day the tax was kept, and never changes. One deduction per payment entry (`withholding_payment_uq`), certificate numbers unique per company. Supplier rate 0–50 % and threshold ≥ 0 (`parties_wht_ck`).

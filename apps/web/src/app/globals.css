@@ -12430,3 +12430,24 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 @media print {
   .wht-cert-actions { display: none; }
 }
+
+/* Fixed assets (v2.53.0) */
+.asset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.asset-grid .field { margin: 0; }
+.asset-grid .asset-wide { grid-column: 1 / -1; }
+.asset-msg { margin: 0 16px 12px; }
+.asset-note { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft, var(--surface)); color: var(--ink-soft); font-size: 13px; }
+.asset-table th.num, .asset-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.asset-table td { white-space: nowrap; }
+.asset-table td.asset-wrap { white-space: normal; min-width: 140px; }
+.asset-table td.asset-act { text-align: right; }
+.asset-glance dd { white-space: nowrap; }
+.asset-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.asset-run { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
+.asset-form-page > .ux-card { max-width: 1100px; }
+@media (max-width: 1100px) {
+  .asset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .asset-grid { grid-template-columns: 1fr; }
+}

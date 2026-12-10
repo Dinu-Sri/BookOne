@@ -465,6 +465,40 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
         } as never),
       );
     },
+    asset_purchase: async (e) => {
+      const i = e.inputs;
+      const lines = i.lines as Inputs[];
+      const bought = await purchase({ ...e, inputs: { ...i, lines: lines.map((l) => ({ ...l, account: i.assetAccount })) } } as GoldenEvent, i.paidFrom ? 'cash_purchase' : 'purchase');
+      if (bought.status !== 'done') return bought;
+      const categoryId = await assetCategory(i.assetAccount, i.usefulLifeMonths);
+      const assets = await actions('assets');
+      for (const l of lines) {
+        const r = await assets.addAssetFromPurchase!({
+          transactionId: doc(i.document).transactionId, categoryId, name: l.description, quantity: Number(l.qty),
+          cost: rupees(Number(l.qty) * l.unitPrice), lifeMonths: i.usefulLifeMonths, operationKey: randomUUID(),
+        } as never);
+        if (!r.ok) return refused(r.error);
+      }
+      return done;
+    },
+    asset_write_off: async (e) => {
+      // The key gives the entry; the screen asks which asset and how many units: those whose unit cost makes the amount.
+      const cost = (e.inputs.lines as Inputs[]).find((l) => l.side === 'C')!.amount;
+      const assets = await actions('assets');
+      const { assets: all } = await assets.listAssets!();
+      const asset = all.find((a: Inputs) => {
+        const unit = Math.round((a.now.cost * 100) / a.now.units);
+        const word = String(a.name).toLowerCase().split(' ').at(-1);
+        return a.status === 'active' && cost % unit === 0 && e.summary.toLowerCase().includes(word);
+      });
+      if (!asset) return refused('No asset in the register matches this write-off.');
+      return result(
+        await assets.disposeAsset!({
+          assetId: asset.id, kind: 'write_off', units: cost / Math.round((asset.now.cost * 100) / asset.now.units), date: e.date, reason: e.summary, operationKey: randomUUID(),
+        } as never),
+      );
+    },
+    depreciation: async (e) => result(await (await actions('assets')).runDepreciation!({ month: e.date.slice(0, 7), operationKey: randomUUID() } as never)),
     close_period: async (e) => result(await (await actions('period-close')).closeMonth!(e.inputs.period as never)),
     reopen_period: async (e) => result(await (await actions('period-close')).reopenMonth!(e.inputs.period as never, e.inputs.reason as never)),
   };
@@ -472,11 +506,27 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
   perform.wastage = perform.stock_adjustment!;
   perform.stock_count = perform.stock_adjustment!;
 
+  /** Fixed assets: one category per cost account, its accounts found by name in the key's chart. */
+  const assetCategory = async (costCode: string, lifeMonths: number): Promise<string> => {
+    const assets = await actions('assets');
+    const setup = await assets.getAssetSetup!();
+    const found = setup.categories.find((c: Inputs) => c.cost.code === costCode);
+    if (found) return found.id;
+    const byName = (re: RegExp) => company.accounts.find((a) => re.test(a.name))?.code;
+    const made = await assets.saveAssetCategory!({
+      name: company.accounts.find((a) => a.code === costCode)!.name.replace(/\s*\(cost\)\s*$/i, ''),
+      kind: 'equipment', method: 'straight_line', lifeMonths, costAccountCode: costCode,
+      accumulatedAccountCode: byName(/^accumulated depreciation/i), expenseAccountCode: byName(/^depreciation/i), disposalAccountCode: byName(/write-off|disposal/i),
+    } as never);
+    if (!made.ok) throw new Error(made.error);
+    return made.id;
+  };
+
   return {
     async setup() {
       const { classifiedSeedValues } = await import('@bookone/accounting');
       await sql`SELECT set_config('app.current_tenant_id', ${tenantId}, false)`;
-      await sql`UPDATE tenants SET modules = ${sql.json({ sales: true, purchase: true, inventory: true, pos: true, rental: true, hr: true })} WHERE id = ${tenantId}`;
+      await sql`UPDATE tenants SET modules = ${sql.json({ sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: true, hr: true })} WHERE id = ${tenantId}`;
       // GC-001 sells a product without stock on purpose: its refusal must be about the cost.
       await sql`INSERT INTO inventory_settings (tenant_id, costing_method, negative_stock_policy) VALUES (${tenantId}, 'fifo', ${company.code === 'GC-001' ? 'allow' : 'block'})`;
       await sql`INSERT INTO purchase_settings (tenant_id, post_grni_on_receipt) VALUES (${tenantId}, '1')`;

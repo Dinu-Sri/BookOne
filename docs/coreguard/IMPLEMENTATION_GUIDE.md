@@ -108,6 +108,7 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G14 | "This location is being counted. Sales, receipts, transfers and adjustments there wait until counting finishes." |
 | G15 | "A stocktake can't change that way. Counts and expected quantities stay as they were entered, and a closed or cancelled stocktake stays as it is." |
 | G16 | "Tax kept from a payment stays as it was recorded, and a month paid to the IRD stays paid. To correct a payment, undo it and pay again." |
+| G17 | "An asset's depreciation and disposals stay as they were posted, and its cost and life stay fixed once it has them. Record a correction as a new entry." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -513,6 +514,7 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G14 | Stocktake count hold: while `stocktake_holds` has an open hold for (company, location), on-hand there does not change (insert, quantity or location update) and no movement from or to it is written; writers take a shared advisory lock per location, `take_stock_hold` takes it exclusively, so a hold starts after running writes finish; holds are read as definer, so a writer without a company setting is still held; one open hold per location (`stocktake_holds_one_open_uq`) | `inventory_stock_levels` I/U, `inventory_movements` I | 075 |
 | G15 | Stocktake records: a session starts counting and moves only counting → in_review/cancelled, in_review → counting/awaiting_posting/closed/cancelled, awaiting_posting → cancelled; leaves counting only after its hold is released; closed and cancelled are final; location, type, scope and cut-off fixed; never deleted. Baselines, count attempts and events are append-only; an attempt only while counting and for the line's current baseline; a hold changes once (release), never deleted | `stocktake_sessions` I/U/D, `stocktake_holds` U/D, `stocktake_baselines` U/D, `stocktake_count_attempts` I/U/D, `stocktake_events` U/D | 075 |
 | G16 | Withholding tax deductions: never deleted; a new one is not yet paid to the IRD; payment, supplier, bill, dates, gross, rate, amount, kind and certificate fixed; the IRD payment (entry, date, reference) is written once, on or after the deduction date, and never changes | `withholding_deductions` I/U/D | 077 |
+| G17 | Fixed asset register: depreciation runs, lines and disposals never changed or deleted; depreciation from the first month, after the opening depreciation, while in use, once a month; no more units leave than the asset has; money facts fixed and no delete once it has history (or an opening entry); disposed only when no units are left, for good | `assets`, `asset_depreciation_runs`, `asset_depreciation_lines`, `asset_disposals` I/U/D | 078 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 
@@ -564,6 +566,12 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-T01 | Output VAT control movement per month ≠ tax on posted sales documents − returns − payments to the tax authority | high | 11 |
 | CG-T02 | Input VAT control movement per month ≠ tax on posted purchase documents − returns − recoveries | high | 11 |
 | CG-T03 | Withholding tax register ≠ books: a deduction of a live payment whose entry does not credit the withholding account by the tax kept, or does not debit the full bill amount; an IRD payment that does not debit the withholding account by the tax it paid; a supplier payment that credits the withholding account without a deduction | high | withholding |
+| CG-F01 | Asset register cost (less disposals) ≠ the balance of each category cost account | critical | assets |
+| CG-F02 | Register accumulated depreciation (opening + runs − disposals) ≠ each accumulated depreciation account | critical | assets |
+| CG-F03 | Depreciation after disposal, after the useful life, or below the residual value | high | assets |
+| CG-F04 | A closed month without the depreciation of an asset in use | high | assets |
+| CG-F05 | An asset whose purchase or opening entry was voided or reversed; more added to the register from one entry than it put on the cost account | high | assets |
+| CG-F06 | A disposed asset with cost or depreciation left; a disposal whose entry does not credit the cost account by the cost removed, or was reversed | high | assets |
 | CG-P01 | A trigger, function or index in `guards/manifest.ts` is missing or disabled | critical | 3 |
 | CG-P02 | Latest boot has a `failed` row in `coreguard.migration_runs` | critical | 3 |
 | CG-P03 | Web login is superuser, BYPASSRLS or table owner; a table with `tenant_id` has RLS off | high | 11 |

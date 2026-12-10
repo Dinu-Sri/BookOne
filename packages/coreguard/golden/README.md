@@ -8,7 +8,7 @@ Each golden company is a fictional Sri Lankan business with a fixed list of even
 |---|---|---|---|---|---|
 | GC-001 | Golden Lanka Traders (Pvt) Ltd: VAT trader, FIFO, POS, third-party payments, close | `gc-001-lanka-traders` | 47 (7) | 12 | none (taxable advances are a known gap) |
 | GC-002 | Nimal Tailoring: sole proprietor, Simple Entry only | `gc-002-sole-prop` | 23 (1) | 1 | none |
-| GC-003 | Lanka Event Hire & Catering: rental + catering | `gc-003-event-hire-catering` | 26 (1) | 6 | fixed assets |
+| GC-003 | Lanka Event Hire & Catering: rental + catering | `gc-003-event-hire-catering` | 26 (1) | 6 | none |
 | GC-004 | Ceylon Heritage Hotel: rooms, F&B, service charge, TDL | `gc-004-hotel` | 25 (1) | 5 | hotel |
 | GC-005 | Lanka Click & Collect: webstore + store | `gc-005-ecommerce-store` | 23 (1) | 4 | e-commerce settlement |
 | GC-006 | Pixel Lanka Digital: web/IT services, SaaS, USD exports | `gc-006-it-services` | 29 (1) | 6 | foreign currency, deferred revenue |

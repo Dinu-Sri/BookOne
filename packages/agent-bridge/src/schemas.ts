@@ -289,6 +289,11 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     },
   },
   get_cheque_summary: EMPTY_OBJECT_SCHEMA,
+  list_assets: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { status: { type: 'string', enum: ['active', 'disposed', 'all'] } },
+  },
   list_withholding: {
     type: 'object',
     additionalProperties: false,

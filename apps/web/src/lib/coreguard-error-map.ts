@@ -26,6 +26,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G14: 'This location is being counted. Sales, receipts, transfers and adjustments there wait until counting finishes.',
   G15: "A stocktake can't change that way. Counts and expected quantities stay as they were entered, and a closed or cancelled stocktake stays as it is.",
   G16: 'Tax kept from a payment stays as it was recorded, and a month paid to the IRD stays paid. To correct a payment, undo it and pay again.',
+  G17: "An asset's depreciation and disposals stay as they were posted, and its cost and life stay fixed once it has them. Record a correction as a new entry.",
   G11: 'This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference.',
 };
 

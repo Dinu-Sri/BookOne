@@ -285,6 +285,11 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           const exists = await sql<{ t: string | null }[]>`SELECT to_regclass(${`public.${table}`})::text AS t`;
           if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
         }
+        for (const table of ['withholding_deductions', 'asset_disposals', 'asset_depreciation_lines', 'asset_depreciation_runs', 'assets', 'asset_categories', 'asset_settings']) {
+          // Present once migrations 077/078 have run; before the documents, transactions and accounts they link to.
+          const exists = await sql<{ t: string | null }[]>`SELECT to_regclass(${`public.${table}`})::text AS t`;
+          if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
+        }
         await sql`DELETE FROM inventory_cost_layer_consumptions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_cost_layers WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM inventory_movements WHERE tenant_id = ${tenantId}`;

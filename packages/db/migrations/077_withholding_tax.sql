@@ -33,6 +33,16 @@ CREATE TABLE IF NOT EXISTS withholding_deductions (
   CONSTRAINT withholding_amounts_ck CHECK (gross_amount > 0 AND amount > 0 AND amount <= gross_amount AND rate_bp > 0),
   CONSTRAINT withholding_dates_ck CHECK (deducted_on ~ '^\d{4}-\d{2}-\d{2}$' AND month = substr(deducted_on, 1, 7))
 );
+-- On a production start the schema push (docker/entrypoint.sh) may create the table first, without these checks: add them here.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'withholding_deductions'::regclass AND conname = 'withholding_amounts_ck') THEN
+    ALTER TABLE withholding_deductions ADD CONSTRAINT withholding_amounts_ck CHECK (gross_amount > 0 AND amount > 0 AND amount <= gross_amount AND rate_bp > 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'withholding_deductions'::regclass AND conname = 'withholding_dates_ck') THEN
+    ALTER TABLE withholding_deductions ADD CONSTRAINT withholding_dates_ck CHECK (deducted_on ~ '^\d{4}-\d{2}-\d{2}$' AND month = substr(deducted_on, 1, 7));
+  END IF;
+END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS withholding_payment_uq ON withholding_deductions (payment_transaction_id);
 CREATE UNIQUE INDEX IF NOT EXISTS withholding_certificate_uq ON withholding_deductions (tenant_id, certificate_number);
 CREATE INDEX IF NOT EXISTS withholding_tenant_month_idx ON withholding_deductions (tenant_id, month);

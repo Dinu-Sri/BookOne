@@ -294,8 +294,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "fixed assets"
+      }
     },
     {
       "id": "E03a",
@@ -572,8 +571,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "fixed assets"
+      }
     },
     {
       "id": "E09a",
@@ -854,8 +852,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "fixed assets"
+      }
     },
     {
       "id": "E15",
@@ -994,8 +991,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "fixed assets"
+      }
     }
   ]
 }

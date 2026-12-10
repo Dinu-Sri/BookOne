@@ -49,6 +49,8 @@ export const PERMISSION_KEYS = [
   'purchase.import.write',
   'purchase.returns.read',
   'purchase.returns.write',
+  'assets.register.read',
+  'assets.register.write',
   'purchase.payments.read',
   'purchase.payments.write',
   'purchase.aging.read',
@@ -129,7 +131,7 @@ export const SCREEN_DEFS: {
   keyPrefix: string;
   label: string;
   href: string;
-  module: 'accounting' | 'parties' | 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'company' | 'team';
+  module: 'accounting' | 'parties' | 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'assets' | 'company' | 'team';
   writeable: boolean;
 }[] = [
   { keyPrefix: 'accounting.simple_entry', label: 'Simple Entry', href: '/', module: 'accounting', writeable: true },
@@ -169,6 +171,7 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'inventory.stocktakes', label: 'Stocktakes', href: '/inventory/stocktakes', module: 'inventory', writeable: true },
   { keyPrefix: 'rental.calendar', label: 'Rental calendar', href: '/inventory/calendar', module: 'rental', writeable: true },
   { keyPrefix: 'rental.dispatch', label: 'Dispatch / returns', href: '/inventory/on-rent', module: 'rental', writeable: true },
+  { keyPrefix: 'assets.register', label: 'Fixed assets', href: '/assets', module: 'assets', writeable: true },
   { keyPrefix: 'company.details', label: 'Company Details', href: '/company/details', module: 'company', writeable: true },
   { keyPrefix: 'company.tax', label: 'Tax Info', href: '/company/tax', module: 'company', writeable: true },
   { keyPrefix: 'company.sales_settings', label: 'Sales Settings', href: '/company/sales', module: 'company', writeable: true },

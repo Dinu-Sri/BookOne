@@ -53,6 +53,7 @@ export function parseScopes(keys: string[]): Capability[] {
       out.add('design_write');
     }
     if (k === 'agent_bridge.cheque_read' || k === 'cheque_read') out.add('cheque_read');
+    if (k === 'agent_bridge.stocktake_read' || k === 'stocktake_read') out.add('stocktake_read');
     if (k === 'agent_bridge.cheque_write' || k === 'cheque_write') {
       out.add('cheque_read');
       out.add('cheque_write');

@@ -42,9 +42,22 @@ Choose the **location**, the **count** and the **count date**:
 - **Spot check**: up to 20 products, for a quick check of fast movers or high-value items.
 - **A product category**: every stocked product in the category and its sub-categories, as they are when counting starts (for example one aisle or one supplier's range). Products added to the category later are not on that count.
 
+**Several locations at once:** choose two or more locations to start them together as one **campaign** (for example a year-end count). Each location gets its own stocktake, all started in one step: if one of them is already being counted, none starts and the message names it. The Stocktakes list shows the campaign reference (CMP-…); click it to see only that campaign's counts.
+
 **Default (no location)** is listed first when some stock has no location (documents saved without one). Rental fleet places, the **· Damaged** quarantine places and services are not counted here.
 
 When you start, BookOne waits for any sale or receipt that is being saved at that location, then **holds the location** and takes the expected quantity of every line at that moment.
+
+## Scheduled counts and reminders
+
+Use **Schedule counts** on the Stocktakes list to count the same places regularly:
+
+- choose a **name**, the **locations** (one or several), what to count (**full count** or **a product category**), how often it **repeats** (once, every week, month, quarter or year), the date of the **first count**, and how many days before to **remind** you;
+- from the reminder date, the schedule shows as **Due soon**, **Due today** or **Overdue** under **Scheduled**, and **Stocktakes due** appears on the dashboard (red when overdue);
+- **Start now** starts the counts at every chosen location together and moves the schedule to its next date. A missed round is skipped, not stacked up. A schedule that runs once stops after it starts;
+- **Edit** changes it; **Stop** ends the reminders (edit and save to start it again).
+
+Nothing starts by itself: a person always starts the count, because the locations are held while they are counted.
 
 ## While counting: the location is held
 
@@ -140,6 +153,10 @@ Posting with a value of LKR 200 a unit for the damaged hammers:
 | WDN- | Colombo store · Damaged: 5 at 500 out, 5 at 200 in | Dr write-down account 1,500 / Cr Inventory 1,500 |
 
 Afterwards 97 are owned (92 saleable at the store, 5 in quarantine) and the stock is worth 92 × 500 + 5 × 200 = **LKR 47,000**.
+
+## AI assistants
+
+An Owner or Admin can let a connected assistant (for example Claude) **read** stocktakes under **Company → AgentBridge**. Press **Change abilities** on the connection and turn on **Stocktakes**. The assistant can then list counts and scheduled counts, summarise one, and list its differences. It can never start, count, approve, post or undo a stocktake. It works only for people who manage stocktakes, so a person who only counts never sees expected quantities, not even through an assistant.
 
 ## History
 

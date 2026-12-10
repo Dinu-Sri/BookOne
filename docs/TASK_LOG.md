@@ -1,3 +1,7 @@
+## 2026-12-10 — Stocktake scheduled counts, campaigns, reminders, assistant tools (v2.60.0)
+
+v2.60.0: scheduled and repeating counts with reminders (Scheduled tab, dashboard), several places counted together as a campaign, AgentBridge stocktake read tools behind the new Stocktakes ability. Stocktake section complete. CHG-20261210-stocktake-schedules-assistants.
+
 ## 2026-12-10 — Stocktake Release C1 (v2.59.0)
 
 v2.59.0: undo a posted stocktake (G15 via migration 080, CG-I08 revision 2, CoreGuard 2.15.0); count a product category; count sheet tabs, search and barcode scan; count attempts tab; posted stocktakes listed under Finished. CHG-20261210-stocktake-release-c.

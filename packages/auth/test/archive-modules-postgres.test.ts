@@ -9,6 +9,8 @@ vi.mock('server-only', () => ({}));
 const COUNTED = [
   'cheques',
   'withholding_deductions',
+  'stocktake_schedules',
+  'stocktake_campaigns',
   'stocktake_sessions',
   'stocktake_lines',
   'stocktake_events',
@@ -42,7 +44,7 @@ describe.skipIf(!runPg)('backup and restore of cheques, withholding, stocktakes 
   async function fill(tenantId: string, ownerId: string) {
     const acct = await sql<{ id: string }[]>`select id from accounts where tenant_id = ${tenantId} order by code limit 1`;
     const accountId = acct[0]!.id;
-    const ids = { party: randomUUID(), txn: randomUUID(), doc: randomUUID(), session: randomUUID(), line: randomUUID(), cat: randomUUID(), asset: randomUUID(), dept: randomUUID(), acc: randomUUID() };
+    const ids = { party: randomUUID(), txn: randomUUID(), doc: randomUUID(), session: randomUUID(), line: randomUUID(), schedule: randomUUID(), campaign: randomUUID(), cat: randomUUID(), asset: randomUUID(), dept: randomUUID(), acc: randomUUID() };
     const { asArchiveRestore } = await import('../../../scripts/coreguard/archive-fixture');
     await asArchiveRestore(sql, tenantId, async (tx) => {
       await tx`insert into parties (id, tenant_id, name, is_vendor) values (${ids.party}, ${tenantId}, 'ZZ-TEST Nimal Perera', '1')`;
@@ -54,8 +56,12 @@ describe.skipIf(!runPg)('backup and restore of cheques, withholding, stocktakes 
                values (${tenantId}, ${ids.txn}, ${ids.party}, ${ids.doc}, ${accountId}, 'WHT-202612-0001', '2026-12-10', '2026-12', 150000, 7500, 500, ${ownerId})`;
       await tx`insert into cheques (tenant_id, party_id, cheque_number, bank_name, cheque_date, received_on, amount, created_by)
                values (${tenantId}, ${ids.party}, '000123', 'ZZ-TEST Bank', '2026-12-20', '2026-12-10', 25000, ${ownerId})`;
-      await tx`insert into stocktake_sessions (id, tenant_id, reference, count_type, costing_method, accounting_date, state, started_by, closed_by)
-               values (${ids.session}, ${tenantId}, 'ZZ-TEST ST-1', 'full', 'fifo', '2026-12-10', 'closed', ${ownerId}, ${ownerId})`;
+      await tx`insert into stocktake_schedules (id, tenant_id, name, location_ids, count_type, repeat_every, next_due, created_by)
+               values (${ids.schedule}, ${tenantId}, 'ZZ-TEST Month end', '["none"]'::jsonb, 'full', 'month', '2027-01-10', ${ownerId})`;
+      await tx`insert into stocktake_campaigns (id, tenant_id, reference, name, schedule_id, accounting_date, started_by)
+               values (${ids.campaign}, ${tenantId}, 'CMP-20261210-01', 'ZZ-TEST Year end', ${ids.schedule}, '2026-12-10', ${ownerId})`;
+      await tx`insert into stocktake_sessions (id, tenant_id, reference, count_type, costing_method, accounting_date, state, started_by, closed_by, campaign_id)
+               values (${ids.session}, ${tenantId}, 'ZZ-TEST ST-1', 'full', 'fifo', '2026-12-10', 'closed', ${ownerId}, ${ownerId}, ${ids.campaign})`;
       await tx`insert into stocktake_lines (id, tenant_id, session_id) values (${ids.line}, ${tenantId}, ${ids.session})`;
       await tx`insert into stocktake_events (tenant_id, session_id, line_id, action, actor) values (${tenantId}, ${ids.session}, ${ids.line}, 'counted', ${ownerId})`;
       await tx`insert into asset_settings (tenant_id) values (${tenantId})`;
@@ -126,6 +132,9 @@ describe.skipIf(!runPg)('backup and restore of cheques, withholding, stocktakes 
 
     const ev = await sql`select actor from stocktake_events where tenant_id = ${beta.tenantId}`;
     expect(ev[0]!.actor).toBe(beta.owner.id);
+    const cmp = await sql`select c.reference, c.started_by, s.name, s.created_by from stocktake_sessions x join stocktake_campaigns c on c.id = x.campaign_id
+                          join stocktake_schedules s on s.id = c.schedule_id where x.tenant_id = ${beta.tenantId}`;
+    expect(cmp[0]).toMatchObject({ reference: 'CMP-20261210-01', name: 'ZZ-TEST Month end', started_by: beta.owner.id, created_by: beta.owner.id });
     const wht = await sql`select w.certificate_number, d.document_number from withholding_deductions w join business_documents d on d.id = w.document_id where w.tenant_id = ${beta.tenantId}`;
     expect(wht[0]).toMatchObject({ certificate_number: 'WHT-202612-0001', document_number: 'ZZ-TEST PO-1' });
     const acc = await sql`select token, signature_key from asset_acceptances where tenant_id = ${beta.tenantId}`;

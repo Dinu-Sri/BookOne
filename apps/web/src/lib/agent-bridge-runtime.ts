@@ -1,5 +1,6 @@
 import { webPrintDesignPort } from '@/lib/print-designs';
 import { webChequePort } from '@/lib/cheques';
+import { webStocktakePort } from '@/lib/stocktake-assistant';
 import { webWithholdingPort } from '@/lib/withholding-db';
 import { webAssetPort } from '@/lib/assets-db';
 import {
@@ -1274,6 +1275,7 @@ export function makeAgentBridgeService(): AgentBridgeService {
     cheques: webChequePort(),
     withholding: webWithholdingPort(),
     assets: webAssetPort(),
+    stocktakes: webStocktakePort(),
     policyFor: policyForTenant,
     authorizeActor: authorizeAgentConnection,
     publicBaseUrl: process.env.AGENT_BRIDGE_PUBLIC_URL || process.env.AUTH_URL,
@@ -1340,6 +1342,8 @@ export async function authorizeAgentConnection(actor: Actor): Promise<Actor> {
     if (access.allows('agent_bridge.design_write', 'write')) keys.push('agent_bridge.design_write');
     if (access.allows('agent_bridge.cheque_read', 'write')) keys.push('agent_bridge.cheque_read');
     if (access.allows('agent_bridge.cheque_write', 'write')) keys.push('agent_bridge.cheque_write');
+    // Expected quantities are never shown to a count-only person (blind count), so their assistant does not see them either.
+    if (access.allows('agent_bridge.stocktake_read', 'write') && access.allows('inventory.stocktakes.write', 'write')) keys.push('agent_bridge.stocktake_read');
     const live = parseScopes(keys);
     const tokenCaps = [...new Set([...actor.capabilities, ...parseScopes(storedScopes)])];
     return { ...actor, capabilities: intersectCapabilities(tokenCaps, live) };
@@ -1406,7 +1410,7 @@ export async function setAgentBridgeCommerceMappingScopes(
 export async function setAgentBridgeConnectionAbilities(
   tenantId: string,
   connectionId: string,
-  abilities: { commerceMapping?: boolean; printDesign?: boolean; cheques?: boolean },
+  abilities: { commerceMapping?: boolean; printDesign?: boolean; cheques?: boolean; stocktakes?: boolean },
 ) {
   const store = process.env.AGENT_BRIDGE_STORE === 'memory' ? memory : new PostgresStore();
   if (!store.getConnection || !store.saveConnection) {
@@ -1428,6 +1432,10 @@ export async function setAgentBridgeConnectionAbilities(
   if (abilities.cheques !== undefined) {
     scopes = scopes.filter((s) => s !== 'cheque_read' && s !== 'cheque_write');
     if (abilities.cheques) scopes.push('cheque_read', 'cheque_write');
+  }
+  if (abilities.stocktakes !== undefined) {
+    scopes = scopes.filter((s) => s !== 'stocktake_read');
+    if (abilities.stocktakes) scopes.push('stocktake_read');
   }
   row.scopes = [...new Set(scopes)] as Capability[];
   await store.saveConnection(row);

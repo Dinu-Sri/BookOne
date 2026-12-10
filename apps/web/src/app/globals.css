@@ -12399,6 +12399,9 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .stk-sheet-tools .ux-tabs .ux-count { background: var(--bg-subtle); color: var(--ink-soft); }
 .stk-sheet-search { flex: 0 1 300px; min-width: 220px; margin: 0; }
 .stk-record-tabs { padding: 0 16px; margin-bottom: 8px; }
+.ux-tabs .ux-count.is-danger { background: var(--danger-soft); color: var(--danger); }
+.stk-campaign-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--brand-soft); }
+.stk-action-group { display: inline-flex; align-items: center; gap: 12px; }
 .stk-record-tabs .ux-count { background: var(--bg-subtle); color: var(--ink-soft); }
 .stk-glance dd { white-space: nowrap; }
 .stk-nowrap { white-space: nowrap; }

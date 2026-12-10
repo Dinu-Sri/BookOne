@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { listStocktakeSchedules } from '@/app/actions/stocktake-schedules';
 import { listStocktakes } from '@/app/actions/stocktakes';
+import { ScheduleTable } from '@/components/inventory/stocktake-schedule-forms';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge, Button } from '@/components/ui/bookone-ui';
@@ -10,28 +12,37 @@ import { STOCKTAKE_STATE_LABELS, STOCKTAKE_STATE_TONE as STATE_TONE, STOCKTAKE_T
 
 export const metadata = { title: 'Stocktakes' };
 
-type Tab = 'open' | 'awaiting_posting' | 'closed' | 'cancelled';
+type Tab = 'open' | 'awaiting_posting' | 'closed' | 'cancelled' | 'scheduled';
 const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: 'open', label: 'Open', empty: 'No count is running. Start a stocktake to count a location.' },
   { key: 'awaiting_posting', label: 'Awaiting posting', empty: 'No differences are waiting for posting.' },
   { key: 'closed', label: 'Finished', empty: 'No stocktake has been closed or posted yet.' },
   { key: 'cancelled', label: 'Cancelled', empty: 'No stocktake was cancelled.' },
+  { key: 'scheduled', label: 'Scheduled', empty: 'No count is scheduled. Schedule counts to be reminded when one is due.' },
 ];
 
-export default async function StocktakesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: raw } = await searchParams;
+const colomboToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+
+export default async function StocktakesPage({ searchParams }: { searchParams: Promise<{ tab?: string; campaign?: string }> }) {
+  const { tab: raw, campaign: campaignId } = await searchParams;
   const tab: Tab = TABS.some((t) => t.key === raw) ? (raw as Tab) : 'open';
   let tenant;
   let all;
+  let schedules;
   try {
-    [tenant, all] = await Promise.all([getTenantInfo(), listStocktakes()]);
+    [tenant, all, schedules] = await Promise.all([getTenantInfo(), listStocktakes(), listStocktakeSchedules()]);
   } catch {
     redirect('/login?from=/inventory/stocktakes');
   }
+  const today = colomboToday();
+  const overdue = schedules.filter((s) => s.due === 'overdue').length;
+  const dueNow = schedules.filter((s) => s.due === 'overdue' || s.due === 'due' || s.due === 'soon').length;
+  // A campaign (several places counted together) shows its counts in every state, in one list.
+  const campaign = campaignId ? (all.find((r) => r.campaign?.id === campaignId)?.campaign ?? null) : null;
   await assertScreenAccess('/inventory/stocktakes', 'read');
   const canWrite = jobCanWrite(tenant, 'Stocktakes');
   // Finished: closed (matched), posted, and posted then undone.
-  const rows = all.filter((r) =>
+  const rows = campaign ? all.filter((r) => r.campaign?.id === campaign.id) : all.filter((r) =>
     tab === 'open' ? r.state === 'counting' || r.state === 'in_review' : tab === 'closed' ? ['closed', 'posted', 'reversed'].includes(r.state) : r.state === tab,
   );
   const counting = all.filter((r) => r.state === 'counting');
@@ -49,6 +60,13 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
           </div>
           <div className="ux-head-actions">
             {canWrite ? (
+              <Link href="/inventory/stocktakes/schedules/new">
+                <Button type="button" variant="secondary">
+                  Schedule counts
+                </Button>
+              </Link>
+            ) : null}
+            {canWrite ? (
               <Link href="/inventory/stocktakes/new">
                 <Button type="button" variant="primary">
                   Start stocktake
@@ -64,11 +82,29 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
                 <Link key={t.key} href={`/inventory/stocktakes?tab=${t.key}`} aria-current={tab === t.key ? 'page' : undefined}>
                   {t.label}
                   {t.key === 'open' && counting.length > 0 ? <span className="ux-count">{counting.length}</span> : null}
+                  {t.key === 'scheduled' && dueNow > 0 ? <span className={`ux-count${overdue ? ' is-danger' : ''}`}>{dueNow}</span> : null}
                 </Link>
               ))}
             </nav>
-            <section className="ux-card" aria-label={current.label}>
-              {rows.length === 0 ? (
+            {campaign ? (
+              <div className="stk-campaign-strip" role="status">
+                <span>
+                  <strong>{campaign.reference}</strong> {campaign.name !== campaign.reference ? `· ${campaign.name}` : ''} · {rows.length} locations ·{' '}
+                  {rows.filter((r) => ['closed', 'posted', 'reversed', 'cancelled'].includes(r.state)).length} finished
+                </span>
+                <Link href="/inventory/stocktakes" className="pdh-quiet">
+                  Show all stocktakes
+                </Link>
+              </div>
+            ) : null}
+            <section className="ux-card" aria-label={campaign ? campaign.reference : current.label}>
+              {!campaign && tab === 'scheduled' ? (
+                schedules.length === 0 ? (
+                  <p className="ux-empty">{current.empty}</p>
+                ) : (
+                  <ScheduleTable schedules={schedules} canWrite={canWrite} today={today} />
+                )
+              ) : rows.length === 0 ? (
                 <p className="ux-empty">{current.empty}</p>
               ) : (
                 <PagedTable
@@ -89,6 +125,11 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
                         <Link href={`/inventory/stocktakes/${r.id}`}>
                           <strong>{r.reference}</strong>
                         </Link>
+                        {r.campaign && !campaign ? (
+                          <Link href={`/inventory/stocktakes?campaign=${r.campaign.id}`} className="stk-sku">
+                            {r.campaign.reference}
+                          </Link>
+                        ) : null}
                       </td>
                       <td>{r.locationName}</td>
                       <td>{STOCKTAKE_TYPE_LABELS[r.countType] ?? r.countType}</td>
@@ -115,6 +156,10 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
             <p>
               <strong>Review:</strong> compare counted with expected, recount lines that look wrong, then close the stocktake or hand the
               differences over for posting.
+            </p>
+            <p>
+              <strong>Scheduled counts:</strong> repeat a count every week, month, quarter or year, for one place or several together. It
+              shows under Scheduled and on the dashboard when it is due.
             </p>
             {counting.length ? (
               <p>

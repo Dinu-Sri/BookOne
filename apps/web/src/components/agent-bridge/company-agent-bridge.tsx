@@ -43,7 +43,7 @@ export type AgentBridgeClientRow = {
   created: string;
   lastOauth?: string | null;
   canRevoke: boolean;
-  abilities?: { commerceMapping: boolean; printDesign: boolean; cheques: boolean };
+  abilities?: { commerceMapping: boolean; printDesign: boolean; cheques: boolean; stocktakes: boolean };
 };
 
 export type AgentBridgeTechnicalDetails = {
@@ -61,7 +61,7 @@ export type CompanyAgentBridgeProps = {
   checkedAt: string;
   canWriteSettings: boolean;
   /** Which optional abilities the signed-in person may give an assistant. */
-  canGrant?: { commerceMapping: boolean; printDesign: boolean; cheques: boolean };
+  canGrant?: { commerceMapping: boolean; printDesign: boolean; cheques: boolean; stocktakes: boolean };
   flags: AgentBridgeFlagsView;
   effectiveExplanation: string;
   saved: boolean;
@@ -252,12 +252,13 @@ function AbilitiesForm({
   onDone,
 }: {
   row: AgentBridgeClientRow;
-  canGrant: { commerceMapping: boolean; printDesign: boolean; cheques: boolean };
+  canGrant: { commerceMapping: boolean; printDesign: boolean; cheques: boolean; stocktakes: boolean };
   onDone: () => void;
 }) {
   const [mapping, setMapping] = useState(row.abilities?.commerceMapping ?? false);
   const [design, setDesign] = useState(row.abilities?.printDesign ?? false);
   const [chequeRegister, setChequeRegister] = useState(row.abilities?.cheques ?? false);
+  const [stocktakes, setStocktakes] = useState(row.abilities?.stocktakes ?? false);
   return (
     <form action={setAgentBridgeAbilitiesFromForm} className="ab-abilities">
       <input type="hidden" name="connectionId" value={row.id} />
@@ -307,6 +308,13 @@ function AbilitiesForm({
           disabled={!canGrant.cheques}
         />
       </div>
+      <div className="ux-row">
+        <div className="ux-row-text">
+          <strong>Stocktakes</strong>
+          <span>See stocktakes, scheduled counts and the differences found. Only a person starts, counts, approves, posts or undoes a stocktake.</span>
+        </div>
+        <Switch name="stocktakes" label="Stocktakes" checked={stocktakes} onChange={setStocktakes} disabled={!canGrant.stocktakes} />
+      </div>
       <div className="ab-abilities-foot">
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
@@ -324,6 +332,7 @@ function abilityWords(row: AgentBridgeClientRow): string {
   if (row.abilities?.commerceMapping) out.push('website product mapping');
   if (row.abilities?.printDesign) out.push('print designs');
   if (row.abilities?.cheques) out.push('cheque register');
+  if (row.abilities?.stocktakes) out.push('stocktakes');
   return out.join(', ');
 }
 
@@ -332,7 +341,7 @@ function ConnectionRow({
   canGrant,
 }: {
   row: AgentBridgeClientRow;
-  canGrant: { commerceMapping: boolean; printDesign: boolean; cheques: boolean };
+  canGrant: { commerceMapping: boolean; printDesign: boolean; cheques: boolean; stocktakes: boolean };
 }) {
   const [editing, setEditing] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -398,7 +407,7 @@ export function CompanyAgentBridge({
   companyName,
   checkedAt,
   canWriteSettings,
-  canGrant = { commerceMapping: false, printDesign: false, cheques: false },
+  canGrant = { commerceMapping: false, printDesign: false, cheques: false, stocktakes: false },
   flags,
   saved,
   saveError,

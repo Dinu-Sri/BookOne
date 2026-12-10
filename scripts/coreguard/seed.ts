@@ -280,8 +280,8 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM sales_settings WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM purchase_settings WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM settlement_allocations WHERE tenant_id = ${tenantId}`;
-        for (const table of ['stocktake_write_downs', 'stocktake_postings', 'stocktake_events', 'stocktake_count_attempts', 'stocktake_baselines', 'stocktake_lines', 'stocktake_holds', 'stocktake_sessions']) {
-          // Present once migrations 075/076 have run; before the stock documents they link to; older test databases do not have them.
+        for (const table of ['stocktake_write_downs', 'stocktake_postings', 'stocktake_events', 'stocktake_count_attempts', 'stocktake_baselines', 'stocktake_lines', 'stocktake_holds', 'stocktake_sessions', 'stocktake_campaigns', 'stocktake_schedules']) {
+          // Present once migrations 075/076 (081: campaigns, schedules) have run; before the stock documents they link to; older test databases do not have them.
           const exists = await sql<{ t: string | null }[]>`SELECT to_regclass(${`public.${table}`})::text AS t`;
           if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
         }

@@ -159,6 +159,8 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'print_design_assets',
   'cheques',
   'withholding_deductions',
+  'stocktake_schedules',
+  'stocktake_campaigns',
   'stocktake_sessions',
   'stocktake_holds',
   'stocktake_lines',
@@ -280,6 +282,8 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'print_design_assets',
   'cheques',
   'withholding_deductions',
+  'stocktake_schedules',
+  'stocktake_campaigns',
   'stocktake_sessions',
   'stocktake_holds',
   'stocktake_lines',
@@ -307,6 +311,9 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
  * keys camelCase in the file like every other table. Order is FK-safe.
  */
 export const ARCHIVE_SQL_TABLES = [
+  // Stocktake schedules and campaigns (migration 081) before the sessions that point at a campaign.
+  'stocktake_schedules',
+  'stocktake_campaigns',
   'asset_settings',
   'asset_categories',
   'asset_departments',

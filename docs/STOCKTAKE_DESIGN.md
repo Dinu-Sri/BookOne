@@ -214,3 +214,54 @@ Tabs To count / Counted / All with counts, 10 lines a page (`Pager`), `SearchFie
 
 Known gap: no golden answer-key event for an undo yet (needs the owner's expected figures).
 
+## 13. Release C2 (v2.60.0): scheduled counts, campaigns, reminders
+
+### 13.1 Data (migration 081, planning rows only, tenant RLS)
+
+- `stocktake_schedules` has these columns:
+  - `name`, `location_ids` (jsonb, 1–50, `'none'` for stock with no location);
+  - `count_type` (`full` | `category`) and `category_id`;
+  - `repeat_every` (`once` | `week` | `month` | `quarter` | `year`);
+  - `next_due` (YYYY-MM-DD), `remind_days` (0–60), `active`, `note`;
+  - `last_started_at`, `last_campaign_id`, `version`.
+  - Its CHECKs are added under an IF NOT EXISTS guard, so they survive the Drizzle additive push.
+- `stocktake_campaigns`: `reference` (CMP-YYYYMMDD-NN), `name`, `schedule_id`, `accounting_date`, `started_by`.
+- `stocktake_sessions.campaign_id` is set when the count is opened.
+- Schedules and campaigns have no Drizzle model (like the asset tables). Only `stocktake_sessions.campaign_id` is modelled.
+
+### 13.2 Rules (`lib/stocktake-schedule.ts`)
+
+- `stepDate` adds a week, a month, a quarter or a year. A month end clamps (31 Jan + 1 month = 28 or 29 Feb).
+- `advanceDue` gives the first round after today, so missed rounds are skipped, not stacked. A once-only schedule stops after it starts.
+- `dueState` returns one of:
+  - `overdue`: past the date;
+  - `due`: on the date;
+  - `soon`: within the reminder days;
+  - `later`: otherwise.
+- Dates are the company's calendar date (Asia/Colombo).
+
+### 13.3 Starting
+
+- `lib/stocktake-start.ts#openCount` is the one way a count opens. Start stocktake, a campaign and a schedule all use it, inside the caller's transaction: the session, the G14 hold, then the baselines.
+- **Campaign** (`startStocktakeCampaign`): two or more places in one transaction, all or none. A place already being counted, or with nothing to count, stops the whole start and is named in the message. One place gives a plain count with no campaign.
+- **Start now** on a schedule:
+  - locks the schedule row and checks its version, so a stale screen is refused;
+  - takes the places, what to count and the category from the saved schedule, not from the screen;
+  - opens the counts and moves `next_due` with `advanceDue`.
+- Nothing starts on its own: a person starts each count, because the places are held while counted.
+
+### 13.4 Reminders
+
+- Stocktakes list:
+  - tab **Scheduled**, with a count of schedules due soon, today or overdue (red when any is overdue);
+  - **Start now**, Edit and Stop per schedule; 10 a page.
+- Dashboard: the attention item **Stocktakes due** (or **Stocktakes overdue**) opens the Scheduled tab.
+- The header bell has no feed in BookOne yet, so reminders use the dashboard attention list like other modules.
+
+## 14. Release D (v2.60.0): AgentBridge read tools
+
+- Ability `stocktake_read`, from job key `agent_bridge.stocktake_read` (Owner/Admin). It is opt-in per connection.
+- The live grant also needs `inventory.stocktakes.write`, so blind counting holds for assistants too.
+- Tools, all read only: `list_stocktakes` (also `open` and `scheduled`), `get_stocktake_summary` and `list_stocktake_exceptions`. Strict schemas; `stocktakeId` is a UUID.
+- No tool starts, counts, approves, posts, undoes or cancels.
+

@@ -41,6 +41,8 @@ export const CAPABILITIES = [
   'cheque_read',
   /** Cheque register: write a received cheque (pending, no journal). Never deposit, return or cancel. */
   'cheque_write',
+  /** Stocktakes: list counts, one count's summary and its differences. Never start, count, approve, post or undo. */
+  'stocktake_read',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

@@ -150,6 +150,8 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       'inventory.stocktakes.count',
       // Stocktake posting (v2.51.0): approving a count's stock and money changes is an Owner/Admin decision.
       'inventory.stocktakes.approve',
+      // Stocktake read tools (v2.60.0): assistants read counts and differences; starting, counting, approving, posting and undoing stay human.
+      'agent_bridge.stocktake_read',
     ]);
   });
 

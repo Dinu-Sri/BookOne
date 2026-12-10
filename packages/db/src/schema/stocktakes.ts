@@ -37,6 +37,8 @@ export const stocktakeSessions = pgTable('stocktake_sessions', {
   reversedBy: uuid('reversed_by').references(() => users.id),
   reversalOperationKey: varchar('reversal_operation_key', { length: 120 }),
   reversalReason: varchar('reversal_reason', { length: 500 }),
+  /** Release C2: the campaign (several places counted together) this count belongs to (migration 081). */
+  campaignId: uuid('campaign_id'),
   version: integer('version').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

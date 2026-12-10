@@ -54,6 +54,7 @@ export default async function CompanyAgentBridgePage({
     commerceMapping: canWriteSettings && !(await writeDeniedMessage('agent_bridge.commerce_propose')),
     printDesign: canWriteSettings && !(await writeDeniedMessage('agent_bridge.design_write')),
     cheques: canWriteSettings && !(await writeDeniedMessage('agent_bridge.cheque_write')),
+    stocktakes: canWriteSettings && !(await writeDeniedMessage('agent_bridge.stocktake_read')),
   };
   const listAll = settingsLevel !== 'none';
   const connections = await listAgentBridgeConnections(tenant.id, listAll ? undefined : user.id);
@@ -140,6 +141,7 @@ export default async function CompanyAgentBridgePage({
               commerceMapping: c.scopes.includes('commerce_read') || c.scopes.includes('commerce_propose'),
               printDesign: c.scopes.includes('design_read') || c.scopes.includes('design_write'),
               cheques: c.scopes.includes('cheque_read') || c.scopes.includes('cheque_write'),
+              stocktakes: c.scopes.includes('stocktake_read'),
             },
           };
         })}

@@ -569,6 +569,28 @@ export async function getBusinessOverview(input?: {
     }
 
     try {
+      // Stocktake reminders (docs/STOCKTAKE_DESIGN.md section 13): scheduled counts due soon, today or overdue.
+      if (can('inventory.stocktakes.read')) {
+        queryCount += 1;
+        const { stocktakeReminders } = await import('@/app/actions/stocktake-schedules');
+        const r = await stocktakeReminders();
+        const n = r.overdue + r.due + r.soon;
+        if (n > 0) {
+          attentionItems.push({
+            id: 'stocktakes-due',
+            label: r.overdue ? 'Stocktakes overdue' : 'Stocktakes due',
+            count: n,
+            href: '/inventory/stocktakes?tab=scheduled',
+            freshness: 'current',
+            note: `${r.overdue} overdue, ${r.due} due today, ${r.soon} due soon. Start them from Stocktakes → Scheduled.`,
+          });
+        }
+      }
+    } catch {
+      /* optional */
+    }
+
+    try {
       if (tenant.agentBridgeEnabled && can('purchase.inbox.read')) {
         queryCount += 1;
         const [{ count }] = await db()

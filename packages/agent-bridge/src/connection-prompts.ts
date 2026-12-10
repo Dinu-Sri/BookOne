@@ -337,6 +337,8 @@ export function scopePlainLabel(scope: string): string {
       return 'Read the cheque register';
     case 'cheque_write':
       return 'Write received cheques in the register';
+    case 'stocktake_read':
+      return 'Read stocktakes and their differences';
     default:
       return scope;
   }

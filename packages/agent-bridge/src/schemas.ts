@@ -18,6 +18,12 @@ export type JsonSchema = {
 };
 
 const id = { type: 'string' as const, minLength: 1, maxLength: 80 };
+/** A stocktake's id (UUID) from list_stocktakes, not its STK- reference. */
+const STOCKTAKE_ID = {
+  type: 'string' as const,
+  pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  description: 'The stocktake id from list_stocktakes (not its STK- reference).',
+};
 const hash = { type: 'string' as const, pattern: '^[a-f0-9]{64}$' };
 const filename = { type: 'string' as const, minLength: 1, maxLength: 180 };
 const mime = {
@@ -289,6 +295,25 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     },
   },
   get_cheque_summary: EMPTY_OBJECT_SCHEMA,
+  list_stocktakes: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      state: { type: 'string', enum: ['open', 'counting', 'in_review', 'awaiting_posting', 'posted', 'closed', 'cancelled', 'reversed', 'scheduled'] },
+    },
+  },
+  get_stocktake_summary: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['stocktakeId'],
+    properties: { stocktakeId: STOCKTAKE_ID },
+  },
+  list_stocktake_exceptions: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['stocktakeId'],
+    properties: { stocktakeId: STOCKTAKE_ID },
+  },
   list_assets: {
     type: 'object',
     additionalProperties: false,

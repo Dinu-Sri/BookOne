@@ -28,7 +28,7 @@ Protocol schema `ab-06.1`. Policy `ab-01.purchase-bill.unpaid-service.v1`. Produ
 
 - Company → AgentBridge follows the calm-screen rule book: a status line, three plain switches (Allow AI assistants / Supplier bills: drafts only / Never post supplier bills from AgentBridge, same field names), compact Copy cards with the prompt folded behind "Show prompt", Connected assistants with **Change abilities** (Website product mapping, Print designs) and **Revoke access** in a confirm dialog, and Technical details folded.
 - New optional ability **Print designs** (`design_read`, `design_write`; job keys `agent_bridge.design_read` / `agent_bridge.design_write`). Tools and rules: [PRINT_DESIGNS.md](PRINT_DESIGNS.md). No delete/approve/use tool.
-- Optional abilities (product mapping, print designs and the cheque register) stop when the company switch is off.
+- Optional abilities (product mapping, print designs, the cheque register and stocktakes) stop when the company switch is off.
 
 ## Withholding tax register (v2.52.0)
 
@@ -42,10 +42,15 @@ Read only, with the base `read` capability: `list_assets` (optional `status` act
 - Tools: `list_cheques` (filter `status` = pending/deposited/dishonoured/cancelled/due, `dueWithinDays`), `get_cheque_summary`, `record_received_cheque` (writes a **pending** cheque, no journal; money in `amountMinor` cents; strict schema, no status field). The web port is `webChequePort()` in `apps/web/src/lib/cheques.ts`; it runs `recordChequeFor` with the assistant name in `recorded_by_agent`.
 - No deposit, dishonour, cancel or debit-note tool: those post and stay with a person on `/sales/cheques`. Design: [CHEQUE_MANAGEMENT_DESIGN.md](CHEQUE_MANAGEMENT_DESIGN.md). Tests: `packages/agent-bridge/test/cheque-tools.test.ts`.
 
-## Stocktake (v2.50.0): no tools yet
+## Stocktakes (v2.60.0): read tools
 
-- Inventory stocktake Release A (count and review; [STOCKTAKE_DESIGN.md](STOCKTAKE_DESIGN.md)) has **no AgentBridge tools**. Assistants cannot start a count, enter counts, see expected quantities or close a stocktake.
-- Release D (assistants) is planned after posting (Release B): read-only `list_stocktakes` / `get_stocktake_summary` first, never blind-count entry for a person and never posting. A count hold (guard G14) also refuses an assistant's stock writes at a held location, like any other writer.
+- New optional ability **Stocktakes** (`stocktake_read`; job key `agent_bridge.stocktake_read`, Owner/Admin). It is turned on per connection under **Change abilities**. The live grant needs `inventory.stocktakes.write` as well, so a count-only person's assistant never sees expected quantities (blind count).
+- Tools:
+  - `list_stocktakes`: `state` filter, including `open` and `scheduled` (scheduled counts with their next date and due status).
+  - `get_stocktake_summary`: one count at a glance, with the documents it posted or undid.
+  - `list_stocktake_exceptions`: differences, lines not counted, zero counts and lines left out.
+  - `stocktakeId` is the UUID from `list_stocktakes`. The web port is `webStocktakePort()` in `apps/web/src/lib/stocktake-assistant.ts`; every query is scoped to the caller's company.
+- There is no tool to start, count, approve, post, undo or cancel: a person does that on **Inventory → Stocktakes**. A count hold (guard G14) also refuses an assistant's stock writes at a held location, like any other writer. Design: [STOCKTAKE_DESIGN.md](STOCKTAKE_DESIGN.md) section 14. Tests: `packages/agent-bridge/test/stocktake-tools.test.ts`, plus the port in `packages/auth/test/stocktake-posting-postgres.test.ts`.
 
 ## Out of this build
 

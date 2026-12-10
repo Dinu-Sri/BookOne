@@ -297,5 +297,81 @@ describe.skipIf(!runPg)('stocktake posting (Release B)', () => {
     await sql`INSERT INTO inventory_product_categories(id, tenant_id, name) VALUES (${empty}, ${who.tenantId}, 'ZZ Empty')`;
     expect(await (await st()).startStocktake!({ locationId: shop, countType: 'category', categoryId: empty, accountingDate: DAY } as never)).toMatchObject({ ok: false, error: expect.stringMatching(/no products/i) });
   });
+
+  const sch = () => actions('stocktake-schedules');
+  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+
+  it('a campaign starts several places in one go, or none when one place is already being counted', async () => {
+    asAdmin();
+    const store = randomUUID();
+    await sql`INSERT INTO locations (id, tenant_id, name, location_type) VALUES (${store}, ${who.tenantId}, 'ZZ Store', 'shop')`;
+    const gum = await product('CMP-1', '10.00');
+    await stockIn(gum, 3, shop);
+    await stockIn(gum, 4, store);
+    const ok = await (await sch()).startStocktakeCampaign!({ name: 'Year end', locationIds: [shop, store], countType: 'selected', productIds: [gum], accountingDate: DAY } as never);
+    expect(ok, JSON.stringify(ok)).toMatchObject({ ok: true, reference: expect.stringMatching(/^CMP-20260610-\d{2}$/) });
+    const sessions = await sql`SELECT location_id, campaign_id FROM stocktake_sessions WHERE campaign_id = ${ok.campaignId}`;
+    expect(sessions.length).toBe(2);
+    // Both places are held now: a second campaign over them starts nothing and names the place.
+    const before = Number((await sql`SELECT count(*)::int AS n FROM stocktake_sessions WHERE tenant_id = ${who.tenantId}`)[0]!.n);
+    const third = randomUUID();
+    await sql`INSERT INTO locations (id, tenant_id, name, location_type) VALUES (${third}, ${who.tenantId}, 'ZZ Annex', 'shop')`;
+    const busy = await (await sch()).startStocktakeCampaign!({ locationIds: [third, store], countType: 'selected', productIds: [gum], accountingDate: DAY } as never);
+    expect(busy).toMatchObject({ ok: false, error: expect.stringMatching(/ZZ Store is already being counted/) });
+    expect(Number((await sql`SELECT count(*)::int AS n FROM stocktake_sessions WHERE tenant_id = ${who.tenantId}`)[0]!.n)).toBe(before);
+    for (const id of ok.sessionIds as string[]) {
+      const d = await detail(id);
+      expect((await (await st()).cancelStocktake!({ sessionId: id, expectedVersion: d.version, reason: 'test done' } as never)).ok).toBe(true);
+    }
+  });
+
+  it('a schedule reminds when due, starts from what was saved, moves to the next round, and a stale screen is refused', async () => {
+    asAdmin();
+    const pin = await product('SCH-1', '10.00');
+    await stockIn(pin, 2, shop);
+    const saved = await (await sch()).saveStocktakeSchedule!({ name: 'Month end', locationIds: [shop], countType: 'full', repeatEvery: 'month', nextDue: today(), remindDays: 3 } as never);
+    expect(saved, JSON.stringify(saved)).toMatchObject({ ok: true });
+    const [row] = ((await (await sch()).listStocktakeSchedules!()) as any[]).filter((s) => s.id === saved.id);
+    expect(row).toMatchObject({ due: 'due', active: true, places: ['Shop'] });
+    expect(await (await sch()).stocktakeReminders!()).toMatchObject({ due: 1 });
+    // The screen asks for another place; the saved schedule wins.
+    const started = await (await sch()).startStocktakeCampaign!({ scheduleId: row.id, scheduleVersion: row.version, locationIds: ['none'], countType: 'full', accountingDate: today() } as never);
+    expect(started, JSON.stringify(started)).toMatchObject({ ok: true, campaignId: null });
+    const [made] = await sql`SELECT location_id FROM stocktake_sessions WHERE id = ${started.sessionIds[0]}`;
+    expect(made!.location_id).toBe(shop);
+    const [after] = ((await (await sch()).listStocktakeSchedules!()) as any[]).filter((s) => s.id === saved.id);
+    expect(after.nextDue > today()).toBe(true);
+    expect(after.due).toBe('later');
+    expect(after.lastStartedAt).toBeTruthy();
+    const stale = await (await sch()).startStocktakeCampaign!({ scheduleId: row.id, scheduleVersion: row.version, locationIds: [shop], countType: 'full', accountingDate: today() } as never);
+    expect(stale).toMatchObject({ ok: false, error: expect.stringMatching(/changed this schedule/) });
+    const d = await detail(started.sessionIds[0]);
+    expect((await (await st()).cancelStocktake!({ sessionId: d.id, expectedVersion: d.version, reason: 'test done' } as never)).ok).toBe(true);
+    expect((await (await sch()).stopStocktakeSchedule!({ id: row.id, expectedVersion: after.version } as never)).ok).toBe(true);
+    expect(await (await sch()).stocktakeReminders!()).toMatchObject({ due: 0, overdue: 0 });
+    asAdmin();
+    Object.assign(job, { denied: ['inventory.stocktakes.write'] });
+    expect(await (await sch()).saveStocktakeSchedule!({ name: 'No', locationIds: [shop], countType: 'full', repeatEvery: 'once', nextDue: today(), remindDays: 0 } as never)).toMatchObject({ ok: false });
+    Object.assign(job, { denied: [] });
+  });
+
+  it('assistant read tools: list, summary and exceptions for this company only', async () => {
+    asAdmin();
+    const { webStocktakePort } = await import('../../../apps/web/src/lib/stocktake-assistant');
+    const port = webStocktakePort();
+    const nut = await product('AB-1', '10.00');
+    await stockIn(nut, 5, shop);
+    const { id } = await counted(shop, { 'AB-1': ['3', '1'] }, [nut]);
+    const list = (await port.list(who.tenantId, { state: 'awaiting_posting' })) as any;
+    expect(list.items.some((i: { id: string }) => i.id === id)).toBe(true);
+    const sum = (await port.summary(who.tenantId, id)) as any;
+    expect(sum).toMatchObject({ ok: true, state: 'awaiting_posting', differences: 1, location: 'Shop' });
+    const ex = (await port.exceptions(who.tenantId, id)) as any;
+    expect(ex.items).toEqual([expect.objectContaining({ sku: 'AB-1', issue: 'difference', expected: '5', good: '3', damaged: '1', difference: '-1' })]);
+    const other = seed.companies.beta.tenantId;
+    expect(await port.summary(other, id)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(((await port.list(other, {})) as any).items.some((i: { id: string }) => i.id === id)).toBe(false);
+    expect(((await port.list(who.tenantId, { state: 'scheduled' })) as any).ok).toBe(true);
+  });
 });
 

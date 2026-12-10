@@ -123,6 +123,7 @@ export function parseRequestedScopes(raw: string | undefined): Capability[] {
       out.add('design_write');
     }
     if (item === 'agent_bridge.cheque_read' || item === 'cheque_read') out.add('cheque_read');
+    if (item === 'agent_bridge.stocktake_read' || item === 'stocktake_read') out.add('stocktake_read');
     if (item === 'agent_bridge.cheque_write' || item === 'cheque_write') {
       out.add('cheque_read');
       out.add('cheque_write');

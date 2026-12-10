@@ -84,6 +84,20 @@ There is no deposit, return, cancel or debit-note tool: those post to the ledger
 
 Example — reading a photo of a cheque: find the customer with the supplier-bill lookup tools or ask the user, then call `record_received_cheque` with the date written on the cheque (it may be weeks ahead) and tell the user it is waiting in the register until that date.
 
+## Stocktake tools (separate grant)
+
+Owner/Admin jobs include `agent_bridge.stocktake_read`. On the connection, press **Change abilities**, turn on **Stocktakes** and save. It works only for a person whose job also manages stocktakes, because the results show expected quantities. A person who only counts never sees those (blind count). The company switch **Allow AI assistants for this company** stops these tools too.
+
+| Tool | Capability | Result |
+|------|------------|--------|
+| `list_stocktakes` | `stocktake_read` | Stocktakes with `id`, `reference`, `location`, `countDate`, `state` (`counting`, `in_review`, `awaiting_posting`, `posted`, `closed`, `cancelled`, `reversed` = undone), `lines` and `campaign`. Optional `state`, also `open` (counting and in review) or `scheduled` (scheduled counts: `name`, `locations`, `count`, `repeat`, `nextDue`, `status` = `later`, `soon`, `due`, `overdue` or `stopped`) |
+| `get_stocktake_summary` | `stocktake_read` | One stocktake: state, location, count date, what was counted, campaign, `lines`, `notCountedYet`, `matched`, `differences`, `countedZero`, `leftOut`, `estimatedDifferenceValue`, when it was posted or undone (with the reason) and its `documents`. Needs `stocktakeId` (the `id` from `list_stocktakes`) |
+| `list_stocktake_exceptions` | `stocktake_read` | The lines that need attention: `issue` (`difference`, `not_counted`, `counted_zero`, `left_out`), `expected`, `good`, `damaged`, `difference`, `estimatedValue`, `recounts` and `leftOutReason`. Needs `stocktakeId` |
+
+There is no tool to start, count, approve, post, undo or cancel a stocktake. A person does those on **Inventory → Stocktakes**.
+
+Example: "Which counts are due, and what was short at the shop last month?" Call `list_stocktakes` with `state: "scheduled"`, then `list_stocktakes` for the posted ones, then `list_stocktake_exceptions` for the shop's count.
+
 ## Withholding tax (read only)
 
 | Tool | Capability | Result |

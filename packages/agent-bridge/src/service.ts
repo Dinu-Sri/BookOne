@@ -60,6 +60,13 @@ export type WithholdingPort = {
   list(tenantId: string, filter: { month?: string }): Promise<unknown>;
 };
 
+/** Stocktakes (docs/STOCKTAKE_DESIGN.md section 14): read only. */
+export type StocktakePort = {
+  list(tenantId: string, filter: { state?: string }): Promise<unknown>;
+  summary(tenantId: string, stocktakeId: string): Promise<unknown>;
+  exceptions(tenantId: string, stocktakeId: string): Promise<unknown>;
+};
+
 /** Fixed asset register (docs/ASSETS_MODULE_DESIGN.md): read only. */
 export type AssetPort = {
   list(tenantId: string, filter: { status?: string }): Promise<unknown>;
@@ -166,6 +173,7 @@ export type AgentBridgeDeps = {
   cheques?: ChequePort;
   withholding?: WithholdingPort;
   assets?: AssetPort;
+  stocktakes?: StocktakePort;
   policyFor(tenantId: string): Promise<CompanyPolicy>;
   now?: () => number;
   authorizeActor?(actor: Actor): Promise<Actor>;
@@ -245,6 +253,35 @@ export class AgentBridgeService {
     const port = this.deps.cheques;
     if (!port) return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'The cheque register is not wired on this runtime.') };
     return { actor: next, port, refusal: null };
+  }
+
+  private async stocktakeReady(actor: Actor) {
+    const next = await this.authorized(actor, 'stocktake_read');
+    if (!(await this.assistantsOn(next.tenantId))) {
+      return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'AI assistants are off for this company.') };
+    }
+    const port = this.deps.stocktakes;
+    if (!port) return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'Stocktakes are not wired on this runtime.') };
+    return { actor: next, port, refusal: null };
+  }
+
+  /** Stocktakes and scheduled counts. Read only: a person starts, counts, approves, posts and undoes in BookOne. */
+  async listStocktakes(actor: Actor, filter: { state?: string }) {
+    const r = await this.stocktakeReady(actor);
+    if (!r.port) return r.refusal;
+    return r.port.list(r.actor.tenantId, filter);
+  }
+
+  async getStocktakeSummary(actor: Actor, stocktakeId: string) {
+    const r = await this.stocktakeReady(actor);
+    if (!r.port) return r.refusal;
+    return r.port.summary(r.actor.tenantId, stocktakeId);
+  }
+
+  async listStocktakeExceptions(actor: Actor, stocktakeId: string) {
+    const r = await this.stocktakeReady(actor);
+    if (!r.port) return r.refusal;
+    return r.port.exceptions(r.actor.tenantId, stocktakeId);
   }
 
   /** Tax kept from supplier payments and what is still to pay to the IRD. Read only: a person keeps tax and pays the IRD in BookOne. */
@@ -1435,6 +1472,9 @@ export const CHEQUE_READ_TOOL_NAMES = ['list_cheques', 'get_cheque_summary'] as 
 /** Only writing a received cheque: depositing, returning and cancelling stay with a person in BookOne. */
 export const CHEQUE_WRITE_TOOL_NAMES = ['record_received_cheque'] as const;
 
+/** Read only: starting, counting, approving, posting and undoing stay with a person in BookOne. */
+export const STOCKTAKE_READ_TOOL_NAMES = ['list_stocktakes', 'get_stocktake_summary', 'list_stocktake_exceptions'] as const;
+
 export function toolsForActor(actor: { capabilities: Capability[] }): string[] {
   const names: string[] = [...TOOL_NAMES];
   if (actor.capabilities.includes('commerce_read')) names.push(...COMMERCE_READ_TOOL_NAMES);
@@ -1443,6 +1483,7 @@ export function toolsForActor(actor: { capabilities: Capability[] }): string[] {
   if (actor.capabilities.includes('design_write')) names.push(...DESIGN_WRITE_TOOL_NAMES);
   if (actor.capabilities.includes('cheque_read')) names.push(...CHEQUE_READ_TOOL_NAMES);
   if (actor.capabilities.includes('cheque_write')) names.push(...CHEQUE_WRITE_TOOL_NAMES);
+  if (actor.capabilities.includes('stocktake_read')) names.push(...STOCKTAKE_READ_TOOL_NAMES);
   return names;
 }
 

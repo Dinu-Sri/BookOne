@@ -6,6 +6,7 @@ import { db, sql, withTenantContext } from '@bookone/db';
 import { assertPermission, getMyAccess } from '@/lib/access';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { assertModuleWrite } from '@/lib/module-access';
+import { baselineFor, logStocktakeEvent, openCount } from '@/lib/stocktake-start';
 import {
   blindLine,
   closeBlockers,
@@ -13,7 +14,6 @@ import {
   handOverBlockers,
   lineOutcome,
   parseCountQty,
-  stocktakeReference,
   summarise,
   type BlindLine,
   type LineOutcome,
@@ -86,6 +86,8 @@ export type StocktakeListRow = {
   accountingDate: string;
   startedAt: string;
   lines: number;
+  /** Release C2: the campaign this count belongs to. */
+  campaign: { id: string; reference: string; name: string } | null;
 };
 
 export async function listStocktakes(filter: { state?: string } = {}): Promise<StocktakeListRow[]> {
@@ -94,8 +96,9 @@ export async function listStocktakes(filter: { state?: string } = {}): Promise<S
     const state = filter.state && /^[a-z_]+$/.test(filter.state) ? filter.state : null;
     const list = await rows<Row>(sql`
       SELECT s.id, s.reference, s.count_type, s.state, coalesce(l.name, ${DEFAULT_PLACE}) AS location_name, s.accounting_date, s.created_at::text AS started_at,
-             (SELECT count(*) FROM stocktake_lines x WHERE x.session_id = s.id)::int AS lines
-        FROM stocktake_sessions s LEFT JOIN locations l ON l.id = s.location_id
+             (SELECT count(*) FROM stocktake_lines x WHERE x.session_id = s.id)::int AS lines,
+             c.id AS campaign_id, c.reference AS campaign_reference, c.name AS campaign_name
+        FROM stocktake_sessions s LEFT JOIN locations l ON l.id = s.location_id LEFT JOIN stocktake_campaigns c ON c.id = s.campaign_id
        WHERE s.tenant_id = ${user.tenantId}::uuid AND (${state}::text IS NULL OR s.state = ${state})
        ORDER BY s.created_at DESC LIMIT 200`);
     return list.map((r) => ({
@@ -107,6 +110,7 @@ export async function listStocktakes(filter: { state?: string } = {}): Promise<S
       accountingDate: String(r.accounting_date),
       startedAt: String(r.started_at),
       lines: Number(r.lines),
+      campaign: r.campaign_id ? { id: String(r.campaign_id), reference: String(r.campaign_reference), name: String(r.campaign_name) } : null,
     }));
   });
 }
@@ -149,34 +153,7 @@ export async function getStocktakeFormData(): Promise<{
   });
 }
 
-async function logEvent(tenantId: string, sessionId: string, actor: string, action: string, detail: object = {}, lineId: string | null = null) {
-  await db().execute(sql`
-    INSERT INTO stocktake_events(tenant_id, session_id, line_id, actor, action, detail)
-    VALUES (${tenantId}::uuid, ${sessionId}::uuid, ${lineId}::uuid, ${actor}::uuid, ${action}, ${JSON.stringify(detail)}::jsonb)`);
-}
-
-/** Expected quantity and an estimated unit cost per product at the location, read inside the hold. */
-async function baselineFor(tenantId: string, locationId: string | null, productIds: string[], costingMethod: string) {
-  if (!productIds.length) return new Map<string, { qty: string; cost: string; basis: string }>();
-  const ids = sql.join(productIds.map((id) => sql`${id}::uuid`), sql`, `);
-  const found = await rows<Row>(sql`
-    SELECT p.id,
-           coalesce((SELECT sl.qty_on_hand FROM inventory_stock_levels sl
-                      WHERE sl.tenant_id = p.tenant_id AND sl.product_id = p.id AND sl.location_id IS NOT DISTINCT FROM ${locationId}::uuid), 0)::text AS qty,
-           p.unit_cost::text AS product_cost,
-           (SELECT round(sum(c.qty_remaining * c.unit_cost) / nullif(sum(c.qty_remaining), 0), 2)::text
-              FROM inventory_cost_layers c
-             WHERE c.tenant_id = p.tenant_id AND c.product_id = p.id AND c.location_id IS NOT DISTINCT FROM ${locationId}::uuid
-               AND c.voided_at IS NULL AND c.qty_remaining > 0) AS layer_cost
-      FROM inventory_products p
-     WHERE p.tenant_id = ${tenantId}::uuid AND p.id IN (${ids})`);
-  return new Map(
-    found.map((r) => {
-      const fifo = costingMethod === 'fifo' && r.layer_cost != null;
-      return [String(r.id), { qty: String(r.qty), cost: String(fifo ? r.layer_cost : (r.product_cost ?? '0')), basis: fifo ? 'fifo_layers' : 'product_cost' }];
-    }),
-  );
-}
+const logEvent = logStocktakeEvent;
 
 /**
  * Start a count. One transaction: the session, the hold (waits for running stock writes at the location), then
@@ -203,71 +180,16 @@ export async function startStocktake(input: {
     const { getInventorySettings } = await import('@/app/actions/inventory-settings');
     const cfg = await getInventorySettings();
     const id = await withTenantContext(user.tenantId, () =>
-      db().transaction(async () => {
-        if (locationId) {
-          const [loc] = await rows<Row>(sql`SELECT id, location_type FROM locations WHERE id = ${locationId}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
-          need(Boolean(loc), 'This location was not found.');
-          need(countableLocation(String(loc?.location_type)), 'Rental fleet places (on rent, repair, wash) and damaged-stock places are not counted here.');
-        }
-        const [open] = await rows<Row>(sql`
-          SELECT s.reference FROM stocktake_holds h JOIN stocktake_sessions s ON s.id = h.session_id
-           WHERE h.tenant_id = ${user.tenantId}::uuid AND h.location_id IS NOT DISTINCT FROM ${locationId}::uuid AND h.released_at IS NULL`);
-        need(!open, `This location is already being counted (${open?.reference}).`);
-        // A category becomes the list of its products now; later changes to the category do not change this count.
-        let category: { id: string; name: string } | null = null;
-        if (input.countType === 'category') {
-          const [cat] = await rows<Row>(sql`
-            SELECT id, name FROM inventory_product_categories WHERE id = ${input.categoryId!}::uuid AND tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL`);
-          need(Boolean(cat), 'This category was not found.');
-          category = { id: String(cat!.id), name: String(cat!.name) };
-          const inCategory = await rows<Row>(sql`
-            WITH RECURSIVE tree AS (
-              SELECT id FROM inventory_product_categories WHERE id = ${category.id}::uuid AND tenant_id = ${user.tenantId}::uuid
-              UNION
-              SELECT c.id FROM inventory_product_categories c JOIN tree t ON c.parent_id = t.id WHERE c.tenant_id = ${user.tenantId}::uuid AND c.voided_at IS NULL
-            )
-            SELECT p.id FROM inventory_products p
-             WHERE p.tenant_id = ${user.tenantId}::uuid AND p.category_id IN (SELECT id FROM tree)
-               AND p.voided_at IS NULL AND p.product_type IN ('physical', 'stocked')`);
-          need(inCategory.length > 0, `${category.name} has no products to count.`);
-          chosen.splice(0, chosen.length, ...inCategory.map((r) => String(r.id)));
-        }
-        const countType = input.countType === 'category' ? 'selected' : input.countType;
-        const [seq] = await rows<Row>(sql`
-          SELECT count(*)::int + 1 AS n FROM stocktake_sessions WHERE tenant_id = ${user.tenantId}::uuid AND accounting_date = ${input.accountingDate}`);
-        const reference = stocktakeReference(input.accountingDate, Number(seq?.n ?? 1));
-        const scope = input.countType === 'full' ? {} : category ? { productIds: chosen, categoryId: category.id, categoryName: category.name } : { productIds: chosen };
-        const [made] = await rows<Row>(sql`
-          INSERT INTO stocktake_sessions(tenant_id, reference, count_type, state, location_id, scope, accounting_date, costing_method, note, started_by)
-          VALUES (${user.tenantId}::uuid, ${reference}, ${countType}, 'counting', ${locationId}::uuid, ${JSON.stringify(scope)}::jsonb,
-                  ${input.accountingDate}, ${cfg.costingMethod}, ${input.note?.trim().slice(0, 500) || null}, ${user.id}::uuid)
-          RETURNING id`);
-        const sessionId = String(made!.id);
-        await db().execute(sql`SELECT coreguard.take_stock_hold(${user.tenantId}::uuid, ${sessionId}::uuid, ${locationId}::uuid)`);
-        // Physical products only: rental fleet and services are not counted here.
-        const products =
-          input.countType === 'full'
-            ? await rows<Row>(sql`
-                SELECT DISTINCT sl.product_id AS id FROM inventory_stock_levels sl JOIN inventory_products p ON p.id = sl.product_id
-                 WHERE sl.tenant_id = ${user.tenantId}::uuid AND sl.location_id IS NOT DISTINCT FROM ${locationId}::uuid
-                   AND p.voided_at IS NULL AND p.product_type IN ('physical', 'stocked')`)
-            : await rows<Row>(sql`
-                SELECT id FROM inventory_products WHERE tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL AND product_type IN ('physical', 'stocked')
-                   AND id IN (${sql.join(chosen.map((p) => sql`${p}::uuid`), sql`, `)})`);
-        need(products.length > 0, input.countType === 'full' ? 'This location has no stock to count.' : 'None of the chosen products can be counted.');
-        const base = await baselineFor(user.tenantId, locationId, products.map((p) => String(p.id)), cfg.costingMethod);
-        for (const p of products) {
-          const b = base.get(String(p.id))!;
-          const [line] = await rows<Row>(sql`
-            INSERT INTO stocktake_lines(tenant_id, session_id, product_id, source) VALUES (${user.tenantId}::uuid, ${sessionId}::uuid, ${String(p.id)}::uuid, 'expected')
-            RETURNING id`);
-          await db().execute(sql`
-            INSERT INTO stocktake_baselines(tenant_id, line_id, revision, expected_qty, unit_cost_estimate, cost_basis)
-            VALUES (${user.tenantId}::uuid, ${String(line!.id)}::uuid, 1, ${b.qty}::numeric, ${b.cost}::numeric, ${b.basis})`);
-        }
-        await logEvent(user.tenantId, sessionId, user.id, 'started', { reference, lines: products.length, countType, ...(category ? { category: category.name } : {}) });
-        return sessionId;
-      }),
+      db().transaction(() =>
+        openCount(user, cfg.costingMethod, {
+          locationId,
+          countType: input.countType,
+          productIds: chosen,
+          categoryId: input.categoryId,
+          accountingDate: input.accountingDate,
+          note: input.note,
+        }),
+      ),
     );
     refresh(id);
     return { ok: true, id };

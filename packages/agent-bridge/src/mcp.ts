@@ -78,6 +78,12 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
     'List cheques in the register: number, bank, customer, cheque date, amount and status (pending, deposited, dishonoured, cancelled). status "due" lists pending cheques dated today or earlier; dueWithinDays lists pending cheques dated within that many days. Requires cheque_read.',
   get_cheque_summary:
     'The cheque register at a glance: pending total, due today, overdue, due in the next 7 days and returned cheques not yet paid. Requires cheque_read.',
+  list_stocktakes:
+    'List stocktakes: reference, location, count date, state (counting, in_review, awaiting_posting, posted, closed, cancelled, reversed = undone), lines and campaign. state "open" lists counting and in review; state "scheduled" lists scheduled counts with their next date and whether they are due. Requires stocktake_read.',
+  get_stocktake_summary:
+    'One stocktake at a glance: state, location, count date, lines counted, matched and different, estimated difference value, and the documents it posted or undid. Requires stocktake_read.',
+  list_stocktake_exceptions:
+    'The lines of one stocktake that need attention: differences (expected, counted good and damaged, difference, estimated value), lines not counted yet, zero counts and lines left out with the reason. A person starts, counts, approves, posts or undoes stocktakes in BookOne; you cannot. Requires stocktake_read.',
   record_received_cheque:
     'Write a cheque received from a customer into the register as pending (no journal is posted). amountMinor is in cents. A person deposits, returns or cancels it in BookOne; you cannot. BookOne refuses the same bank and cheque number twice. Requires cheque_write.',
   request_print_design_approval:
@@ -298,6 +304,12 @@ export async function dispatchTool(
       });
     case 'get_cheque_summary':
       return service.getChequeSummary(actor);
+    case 'list_stocktakes':
+      return service.listStocktakes(actor, { state: args.state ? String(args.state) : undefined });
+    case 'get_stocktake_summary':
+      return service.getStocktakeSummary(actor, String(args.stocktakeId ?? ''));
+    case 'list_stocktake_exceptions':
+      return service.listStocktakeExceptions(actor, String(args.stocktakeId ?? ''));
     case 'record_received_cheque':
       return service.recordReceivedCheque(actor, {
         customerPartyId: String(args.customerPartyId ?? ''),

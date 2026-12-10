@@ -17,5 +17,6 @@ export default defineConfig({
   // ledger_operations: CoreGuard operation keys (060). The coreguard.* schema is outside the default
   // schemaFilter ('public'), so push-additive never sees those tables.
   // assets, asset_*: the fixed asset register (078) is SQL-only so its checks and guard come with the tables.
-  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*'],
+  // stocktake_schedules, stocktake_campaigns: stocktake planning rows (081), SQL-only so their checks come with the tables.
+  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*', '!stocktake_schedules', '!stocktake_campaigns'],
 });

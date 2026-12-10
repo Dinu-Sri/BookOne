@@ -19,6 +19,8 @@ import {
   type StocktakeDetail,
   type StocktakePostingView,
 } from '@/app/actions/stocktakes';
+import { startStocktakeCampaign } from '@/app/actions/stocktake-schedules';
+import { PlacePicker } from '@/components/inventory/stocktake-schedule-forms';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { formatLKR2 } from '@/components/module/list-page';
 import { askConfirm, askText } from '@/components/ui/ask';
@@ -71,19 +73,38 @@ export function StartStocktakeForm({
   costingMethod: string;
 }) {
   const { router, pending, error, run } = useWrite();
-  const [locationId, setLocationId] = useState('');
+  const [locationIds, setLocationIds] = useState<string[]>([]);
+  const [campaignName, setCampaignName] = useState('');
+  const locationId = locationIds[0] ?? '';
   const [countType, setCountType] = useState<'full' | 'selected' | 'spot' | 'category'>('full');
   const [categoryId, setCategoryId] = useState('');
   const picksProducts = countType === 'selected' || countType === 'spot';
   const [date, setDate] = useState(today);
   const [chosen, setChosen] = useState<string[]>([]);
   const [note, setNote] = useState('');
-  const busy = locations.find((l) => l.id === locationId)?.counting ?? null;
+  const busyPlace = locations.find((l) => locationIds.includes(l.id) && l.counting) ?? null;
+  const busy = busyPlace?.counting ?? null;
   const labelOf = new Map(products.map((p) => [p.id, p.label]));
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     run(async () => {
+      if (locationIds.length > 1) {
+        const many = await startStocktakeCampaign({
+          name: campaignName,
+          locationIds,
+          countType,
+          productIds: picksProducts ? chosen : [],
+          categoryId: countType === 'category' ? categoryId : undefined,
+          accountingDate: date,
+          note,
+        });
+        if (many.ok) {
+          pushStatusToast({ kind: 'success', message: `${many.reference} started: ${many.sessionIds.length} locations are held until counting finishes.` });
+          router.push(`/inventory/stocktakes?campaign=${many.campaignId}`);
+        }
+        return many;
+      }
       const r = await startStocktake({
         locationId,
         countType,
@@ -107,16 +128,22 @@ export function StartStocktakeForm({
         <span>Costing: {costingMethod === 'fifo' ? 'FIFO' : costingMethod === 'average' ? 'Weighted average' : costingMethod}</span>
       </div>
       <div className="ux-card-body ux-form-grid stk-grid">
-        <SelectField
+        <PlacePicker
           id="stk-location"
-          label="Location"
-          value={locationId}
-          onChange={setLocationId}
-          options={locations.map((l) => ({ value: l.id, label: l.counting ? `${l.name} (counting: ${l.counting})` : l.name }))}
-          required
-          error={busy ? `This location is already being counted (${busy}).` : undefined}
-          emptyReason="Add a location first under Company → Locations."
+          label="Locations"
+          places={locations}
+          chosen={locationIds}
+          setChosen={setLocationIds}
+          help={busy ? undefined : 'Choose two or more to count them together as one campaign.'}
         />
+        {busy ? (
+          <p className="field-error stk-wide" role="alert">
+            {busyPlace?.name} is already being counted ({busy}).
+          </p>
+        ) : null}
+        {locationIds.length > 1 ? (
+          <TextField id="stk-campaign" label="Campaign name" value={campaignName} onChange={(e) => setCampaignName(e.target.value)} maxLength={120} placeholder="e.g. Year-end count" />
+        ) : null}
         <SelectField id="stk-type" label="Count" value={countType} onChange={(v) => setCountType(v as typeof countType)} options={TYPES} required />
         <DateField id="stk-date" label="Count date" value={date} onChange={setDate} required help="The date the count is for." />
         {countType === 'category' ? (
@@ -175,7 +202,7 @@ export function StartStocktakeForm({
           Cancel
         </Link>
         <Button type="submit" variant="primary" disabled={pending || !locationId || Boolean(busy) || (picksProducts && chosen.length === 0) || (countType === 'category' && !categoryId)}>
-          Start counting
+          {locationIds.length > 1 ? `Start counting ${locationIds.length} locations` : 'Start counting'}
         </Button>
       </div>
     </form>

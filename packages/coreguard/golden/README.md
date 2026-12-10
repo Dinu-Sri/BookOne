@@ -11,7 +11,7 @@ Each golden company is a fictional Sri Lankan business with a fixed list of even
 | GC-003 | Lanka Event Hire & Catering: rental + catering | `gc-003-event-hire-catering` | 26 (1) | 6 | fixed assets |
 | GC-004 | Ceylon Heritage Hotel: rooms, F&B, service charge, TDL | `gc-004-hotel` | 25 (1) | 5 | hotel |
 | GC-005 | Lanka Click & Collect: webstore + store | `gc-005-ecommerce-store` | 23 (1) | 4 | e-commerce settlement |
-| GC-006 | Pixel Lanka Digital: web/IT services, SaaS, USD exports | `gc-006-it-services` | 29 (1) | 6 | foreign currency, WHT, deferred revenue |
+| GC-006 | Pixel Lanka Digital: web/IT services, SaaS, USD exports | `gc-006-it-services` | 29 (1) | 6 | foreign currency, deferred revenue |
 | GC-007 | Lanka Polymer Products: manufacturer | `gc-007-manufacturing` | 30 (1) | 3 | manufacturing |
 | GC-008 | Serendib Apparel Exports: garment exporter | `gc-008-garment-exporter` | 19 (1) | 4 | foreign currency, job costing |
 | GC-009 | Spice Route Restaurant | `gc-009-restaurant` | 31 (1) | 4 | restaurant |

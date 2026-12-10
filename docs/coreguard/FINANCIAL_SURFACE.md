@@ -9,10 +9,10 @@ packages/db/src/archive/**          scripts/init-db.ts               scripts/cor
 docker/entrypoint.sh                apps/web/src/lib/post-balanced-journal.ts
 apps/web/src/lib/ledger-lines.ts    apps/web/src/lib/entry-party.ts
 apps/web/src/lib/operation.ts    apps/web/src/lib/cheques.ts    apps/web/src/lib/stocktake.ts
-apps/web/src/lib/stocktake-posting.ts    apps/web/src/lib/stock-moves.ts
+apps/web/src/lib/stocktake-posting.ts    apps/web/src/lib/stock-moves.ts    apps/web/src/lib/withholding.ts
 packages/db/src/schema/{accounts,transactions,journal-entries,journal-lines,business-documents,settlement-allocations,
   party-advances,opening-balances,inventory,inventory-settings,reconciliation,sales-settings,purchase-settings,
-  tenants,company-settings,parties,cheques,stocktakes}.ts
+  tenants,company-settings,parties,cheques,stocktakes,withholding}.ts
 apps/web/src/app/actions/{record-entry,commercial-docs,documents,inventory,entity-lifecycle,rental-money,rental-bookings,
   advances,supplier-rebate,cheques,stocktakes,opening-balances,bank-reconciliation,reconciliation,statement-import,bank-import-studio,financial-statements,
   workspace,dashboard,cashbook,cashbook-banks,chart-of-accounts,accounts,parties,pos-session,pos-registers,commerce,

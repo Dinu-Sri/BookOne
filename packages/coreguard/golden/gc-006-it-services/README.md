@@ -2,7 +2,7 @@
 
 **Status: DRAFT answer key, pending chartered accountant validation.**
 
-VAT-registered web design and IT company: fixed-price website project with an advance and milestones, annual SaaS billed in advance, theme licences sold online, software exports in USD, a freelance developer with 5 % WHT, cloud hosting bought from abroad.
+VAT-registered web design and IT company: fixed-price website project with an advance and milestones, annual SaaS billed in advance, theme licences sold online, software exports in USD, a freelance developer with 5 % WHT (built in BookOne v2.52.0), cloud hosting bought from abroad.
 
 - Period: 01 Apr 2026 to 30 Jun 2026 (financial year 1 April - 31 March)
 - Events: 29 (1 must be rejected: E12x)
@@ -24,7 +24,6 @@ These events carry `requiresModule`. The golden suite reports them as *waiting f
 |---|---|
 | foreign currency (USD invoices, revaluation) | E04, E14, E15, E18, E19, E23 |
 | deferred revenue schedules | E09, E17a, E24a |
-| withholding tax on payments | E12x, E12, E20, E22 |
 
 ## Regenerating
 

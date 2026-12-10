@@ -50,6 +50,7 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g15_baselines', 'stocktake_baselines', '075'),
   t('cg_g15_attempts', 'stocktake_count_attempts', '075'),
   t('cg_g15_events', 'stocktake_events', '075'),
+  t('cg_g16_withholding', 'withholding_deductions', '077'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -95,6 +96,7 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('take_stock_hold', '075'),
   f('trg_g14_stock_hold', '075'),
   f('trg_g15_stocktake', '075'),
+  f('trg_g16_withholding', '077'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

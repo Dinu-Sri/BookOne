@@ -271,6 +271,8 @@ export function screenKeyFromHref(href: string): string | null {
   if (path.startsWith('/cashbook/recon')) return 'accounting.reconciliation';
   // Cheques and customer debit notes are part of receiving payments.
   if (path.startsWith('/sales/cheques') || path.startsWith('/sales/debit-notes')) return 'sales.payments';
+  // Withholding tax is kept when suppliers are paid and paid to the IRD from the same job.
+  if (path.startsWith('/purchase/withholding')) return 'purchase.payments';
   if (path.startsWith('/company/print-designs/')) return 'company.document_styles';
   if (path.startsWith('/inventory/on-rent')) return 'rental.dispatch';
   if (path === '/inventory/levels' || path.startsWith('/inventory/levels')) return 'inventory.levels';
@@ -292,6 +294,7 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Activity') return 'accounting.journal';
   if (label === 'Advances') return 'accounting.accounts';
   if (label === 'Cheques') return 'sales.payments';
+  if (label === 'Withholding tax') return 'purchase.payments';
   return screenKeyFromHref(href);
 }
 

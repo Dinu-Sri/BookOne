@@ -398,13 +398,33 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       return result(r);
     },
     allocation: (e) => allocateMore(e.inputs.receipt, e.inputs.invoice, e.inputs.amount),
-    supplier_payment: async (e) =>
-      result(
+    supplier_payment: async (e) => {
+      const i = e.inputs;
+      // E12x names the bill and the full amount only: the person tried to pay without keeping the tax.
+      const allocations = ((i.allocations as Inputs[] | undefined) ?? [{ bill: i.bill, amount: i.amount }]).map((a) => ({
+        documentId: doc(a.bill ?? a.document).id,
+        amount: rupees(a.amount),
+      }));
+      // Paid less than the bills it settles: the difference is the withholding tax kept (rule IT-06).
+      const kept = i.allocations ? Math.round((allocations.reduce((s, a) => s + a.amount, 0) - rupees(i.amount)) * 100) / 100 : 0;
+      return result(
         await (await actions('documents')).payVendorBills!({
-          paymentDate: e.date, paymentAccountCode: e.inputs.account, operationKey: randomUUID(),
-          allocations: (e.inputs.allocations as Inputs[]).map((a) => ({ documentId: doc(a.bill ?? a.document).id, amount: rupees(a.amount) })),
+          paymentDate: e.date, paymentAccountCode: i.account ?? '1100', operationKey: randomUUID(), allocations,
+          withholding: kept > 0 ? [{ documentId: allocations[0]!.documentId, amount: kept }] : undefined,
         } as never),
-      ),
+      );
+    },
+    tax_payment: async (e) => {
+      // Withholding tax kept last month, paid to the IRD (GC-006 E22).
+      const [y, m] = e.date.split('-').map(Number) as [number, number];
+      const month = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+      const bank = (e.inputs.lines as Inputs[]).find((l) => l.side === 'C')!.account;
+      return result(
+        await (await actions('withholding')).remitWithholding!({
+          month, paymentAccountCode: bank, date: e.date, reference: e.inputs.operationKey, operationKey: randomUUID(),
+        } as never),
+      );
+    },
     customer_refund: async (e) =>
       result(
         await (await actions('third-party-payments')).refundCustomerCredit!({
@@ -480,6 +500,13 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
             )[0]!.id,
           ),
         );
+        // Withholding tax (rule IT-06): the key's resident individual paid above a monthly amount, at the company's WHT rate.
+        const above = /resident individual.*above LKR ([\d,]+) a month/i.exec(String((p as Inputs).note ?? ''));
+        const rate = (company as Inputs).rates?.WHT as number | undefined;
+        if (p.kind === 'supplier' && above && rate) {
+          await sql`UPDATE parties SET wht_rate_bp = ${Math.round(rate * 10_000)}, wht_threshold = ${above[1]!.replace(/,/g, '')},
+            wht_kind = 'a resident individual service provider' WHERE id = ${people.get(p.id)!}`;
+        }
       }
       const opened = new Set(golden.scenario.events.filter((e) => e.type === 'opening_stock').map((e) => e.inputs.product));
       for (const p of company.products) {

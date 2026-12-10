@@ -50,6 +50,12 @@ export const parties = pgTable('parties', {
   bankAccountNo: varchar('bank_account_no', { length: 80 }),
   bankSwift: varchar('bank_swift', { length: 30 }),
   status: varchar('status', { length: 20 }).notNull().default('active'),
+  /** Withholding tax kept from payments to this supplier (migration 077): basis points, null = none. */
+  whtRateBp: integer('wht_rate_bp'),
+  /** Monthly total paid above which tax is kept. */
+  whtThreshold: numeric('wht_threshold', { precision: 18, scale: 2 }).notNull().default('0'),
+  /** What the deduction is for, printed on the certificate. */
+  whtKind: varchar('wht_kind', { length: 120 }),
 
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

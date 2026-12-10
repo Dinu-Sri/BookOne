@@ -55,6 +55,11 @@ export type PostingPort = {
 };
 
 /** Cheque register as seen by an assistant. Implemented by the web runtime; never deposits, returns, cancels or posts. */
+/** Withholding tax register (docs/WITHHOLDING_TAX_DESIGN.md): read only. */
+export type WithholdingPort = {
+  list(tenantId: string, filter: { month?: string }): Promise<unknown>;
+};
+
 export type ChequePort = {
   list(tenantId: string, filter: { status?: string; dueWithinDays?: number }): Promise<unknown>;
   summary(tenantId: string): Promise<unknown>;
@@ -154,6 +159,7 @@ export type AgentBridgeDeps = {
   commerce?: CommerceMappingPort;
   printDesigns?: PrintDesignPort;
   cheques?: ChequePort;
+  withholding?: WithholdingPort;
   policyFor(tenantId: string): Promise<CompanyPolicy>;
   now?: () => number;
   authorizeActor?(actor: Actor): Promise<Actor>;
@@ -233,6 +239,16 @@ export class AgentBridgeService {
     const port = this.deps.cheques;
     if (!port) return { actor: next, port: null, refusal: fail('FEATURE_DISABLED', 'The cheque register is not wired on this runtime.') };
     return { actor: next, port, refusal: null };
+  }
+
+  /** Tax kept from supplier payments and what is still to pay to the IRD. Read only: a person keeps tax and pays the IRD in BookOne. */
+  async listWithholding(actor: Actor, filter: { month?: string }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.withholding;
+    if (!port) return fail('FEATURE_DISABLED', 'The withholding tax register is not wired on this runtime.');
+    if (filter.month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month)) return fail('INVALID_ARGUMENT', 'month must be YYYY-MM.');
+    return port.list(next.tenantId, filter);
   }
 
   async listCheques(actor: Actor, filter: { status?: string; dueWithinDays?: number }) {
@@ -1371,6 +1387,7 @@ export const TOOL_NAMES = [
   'commit_approved_proposal',
   'get_operation_status',
   'get_receipt',
+  'list_withholding',
 ] as const;
 
 export const COMMERCE_READ_TOOL_NAMES = [

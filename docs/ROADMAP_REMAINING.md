@@ -1,6 +1,6 @@
 # BookOne — remaining product work (after Phase 5 + switcher)
 
-> Last updated: 2026-12-09  
+> Last updated: 2026-12-10  
 > Companion: `ENTITY_TIERS_AND_TAX_ARCHITECTURE.md`, `ENTITY_UX_FLOWS.md`
 
 ## Next, in this order (owner decision 2026-12-08, after v2.46.0)
@@ -13,7 +13,7 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 | 1b | Browser check of v2.46.0 on staging (advance VAT, freight VAT, POS mixed tender, hire deposit, discount credit note, supplier rebate) | Test | — | `docs/changes/CHG-20261208-golden-gaps.md` |
 | 2 | Cheque management (post-dated cheques, dishonour) | Core: receipts, payments, bank | GC-010: 4 | `CHEQUE_MANAGEMENT_DESIGN.md` |
 | 2b | **Inventory stocktake** (owner brief 2026-12-09): A count and review with a database movement hold (v2.50.0); B approve and apply shortages, surpluses, transfers, damaged stock and write-downs; C schedules, campaigns, scanners; D assistant and AgentBridge read tools | Core: inventory, stock value | New stocktake events (B) | `STOCKTAKE_DESIGN.md` |
-| 3 | Withholding tax on payments | Core: payments, tax | GC-006: 4 | to write |
+| 3 | Withholding tax on payments | Core: payments, tax | GC-006: 4 | `WITHHOLDING_TAX_DESIGN.md` |
 | 4 | **Assets module** (register, depreciation, tags/QR/barcodes, moves across brands and locations, verification rounds with photos, maintenance and upgrades, licences) | Separate module, switchable | GC-003: 4, new GC-013 | `ASSETS_MODULE_DESIGN.md` |
 | 5 | Input VAT apportionment | Core: tax | GC-011, GC-012: 8 | to write |
 | 6 | Deferred revenue | Core: sales | GC-006: 3 | to write |
@@ -22,7 +22,7 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 | 9 | Foreign currency | Core: all money screens | GC-006, GC-008: 12 | to write |
 | 10 | Industry modules, when a customer needs them: manufacturing and job costing, restaurant, hotel, property sales | Separate modules | GC-007/008: 16, GC-009: 13, GC-004: 12, GC-012: 13 | to write |
 
-Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2b Release A is built in v2.50.0; Release B waits for the owner and accountant decisions in `STOCKTAKE_DESIGN.md` section 9. Item 2 is built in v2.48.0 (cheques received; staging check pending). Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
+Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 and checked on staging (v2.48.1, layout fixes v2.48.2). Item 2b Releases A and B are built (v2.50.0, v2.51.0–v2.51.3) and a posting was checked on staging; Releases C and D are later. Stock Levels values FIFO stock by its own lots (v2.51.4). Item 3 is built in v2.52.0 (staging check pending). Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
 
 ### Definition of done for every item (owner decision 2026-12-08)
 

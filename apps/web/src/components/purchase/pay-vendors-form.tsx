@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { payVendorBills } from '@/app/actions/documents';
+import { previewWithholding, type WithholdingPreview } from '@/app/actions/withholding';
 import type { OpenApBill } from '@/app/actions/commercial-docs';
 import { validatePaymentAllocationBatch } from '@bookone/accounting';
 import { formatLKR, todayString } from '@/components/module/list-page';
 import { AllocationAmountField } from '@/components/payments/allocation-amount-field';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button, Card } from '@/components/ui/bookone-ui';
+import { DateField } from '@/components/ui/date-field';
+import { SelectField } from '@/components/ui/select-field';
 import { withFormPending } from '@/components/ui/form-busy';
 import { useOperationKey } from '@/lib/use-operation-key';
 
@@ -63,6 +66,29 @@ export function PayVendorsForm({
   const totalPay = batch.total;
   const fieldError = batch.hasFieldError;
 
+  // Withholding tax (docs/WITHHOLDING_TAX_DESIGN.md): worked out on the server for the chosen bills and date.
+  const [withholding, setWithholding] = useState<WithholdingPreview[]>([]);
+  const allocationKey = JSON.stringify(batch.validAllocations);
+  useEffect(() => {
+    const allocations = JSON.parse(allocationKey) as { documentId: string; amount: number }[];
+    if (!allocations.length || !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
+      setWithholding([]);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      previewWithholding({ paymentDate, allocations })
+        .then((p) => live && setWithholding(p))
+        .catch(() => live && setWithholding([]));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [allocationKey, paymentDate]);
+  const taxKept = Math.round(withholding.reduce((s, w) => s + w.due, 0) * 100) / 100;
+  const paidOut = Math.round((totalPay - taxKept) * 100) / 100;
+
   function toggle(id: string, balance: number) {
     setSelected((prev) => {
       const next = !prev[id];
@@ -91,6 +117,7 @@ export function PayVendorsForm({
           paymentDate,
           paymentAccountCode: accountCode,
           allocations,
+          withholding: withholding.flatMap((w) => w.perBill.filter((b) => b.kept > 0).map((b) => ({ documentId: b.documentId, amount: b.kept }))),
           operationKey,
         });
         if (!res.ok) {
@@ -99,7 +126,9 @@ export function PayVendorsForm({
         }
         pushStatusToast({
           kind: 'success',
-          message: `Paid ${res.paidCount} bill${res.paidCount === 1 ? '' : 's'} · LKR ${totalPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+          message: `Paid ${res.paidCount} bill${res.paidCount === 1 ? '' : 's'} · LKR ${paidOut.toLocaleString(undefined, { minimumFractionDigits: 2 })}${
+            taxKept > 0 ? ` (withholding tax kept LKR ${taxKept.toLocaleString(undefined, { minimumFractionDigits: 2 })})` : ''
+          }`,
         });
         const params = new URLSearchParams();
         for (const id of res.paymentIds ?? []) params.append('payment', id);
@@ -126,30 +155,17 @@ export function PayVendorsForm({
       <Card>
         <div className="card-body" style={{ display: 'grid', gap: 16 }}>
           <div className="doc-form-header" style={{ margin: 0 }}>
-            <div className="field">
-              <label>Payment date *</label>
-              <input
-                className="input"
-                type="date"
-                value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                required
-              />
-            </div>
-            <div className="field field-span-2">
-              <label>Pay from account *</label>
-              <select
-                className="input"
-                value={accountCode}
-                onChange={(e) => setAccountCode(e.target.value)}
-              >
-                {paymentAccounts.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} — {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <DateField id="pay-date" label="Payment date" value={paymentDate} onChange={setPaymentDate} required />
+            <SelectField
+              id="pay-account"
+              label="Pay from account"
+              className="field-span-2"
+              value={accountCode}
+              onChange={setAccountCode}
+              options={paymentAccounts.map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` }))}
+              required
+              emptyReason="Add a bank or cash account under Accounts first."
+            />
           </div>
 
           {bills.length === 0 ? (
@@ -226,7 +242,22 @@ export function PayVendorsForm({
             }}
           >
             <div>
-              <strong>Total payment: {formatLKR(totalPay)}</strong>
+              {taxKept > 0 ? (
+                <div className="wht-pay-note" role="status">
+                  {withholding
+                    .filter((w) => w.due > 0)
+                    .map((w) => (
+                      <p key={w.partyId}>
+                        Withholding tax {w.ratePercent} % kept from {w.supplier}: <strong>{formatLKR(w.due)}</strong>
+                        {w.kind ? <span> · {w.kind}</span> : null}
+                      </p>
+                    ))}
+                  <p>
+                    Bills settled {formatLKR(totalPay)} · tax kept {formatLKR(taxKept)}
+                  </p>
+                </div>
+              ) : null}
+              <strong>{taxKept > 0 ? `Paid from bank: ${formatLKR(paidOut)}` : `Total payment: ${formatLKR(totalPay)}`}</strong>
               {fieldError ? (
                 <p className="form-error" role="alert" style={{ margin: '4px 0 0', fontSize: 12 }}>
                   Correct the highlighted amounts. Preview and submit use the same valid rows.
@@ -250,7 +281,8 @@ export function PayVendorsForm({
             </div>
           </div>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-soft)' }}>
-            Posts Dr Accounts Payable 2100 · Cr bank/cash for each selected bill (up to balance due).
+            Posts Dr Accounts Payable 2100 · Cr bank/cash for each selected bill (up to balance due). For a supplier with withholding
+            tax, the tax kept is credited to Withholding tax payable and listed under Purchase → Withholding tax.
           </p>
         </div>
       </Card>

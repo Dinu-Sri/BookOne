@@ -1,3 +1,7 @@
+## 2026-12-10 — Withholding tax on supplier payments (v2.52.0)
+
+Roadmap item 3: supplier WHT rate and monthly threshold, Pay Vendors keeps the tax (Dr AP full / Cr bank / Cr 2180), register with certificates, pay a month to the IRD, AgentBridge list_withholding. CoreGuard 2.12.0: G16, CG-T03. GC-006 E12x/E12/E20/E22 off waiting. CHG-20261210-withholding-tax.
+
 ## 2026-12-10 — Stock Levels values FIFO stock by its own lots (v2.51.4)
 
 Stock Levels now values each place by its open FIFO lots (written-down quarantine stock shows its lower cost); average and last cost unchanged. CHG-20261210-stock-levels-fifo-value.

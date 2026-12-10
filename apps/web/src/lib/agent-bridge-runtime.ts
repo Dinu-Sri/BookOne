@@ -1,5 +1,6 @@
 import { webPrintDesignPort } from '@/lib/print-designs';
 import { webChequePort } from '@/lib/cheques';
+import { webWithholdingPort } from '@/lib/withholding-db';
 import {
   AgentBridgeService,
   MemoryStore,
@@ -1270,6 +1271,7 @@ export function makeAgentBridgeService(): AgentBridgeService {
     commerce: webCommerceMappingPort(),
     printDesigns: webPrintDesignPort(),
     cheques: webChequePort(),
+    withholding: webWithholdingPort(),
     policyFor: policyForTenant,
     authorizeActor: authorizeAgentConnection,
     publicBaseUrl: process.env.AGENT_BRIDGE_PUBLIC_URL || process.env.AUTH_URL,

@@ -84,6 +84,14 @@ There is no deposit, return, cancel or debit-note tool: those post to the ledger
 
 Example — reading a photo of a cheque: find the customer with the supplier-bill lookup tools or ask the user, then call `record_received_cheque` with the date written on the cheque (it may be weeks ahead) and tell the user it is waiting in the register until that date.
 
+## Withholding tax (read only)
+
+| Tool | Capability | Result |
+|------|------------|--------|
+| `list_withholding` | `read` | `months`: per month `keptMinor`, `paidMinor`, `toPayMinor` (cents) and `dueOn` (the 15th of the next month). `items`: each deduction with `certificateNumber`, `date`, `supplier`, `supplierPartyId`, `bill`, `billAmountMinor`, `ratePercent`, `taxKeptMinor` and `status` (`to_pay`, `paid`, `reversed`). Optional `month` (`YYYY-MM`) |
+
+No tool keeps tax, changes a supplier's rate or pays the IRD: tax is kept by a person on **Pay Vendors** and paid on **Purchase → Withholding tax**. Use it to remind the user what is due by the 15th, or to answer "how much WHT did we keep from R. Silva in May?".
+
 ## Confirm health
 
 `get_capabilities` returns flags, scopes, and the **filtered** tool list for this actor. If mapping tools are absent, the connection does not have the extra grant.

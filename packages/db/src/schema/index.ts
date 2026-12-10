@@ -5,6 +5,7 @@ export { accounts } from './accounts';
 export { parties } from './parties';
 export { partyAdvances, partyAdvanceAllocations } from './party-advances';
 export { cheques } from './cheques';
+export { withholdingDeductions } from './withholding';
 export { stocktakeSessions, stocktakeHolds, stocktakeLines, stocktakeBaselines, stocktakeCountAttempts, stocktakeEvents, stocktakePostings, stocktakeWriteDowns } from './stocktakes';
 export { openingBalanceRuns, openingBalanceLines } from './opening-balances';
 export { transactions } from './transactions';

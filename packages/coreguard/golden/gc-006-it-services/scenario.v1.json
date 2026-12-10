@@ -588,8 +588,7 @@
       "expect": {
         "outcome": "rejected",
         "rejectReason": "Payment to a resident individual service provider above LKR 100,000 in the month needs 5 % WHT. Nothing is posted."
-      },
-      "requiresModule": "withholding tax on payments"
+      }
     },
     {
       "id": "E12",
@@ -615,8 +614,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "withholding tax on payments"
+      }
     },
     {
       "id": "E13",
@@ -915,8 +913,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "withholding tax on payments"
+      }
     },
     {
       "id": "E21",
@@ -980,8 +977,7 @@
       },
       "expect": {
         "outcome": "posted"
-      },
-      "requiresModule": "withholding tax on payments"
+      }
     },
     {
       "id": "E23",

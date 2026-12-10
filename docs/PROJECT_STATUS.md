@@ -1,3 +1,7 @@
+## 2026-12-10 — Withholding tax on supplier payments (v2.52.0)
+
+v2.52.0: withholding tax built; DB tests and golden replay to run where Postgres is available; staging check pending.
+
 ## 2026-12-10 — Stock Levels values FIFO stock by its own lots (v2.51.4)
 
 v2.51.4: Stock Levels FIFO valuation fixed; staging check pending.

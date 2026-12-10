@@ -25,6 +25,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G13: "This cheque can't change that way. A cheque is deposited on or after its date, returned only after a deposit, and a returned or cancelled cheque stays as it is.",
   G14: 'This location is being counted. Sales, receipts, transfers and adjustments there wait until counting finishes.',
   G15: "A stocktake can't change that way. Counts and expected quantities stay as they were entered, and a closed or cancelled stocktake stays as it is.",
+  G16: 'Tax kept from a payment stays as it was recorded, and a month paid to the IRD stays paid. To correct a payment, undo it and pay again.',
   G11: 'This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference.',
 };
 

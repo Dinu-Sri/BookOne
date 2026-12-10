@@ -30,6 +30,10 @@ Protocol schema `ab-06.1`. Policy `ab-01.purchase-bill.unpaid-service.v1`. Produ
 - New optional ability **Print designs** (`design_read`, `design_write`; job keys `agent_bridge.design_read` / `agent_bridge.design_write`). Tools and rules: [PRINT_DESIGNS.md](PRINT_DESIGNS.md). No delete/approve/use tool.
 - Optional abilities (product mapping, print designs and the cheque register) stop when the company switch is off.
 
+## Withholding tax register (v2.52.0)
+
+Read only, with the base `read` capability: `list_withholding` (optional `month` YYYY-MM) returns per month the tax kept, paid to the IRD and still to pay (`*Minor`, cents; due the 15th of the next month) and each deduction (certificate, supplier, bill, rate, tax kept, status). No tool keeps tax, changes a supplier's rate or pays the IRD (docs/WITHHOLDING_TAX_DESIGN.md section 8). Wired by `webWithholdingPort()` in `apps/web/src/lib/withholding-db.ts`.
+
 ## Cheque register (v2.48.0)
 
 - New optional ability **Cheque register** (`cheque_read`, `cheque_write`; job keys `agent_bridge.cheque_read` / `agent_bridge.cheque_write`, granted to Owner/Admin). Turned on per connection under **Change abilities**; `cheque_write` implies `cheque_read`.

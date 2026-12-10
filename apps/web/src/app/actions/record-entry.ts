@@ -297,6 +297,9 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
         .limit(1);
       if (!original) throw new Error('Original transaction not found.');
       await assertDimensionScope(original);
+      const { withholdingReversalProblem } = await import('@/lib/withholding-db');
+      const problem = await withholdingReversalProblem(user.tenantId, transactionId);
+      if (problem) throw new Error(problem);
       return reverseOperation({
         tenantId: user.tenantId,
         userId: user.id,

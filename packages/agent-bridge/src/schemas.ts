@@ -289,6 +289,11 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     },
   },
   get_cheque_summary: EMPTY_OBJECT_SCHEMA,
+  list_withholding: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' } },
+  },
   record_received_cheque: {
     type: 'object',
     additionalProperties: false,

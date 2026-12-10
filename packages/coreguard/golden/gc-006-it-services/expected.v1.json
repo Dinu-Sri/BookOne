@@ -440,8 +440,7 @@
       "outcome": "rejected",
       "rejectReason": "Payment to a resident individual service provider above LKR 100,000 in the month needs 5 % WHT. Nothing is posted.",
       "journal": [],
-      "stock": [],
-      "requiresModule": "withholding tax on payments"
+      "stock": []
     },
     {
       "id": "E12",
@@ -478,8 +477,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "withholding tax on payments"
+      "stock": []
     },
     {
       "id": "E13",
@@ -774,8 +772,7 @@
           "cashFlowClass": null
         }
       ],
-      "stock": [],
-      "requiresModule": "withholding tax on payments"
+      "stock": []
     },
     {
       "id": "E21",
@@ -846,8 +843,7 @@
           "cashFlowClass": "Taxes and levies paid"
         }
       ],
-      "stock": [],
-      "requiresModule": "withholding tax on payments"
+      "stock": []
     },
     {
       "id": "E23",
@@ -1699,16 +1695,6 @@
         "E23"
       ],
       "gap": "BookOne has no foreign-currency invoices or revaluation.",
-      "waiver": "build under Rule Zero"
-    },
-    {
-      "events": [
-        "E12x",
-        "E12",
-        "E20",
-        "E22"
-      ],
-      "gap": "BookOne has no withholding-tax handling on supplier payments.",
       "waiver": "build under Rule Zero"
     },
     {

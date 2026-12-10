@@ -20,6 +20,8 @@ export const purchaseSettings = pgTable('purchase_settings', {
   postGrniOnReceipt: varchar('post_grni_on_receipt', { length: 1 }).notNull().default('0'),
   defaultPaymentTerms: varchar('default_payment_terms', { length: 40 }).notNull().default('Net 30'),
   defaultExpenseAccount: varchar('default_expense_account', { length: 20 }).notNull().default('6800'),
+  /** Withholding tax payable account (migration 077). */
+  whtAccountCode: varchar('wht_account_code', { length: 20 }).notNull().default('2180'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

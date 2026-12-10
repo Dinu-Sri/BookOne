@@ -1,4 +1,11 @@
 {
   "title": "Purchase",
-  "pages": ["index", "bill", "grn", "pay-vendor", "cash-purchase"]
+  "pages": [
+    "index",
+    "bill",
+    "grn",
+    "pay-vendor",
+    "withholding-tax",
+    "cash-purchase"
+  ]
 }

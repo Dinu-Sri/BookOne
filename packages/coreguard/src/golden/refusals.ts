@@ -14,6 +14,7 @@ const REASONS: ReadonlyArray<readonly [key: RegExp, bookOne: RegExp]> = [
   [/Operation key is required/, /form|open it again|reload/i],
   [/Refund exceeds the deposit balance/, /deposit/i],
   [/Not enough stock/, /not enough|only .* (available|in stock)|negative stock|insufficient/i],
+  [/needs 5 % WHT/, /needs 5 % WHT/],
 ];
 
 export function refusalMatches(event: GoldenEvent, message: string): boolean {

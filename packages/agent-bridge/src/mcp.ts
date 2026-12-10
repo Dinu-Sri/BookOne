@@ -70,6 +70,8 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
     'Save a new print design (version 1, draft) for one print item. Pass designJson as a JSON string following get_print_design_guide. BookOne refuses designs that remove a compulsory part. Returns warnings and a preview link. It is not used for printing until a person approves it. Requires design_write.',
   save_print_design_version:
     'Save a changed copy of an existing design as the next version of the same design (the earlier version is kept unchanged). Pass basedOnDesignId and designJson. Requires design_write.',
+  list_withholding:
+    'Withholding tax kept from supplier payments: per month the tax kept, paid to the IRD and still to pay (due the 15th of the next month), and each deduction (certificate, supplier, bill, amount, rate, tax kept, status). Optional month YYYY-MM. Read only: a person keeps tax and pays the IRD in BookOne.',
   list_cheques:
     'List cheques in the register: number, bank, customer, cheque date, amount and status (pending, deposited, dishonoured, cancelled). status "due" lists pending cheques dated today or earlier; dueWithinDays lists pending cheques dated within that many days. Requires cheque_read.',
   get_cheque_summary:
@@ -283,6 +285,8 @@ export async function dispatchTool(
         designId: String(args.designId ?? ''),
         message: args.message ? String(args.message) : undefined,
       });
+    case 'list_withholding':
+      return service.listWithholding(actor, { month: args.month ? String(args.month) : undefined });
     case 'list_cheques':
       return service.listCheques(actor, {
         status: args.status ? String(args.status) : undefined,

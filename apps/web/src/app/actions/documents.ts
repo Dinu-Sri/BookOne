@@ -31,6 +31,7 @@ import {
   sql,
   transactions,
   pgClient,
+  withholdingDeductions,
   withTenantContext,
 } from '@bookone/db';
 import { childKey, postOperation, type THIRD_PARTY_REASONS } from '@bookone/ledger-core';
@@ -39,6 +40,14 @@ import { assertPermission } from '@/lib/access';
 import { assertDimensionScope } from '@/lib/dimension-scope';
 import { oncePerForm } from '@/lib/operation';
 import { paymentOperationFingerprint } from '@/lib/payment-idempotency';
+import { withholdingPaymentLines } from '@/lib/withholding';
+import {
+  assertWithholding,
+  lockSupplierForWithholding,
+  nextCertificateNumber,
+  planWithholding,
+  withholdingAccount,
+} from '@/lib/withholding-db';
 import { assertEligiblePaymentTender } from '@/lib/payment-tender';
 import { attachmentIdOf, loadThirdPartyRules } from '@/lib/third-party';
 import { paidByProblem, type PaidBy } from '@/lib/third-party-rules';
@@ -359,7 +368,16 @@ async function lockDocumentsForUpdate(tenantId: string, documentIds: string[]): 
 
 async function allocateDocumentPaymentBody(
   user: { id: string; tenantId: string },
-  parsed: { documentId: string; paymentDate: string; paymentAccountCode: string; amount: number; operationKey: string; paidBy?: PaidBy },
+  parsed: {
+    documentId: string;
+    paymentDate: string;
+    paymentAccountCode: string;
+    amount: number;
+    operationKey: string;
+    paidBy?: PaidBy;
+    /** Withholding tax kept from this bill's payment (docs/WITHHOLDING_TAX_DESIGN.md); the bill is settled by `amount` in full. */
+    withheld?: { amount: number; rateBp: number; kind: string | null };
+  },
 ): Promise<string> {
   await pgClient()`
     select id from business_documents
@@ -421,6 +439,19 @@ async function allocateDocumentPaymentBody(
   const payer = isInvoice ? await thirdPartyPayer(user.tenantId, document.partyId, parsed.paidBy) : null;
   const description = `Payment for ${document.documentNumber}${payer ? ` by ${payer.name}` : ''}`;
   const line = { amount: parsed.amount.toFixed(2), memo: description };
+  const kept = parsed.withheld && parsed.withheld.amount > 0 && isApBill ? parsed.withheld : null;
+  const whtAccount = kept ? await withholdingAccount(user.tenantId) : null;
+  const lines = kept
+    ? withholdingPaymentLines({ gross: parsed.amount, kept: kept.amount }).map((l) => ({
+        amount: l.amount,
+        memo: description,
+        side: l.side,
+        accountId: l.role === 'payables' ? controlAccount.id : l.role === 'bank' ? paymentAccount.id : whtAccount!.id,
+      }))
+    : [
+        { ...line, side: 'debit' as const, accountId: isInvoice ? paymentAccount.id : controlAccount.id },
+        { ...line, side: 'credit' as const, accountId: isInvoice ? controlAccount.id : paymentAccount.id },
+      ];
   const payment = await postOperation({
     tenantId: user.tenantId,
     userId: user.id,
@@ -443,18 +474,41 @@ async function allocateDocumentPaymentBody(
       invoiceRef: document.documentNumber,
     },
     memo: `Payment allocation ${document.documentNumber}`,
-    lines: [
-      { ...line, side: 'debit', accountId: isInvoice ? paymentAccount.id : controlAccount.id },
-      { ...line, side: 'credit', accountId: isInvoice ? controlAccount.id : paymentAccount.id },
-    ],
+    lines,
     allocations: [{ invoiceTransactionId: document.transactionId, amount: parsed.amount.toFixed(2), ...payer?.allocation }],
     audit: {
       action: 'ALLOCATE',
       tableName: 'settlement_allocations',
       newValues: { documentId: document.id, amount: parsed.amount },
-      notes: 'Allocated payment to AR/AP document.',
+      notes: kept ? `Allocated payment to AP document; withholding tax kept ${kept.amount.toFixed(2)}.` : 'Allocated payment to AR/AP document.',
     },
   });
+  if (kept && whtAccount && document.partyId) {
+    const month = parsed.paymentDate.slice(0, 7);
+    // A replayed operation returns the same entry: its deduction is already there.
+    const [existing] = await db()
+      .select({ id: withholdingDeductions.id })
+      .from(withholdingDeductions)
+      .where(eq(withholdingDeductions.paymentTransactionId, payment.transactionId))
+      .limit(1);
+    if (!existing) {
+      await db().insert(withholdingDeductions).values({
+        tenantId: user.tenantId,
+        paymentTransactionId: payment.transactionId,
+        partyId: document.partyId,
+        documentId: document.id,
+        accountId: whtAccount.id,
+        deductedOn: parsed.paymentDate,
+        month,
+        grossAmount: parsed.amount.toFixed(2),
+        rateBp: kept.rateBp,
+        amount: kept.amount.toFixed(2),
+        kind: kept.kind,
+        certificateNumber: await nextCertificateNumber(user.tenantId, month),
+        createdBy: user.id,
+      });
+    }
+  }
   return payment.transactionId;
 }
 
@@ -527,6 +581,42 @@ export async function allocateDocumentPaymentFromForm(formData: FormData): Promi
   }
 }
 
+/**
+ * Withholding tax per bill for a supplier payment (docs/WITHHOLDING_TAX_DESIGN.md): worked out again here for each supplier,
+ * and the payment is refused when what the person kept differs. Bills of suppliers without a rate keep nothing.
+ */
+async function withholdingForBatch(
+  tenantId: string,
+  paymentDate: string,
+  allocations: { documentId: string; amount: number }[],
+  keptByBill: Map<string, number>,
+): Promise<Map<string, { amount: number; rateBp: number; kind: string | null }>> {
+  const out = new Map<string, { amount: number; rateBp: number; kind: string | null }>();
+  if (!allocations.length) return out;
+  const docs = await db()
+    .select({ id: businessDocuments.id, partyId: businessDocuments.partyId })
+    .from(businessDocuments)
+    .where(and(eq(businessDocuments.tenantId, tenantId), inArray(businessDocuments.id, allocations.map((a) => a.documentId))));
+  const partyOf = new Map(docs.map((d) => [d.id, d.partyId]));
+  const byParty = new Map<string, { documentId: string; gross: number }[]>();
+  for (const a of allocations) {
+    const party = partyOf.get(a.documentId);
+    if (!party) continue;
+    byParty.set(party, [...(byParty.get(party) ?? []), { documentId: a.documentId, gross: a.amount }]);
+  }
+  for (const [partyId, bills] of [...byParty].sort(([a], [b]) => a.localeCompare(b))) {
+    await lockSupplierForWithholding(tenantId, partyId);
+    const plan = await planWithholding({ tenantId, partyId, date: paymentDate, bills });
+    if (!plan) continue;
+    const kept = Math.round(bills.reduce((t, b) => t + (keptByBill.get(b.documentId) ?? 0), 0) * 100) / 100;
+    assertWithholding(plan, kept);
+    if (plan.due > 0 && plan.rateBp) {
+      for (const b of plan.perBill) if (b.kept > 0) out.set(b.documentId, { amount: b.kept, rateBp: plan.rateBp, kind: plan.kind });
+    }
+  }
+  return out;
+}
+
 /** The whole batch is one DB transaction and happens once per form. */
 async function allocatePaymentBatch(args: {
   user: { id: string; tenantId: string };
@@ -536,12 +626,22 @@ async function allocatePaymentBatch(args: {
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
   paidBy?: PaidBy;
+  /** Supplier payments: withholding tax the person kept, per bill (zero or left out = none). */
+  withholding?: { documentId: string; amount: number }[];
 }): Promise<{ ok: true; paidCount: number; paymentIds: string[] }> {
   const { user, kind, operationKey, allocations, paymentDate, paymentAccountCode, paidBy } = args;
-  const request = paymentOperationFingerprint({ paymentDate, paymentAccountCode, allocations, paidBy });
+  const keptByBill = new Map((args.withholding ?? []).filter((w) => w.amount > 0).map((w) => [w.documentId, w.amount]));
+  const request = paymentOperationFingerprint({
+    paymentDate,
+    paymentAccountCode,
+    allocations,
+    paidBy: paidBy ?? (keptByBill.size ? { withholding: [...keptByBill].sort() } : undefined),
+  });
   return withTenantContext(user.tenantId, () =>
     oncePerForm({ tenantId: user.tenantId, operationKey, kind, request }, async () => {
       await lockDocumentsForUpdate(user.tenantId, allocations.map((row) => row.documentId));
+      const withheld = kind === 'payment_batch' ? await withholdingForBatch(user.tenantId, paymentDate, allocations, keptByBill) : new Map();
+      if (kind !== 'payment_batch' && keptByBill.size) throw new Error('Withholding tax is kept only from payments to suppliers.');
       const paymentIds: string[] = [];
       for (const [index, row] of allocations.entries()) {
         paymentIds.push(
@@ -550,6 +650,7 @@ async function allocatePaymentBatch(args: {
             paymentDate,
             paymentAccountCode,
             paidBy,
+            withheld: withheld.get(row.documentId),
             operationKey: childKey(operationKey, String(index)),
           }),
         );
@@ -564,6 +665,8 @@ export async function payVendorBills(input: {
   paymentDate: string;
   paymentAccountCode: string;
   allocations: { documentId: string; amount: number }[];
+  /** Withholding tax kept per bill; the amount paid out is the bill amount less this. */
+  withholding?: { documentId: string; amount: number }[];
   operationKey: string;
 }): Promise<{ ok: boolean; error?: string; paidCount?: number; paymentIds?: string[] }> {
   try {
@@ -582,6 +685,7 @@ export async function payVendorBills(input: {
       paymentDate: date,
       paymentAccountCode: account,
       allocations,
+      withholding: z.array(batchAllocationSchema.extend({ amount: z.number().min(0) })).optional().parse(input.withholding),
     });
     revalidatePaymentPaths();
     return { ok: true, paidCount: batch.paidCount, paymentIds: batch.paymentIds };

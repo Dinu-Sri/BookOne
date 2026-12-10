@@ -2,6 +2,13 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.12.0
+
+- Guard G16 (migration `077_withholding_tax.sql`, docs/WITHHOLDING_TAX_DESIGN.md): the withholding tax register `withholding_deductions`. A deduction is never deleted; it starts not yet paid to the IRD; its payment, supplier, bill, account, dates, gross, rate, amount, kind and certificate never change; the IRD payment (entry, date, reference) is written once, on or after the day the tax was kept, and never changes. One deduction per payment entry (`withholding_payment_uq`), certificate numbers unique per company. Supplier rate 0–50 % and threshold ≥ 0 (`parties_wht_ck`).
+- New check CG-T03 (high, revision 1): the withholding register agrees with the books (tax kept credited in the payment entry, the entry debits the full bill amount, an IRD payment debits the withholding account by what it paid, no supplier payment credits the withholding account without a deduction). Five detector cases.
+- Golden GC-006 E12x, E12, E20 and E22 are no longer waiting for a module (answer key unchanged).
+- Financial surface: `apps/web/src/lib/withholding.ts`, `packages/db/src/schema/withholding.ts` (66 entries).
+
 ## 2.11.0
 
 - Stocktake Release B (migration `076_stocktake_posting.sql`, docs/STOCKTAKE_DESIGN.md 11). Guard G14: the stock with no location can be counted (holds and sessions may have no location; one open hold per place, the no-location place included, `stocktake_holds_one_place_uq`); while it is held, its stock rows and movements with both ends empty are refused. Guard G15: a new final state `posted`, reached only from `awaiting_posting` with when, by whom and the operation key (unique, `stocktake_sessions_posting_key_uq`); the place of a session never changes, also from no location; `stocktake_postings` and `stocktake_write_downs` are append-only and written only while the session awaits posting; a write-down's value is at most its cost and its amount is cost − value.

@@ -1,0 +1,78 @@
+---
+title: Withholding tax on supplier payments
+description: Keep withholding tax (WHT) from supplier payments, pay it to the IRD by the 15th of the next month, and print certificates.
+---
+
+# Withholding tax on supplier payments
+
+Some payments must not be paid in full. For example, a company that pays a **resident individual** more than **LKR 100,000 in a month** for services must keep **5 %** as withholding tax (WHT), pay that part to the **Inland Revenue Department (IRD)** by the **15th of the next month**, and give the person a certificate. BookOne does this for you once the supplier has a rate.
+
+> Rates and thresholds change with the law and differ by kind of payment. BookOne does not decide them: your accountant sets them on each supplier.
+
+## 1. Set the rate on the supplier
+
+Open **Parties → Vendors**, choose the supplier, **Edit**, and scroll to **Withholding tax**:
+
+| Field | What to enter |
+|---|---|
+| **Keep tax from payments** | Yes |
+| **Rate (%)** | e.g. 5 |
+| **Kept when the month's payments are above** | e.g. 100,000. Use 0 to keep tax from every payment |
+| **What it is for** | e.g. Service fees to a resident individual. Printed on the certificate |
+
+Click **Save withholding tax**. You need the **Pay Vendors** permission (`purchase.payments`).
+
+## 2. Pay the supplier
+
+Open **Pay Vendors → New payment**, choose the bills as usual. When the supplier has a rate, BookOne shows under the bills:
+
+- **Withholding tax 5 % kept from R. Silva: LKR 7,500.00**
+- **Bills settled LKR 150,000.00 · tax kept LKR 7,500.00**
+- **Paid from bank: LKR 142,500.00**
+
+Record the payment. The bill is settled **in full** (150,000), the bank pays 142,500, and 7,500 waits for the IRD.
+
+### How the month is counted
+
+BookOne adds up the **full bill amounts** paid to that supplier in the **calendar month** of the payment date (payments that were undone do not count):
+
+- At or below the threshold, nothing is kept.
+- Above it, the tax is the rate × the month's total, less what was already kept that month. So the payment that takes the month over the threshold also catches up earlier payments of that month.
+- A payment never keeps more than its own amount.
+
+If someone tries to pay the full amount when tax is due, BookOne refuses: *"Payment to … above LKR 100,000.00 in the month needs 5 % WHT (LKR 7,500.00). Nothing is posted."*
+
+## 3. What it posts
+
+| Event | Debit | Credit |
+|---|---|---|
+| Pay a bill of 150,000 keeping 7,500 | 2100 Accounts payable 150,000 (supplier) | Bank 142,500 · **2180 Withholding tax payable** 7,500 |
+| Pay May's tax to the IRD | 2180 Withholding tax payable 7,500 | Bank 7,500 |
+
+Account **2180 Withholding tax payable** is created the first time tax is kept (a current liability).
+
+## 4. Pay the IRD
+
+Open **Purchase → Withholding tax**. The months are tabs; the side panel shows **Tax kept**, **Paid to the IRD** and **To pay by the 15th**. Under the list, **Pay … to the IRD** asks for the bank account, the date and the **IRD payment reference**, and pays every deduction of that month still open in one entry.
+
+## 5. Certificates
+
+Click a certificate number (e.g. **WHT-202605-0001**) to open the certificate: who paid, who was paid, both TINs, the bill, the amount, the rate, the tax kept, the amount paid to the supplier and, once paid, the IRD date and reference. **Print certificate** prints it for the supplier. Put your TIN in **Company profile** so it prints.
+
+## Mistakes and how to undo them
+
+| Mistake | What to do |
+|---|---|
+| Wrong rate on the supplier | Change it on the supplier. Payments already made keep their tax |
+| Payment with tax kept was wrong | Undo the payment (reverse its entry) **before** its month is paid to the IRD, then pay again. The deduction shows **Payment undone** and no longer counts |
+| The month was already paid to the IRD | The payment and the IRD payment can no longer be undone. Record a correction as a new entry with your accountant (e.g. a refund claim from the IRD) |
+
+The tax kept is a fact: the database refuses to change or delete a deduction, and a month paid to the IRD stays paid (guard **G16**). Sentinel check **CG-T03** compares the register with the books every night: each payment entry credits 2180 by the tax kept and settles the full bill, each IRD payment clears what it paid, and no supplier payment credits 2180 without a deduction.
+
+## For assistants
+
+Assistants connected through AgentBridge can read the register with `list_withholding` (what was kept and what is due by the 15th). They cannot keep tax, change rates or pay the IRD.
+
+## Not in this version
+
+WHT on money customers pay you (certificates you receive), several rates for one supplier, e-filing the IRD schedule, payroll tax (APIT), and treaty rates for foreign suppliers.

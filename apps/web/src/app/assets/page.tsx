@@ -34,7 +34,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
   const sum = (pick: (a: (typeof inUse)[number]) => number) => Math.round(inUse.reduce((s, a) => s + pick(a), 0) * 100) / 100;
 
   return (
-    <BookOneShell active="Fixed assets" tenant={tenant}>
+    <BookOneShell active="Asset register" tenant={tenant}>
       <div className="workspace ux-page">
         <header className="ux-head">
           <div className="ux-head-text">
@@ -44,12 +44,9 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
             </div>
           </div>
           <div className="ux-head-actions">
-            <Link href="/assets/categories" className="pdh-quiet">
-              Categories
-            </Link>
             {canWrite && setup.categories.length ? (
-              <Link href="/assets/new?opening=1" className="pdh-quiet">
-                Add an asset owned before BookOne
+              <Link href="/assets/new" className="pdh-quiet">
+                Add asset
               </Link>
             ) : null}
             {canWrite && register.nextMonth ? (
@@ -111,7 +108,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
               {rows.length === 0 ? (
                 <p className="ux-empty">
                   {setup.categories.length === 0
-                    ? 'No categories yet. Add a category with its accounts under Categories; bills posted to its cost account then appear here to add.'
+                    ? 'No categories yet. Add a category with its accounts under Asset categories; bills posted to its cost account then appear here to add.'
                     : view === 'disposed'
                       ? 'No disposed assets.'
                       : 'No assets yet. Post a bill or cash purchase to an asset cost account and add it here, or add an asset owned before BookOne.'}

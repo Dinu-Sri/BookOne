@@ -132,6 +132,37 @@ export async function getAsset(id: string) {
   });
 }
 
+/** Every disposal of the company, newest first. */
+export async function listDisposals(): Promise<
+  { id: string; assetId: string; tag: string; name: string; date: string; kind: string; units: number; cost: number; accumulated: number; proceeds: number; gain: number; reason: string | null }[]
+> {
+  await assertPermission('assets.register.read', 'read');
+  const user = await requireTenantContext();
+  return withTenantContext(user.tenantId, async () => {
+    const found = await db().execute(sql`
+      SELECT d.id, d.asset_id, a.tag, a.name, d.disposed_on::text AS disposed_on, d.kind, d.units, d.cost_removed::text AS cost, d.accumulated_removed::text AS accumulated,
+             d.proceeds::text AS proceeds, d.gain::text AS gain, d.reason
+        FROM asset_disposals d JOIN assets a ON a.id = d.asset_id
+       WHERE d.tenant_id = ${user.tenantId}::uuid
+       ORDER BY d.disposed_on DESC, d.created_at DESC
+       LIMIT 1000`);
+    return (found as unknown as Record<string, unknown>[]).map((r) => ({
+      id: String(r.id),
+      assetId: String(r.asset_id),
+      tag: String(r.tag),
+      name: String(r.name),
+      date: String(r.disposed_on).slice(0, 10),
+      kind: String(r.kind),
+      units: Number(r.units),
+      cost: Number(r.cost),
+      accumulated: Number(r.accumulated),
+      proceeds: Number(r.proceeds),
+      gain: Number(r.gain),
+      reason: r.reason ? String(r.reason) : null,
+    }));
+  });
+}
+
 export async function previewDepreciation(forMonth: string): Promise<Result<{ month: string; total: number; lines: { tag: string; name: string; category: string; amount: number }[]; earlier: string | null }>> {
   try {
     await assertPermission('assets.register.read', 'read');

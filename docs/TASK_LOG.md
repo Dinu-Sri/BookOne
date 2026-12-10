@@ -1,3 +1,7 @@
+## 2026-12-10 — Fixed assets main menu (v2.53.1)
+
+v2.53.1: Fixed assets is its own main menu (Asset register, Add asset, Depreciation, Disposals, Asset categories) plus Company -> Asset Settings, hidden when the module is off; new Disposals list; one permission assets.register. CHG-20261210-fixed-assets-menu.
+
 ## 2026-12-10 — Fixed assets module phase A (v2.53.0)
 
 v2.53.0: Fixed assets phase A - categories, register (add from purchase or opening), monthly depreciation, disposals with gain or loss, month-close and undo checks; guard G17, checks CG-F01-F06; AgentBridge list_assets; GC-003 E02/E08b/E14/E19 pass. Also adds v2.52.0's withholding CHECKs on push-first starts. CHG-20261210-fixed-assets.

@@ -7,11 +7,11 @@ description: Keep a register of what the company owns, post depreciation each mo
 
 A **fixed asset** is something the company buys to use for more than a year: furniture, vehicles, machines, computers, buildings, land or software. Its cost is not an expense on the day you buy it. It sits on the balance sheet and is spread over its **useful life** as **depreciation**. When it leaves (sold, scrapped, lost, given away), its cost and depreciation leave the books and the difference with what you got for it is a **gain or loss**.
 
-**Fixed assets** is a module. BookOne support turns it on for your company under **Control room → Modules**. Until then the screen is view-only. You need the **Fixed assets** permission (`assets.register`); the Accountant job has it.
+**Fixed assets** is a module with its own menu: **Asset register**, **Add asset**, **Depreciation**, **Disposals** and **Asset categories**, plus **Company → Asset Settings**. BookOne support turns it on for your company under **Control room → Modules**; until then the menu is hidden. You need the **Fixed assets** permission (`assets.register`); the Accountant job has it.
 
 ## 1. Set up categories
 
-Open **Accounting → Fixed assets → Categories**. A category says which accounts its assets use and how they lose value:
+Open **Fixed assets → Asset categories**. A category says which accounts its assets use and how they lose value:
 
 | Field | Example |
 |---|---|
@@ -26,11 +26,11 @@ Open **Accounting → Fixed assets → Categories**. A category says which accou
 
 Once a category has assets, its cost and accumulated depreciation accounts stay as they are.
 
-**Company rules** on the same screen: depreciation starts **the month after purchase** (the default) or **the month of purchase**, and the tag prefix (tags read like `AST-000001`).
+**Company → Asset Settings**: depreciation starts **the month after purchase** (the default) or **the month of purchase**, and the tag prefix (tags read like `AST-000001`).
 
 ## 2. Add an asset from a purchase
 
-Buy the asset as usual with a **bill** or a **cash purchase**, posting the line to the category's cost account (for example 1500). The purchase then shows on **Fixed assets** under **Bought, not yet in the register**. Click **Add asset**, then enter:
+Buy the asset as usual with a **bill** or a **cash purchase**, posting the line to the category's cost account (for example 1500). The purchase then shows on **Fixed assets → Add asset** (and in the **Asset register** under **Bought, not yet in the register**). Click **Add asset** on its row, then enter:
 
 - the **category** and a **name** (for example *Banquet chairs*);
 - the **units**: 200 chairs can be one asset of 200 units;
@@ -40,14 +40,14 @@ Nothing new is posted: the purchase is already in the books. One purchase can be
 
 ## 3. Assets owned before BookOne
 
-Click **Add an asset owned before BookOne** and give its cost, the date it was bought, its **depreciation to date** and the month that depreciation covers. BookOne depreciates the months after that.
+Open **Fixed assets → Add asset** and, under **Asset owned before BookOne**, give its cost, the date it was bought, its **depreciation to date** and the month that depreciation covers. BookOne depreciates the months after that.
 
 - **Already in the opening balances? Yes**: nothing is posted; the asset is only registered.
 - **No**: BookOne posts Dr cost account, Cr accumulated depreciation, Cr owner's equity.
 
 ## 4. Run depreciation each month
 
-When a month is due, **Fixed assets** shows **Run depreciation for 2026-05**. The preview lists each asset and its amount. **Post depreciation** makes one entry dated the last day of the month:
+Open **Fixed assets → Depreciation**: it opens on the next month that is due (the Asset register also shows **Run depreciation for 2026-05**). The preview lists each asset and its amount. **Post depreciation** makes one entry dated the last day of the month:
 
 | Account | Debit | Credit |
 |---|---|---|
@@ -61,7 +61,7 @@ When a month is due, **Fixed assets** shows **Run depreciation for 2026-05**. Th
 
 ## 5. Sell, scrap or write off
 
-Open the asset and use **Dispose**. Choose what happened, the **units** (for part of a group, e.g. 3 of 200 chairs), the **date**, and for a sale the price and the account it was paid into. BookOne takes off the cost and its depreciation for those units and posts the gain or loss:
+Open the asset from the **Asset register** and use **Dispose**. Choose what happened, the **units** (for part of a group, e.g. 3 of 200 chairs), the **date**, and for a sale the price and the account it was paid into. BookOne takes off the cost and its depreciation for those units and posts the gain or loss:
 
 | Account | Debit | Credit |
 |---|---|---|
@@ -70,7 +70,7 @@ Open the asset and use **Dispose**. Choose what happened, the **units** (for par
 | Loss on disposal | the loss | |
 | Asset cost account | | cost of those units |
 
-Record depreciation up to the month before the disposal first. When all units have left, the asset is **Disposed**.
+Record depreciation up to the month before the disposal first. When all units have left, the asset is **Disposed**. **Fixed assets → Disposals** lists every disposal with its gain or loss.
 
 ## What BookOne checks
 

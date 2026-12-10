@@ -66,7 +66,7 @@ export function filterVisibleSuites(input: FilterVisibleSuitesInput): NavSuite[]
       if ((suite.id === 'company' || suite.id === 'inventory') && !input.modules.rental) {
         items = items.filter((item) => !isRentalNavItem(item.label));
       }
-      if (suite.id === 'accounting' && !input.modules.assets) {
+      if (suite.id === 'company' && !input.modules.assets) {
         items = items.filter((item) => !isAssetsNavItem(item.label));
       }
       if (suite.id === 'company' && input.entityKind === 'personal') {

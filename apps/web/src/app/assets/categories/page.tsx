@@ -2,9 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAssetSetup } from '@/app/actions/assets';
 import { getTenantInfo } from '@/app/actions/workspace';
-import { AssetSettingsForm, CategoryForm } from '@/components/assets/asset-forms';
+import { CategoryForm } from '@/components/assets/asset-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
-import { FormBackLink } from '@/components/ui/form-shell';
 import { METHOD_WORDS } from '@/lib/assets';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
@@ -25,9 +24,8 @@ export default async function AssetCategoriesPage({ searchParams }: { searchPara
   const life = (m: number | null) => (m ? (m % 12 === 0 ? `${m / 12} years` : `${m} months`) : '—');
 
   return (
-    <BookOneShell active="Fixed assets" tenant={tenant}>
+    <BookOneShell active="Asset categories" tenant={tenant}>
       <div className="workspace ux-page">
-        <FormBackLink href="/assets" parent="Fixed assets" />
         <header className="ux-head">
           <div className="ux-head-text">
             <div>
@@ -81,8 +79,10 @@ export default async function AssetCategoriesPage({ searchParams }: { searchPara
             </section>
             {canWrite ? <CategoryForm key={editing?.id ?? 'new'} category={editing} accounts={setup.accounts} canWrite={canWrite} /> : null}
           </div>
-          <aside className="ux-guide" aria-label="Company rules">
-            <AssetSettingsForm settings={setup.settings} canWrite={canWrite} />
+          <aside className="ux-guide" aria-label="About categories">
+            <h2>Categories</h2>
+            <p>Bills and cash purchases posted to a category's cost account appear in the Asset register to add.</p>
+            <p>When depreciation starts and the tag prefix are under Company → Asset Settings.</p>
           </aside>
         </div>
       </div>

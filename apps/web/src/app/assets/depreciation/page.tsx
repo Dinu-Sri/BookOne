@@ -1,21 +1,22 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { previewDepreciation } from '@/app/actions/assets';
+import { listAssets, previewDepreciation } from '@/app/actions/assets';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { RunDepreciationForm } from '@/components/assets/asset-forms';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { formatLKR2 } from '@/components/module/list-page';
-import { FormBackLink } from '@/components/ui/form-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
 
 export const metadata = { title: 'Run depreciation · BookOne' };
 
 export default async function RunDepreciationPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { month: raw } = await searchParams;
-  const month = /^\d{4}-\d{2}$/.test(raw ?? '') ? raw! : new Date().toISOString().slice(0, 7);
   let tenant;
   let preview;
+  let month = raw ?? '';
   try {
+    // Without a month in the link, open the next month that is due (or this month when nothing is).
+    if (!/^\d{4}-\d{2}$/.test(month)) month = (await listAssets()).nextMonth ?? new Date().toISOString().slice(0, 7);
     [tenant, preview] = await Promise.all([getTenantInfo(), previewDepreciation(month)]);
   } catch {
     redirect('/login?from=/assets/depreciation');
@@ -24,9 +25,8 @@ export default async function RunDepreciationPage({ searchParams }: { searchPara
   const canWrite = Boolean(tenant.modules?.assets) && jobCanWrite(tenant, 'Fixed assets');
 
   return (
-    <BookOneShell active="Fixed assets" tenant={tenant}>
+    <BookOneShell active="Depreciation" tenant={tenant}>
       <div className="workspace ux-page asset-form-page">
-        <FormBackLink href="/assets" parent="Fixed assets" />
         <header className="ux-head">
           <div className="ux-head-text">
             <div>

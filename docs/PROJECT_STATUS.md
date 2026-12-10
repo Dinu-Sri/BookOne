@@ -1,3 +1,7 @@
+## 2026-12-10 — Fixed assets main menu (v2.53.1)
+
+v2.53.1 Fixed assets has its own menu; staging check of v2.53.0 in progress.
+
 ## 2026-12-10 — Fixed assets module phase A (v2.53.0)
 
 v2.53.0 Fixed assets phase A built (module off by default); staging check pending.

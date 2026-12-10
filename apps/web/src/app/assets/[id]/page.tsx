@@ -32,7 +32,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const paying = setup.accounts.filter((a) => a.type === 'asset' && isLiquidTenderCode(a.code));
 
   return (
-    <BookOneShell active="Fixed assets" tenant={tenant}>
+    <BookOneShell active="Asset register" tenant={tenant}>
       <div className="workspace ux-page">
         <FormBackLink href="/assets" parent="Fixed assets" />
         <header className="ux-head">

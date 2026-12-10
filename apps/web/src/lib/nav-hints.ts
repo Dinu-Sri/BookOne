@@ -18,6 +18,12 @@ export const NAV_HINTS: Record<string, string> = {
   Accounts: 'Your chart of accounts: where money is filed.',
   Advances: 'Money paid or received before the invoice.',
   'Fixed assets': 'What the company owns and keeps: the asset register, monthly depreciation and disposals.',
+  'Asset register': 'Every asset with its cost, depreciation and book value, and purchases still to add.',
+  'Add asset': 'Add an asset from a posted purchase, or one owned before BookOne.',
+  Depreciation: "Post the month's depreciation for every asset in use.",
+  Disposals: 'Assets sold, scrapped, lost or written off, with their gain or loss.',
+  'Asset categories': 'Asset groups with their accounts and how they lose value.',
+  'Asset Settings': 'When depreciation starts and the asset tag prefix.',
   Reconciliation: 'Check your bank statement against your books.',
   Cashbook: 'Your personal money in and out.',
   // Parties

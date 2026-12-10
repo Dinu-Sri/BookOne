@@ -313,7 +313,7 @@ export function AddFromPurchaseForm({
           }}
           options={fitting.map((c) => ({ value: c.id, label: c.name }))}
           required
-          emptyReason={`No category uses account ${source.accountCode}; add one under Categories.`}
+          emptyReason={`No category uses account ${source.accountCode}; add one under Asset categories.`}
         />
         <TextField id="asset-name" label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={160} required help="e.g. Banquet chairs, Toyota Hiace WP-1234." />
         <TextField id="asset-qty" label="Units" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} help="200 chairs can be one asset of 200 units." />

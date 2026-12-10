@@ -276,6 +276,8 @@ export function screenKeyFromHref(href: string): string | null {
   if (path.startsWith('/sales/cheques') || path.startsWith('/sales/debit-notes')) return 'sales.payments';
   // Withholding tax is kept when suppliers are paid and paid to the IRD from the same job.
   if (path.startsWith('/purchase/withholding')) return 'purchase.payments';
+  // The Fixed assets menu and its company settings share one permission.
+  if (path === '/company/assets' || path.startsWith('/assets')) return 'assets.register';
   if (path.startsWith('/company/print-designs/')) return 'company.document_styles';
   if (path.startsWith('/inventory/on-rent')) return 'rental.dispatch';
   if (path === '/inventory/levels' || path.startsWith('/inventory/levels')) return 'inventory.levels';
@@ -298,6 +300,7 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Advances') return 'accounting.accounts';
   if (label === 'Cheques') return 'sales.payments';
   if (label === 'Withholding tax') return 'purchase.payments';
+  if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Asset Settings'].includes(label ?? '')) return 'assets.register';
   return screenKeyFromHref(href);
 }
 

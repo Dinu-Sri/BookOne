@@ -202,6 +202,9 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     accessByLabel.Activity = accessByLabel.Journal ?? 'none';
     accessByLabel.Advances = accessByLabel.Accounts ?? 'none';
     accessByLabel.Cheques = accessByLabel['Receive Payments'] ?? 'none';
+    for (const label of ['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Asset Settings']) {
+      accessByLabel[label] = accessByLabel['Fixed assets'] ?? 'none';
+    }
     accessByLabel.AgentBridge = accessByLabel['Purchase Settings'] ?? 'none';
     if (accessByLabel.AgentBridge === 'none' && (accessByLabel['Document Inbox'] ?? 'none') !== 'none') {
       accessByLabel.AgentBridge = 'read';

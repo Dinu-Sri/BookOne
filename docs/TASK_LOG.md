@@ -1,3 +1,7 @@
+## 2026-12-10 — Stock Levels cost label (v2.53.5)
+
+v2.53.5: Stock Levels shows FIFO lots / average / last purchase under each unit cost by costing method. CHG-20261210-stock-levels-cost-label.
+
 ## 2026-12-10 — Purchases to asset accounts (v2.53.4)
 
 v2.53.4: purchase screens offer each fixed asset category's cost account (marked fixed asset) so assets can be bought and then added to the register. CHG-20261210-asset-purchase-accounts.

@@ -1,5 +1,6 @@
 'use client';
 
+import { unitCostSourceLabel } from '@/lib/stock-cost-label';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -247,7 +248,9 @@ export function StockLevelsList({
                       <td>{r.productType === 'rental' ? r.qtyAvailable : r.qtyOnHand}</td>
                       <td>
                         {formatLKR(r.unitCost)}
-                        <div style={{ fontSize: 10, color: 'var(--ink-soft)' }}>last purchase</div>
+                        <div style={{ fontSize: 10, color: 'var(--ink-soft)' }}>
+                          {unitCostSourceLabel(costingMethod)}
+                        </div>
                       </td>
                       <td>{formatLKR(r.stockValue)}</td>
                       <td>

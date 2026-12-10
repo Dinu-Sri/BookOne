@@ -1,3 +1,7 @@
+## 2026-12-10 — Stock Levels cost label (v2.53.5)
+
+v2.53.5 Stock Levels cost label follows costing method; staging asset flow checked.
+
 ## 2026-12-10 — Purchases to asset accounts (v2.53.4)
 
 v2.53.4 purchases can capitalise to asset accounts; staging check in progress.

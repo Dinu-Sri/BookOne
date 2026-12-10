@@ -18,6 +18,7 @@ export const STORAGE_POINTER_KEYS = [
   'imageKey',
   'storageKey',
   'key',
+  'signatureKey',
 ] as const;
 
 /** Blob keys whose bytes already live in the data archive. Do not count these as missing S3 objects. */
@@ -156,6 +157,28 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'agent_bridge_facts_keys',
   'print_designs',
   'print_design_assets',
+  'cheques',
+  'withholding_deductions',
+  'stocktake_sessions',
+  'stocktake_holds',
+  'stocktake_lines',
+  'stocktake_baselines',
+  'stocktake_count_attempts',
+  'stocktake_events',
+  'stocktake_postings',
+  'stocktake_write_downs',
+  'asset_settings',
+  'asset_categories',
+  'asset_departments',
+  'asset_areas',
+  'assets',
+  'asset_codes',
+  'asset_acceptances',
+  'asset_events',
+  'asset_files',
+  'asset_depreciation_runs',
+  'asset_depreciation_lines',
+  'asset_disposals',
 ] as const;
 
 export const TRADING_COUNT_KEYS = [
@@ -255,7 +278,82 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'agent_bridge_facts_keys',
   'print_designs',
   'print_design_assets',
+  'cheques',
+  'withholding_deductions',
+  'stocktake_sessions',
+  'stocktake_holds',
+  'stocktake_lines',
+  'stocktake_baselines',
+  'stocktake_count_attempts',
+  'stocktake_events',
+  'stocktake_postings',
+  'stocktake_write_downs',
+  'asset_settings',
+  'asset_categories',
+  'asset_departments',
+  'asset_areas',
+  'assets',
+  'asset_codes',
+  'asset_acceptances',
+  'asset_events',
+  'asset_files',
+  'asset_depreciation_runs',
+  'asset_depreciation_lines',
+  'asset_disposals',
 ] as const;
+
+/**
+ * Tables with no Drizzle model (fixed assets are written with SQL). The archive reads and restores them with SQL,
+ * keys camelCase in the file like every other table. Order is FK-safe.
+ */
+export const ARCHIVE_SQL_TABLES = [
+  'asset_settings',
+  'asset_categories',
+  'asset_departments',
+  'asset_areas',
+  'assets',
+  'asset_codes',
+  'asset_acceptances',
+  'asset_events',
+  'asset_files',
+  'asset_depreciation_runs',
+  'asset_depreciation_lines',
+  'asset_disposals',
+] as const;
+
+/** Columns that point at a user (remapped to the person restoring). */
+export const ARCHIVE_USER_FK_KEYS = [
+  'userId',
+  'createdBy',
+  'openedBy',
+  'closedBy',
+  'preparedBy',
+  'reconciledBy',
+  'confirmedBy',
+  'attachedBy',
+  'overlapOverriddenBy',
+  'startedBy',
+  'postedBy',
+  'releasedBy',
+  'countedBy',
+  'actor',
+  'requestedBy',
+  'removedBy',
+] as const;
+
+export function camelKey(column: string): string {
+  return column.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
+}
+
+export function snakeKey(key: string): string {
+  return key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+}
+
+export function camelRow(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) out[camelKey(k)] = v;
+  return out;
+}
 
 export function isOperationallyEmpty(counts: Record<string, number>): boolean {
   return TRADING_COUNT_KEYS.every((key) => (counts[key] ?? 0) === 0);

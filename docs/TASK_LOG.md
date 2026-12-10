@@ -1,3 +1,7 @@
+## 2026-12-10 — Backup covers four more modules (v2.58.1)
+
+v2.58.1: company backup includes cheques, withholding tax, stocktakes and fixed assets (with photos, documents and signatures); Postgres round-trip test. CHG-20261210-backup-four-modules.
+
 ## 2026-12-10 — Withholding tax completed (v2.58.0)
 
 v2.58.0: staging check of withholding tax end to end; IRD schedule (tab, print, CSV); supplier Withholding tax tab; certificate basis; menu access fix for Withholding tax and Print designs with a test. CHG-20261210-withholding-complete.

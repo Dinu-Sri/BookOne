@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
 import { decryptArchivePayload, encryptArchivePayload, sha256Hex } from '../../db/src/archive/crypto';
 import {
   ARCHIVE_FORMAT,
@@ -820,5 +822,94 @@ describe('control room nav visibility', () => {
         isSuperAdmin: false,
       }),
     ).toBe(true);
+  });
+});
+
+describe('backup covers cheques, withholding, stocktakes and fixed assets (v2.58.1)', () => {
+  const modules = [
+    'cheques',
+    'withholding_deductions',
+    'stocktake_sessions',
+    'stocktake_lines',
+    'stocktake_events',
+    'stocktake_postings',
+    'stocktake_write_downs',
+    'assets',
+    'asset_categories',
+    'asset_codes',
+    'asset_acceptances',
+    'asset_events',
+    'asset_files',
+    'asset_depreciation_runs',
+    'asset_depreciation_lines',
+    'asset_disposals',
+  ];
+
+  it('dumps and restores every table of the four modules, parents first', async () => {
+    const { ARCHIVE_SQL_TABLES } = await import('../../db/src/archive/format');
+    const order = ARCHIVE_RESTORE_INSERT_ORDER as readonly string[];
+    for (const t of modules) {
+      expect(ARCHIVE_DATA_TABLE_NAMES as readonly string[]).toContain(t);
+      expect(order).toContain(t);
+    }
+    for (const t of ARCHIVE_SQL_TABLES) expect(ARCHIVE_DATA_TABLE_NAMES as readonly string[]).toContain(t);
+    const before = (a: string, b: string) => expect(order.indexOf(a), `${a} before ${b}`).toBeLessThan(order.indexOf(b));
+    before('transactions', 'withholding_deductions');
+    before('business_documents', 'cheques');
+    before('inventory_stock_docs', 'stocktake_postings');
+    before('stocktake_sessions', 'stocktake_lines');
+    before('stocktake_lines', 'stocktake_events');
+    before('asset_categories', 'assets');
+    before('asset_areas', 'assets');
+    before('assets', 'asset_codes');
+    before('asset_acceptances', 'asset_events');
+    before('asset_depreciation_runs', 'asset_depreciation_lines');
+  });
+
+  it('turns SQL column names into file keys and back', async () => {
+    const { camelKey, camelRow, snakeKey } = await import('../../db/src/archive/format');
+    expect(camelKey('custodian_party_id')).toBe('custodianPartyId');
+    expect(snakeKey('custodianPartyId')).toBe('custodian_party_id');
+    for (const c of ['tenant_id', 'signature_key', 'size_bytes', 'rate_bp', 'from_area_id']) expect(snakeKey(camelKey(c))).toBe(c);
+    expect(camelRow({ storage_key: 'k', id: 'x' })).toEqual({ storageKey: 'k', id: 'x' });
+  });
+
+  it('gives the people who counted, posted and asked to the person restoring; new links; files follow the company', () => {
+    const src = '11111111-1111-4111-8111-111111111111';
+    const dst = '22222222-2222-4222-8222-222222222222';
+    const counter = '33333333-3333-4333-8333-333333333333';
+    const restorer = '44444444-4444-4444-8444-444444444444';
+    const { tables } = remapArchiveTables({
+      sourceTenantId: src,
+      targetTenantId: dst,
+      restorerUserId: restorer,
+      tables: {
+        stocktake_sessions: [{ id: '55555555-5555-4555-8555-555555555555', tenantId: src, startedBy: counter, postedBy: counter }],
+        stocktake_count_attempts: [{ id: '66666666-6666-4666-8666-666666666666', tenantId: src, countedBy: counter }],
+        stocktake_events: [{ id: '77777777-7777-4777-8777-777777777777', tenantId: src, actor: counter }],
+        asset_acceptances: [
+          { id: '88888888-8888-4888-8888-888888888888', tenantId: src, token: 'a'.repeat(40), requestedBy: counter, signatureKey: `tenants/${src}/assets/signatures/s.png` },
+        ],
+        asset_files: [{ id: '99999999-9999-4999-8999-999999999999', tenantId: src, storageKey: `tenants/${src}/assets/photos/p.jpg`, removedBy: counter }],
+      },
+    });
+    expect(tables.stocktake_sessions![0]).toMatchObject({ tenantId: dst, startedBy: restorer, postedBy: restorer });
+    expect(tables.stocktake_count_attempts![0]!.countedBy).toBe(restorer);
+    expect(tables.stocktake_events![0]!.actor).toBe(restorer);
+    const acc = tables.asset_acceptances![0]!;
+    expect(acc.requestedBy).toBe(restorer);
+    expect(acc.token).toMatch(/^[0-9a-f]{40}$/);
+    expect(acc.token).not.toBe('a'.repeat(40));
+    expect(acc.signatureKey).toBe(`tenants/${dst}/assets/signatures/s.png`);
+    expect(tables.asset_files![0]).toMatchObject({ storageKey: `tenants/${dst}/assets/photos/p.jpg`, removedBy: restorer });
+  });
+
+  it('packs asset photos, documents and signatures into the attachments file', async () => {
+    const { collectStoragePointers } = await import('../../db/src/archive/snapshot');
+    const keys = collectStoragePointers({
+      asset_files: [{ storageKey: 'tenants/t/assets/photos/a.jpg' }],
+      asset_acceptances: [{ signatureKey: 'tenants/t/assets/signatures/s.png' }, { signatureKey: null }],
+    });
+    expect(keys.sort()).toEqual(['tenants/t/assets/photos/a.jpg', 'tenants/t/assets/signatures/s.png']);
   });
 });

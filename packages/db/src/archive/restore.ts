@@ -18,6 +18,8 @@ import {
   ARCHIVE_RESTORE_FILES_NOTES,
   ARCHIVE_RESTORE_INSERT_ORDER,
   ARCHIVE_RESTORE_NOTES,
+  ARCHIVE_SQL_TABLES,
+  snakeKey,
 } from './format';
 import {
   arApMatchesDocuments,
@@ -135,7 +137,8 @@ export async function restoreTenantDataArchive(args: {
     const arap = arApMatchesDocuments(tables);
     if (!arap.ok) return arap;
 
-    const names = new Set(ARCHIVE_DUMP_TABLES.map((entry) => getTableName(entry.table)));
+    const names = new Set<string>([...ARCHIVE_DUMP_TABLES.map((entry) => getTableName(entry.table)), ...ARCHIVE_SQL_TABLES]);
+    const sqlTables = new Set<string>(ARCHIVE_SQL_TABLES);
     const insertNames = ARCHIVE_RESTORE_INSERT_ORDER as readonly string[];
     if (insertNames.length !== names.size - 1 || insertNames.some((name) => !names.has(name))) {
       throw new Error('Archive restore table list is out of date.');
@@ -167,6 +170,10 @@ export async function restoreTenantDataArchive(args: {
       await tx.delete(tenantInvites).where(eq(tenantInvites.tenantId, args.tenantId));
 
       for (const name of [...insertNames].reverse()) {
+        if (sqlTables.has(name)) {
+          await tx.execute(sql`delete from ${sql.identifier(name)} where tenant_id = ${args.tenantId}::uuid`);
+          continue;
+        }
         const table = byName.get(name);
         if (!table) continue;
         await tx.delete(table).where(eq((table as typeof auditLog).tenantId, args.tenantId));
@@ -194,6 +201,10 @@ export async function restoreTenantDataArchive(args: {
         [];
 
       for (const name of insertNames) {
+        if (sqlTables.has(name)) {
+          rowCount += await insertSqlTable(name, tables[name] ?? [], args.tenantId);
+          continue;
+        }
         const table = byName.get(name);
         const rows = tables[name] ?? [];
         if (!table || !rows.length) continue;
@@ -255,6 +266,47 @@ export async function restoreTenantDataArchive(args: {
   } catch (error) {
     return { ok: false, error: friendlyError(error) };
   }
+}
+
+/**
+ * Restore a table that has no Drizzle model: columns from the file, types from the table (jsonb_populate_recordset).
+ * Asset QR codes are unique across companies: a new asset gets a fresh code from its trigger, which is swapped for the
+ * backed-up code when that code is free; when the original company still holds it, the fresh code stays (reprint the label).
+ */
+async function insertSqlTable(name: string, rows: Record<string, unknown>[], tenantId: string): Promise<number> {
+  if (name === 'asset_codes') {
+    await db().execute(sql`delete from asset_codes where tenant_id = ${tenantId}::uuid`);
+  }
+  let count = 0;
+  if (rows.length) {
+    const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+    const cols = sql.join(
+      columns.map((c) => sql.identifier(snakeKey(c))),
+      sql`, `,
+    );
+    const target = sql.identifier(name);
+    for (let i = 0; i < rows.length; i += BATCH) {
+      const chunk = rows.slice(i, i + BATCH).map((row) => {
+        const out: Record<string, unknown> = {};
+        for (const c of columns) out[snakeKey(c)] = row[c] ?? null;
+        return out;
+      });
+      const json = JSON.stringify(chunk);
+      const conflict = name === 'asset_codes' ? sql` on conflict do nothing` : sql``;
+      const done = (await db().execute(
+        sql`insert into ${target} (${cols}) select ${cols} from jsonb_populate_recordset(null::${target}, ${json}::jsonb)${conflict} returning 1`,
+      )) as unknown as unknown[];
+      count += done.length;
+    }
+  }
+  if (name === 'asset_codes') {
+    await db().execute(sql`
+      insert into asset_codes (tenant_id, asset_id)
+      select a.tenant_id, a.id from assets a
+       where a.tenant_id = ${tenantId}::uuid
+         and not exists (select 1 from asset_codes c where c.asset_id = a.id and c.retired_at is null)`);
+  }
+  return count;
 }
 
 type RestoreAuditValues = { exportId: string; filesSha256?: string; dataSha256?: string };

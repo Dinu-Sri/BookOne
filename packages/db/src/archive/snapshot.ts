@@ -80,10 +80,22 @@ import {
   agentBridgeFactsKeys,
   printDesigns,
   printDesignAssets,
+  cheques,
+  withholdingDeductions,
+  stocktakeSessions,
+  stocktakeHolds,
+  stocktakeLines,
+  stocktakeBaselines,
+  stocktakeCountAttempts,
+  stocktakeEvents,
+  stocktakePostings,
+  stocktakeWriteDowns,
 } from '../schema';
 import {
   ARCHIVE_DATA_TABLE_NAMES,
   ARCHIVE_EXCLUDED_TABLES,
+  ARCHIVE_SQL_TABLES,
+  camelRow,
   canonicalJson,
   jsonReplacer,
   type ArchiveManifest,
@@ -174,6 +186,16 @@ export const ARCHIVE_DUMP_TABLES: DumpTable[] = [
   { table: agentBridgeFactsKeys, by: 'tenantId' },
   { table: printDesigns, by: 'tenantId' },
   { table: printDesignAssets, by: 'tenantId' },
+  { table: cheques, by: 'tenantId' },
+  { table: withholdingDeductions, by: 'tenantId' },
+  { table: stocktakeSessions, by: 'tenantId' },
+  { table: stocktakeHolds, by: 'tenantId' },
+  { table: stocktakeLines, by: 'tenantId' },
+  { table: stocktakeBaselines, by: 'tenantId' },
+  { table: stocktakeCountAttempts, by: 'tenantId' },
+  { table: stocktakeEvents, by: 'tenantId' },
+  { table: stocktakePostings, by: 'tenantId' },
+  { table: stocktakeWriteDowns, by: 'tenantId' },
 ];
 
 function serializeRow(row: Record<string, unknown>): Record<string, unknown> {
@@ -185,7 +207,7 @@ export function archiveExcludedTables(): readonly string[] {
 }
 
 export function archiveDataTableNames(): string[] {
-  const names = ARCHIVE_DUMP_TABLES.map((entry) => getTableName(entry.table));
+  const names = [...ARCHIVE_DUMP_TABLES.map((entry) => getTableName(entry.table)), ...ARCHIVE_SQL_TABLES];
   const expected = new Set<string>(ARCHIVE_DATA_TABLE_NAMES);
   if (names.length !== expected.size || names.some((name) => !expected.has(name))) {
     throw new Error('Archive table list is out of date.');
@@ -208,6 +230,14 @@ export async function snapshotTenantTables(tenantId: string): Promise<{
       .from(entry.table)
       .where(eq(col as never, tenantId));
     const serialized = rows.map((row) => serializeRow(row as Record<string, unknown>));
+    tables[name] = serialized;
+    rowCounts[name] = serialized.length;
+  }
+  for (const name of ARCHIVE_SQL_TABLES) {
+    const rows = (await db().execute(
+      sql`select * from ${sql.identifier(name)} where tenant_id = ${tenantId}::uuid`,
+    )) as unknown as Record<string, unknown>[];
+    const serialized = [...rows].map((row) => serializeRow(camelRow(row)));
     tables[name] = serialized;
     rowCounts[name] = serialized.length;
   }
@@ -238,7 +268,7 @@ export async function trialBalanceHash(tenantId: string): Promise<string> {
 }
 
 export async function collectLiveStoragePointers(tenantId: string): Promise<string[]> {
-  const [txns, styles, products, photos, imports, inboxDocs, inboxBlobs, printAssets] = await Promise.all([
+  const [txns, styles, products, photos, imports, inboxDocs, inboxBlobs, printAssets, assetFiles, signatures] = await Promise.all([
     db()
       .select({ receiptRef: transactions.receiptRef })
       .from(transactions)
@@ -271,6 +301,10 @@ export async function collectLiveStoragePointers(tenantId: string): Promise<stri
       .select({ imageKey: printDesignAssets.imageKey })
       .from(printDesignAssets)
       .where(eq(printDesignAssets.tenantId, tenantId)),
+    db().execute(sql`select storage_key as "storageKey" from asset_files where tenant_id = ${tenantId}::uuid`),
+    db().execute(
+      sql`select signature_key as "signatureKey" from asset_acceptances where tenant_id = ${tenantId}::uuid and signature_key is not null`,
+    ),
   ]);
   return collectStoragePointers({
     transactions: txns as Record<string, unknown>[],
@@ -281,6 +315,8 @@ export async function collectLiveStoragePointers(tenantId: string): Promise<stri
     agent_bridge_documents: inboxDocs as Record<string, unknown>[],
     agent_bridge_blobs: inboxBlobs as Record<string, unknown>[],
     print_design_assets: printAssets as Record<string, unknown>[],
+    asset_files: [...(assetFiles as unknown as Record<string, unknown>[])],
+    asset_acceptances: [...(signatures as unknown as Record<string, unknown>[])],
   });
 }
 
@@ -297,6 +333,8 @@ export function collectStoragePointers(tables: Record<string, Record<string, unk
   for (const row of tables.agent_bridge_documents ?? []) take(row.storageKey);
   for (const row of tables.agent_bridge_blobs ?? []) take(row.key);
   for (const row of tables.print_design_assets ?? []) take(row.imageKey);
+  for (const row of tables.asset_files ?? []) take(row.storageKey);
+  for (const row of tables.asset_acceptances ?? []) take(row.signatureKey);
   return [...keys];
 }
 

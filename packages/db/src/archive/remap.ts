@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   AP_BALANCE_TYPES as AP_BALANCE_TYPE_LIST,
   AR_BALANCE_TYPES as AR_BALANCE_TYPE_LIST,
@@ -8,6 +8,7 @@ import {
 import {
   ARCHIVE_FORMAT,
   ARCHIVE_SCHEMA_VERSION,
+  ARCHIVE_USER_FK_KEYS,
   STORAGE_POINTER_KEYS,
   rewriteTenantPrefix,
   type ArchiveKind,
@@ -22,17 +23,7 @@ const UUID_RE =
 const UUID_IN_STRING =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-const USER_FK_KEYS = new Set([
-  'userId',
-  'createdBy',
-  'openedBy',
-  'closedBy',
-  'preparedBy',
-  'reconciledBy',
-  'confirmedBy',
-  'attachedBy',
-  'overlapOverriddenBy',
-]);
+const USER_FK_KEYS = new Set<string>(ARCHIVE_USER_FK_KEYS);
 
 export type ArchiveEnvelope = {
   format: string;
@@ -238,7 +229,18 @@ export function remapArchiveTables(args: {
   }
 
   applyAgentBridgeRestoreSafety(tables);
+  applyAssetRestoreSafety(tables);
   return { tables, uuidMap: map };
+}
+
+/**
+ * Acceptance links are unique across companies and the original company still answers its own: a restored
+ * request gets a new link (its signature, if signed, is kept). QR codes are handled at insert (restore.ts).
+ */
+export function applyAssetRestoreSafety(tables: Record<string, Record<string, unknown>[]>): void {
+  if (tables.asset_acceptances) {
+    tables.asset_acceptances = tables.asset_acceptances.map((row) => ({ ...row, token: randomBytes(20).toString('hex') }));
+  }
 }
 
 /** Restored connections stay excluded. Force posting stop and revoke approvals. */

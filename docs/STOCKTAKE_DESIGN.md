@@ -2,7 +2,7 @@
 
 Source brief: *BookOne Inventory Stocktake — product requirements and engineering planning brief* (9 December 2026, owner).
 Product base: BookOne `v2.49.0`, commit `5daf970`. QA base: bookone-qa `24625bf` (rulebook 1.1.0).
-Status: Release A is built in v2.50.0. Release B (approve and post) and counting stock with no location are built in v2.51.0 (section 11, owner decision 2026-12-09). Releases C–D come later. Known gap: stocktake tables are not in the company archive yet (like the cheque register).
+Status: Release A is built in v2.50.0. Release B (approve and post) and counting stock with no location are built in v2.51.0 (section 11, owner decision 2026-12-09). Releases C–D come later. Stocktake tables (and the cheque register) are in the company backup since v2.58.1.
 
 ## 1. What a stocktake is in BookOne
 

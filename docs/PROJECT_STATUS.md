@@ -1,3 +1,7 @@
+## 2026-12-10 — Backup covers four more modules (v2.58.1)
+
+v2.58.1: cheques, withholding tax, stocktakes and fixed assets are in Company → Backup; stocktake Release C next.
+
 ## 2026-12-10 — Withholding tax completed (v2.58.0)
 
 v2.58.0 withholding tax checked on staging and completed; stocktake Releases C and D next.

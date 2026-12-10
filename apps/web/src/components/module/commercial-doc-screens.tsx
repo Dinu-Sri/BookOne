@@ -699,6 +699,9 @@ export function CommercialDocNewForm({
                     </option>
                   ))}
                 </select>
+                {expenseAccounts.find((a) => a.code === expenseCode)?.name.endsWith('(fixed asset)') ? (
+                  <p className="field-help">A fixed asset: after saving, add it under Fixed assets → Add asset so it is depreciated.</p>
+                ) : null}
               </div>
             ) : null}
           </div>

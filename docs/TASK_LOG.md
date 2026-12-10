@@ -1,3 +1,7 @@
+## 2026-12-10 — Purchases to asset accounts (v2.53.4)
+
+v2.53.4: purchase screens offer each fixed asset category's cost account (marked fixed asset) so assets can be bought and then added to the register. CHG-20261210-asset-purchase-accounts.
+
 ## 2026-12-10 — Asset register list pattern (v2.53.3)
 
 v2.53.3: Asset register and Disposals use the Products list pattern - search, status/category/date filters, sorting, 10 a page, quick view, Actions menu, print; read-only jobs see no write actions. CHG-20261210-asset-register-list.

@@ -1,3 +1,7 @@
+## 2026-12-10 — Purchases to asset accounts (v2.53.4)
+
+v2.53.4 purchases can capitalise to asset accounts; staging check in progress.
+
 ## 2026-12-10 — Asset register list pattern (v2.53.3)
 
 v2.53.3 asset lists match the Products list; staging check in progress.

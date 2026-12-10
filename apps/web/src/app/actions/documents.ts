@@ -1,5 +1,6 @@
 'use server';
 
+import { purchaseAccountOptions } from '@/lib/purchase-accounts';
 import { randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
@@ -849,9 +850,12 @@ export async function getDocumentFormOptions(): Promise<{
       .from(accounts)
       .where(and(eq(accounts.tenantId, user.tenantId), isNull(accounts.voidedAt)))
       .orderBy(asc(accounts.code));
+    // Fixed asset categories' cost accounts: a purchase posted there can be added to the Asset register.
+    const assetCosts = (await db().execute(sql`
+      SELECT a.code FROM asset_categories c JOIN accounts a ON a.id = c.cost_account_id WHERE c.tenant_id = ${user.tenantId}::uuid`)) as unknown as { code: string }[];
     return {
       revenueAccounts: rows.filter((row) => row.type === 'revenue').map(({ code, name }) => ({ code, name })),
-      expenseAccounts: rows.filter((row) => row.type === 'expense').map(({ code, name }) => ({ code, name })),
+      expenseAccounts: purchaseAccountOptions(rows, assetCosts.map((r) => String(r.code))),
       paymentAccounts: rows
         .filter(
           (row) => row.type === 'asset' && row.isActive === '1' && isLiquidTenderCode(row.code),

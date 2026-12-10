@@ -1,3 +1,7 @@
+## 2026-12-10 — Separate assets in one save (v2.54.0)
+
+v2.54.0 many assets in one save; phase B (photos, tags, QR, locations) next.
+
 ## 2026-12-10 — Asset screens rework (v2.53.6)
 
 v2.53.6 asset screens reworked; bulk asset creation next.

@@ -222,3 +222,11 @@ export function planStandardAssetSetup(chart: ChartAccount[], existingCategories
   const used = new Set(categories.flatMap((c) => [c.cost, c.accumulated, c.expense, c.disposal]));
   return { create: create.filter((a) => used.has(a.code)), categories };
 }
+
+/** Splits a total into `n` shares to the cent (the odd cents go on the first ones); the shares add back to the total. */
+export function splitAmount(total: number, n: number): number[] {
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / n);
+  const extra = cents - base * n;
+  return Array.from({ length: n }, (_, i) => (base + (i < extra ? 1 : 0)) / 100);
+}

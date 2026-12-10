@@ -10,7 +10,7 @@ import { requireTenantContext } from '@bookone/auth';
 import { accounts, and, db, eq, isNull, sql, withTenantContext } from '@bookone/db';
 import { childKey, postOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
-import { planStandardAssetSetup, addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, type AssetMethod } from '@/lib/assets';
+import { planStandardAssetSetup, addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, splitAmount, type AssetMethod } from '@/lib/assets';
 import {
   assetCategories,
   assetRows,
@@ -326,6 +326,8 @@ const assetFields = {
   categoryId: z.string().uuid('Choose a category.'),
   name: z.string().trim().min(1, 'Enter a name.').max(160),
   quantity: z.number().int().min(1).max(1_000_000).default(1),
+  /** Separate assets, one tag each; cost, residual and depreciation to date are totals shared between them. */
+  copies: z.number().int().min(1).max(200).default(1),
   cost: z.number().positive('Enter the cost.'),
   residual: z.number().min(0).default(0),
   lifeMonths: z.number().int().min(1).max(1200).optional(),
@@ -384,10 +386,19 @@ async function categoryOf(tenantId: string, id: string) {
   return c;
 }
 
+/** Each of `copies` separate assets gets an even share of the totals, to the cent. */
+function copyShares(copies: number, cost: number, residual: number, accumulated: number) {
+  if (Math.round(cost * 100) < copies) throw new Error(`The cost is too small to share between ${copies} assets.`);
+  const costs = splitAmount(cost, copies);
+  const residuals = splitAmount(residual, copies);
+  const accs = splitAmount(accumulated, copies);
+  return costs.map((c, i) => ({ cost: c, residual: residuals[i]!, accumulated: accs[i]! }));
+}
+
 const fromPurchaseSchema = z.object({ ...assetFields, transactionId: z.string().uuid() });
 
 /** An asset bought on a bill or cash purchase that put its cost on the category's cost account. Nothing is posted again. */
-export async function addAssetFromPurchase(input: z.input<typeof fromPurchaseSchema>): Promise<Result<{ id: string; tag: string }>> {
+export async function addAssetFromPurchase(input: z.input<typeof fromPurchaseSchema>): Promise<Result<{ id: string; tag: string; tags: string[] }>> {
   try {
     const user = await writer();
     const p = fromPurchaseSchema.parse(input);
@@ -399,25 +410,31 @@ export async function addAssetFromPurchase(input: z.input<typeof fromPurchaseSch
         if (!source) throw new Error(`This purchase has nothing left on ${category.cost.code} ${category.cost.name} to add to the register.`);
         if (round2(p.cost) > source.left) throw new Error(`Only ${source.left.toFixed(2)} of this purchase is left to add on ${category.cost.code}.`);
         const settings = await assetSettings(user.tenantId);
-        const made = await insertAsset(user.tenantId, user.id, {
-          category,
-          name: p.name,
-          quantity: p.quantity,
-          acquiredOn: source.date,
-          startMonth: depreciationStart(source.date, settings.depreciationStart),
-          cost: round2(p.cost),
-          residual: round2(p.residual),
-          lifeMonths: p.lifeMonths ?? null,
-          source: 'purchase',
-          sourceTransactionId: p.transactionId,
-          sourceDocumentId: source.documentId,
-          openingAccumulated: 0,
-          depreciatedThrough: null,
-          serialNumber: p.serialNumber,
-          note: p.note,
-        });
+        const shares = copyShares(p.copies, p.cost, p.residual, 0);
+        const made = [];
+        for (const share of shares) {
+          made.push(
+            await insertAsset(user.tenantId, user.id, {
+              category,
+              name: p.name,
+              quantity: p.quantity,
+              acquiredOn: source.date,
+              startMonth: depreciationStart(source.date, settings.depreciationStart),
+              cost: share.cost,
+              residual: share.residual,
+              lifeMonths: p.lifeMonths ?? null,
+              source: 'purchase',
+              sourceTransactionId: p.transactionId,
+              sourceDocumentId: source.documentId,
+              openingAccumulated: 0,
+              depreciatedThrough: null,
+              serialNumber: p.copies === 1 ? p.serialNumber : undefined,
+              note: p.note,
+            }),
+          );
+        }
         refresh();
-        return { ok: true as const, ...made };
+        return { ok: true as const, ...made[0]!, tags: made.map((m) => m.tag) };
       }),
     );
   } catch (e) {
@@ -438,7 +455,7 @@ const openingSchema = z.object({
 });
 
 /** An asset the company owned before BookOne: registered only, or registered with its opening entry Dr cost / Cr accumulated / Cr equity. */
-export async function addOpeningAsset(input: z.input<typeof openingSchema>): Promise<Result<{ id: string; tag: string }>> {
+export async function addOpeningAsset(input: z.input<typeof openingSchema>): Promise<Result<{ id: string; tag: string; tags: string[] }>> {
   try {
     const user = await writer();
     const o = openingSchema.parse(input);
@@ -447,6 +464,7 @@ export async function addOpeningAsset(input: z.input<typeof openingSchema>): Pro
     return await withTenantContext(user.tenantId, () =>
       oncePerForm({ tenantId: user.tenantId, operationKey: o.operationKey, kind: 'asset_opening', request: { ...o, operationKey: undefined } }, async () => {
         const category = await categoryOf(user.tenantId, o.categoryId);
+        const shares = copyShares(o.copies, o.cost, o.residual, o.accumulated);
         const settings = await assetSettings(user.tenantId);
         const startMonth = depreciationStart(o.acquiredOn, settings.depreciationStart);
         const through = o.depreciatedThrough && o.depreciatedThrough >= startMonth ? o.depreciatedThrough : null;
@@ -458,7 +476,7 @@ export async function addOpeningAsset(input: z.input<typeof openingSchema>): Pro
             SELECT id, code, name FROM accounts WHERE tenant_id = ${user.tenantId}::uuid AND voided_at IS NULL AND type = 'equity'
              ORDER BY (code = '3000') DESC, code LIMIT 1`);
           if (!equity) throw new Error('Add an equity account for opening balances first.');
-          const memo = `Opening asset ${o.name}`;
+          const memo = o.copies > 1 ? `Opening assets ${o.name} × ${o.copies}` : `Opening asset ${o.name}`;
           const net = round2(o.cost - o.accumulated);
           const posted = await postOperation({
             tenantId: user.tenantId,
@@ -488,25 +506,30 @@ export async function addOpeningAsset(input: z.input<typeof openingSchema>): Pro
           });
           transactionId = posted.transactionId;
         }
-        const made = await insertAsset(user.tenantId, user.id, {
-          category,
-          name: o.name,
-          quantity: o.quantity,
-          acquiredOn: o.acquiredOn,
-          startMonth,
-          cost: round2(o.cost),
-          residual: round2(o.residual),
-          lifeMonths: o.lifeMonths ?? null,
-          source: o.alreadyInBooks ? 'in_books' : 'opening',
-          sourceTransactionId: transactionId,
-          sourceDocumentId: null,
-          openingAccumulated: round2(o.accumulated),
-          depreciatedThrough: through,
-          serialNumber: o.serialNumber,
-          note: o.note,
-        });
+        const made = [];
+        for (const share of shares) {
+          made.push(
+            await insertAsset(user.tenantId, user.id, {
+              category,
+              name: o.name,
+              quantity: o.quantity,
+              acquiredOn: o.acquiredOn,
+              startMonth,
+              cost: share.cost,
+              residual: share.residual,
+              lifeMonths: o.lifeMonths ?? null,
+              source: o.alreadyInBooks ? 'in_books' : 'opening',
+              sourceTransactionId: transactionId,
+              sourceDocumentId: null,
+              openingAccumulated: share.accumulated,
+              depreciatedThrough: through,
+              serialNumber: o.copies === 1 ? o.serialNumber : undefined,
+              note: o.note,
+            }),
+          );
+        }
         refresh();
-        return { ok: true as const, ...made };
+        return { ok: true as const, ...made[0]!, tags: made.map((m) => m.tag) };
       }),
     );
   } catch (e) {

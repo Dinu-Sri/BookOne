@@ -1,3 +1,7 @@
+## 2026-12-10 — Separate assets in one save (v2.54.0)
+
+v2.54.0: Separate assets count on Add asset (direct and from a purchase): N tagged assets, totals split to the cent, one opening entry. CHG-20261210-asset-separate-copies.
+
 ## 2026-12-10 — Asset screens rework (v2.53.6)
 
 v2.53.6: categories list + own add/edit screens, add-from-purchase screen, save and add another, no sub-screen headings, shared print styles. CHG-20261210-asset-screens-rework.

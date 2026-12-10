@@ -44,6 +44,17 @@ type Category = {
   assets: number;
 };
 
+/** "AST-000004" or "AST-000004 to AST-000013". */
+const tagWords = (tags: string[]) => (tags.length > 1 ? `${tags[0]} to ${tags[tags.length - 1]}` : (tags[0] ?? ''));
+
+/** Explains the separate-assets count with the share each gets. */
+function copyHelp(copies: string, cost: string) {
+  const n = Number(copies);
+  if (!Number.isInteger(n) || n <= 1) return 'More than 1 makes that many assets, each with its own tag.';
+  const total = Number(cost);
+  return total > 0 ? `${n} assets with their own tags, about ${formatLKR2(Math.floor((total * 100) / n) / 100)} each.` : `${n} assets with their own tags; the cost is shared evenly.`;
+}
+
 const accountOptions = (list: Account[], types: string[]) =>
   list.filter((a) => types.includes(a.type)).map((a) => ({ value: a.code, label: `${a.code} ${a.name}` }));
 
@@ -310,6 +321,7 @@ export function AddFromPurchaseForm({
   const category = fitting.find((c) => c.id === categoryId);
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [copies, setCopies] = useState('1');
   const [cost, setCost] = useState(source.left.toFixed(2));
   const [residual, setResidual] = useState('0');
   const [life, setLife] = useState(category?.lifeMonths ? String(category.lifeMonths) : '');
@@ -326,6 +338,7 @@ export function AddFromPurchaseForm({
           categoryId,
           name,
           quantity: num(quantity) ?? 1,
+          copies: num(copies) ?? 1,
           cost: num(cost) ?? 0,
           residual: num(residual) ?? 0,
           lifeMonths: category?.method === 'none' ? undefined : num(life),
@@ -336,7 +349,7 @@ export function AddFromPurchaseForm({
         const left = Math.round((source.left - (num(cost) ?? 0)) * 100) / 100;
         pushStatusToast({
           kind: 'success',
-          message: left > 0 ? `${r.tag} ${name} added. ${formatLKR2(left)} of this purchase is left to add.` : `${r.tag} ${name} added to the register.`,
+          message: `${tagWords(r.tags)} ${name} added.${left > 0 ? ` ${formatLKR2(left)} of this purchase is left to add.` : ''}`,
         });
         if (left > 0) router.refresh();
         else router.push('/assets');
@@ -367,13 +380,21 @@ export function AddFromPurchaseForm({
           emptyReason={`No category uses account ${source.accountCode}; add one under Asset categories.`}
         />
         <TextField id="asset-name" label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={160} required help="e.g. Banquet chairs, Toyota Hiace WP-1234." />
-        <TextField id="asset-qty" label="Units" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} help="200 chairs can be one asset of 200 units." />
-        <AmountField id="asset-cost" label="Cost" value={cost} onChange={(e) => setCost(e.target.value)} required help="Without claimable VAT." />
+        <TextField
+          id="asset-copies"
+          label="Separate assets"
+          inputMode="numeric"
+          value={copies}
+          onChange={(e) => setCopies(e.target.value)}
+          help={copyHelp(copies, cost)}
+        />
+        <TextField id="asset-qty" label={Number(copies) > 1 ? 'Units in each' : 'Units'} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} help="Or keep 200 chairs as one asset of 200 units." />
+        <AmountField id="asset-cost" label={Number(copies) > 1 ? 'Cost of them all' : 'Cost'} value={cost} onChange={(e) => setCost(e.target.value)} required help="Without claimable VAT." />
         <AmountField id="asset-residual" label="Residual value" value={residual} onChange={(e) => setResidual(e.target.value)} help="What it is worth at the end of its life; often 0." />
         {category?.method !== 'none' ? (
           <TextField id="asset-life" label="Useful life (months)" inputMode="numeric" value={life} onChange={(e) => setLife(e.target.value)} help="From the category; change it for this asset if needed." />
         ) : null}
-        <TextField id="asset-serial" label="Serial or registration number" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={80} />
+        {Number(copies) > 1 ? null : <TextField id="asset-serial" label="Serial or registration number" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={80} />}
       </div>
       <Message error={error} />
       <div className="ux-card-foot">
@@ -394,6 +415,7 @@ export function OpeningAssetForm({ categories, today, categoryId: initialCategor
   const category = categories.find((c) => c.id === categoryId);
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [copies, setCopies] = useState('1');
   const [added, setAdded] = useState<string[]>([]);
   const [acquiredOn, setAcquiredOn] = useState('');
   const [cost, setCost] = useState('');
@@ -415,6 +437,7 @@ export function OpeningAssetForm({ categories, today, categoryId: initialCategor
           categoryId,
           name,
           quantity: num(quantity) ?? 1,
+          copies: num(copies) ?? 1,
           acquiredOn,
           cost: num(cost) ?? 0,
           accumulated: num(accumulated) ?? 0,
@@ -426,14 +449,15 @@ export function OpeningAssetForm({ categories, today, categoryId: initialCategor
           operationKey,
         });
         if (!r.ok) return setError(r.error);
-        pushStatusToast({ kind: 'success', message: `${r.tag} ${name} added to the register.` });
+        pushStatusToast({ kind: 'success', message: `${tagWords(r.tags)} ${name} added to the register.` });
         if (another) {
           // Keep the category, dates and choices; clear what differs from one asset to the next.
-          setAdded((list) => [`${r.tag} ${name}`, ...list].slice(0, 8));
+          setAdded((list) => [`${tagWords(r.tags)} ${name}`, ...list].slice(0, 8));
           setName('');
           setCost('');
           setAccumulated('0');
           setQuantity('1');
+          setCopies('1');
           resetKey();
           router.refresh();
           return;
@@ -465,14 +489,15 @@ export function OpeningAssetForm({ categories, today, categoryId: initialCategor
           emptyReason="Add a category first."
         />
         <TextField id="open-name" label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={160} required />
-        <TextField id="open-qty" label="Units" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        <TextField id="open-copies" label="Separate assets" inputMode="numeric" value={copies} onChange={(e) => setCopies(e.target.value)} help={copyHelp(copies, cost)} />
+        <TextField id="open-qty" label={Number(copies) > 1 ? 'Units in each' : 'Units'} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         <DateField id="open-acquired" label="Bought on" value={acquiredOn} onChange={setAcquiredOn} required />
-        <AmountField id="open-cost" label="Cost" value={cost} onChange={(e) => setCost(e.target.value)} required />
+        <AmountField id="open-cost" label={Number(copies) > 1 ? 'Cost of them all' : 'Cost'} value={cost} onChange={(e) => setCost(e.target.value)} required />
         <AmountField id="open-residual" label="Residual value" value={residual} onChange={(e) => setResidual(e.target.value)} />
         {category?.method !== 'none' ? (
           <>
             <TextField id="open-life" label="Useful life (months)" inputMode="numeric" value={life} onChange={(e) => setLife(e.target.value)} />
-            <AmountField id="open-acc" label="Depreciation to date" value={accumulated} onChange={(e) => setAccumulated(e.target.value)} />
+            <AmountField id="open-acc" label={Number(copies) > 1 ? 'Depreciation to date, all together' : 'Depreciation to date'} value={accumulated} onChange={(e) => setAccumulated(e.target.value)} />
             <DateField id="open-through" label="Depreciated up to" value={through} onChange={setThrough} help="A day in the last month that depreciation covers; BookOne depreciates the months after it." />
           </>
         ) : null}

@@ -29,6 +29,8 @@ import { CG_A10 } from './subledgers/CG-A10';
 import { CG_A11 } from './subledgers/CG-A11';
 import { CG_A12 } from './subledgers/CG-A12';
 import { CG_A13 } from './subledgers/CG-A13';
+import { CG_A16 } from './subledgers/CG-A16';
+import { CG_A17 } from './subledgers/CG-A17';
 import { CG_I01 } from './inventory/CG-I01';
 import { CG_I02 } from './inventory/CG-I02';
 import { CG_I06 } from './inventory/CG-I06';
@@ -57,7 +59,7 @@ import { CG_P04 } from './platform/CG-P04';
 import { CG_P05 } from './platform/CG-P05';
 import type { CheckDefinition } from '../types';
 
-export { CG_L01, CG_L02, CG_L03, CG_L04, CG_L05, CG_L07, CG_L08, CG_L10, CG_L14, CG_S01, CG_S03, CG_A01, CG_A02, CG_A03, CG_A04, CG_A08, CG_A09, CG_A10, CG_A11, CG_A12, CG_A13, CG_I01, CG_I02, CG_I06, CG_I07, CG_I08, CG_P01, CG_P02, CG_L06, CG_L09, CG_L11, CG_L12, CG_L13, CG_S02, CG_S04, CG_A05, CG_A06, CG_A07, CG_I03, CG_I04, CG_I05, CG_T01, CG_T02, CG_T03, CG_P03, CG_P04, CG_P05, CG_F01, CG_F02, CG_F03, CG_F04, CG_F05, CG_F06, CG_F07, CG_F08, CG_F09 };
+export { CG_L01, CG_L02, CG_L03, CG_L04, CG_L05, CG_L07, CG_L08, CG_L10, CG_L14, CG_S01, CG_S03, CG_A01, CG_A02, CG_A03, CG_A04, CG_A08, CG_A09, CG_A10, CG_A11, CG_A12, CG_A13, CG_A16, CG_A17, CG_I01, CG_I02, CG_I06, CG_I07, CG_I08, CG_P01, CG_P02, CG_L06, CG_L09, CG_L11, CG_L12, CG_L13, CG_S02, CG_S04, CG_A05, CG_A06, CG_A07, CG_I03, CG_I04, CG_I05, CG_T01, CG_T02, CG_T03, CG_P03, CG_P04, CG_P05, CG_F01, CG_F02, CG_F03, CG_F04, CG_F05, CG_F06, CG_F07, CG_F08, CG_F09 };
 
 export const ALL_CHECKS: readonly CheckDefinition[] = [
   CG_L01,
@@ -81,6 +83,8 @@ export const ALL_CHECKS: readonly CheckDefinition[] = [
   CG_A11,
   CG_A12,
   CG_A13,
+  CG_A16,
+  CG_A17,
   CG_I01,
   CG_I02,
   CG_I06,

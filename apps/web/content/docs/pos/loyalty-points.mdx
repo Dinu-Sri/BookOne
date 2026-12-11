@@ -1,0 +1,97 @@
+---
+title: Loyalty points
+description: Customers earn points at the till and spend them on a later bill. BookOne keeps what the points are worth as a liability until they are used or expire.
+---
+
+# Loyalty points
+
+Customers earn **points** on POS sales and use them to pay part of a later bill. Points the company has given but customers have not used yet are money it owes: BookOne keeps their value on a **liability account** (2430 Loyalty points liability) and moves it to revenue when the points are spent or expire.
+
+The screen is **Sales → Loyalty points**. You need the **Discounts** permission to see it; changing the settings, expiring points and correcting points also need the right to change sales settings (the owner and the accountant have both).
+
+## 1. Turn points on
+
+Open **Sales → Loyalty points → Settings**.
+
+| Setting | Default | What it means |
+|---|---|---|
+| **Loyalty points** | Off | Turn on to start earning |
+| **Earn for every (LKR)** and **Points earned** | 100 and 1 | 1 point for every whole LKR 100 of the bill. LKR 4,672.80 earns 46 points |
+| **One point pays (LKR)** | 1.00 | What a point is worth at the till |
+| **Points are earned on** | The bill with VAT | Or the bill without VAT |
+| **Exempt goods earn points** | Yes | Rice, vegetables and other exempt goods count toward points |
+| **The part paid with points earns points** | No | A bill paid partly with points earns only on the money part |
+| **Points expire** | 12 months after earning | 6, 12 or 24 months, or never |
+| **Points pay from (points)** | 0 | The fewest points a customer can use at once |
+| **Part of the sale set aside for points** | Face value | See section 5 |
+| **VAT when points pay** | VAT on the full price | See section 5 |
+| **Points liability account** and **Deferred points revenue account** | 2430 and 4070 | Made for you the first time points are earned. Fixed once points exist |
+
+Settings apply to sales from when they are saved. Nothing already posted changes.
+
+## 2. Earning points at the till
+
+On the POS terminal, pick the **customer** before taking payment. A walk-in sale earns no points. When the sale is complete, BookOne gives the points and the receipt shows **Points earned**.
+
+Bills from before points were turned on earn no points; to give a customer points for one, use **Correct points** on the customer (section 7).
+
+## 3. Paying with points
+
+In the payment box, a named customer with points sees **Pay with points**, how many points they have and what one point pays. Type the points to use, or tap **Use** to use as many as the bill allows. BookOne shows **Points pay** and **left to pay**; cash, card, bank or mixed pays the rest. The button reads **Complete sale · LKR left to pay + points**. The receipt shows **Paid with N points**.
+
+BookOne refuses more points than the customer has, fewer than **Points pay from**, or more than the bill.
+
+Points are **not cash**. The Z report shows them on their own line, **Loyalty points (not cash)**, and they are left out of the expected cash in the drawer.
+
+## 4. Returns
+
+When a customer returns goods from a bill:
+
+- **Points spent on the bill come back first.** A return of LKR 1,000 on a bill paid with 500 points gives back the 500 points and refunds LKR 500 in money.
+- **Points earned on the bill are taken back**, as many as the returned part earned. If the customer has already used them, the balance can go below zero; the screen shows **Owes N points** and the next points earned pay it off.
+
+## 5. What it posts
+
+With the defaults (face value, VAT on the full price, point = LKR 1):
+
+**Earning 46 points on bill B-0001**
+
+| Account | Debit | Credit |
+|---|---|---|
+| 4070 Loyalty points deferred | 46.00 | |
+| 2430 Loyalty points liability | | 46.00 |
+
+**Paying 1,534.00 with 500 points and 1,034.00 cash**
+
+| Account | Debit | Credit |
+|---|---|---|
+| 2430 Loyalty points liability | 500.00 | |
+| Register cash | 1,034.00 | |
+| 4000 Sales | | 1,300.00 |
+| 2200 VAT payable | | 234.00 |
+
+**Points expiring**: Dr 2430 · Cr 4070. The money becomes revenue.
+
+**Part of the sale set aside for points.** *Face value* (the default) sets aside points × point value. *Relative stand-alone price* (SLFRS 15) splits the sale between the goods and the points by their stand-alone prices, less the points you expect never to be used (**breakage**, set yearly from history). Your accountant chooses.
+
+**VAT when points pay.** *VAT on the full price* (the default) charges VAT as if the customer paid it all in money. *VAT on the money part only* treats points as a discount for VAT. Ask your accountant which one the IRD expects for your business.
+
+## 6. The Loyalty points screen
+
+| Tab | What it shows |
+|---|---|
+| **Liability** | By month: opening, earned, spent, returns, expired, adjusted and closing, next to the balance of 2430 in the books. A red figure means they differ; tell support |
+| **Customers** | Who has points, what they are worth, the next expiry and last activity. Search, show those owing points, sort, 10 a page. Click a name to open the customer's **Points** tab |
+| **Expire points** | Pick a date (today or earlier) to see the points due by then, by customer, and **Expire** them in one entry. Run it once a month |
+| **Settings** | Section 1 |
+| **What it posts** | Section 5, with your accounts |
+
+## 7. A customer's points
+
+Open the customer (**Customers → Edit**) and choose the **Points** tab: the balance, what it is worth, the next expiry and every earn, spend, return, expiry and correction, 10 a page.
+
+**Correct points** adds points (at their face value) or takes them away (oldest first), with a date and a reason. It never takes more points than the customer has. Every correction posts an entry and stays in the history.
+
+## Rules BookOne keeps
+
+Points are recorded once and never edited or deleted; a mistake is corrected with a new line. A point is used once, only from the customer's own points, and expires on or after its date. The register always equals the liability account. CoreGuard checks these every night (CG-A16, CG-A17) and refuses anything else at the database (G22).

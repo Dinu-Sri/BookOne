@@ -1,3 +1,11 @@
+## 2026-12-11 — Loyalty points built (v2.62.0)
+
+Loyalty points are built and checked locally (earn, pay with points, returns, expiry, corrections, screens, Z report, assistants). Check on staging after deploy: turn points on, a POS sale to a customer, pay with points, a return, the Expire tab. Next: item 5 input VAT apportionment, then items 6 and 8, then the AI module.
+
+## 2026-12-11 — Phase C checked on staging
+
+v2.61.0 verification rounds work on staging. The Company-only sign-up still needs a fresh sign-up to check. Next: item 7 loyalty points; the AI module comes after item 8.
+
 ## 2026-12-11 — AI-native design written
 
 AI_AGENTS_DESIGN covers the AI panel, Ask the books and the reconciliation agent (nothing built). Nine owner decisions are open in its section 15, including build order (D2) and pricing (D3).

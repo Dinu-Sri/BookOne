@@ -15,7 +15,7 @@ Worked example (GC-011, rate 1 point per LKR 100, a point worth LKR 1.00):
 
 BookOne: remembers each customer's points; earns them on every POS sale with a named customer; offers **Points** as a tender; takes points back on a return; expires old points each month; and proves the points register equals account 2430.
 
-## 2. Data (migration `084_loyalty_points.sql`)
+## 2. Data (migration `085_loyalty_points.sql`; 084 is item 6's, see ROADMAP_REMAINING)
 
 - New table `loyalty_settings` (one row per tenant): `enabled`, `earn_unit` (LKR, default 100), `points_per_unit` (default 1), `point_value` (numeric, default 1.00), `earn_base` (`total_incl_vat` default, or `net_excl_vat`), `earn_on_points_paid` ('0'), `allocation` (`face_value` default, or `relative_ssp`), `breakage_rate_bp` (integer, default 0), `expiry_months` (default 12, null = never), `min_redeem_points` (default 0), `allow_negative` ('1'), `liability_account_code` ('2430'), `deferral_account_code` ('4070').
 - Accounts are created on first use, as in the golden chart: `2430 Loyalty points liability` (liability, credit) and `4070 Loyalty points deferred (revenue)` (revenue, normal side debit: a contra-revenue shown under Sales). 2430 has no `control_role`, so G10 does not ask for a party on its lines (the golden lines have `party: null`).
@@ -69,7 +69,7 @@ A customer's points are **Available** until spent or expired. An earn row is **O
 - **CG-A16** (high): points register ≠ books: Σ `loyalty_entries.value` ≠ balance of 2430; an earn, clawback or expiry row whose entry does not move 2430 and 4070 by its value; a sale entry debiting 2430 without matching `redeem` rows.
 - **CG-A17** (high): points ledger arithmetic: consumptions over an earn row's points; points expired before `expires_on` or left open more than a month after it; points earned on a sale ≠ the rule (§3) on that sale.
 - Family: register-against-books checks like CG-A06 (advance ledger) and CG-A13 (cheques), so the A family. IDs set in the cross-document review of 2026-12-11: CG-A16 and CG-A17.
-- Financial surface (`docs/coreguard/FINANCIAL_SURFACE.md`, `packages/coreguard/src/surface.ts`): `packages/accounting/src/loyalty.ts`, `packages/accounting/src/engine/document-posting.ts`, `packages/db/src/schema/loyalty.ts`, `packages/db/migrations/084_loyalty_points.sql`, `apps/web/src/lib/loyalty-db.ts`, `apps/web/src/app/actions/loyalty.ts`, `apps/web/src/app/actions/pos-session.ts`.
+- Financial surface (`docs/coreguard/FINANCIAL_SURFACE.md`, `packages/coreguard/src/surface.ts`): `packages/accounting/src/loyalty.ts`, `packages/accounting/src/engine/document-posting.ts`, `packages/db/migrations/085_loyalty_points.sql` (no Drizzle schema: the tables are read with SQL in `lib/loyalty-db.ts`), `apps/web/src/lib/loyalty-db.ts`, `apps/web/src/app/actions/loyalty.ts`, `apps/web/src/app/actions/pos-session.ts`.
 
 ## 8. Tests
 

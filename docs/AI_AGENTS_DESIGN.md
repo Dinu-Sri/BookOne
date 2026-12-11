@@ -284,12 +284,12 @@ Later (each its own design): auto-confirm of exact AI matches under an amount ca
 
 Posting, paying or sending by any agent; auto-confirm; agents acting on uploaded files; voice; mobile app; fine-tuning; agents on other modules.
 
-## 15. Decisions (owner) — open
+## 15. Decisions (owner)
 
-| # | Question | Recommendation (default) |
+| # | Question | Recommendation (default), or the decision |
 |---|---|---|
 | D1 | Model provider and hosting | Anthropic API direct first; add a cloud region provider if a customer needs data residency |
-| D2 | Build order | After item 8 per the roadmap, or before item 7 if AI is the priority (it touches no money paths, so it can go first) |
+| D2 | Build order | **Decided 2026-12-11: after item 8.** Owner: "we will built AI module after we finished, 8 section" |
 | D3 | Pricing | AI as a switchable module like Fixed assets, with a monthly usage allowance per plan |
 | D4 | Default monthly budget per company | A fixed LKR amount per plan, editable by the owner (amount to set) |
 | D5 | Chat retention default | 90 days (setting) |

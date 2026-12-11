@@ -74,6 +74,12 @@ export type AssetPort = {
   verifications?(tenantId: string, filter: { status?: string }): Promise<unknown>;
 };
 
+/** Loyalty points (docs/LOYALTY_POINTS_DESIGN.md section 9): read only. */
+export type LoyaltyPort = {
+  customers(tenantId: string, filter: { customer?: string; expiringWithinDays?: number }): Promise<unknown>;
+  liability(tenantId: string): Promise<unknown>;
+};
+
 export type ChequePort = {
   list(tenantId: string, filter: { status?: string; dueWithinDays?: number }): Promise<unknown>;
   summary(tenantId: string): Promise<unknown>;
@@ -175,6 +181,7 @@ export type AgentBridgeDeps = {
   cheques?: ChequePort;
   withholding?: WithholdingPort;
   assets?: AssetPort;
+  loyalty?: LoyaltyPort;
   stocktakes?: StocktakePort;
   policyFor(tenantId: string): Promise<CompanyPolicy>;
   now?: () => number;
@@ -304,6 +311,27 @@ export class AgentBridgeService {
     if (!port) return fail('FEATURE_DISABLED', 'The fixed asset register is not wired on this runtime.');
     if (filter.status !== undefined && !['active', 'disposed', 'all'].includes(filter.status)) return fail('INVALID_ARGUMENT', 'status must be active, disposed or all.');
     return port.list(next.tenantId, filter);
+  }
+
+  /** Customers' loyalty points. Read only: points are earned and spent at the till, and a person expires or corrects them in BookOne. */
+  async listLoyaltyPoints(actor: Actor, filter: { customer?: string; expiringWithinDays?: number }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.loyalty;
+    if (!port) return fail('FEATURE_DISABLED', 'Loyalty points are not wired on this runtime.');
+    if (filter.expiringWithinDays !== undefined && !(Number.isInteger(filter.expiringWithinDays) && filter.expiringWithinDays >= 0 && filter.expiringWithinDays <= 366)) {
+      return fail('INVALID_ARGUMENT', 'expiringWithinDays must be a whole number from 0 to 366.');
+    }
+    return port.customers(next.tenantId, filter);
+  }
+
+  /** The points liability by month against the ledger account. Read only. */
+  async loyaltyLiability(actor: Actor) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.loyalty;
+    if (!port) return fail('FEATURE_DISABLED', 'Loyalty points are not wired on this runtime.');
+    return port.liability(next.tenantId);
   }
 
   /** Asset verification rounds (docs/ASSETS_MODULE_DESIGN.md 13.8). Read only: a person counts, decides and closes in BookOne. */
@@ -1457,6 +1485,8 @@ export const TOOL_NAMES = [
   'list_withholding',
   'list_assets',
   'list_asset_verifications',
+  'list_loyalty_points',
+  'loyalty_liability',
 ] as const;
 
 export const COMMERCE_READ_TOOL_NAMES = [

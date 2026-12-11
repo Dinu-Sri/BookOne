@@ -3,6 +3,7 @@ import { webChequePort } from '@/lib/cheques';
 import { webStocktakePort } from '@/lib/stocktake-assistant';
 import { webWithholdingPort } from '@/lib/withholding-db';
 import { webAssetPort } from '@/lib/assets-db';
+import { webLoyaltyPort } from '@/lib/loyalty-db';
 import {
   AgentBridgeService,
   MemoryStore,
@@ -1275,6 +1276,7 @@ export function makeAgentBridgeService(): AgentBridgeService {
     cheques: webChequePort(),
     withholding: webWithholdingPort(),
     assets: webAssetPort(),
+    loyalty: webLoyaltyPort(),
     stocktakes: webStocktakePort(),
     policyFor: policyForTenant,
     authorizeActor: authorizeAgentConnection,

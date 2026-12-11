@@ -104,6 +104,15 @@ export default async function PosZReportPage({
               <td>Mixed</td>
               <td className="num">{money(report.tenderSales.mixed)}</td>
             </tr>
+            {report.tenderSales.points > 0 || report.tenderRefunds.points > 0 ? (
+              <tr>
+                <td>Loyalty points (not cash)</td>
+                <td className="num">
+                  {money(report.tenderSales.points)}
+                  {report.tenderRefunds.points > 0 ? ` (given back ${money(report.tenderRefunds.points)})` : ''}
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
 

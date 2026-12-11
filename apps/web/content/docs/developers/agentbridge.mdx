@@ -107,6 +107,15 @@ Example: "Which counts are due, and what was short at the shop last month?" Call
 
 No tool keeps tax, changes a supplier's rate or pays the IRD: tax is kept by a person on **Pay Vendors** and paid on **Purchase → Withholding tax**. Use it to remind the user what is due by the 15th, or to answer "how much WHT did we keep from R. Silva in May?".
 
+## Loyalty points (read only)
+
+| Tool | Capability | Result |
+|------|------------|--------|
+| `list_loyalty_points` | `read` | `items`: each customer with points: `customer`, `points` (below zero when they owe points after a return), `worthMinor` (what the points pay at the till), `carryingValueMinor` (what the liability holds for them), `nextExpiry`, `lastActivity`. Optional `customer` (part of a name) and `expiringWithinDays` (0 to 366) |
+| `loyalty_liability` | `read` | `months`: per month `openingMinor`, `earnedMinor`, `spentMinor`, `returnsMinor`, `expiredMinor`, `adjustedMinor`, `closingMinor` and `inTheBooksMinor` (the liability account's balance); `account`; `settings` (earn rate, `pointValueMinor`, `expiryMonths`, `allocation`, `vatOnPoints`) |
+
+No tool earns, spends, expires or corrects points: they are earned and spent at the till, and a person expires or corrects them on **Sales → Loyalty points**. Use them to answer "which customers have points expiring this month?" or "does the points liability match the books?".
+
 ## Confirm health
 
 `get_capabilities` returns flags, scopes, and the **filtered** tool list for this actor. If mapping tools are absent, the connection does not have the extra grant.

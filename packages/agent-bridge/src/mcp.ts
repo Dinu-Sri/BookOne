@@ -74,6 +74,10 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
     'Fixed assets in the register: tag, name, category, acquired date, units, cost, accumulated depreciation and book value (cents), status, the last month depreciated, and brand, location, area and custodian (person or department). Optional status active, disposed or all. Read only: a person adds, depreciates and disposes of assets in BookOne.',
   list_asset_verifications:
     'Asset verification rounds: number, name, what they cover, status (counting, review, closed, cancelled), dates, counts by result (found, somewhere else, damaged, not found, not counted, tags not on the list) and each difference with its decision. Optional status open (counting or review), counting, review, closed, cancelled or all. Read only: a person counts, decides and closes rounds in BookOne.',
+  list_loyalty_points:
+    'Customers with loyalty points: points, what they are worth at the till (cents), the next expiry date and last activity. Optional customer (part of a name) and expiringWithinDays (points expiring within that many days). Read only: points are earned and spent at the till, and a person expires or corrects them in BookOne.',
+  loyalty_liability:
+    'The loyalty points liability by month: opening, earned, spent, returns, expired, adjusted and closing (cents), with the balance of the liability account in the books, the account, and the settings (earn rate, point value, expiry, allocation, VAT on points). Read only.',
   list_withholding:
     'Withholding tax kept from supplier payments: per month the tax kept, paid to the IRD and still to pay (due the 15th of the next month), and each deduction (certificate, supplier, bill, amount, rate, tax kept, status). Optional month YYYY-MM. Read only: a person keeps tax and pays the IRD in BookOne.',
   list_cheques:
@@ -299,6 +303,13 @@ export async function dispatchTool(
       return service.listAssets(actor, { status: args.status ? String(args.status) : undefined });
     case 'list_asset_verifications':
       return service.listAssetVerifications(actor, { status: args.status ? String(args.status) : undefined });
+    case 'list_loyalty_points':
+      return service.listLoyaltyPoints(actor, {
+        customer: args.customer ? String(args.customer) : undefined,
+        expiringWithinDays: typeof args.expiringWithinDays === 'number' ? args.expiringWithinDays : undefined,
+      });
+    case 'loyalty_liability':
+      return service.loyaltyLiability(actor);
     case 'list_withholding':
       return service.listWithholding(actor, { month: args.month ? String(args.month) : undefined });
     case 'list_cheques':

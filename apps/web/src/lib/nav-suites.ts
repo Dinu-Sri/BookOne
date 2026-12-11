@@ -33,6 +33,7 @@ import {
   type LucideIcon,
   MapPin,
   ScanLine,
+  Gift,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -103,6 +104,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'POS', icon: ShoppingCart, href: '/pos' },
       { label: 'POS History', icon: ReceiptText, href: '/sales/pos' },
       { label: 'Discounts', icon: Calculator, href: '/sales/discounts' },
+      { label: 'Loyalty points', icon: Gift, href: '/sales/loyalty' },
     ],
   },
   {

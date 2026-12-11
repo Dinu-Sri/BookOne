@@ -28,6 +28,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G16: 'Tax kept from a payment stays as it was recorded, and a month paid to the IRD stays paid. To correct a payment, undo it and pay again.',
   G17: "An asset's depreciation and disposals stay as they were posted, and its cost and life stay fixed once it has them. Record a correction as a new entry.",
   G19: "A verification round stays as it was approved or cancelled. Results are entered while it is counted, decisions in review, and it closes when every difference is decided and its write-offs and moves are done.",
+  G22: "Loyalty points stay as they were recorded. Points are used once, only from the customer's own points, and expire on or after their date. Correct them with an adjustment.",
   G18: "An asset's history, label codes and signatures are kept as recorded, and an asset at a location of a brand belongs to that brand. Move it to change where it is.",
   G11: 'This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference.',
 };

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { getDocumentPoints } from '@/app/actions/loyalty';
 import { getPosReceiptData } from '@/app/actions/pos-session';
 import { requireTenantContext } from '@bookone/auth';
 import { withTenantContext } from '@bookone/db';
@@ -25,6 +26,7 @@ export default async function PosReceiptPage({
   if (!data) redirect('/pos');
 
   const { doc, party, lines, company, register } = data;
+  const points = await getDocumentPoints(id).catch(() => null);
   const total = Number(doc.total);
   const subtotal = Number(doc.subtotal);
   const tax = Number(doc.taxTotal);
@@ -134,6 +136,18 @@ export default async function PosReceiptPage({
             <span>Total LKR</span>
             <span>{total.toFixed(2)}</span>
           </div>
+          {points?.spent ? (
+            <div>
+              <span>Paid with {points.spent} points</span>
+              <span>{points.spentValue.toFixed(2)}</span>
+            </div>
+          ) : null}
+          {points?.earned ? (
+            <div>
+              <span>Points earned</span>
+              <span>{points.earned}</span>
+            </div>
+          ) : null}
         </div>
         {doc.amountInWords ? <p className="words">{doc.amountInWords}</p> : null}
         {register?.receiptFooter ? <p className="center footer">{register.receiptFooter}</p> : null}

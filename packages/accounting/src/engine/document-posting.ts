@@ -96,6 +96,12 @@ export function buildSalesInvoicePosting(input: {
   settledCashAccountCode?: string | null;
   /** A sale paid in more than one way: each account gets its part. The parts must add up to the sale. */
   cashSplit?: { accountCode: string; amount: number }[];
+  /**
+   * Loyalty points paying part of a POS sale (docs/LOYALTY_POINTS_DESIGN.md section 4). `amount` is what the points pay
+   * (points x point value) and counts towards the payments; the liability is debited by what the points carried
+   * (`carryingValue`, the same as `amount` with face value), and any difference reduces revenue through the deferral account.
+   */
+  pointsTender?: PointsTender;
   vatRatePercent?: number;
   outputVatAccountCode?: string;
   memo?: string;
@@ -171,9 +177,10 @@ export function buildSalesInvoicePosting(input: {
     revByAccount.set('4000', netTotal);
   }
 
+  const points = pointsParts(input.pointsTender, grandTotal);
   const split = (input.cashSplit ?? []).filter((p) => round2(p.amount) !== 0);
   if (split.length > 0) {
-    const paid = split.reduce((s, p) => s + toCents(p.amount), 0n);
+    const paid = split.reduce((s, p) => s + toCents(p.amount), 0n) + toCents(points.amount);
     if (paid !== toCents(grandTotal)) {
       throw new Error(`The payments (${centsToString(paid)}) do not add up to the sale (${grandTotal}).`);
     }
@@ -181,24 +188,73 @@ export function buildSalesInvoicePosting(input: {
   const lines: PostingLine[] =
     split.length > 0
       ? split.map((p) => ({ accountCode: p.accountCode, side: 'debit' as const, amount: round2(p.amount), memo }))
-      : [{ accountCode: controlCode, side: 'debit', amount: grandTotal, memo }];
+      : round2(grandTotal - points.amount) > 0
+        ? [{ accountCode: controlCode, side: 'debit', amount: round2(grandTotal - points.amount), memo }]
+        : [];
+  lines.push(...points.lines('debit', memo));
+  // VAT on the cash part only (company setting): the points-paid part carries no VAT, so that VAT stays in revenue.
+  const vatPosted = points.vat === null ? vatTotal : points.vat(vatTotal, vatRate);
+  const vatToRevenue = round2(vatTotal - vatPosted);
+  if (vatToRevenue > 0) {
+    const first = revByAccount.keys().next().value as string | undefined;
+    revByAccount.set(first ?? '4000', round2((first ? revByAccount.get(first)! : 0) + vatToRevenue));
+  }
   for (const [code, amt] of revByAccount) {
     if (amt > 0) {
       lines.push({ accountCode: code, side: 'credit', amount: amt, memo });
     }
   }
-  if (vatTotal > 0) {
+  if (vatPosted > 0) {
     lines.push({
       accountCode: vatCode,
       side: 'credit',
-      amount: vatTotal,
+      amount: vatPosted,
       memo: `Output VAT ${formatVatPercent(vatRate)}%`,
     });
   }
   lines.push(...cogsLines);
 
   assertBalanced(lines);
-  return { netTotal, vatTotal, grandTotal, cogsTotal, lines };
+  return { netTotal: round2(netTotal + vatToRevenue), vatTotal: vatPosted, grandTotal, cogsTotal, lines };
+}
+
+export interface PointsTender {
+  /** What the points pay, LKR (points x point value). */
+  amount: number;
+  /** What the points carried in the liability; defaults to `amount`. */
+  carryingValue?: number;
+  liabilityAccountCode?: string;
+  deferralAccountCode?: string;
+  /** 'cash_only': no VAT on the part the points pay (company setting; default full price). */
+  vatOnPoints?: 'full_price' | 'cash_only';
+}
+
+/** The lines and VAT rule for points paying (side 'debit', a sale) or coming back (side 'credit', a return). */
+function pointsParts(tender: PointsTender | undefined, grandTotal: number) {
+  const amount = round2(tender?.amount ?? 0);
+  if (!tender || amount <= 0) return { amount: 0, lines: () => [] as PostingLine[], vat: null };
+  if (amount > round2(grandTotal)) throw new Error(`Points (${amount}) cannot pay more than the bill (${grandTotal}).`);
+  const carrying = round2(tender.carryingValue ?? amount);
+  if (carrying < 0 || carrying > amount) throw new Error(`Points carried ${carrying}, more than they pay (${amount}).`);
+  const liability = tender.liabilityAccountCode ?? '2430';
+  const deferral = tender.deferralAccountCode ?? '4070';
+  const lines = (side: JournalSide, memo: string): PostingLine[] => {
+    const out: PostingLine[] = [];
+    if (carrying > 0) out.push({ accountCode: liability, side, amount: carrying, memo: `${memo}: loyalty points` });
+    if (round2(amount - carrying) > 0) {
+      out.push({ accountCode: deferral, side, amount: round2(amount - carrying), memo: `${memo}: loyalty points above their carried value` });
+    }
+    return out;
+  };
+  const vat =
+    tender.vatOnPoints === 'cash_only'
+      ? (vatTotal: number, ratePercent: number) => {
+          if (vatTotal <= 0 || ratePercent <= 0) return vatTotal;
+          const taxable = Math.max(0, grandTotal - amount);
+          return Math.min(vatTotal, Math.floor((taxable * ratePercent * 100) / (100 + ratePercent) + 0.5 + 1e-9) / 100);
+        }
+      : null;
+  return { amount, lines, vat };
 }
 
 /**
@@ -209,6 +265,8 @@ export function buildSalesReturnPosting(input: {
   lines: SaleLineInput[];
   headerDiscount?: number;
   refundCashAccountCode?: string | null;
+  /** Points that paid the returned sale come back as points first (docs/LOYALTY_POINTS_DESIGN.md section 3); the rest is refunded. */
+  pointsRefund?: PointsTender;
   /** Reverse output VAT at this % on net (matches original supply) */
   vatRatePercent?: number;
   outputVatAccountCode?: string;
@@ -266,29 +324,41 @@ export function buildSalesReturnPosting(input: {
     const first = byAccount.keys().next().value as string;
     byAccount.set(first, round2(byAccount.get(first)! + netTotal - spread));
   }
+  const points = pointsParts(input.pointsRefund, grandTotal);
+  // VAT on the cash part only: the points part carried none, so none is reversed on it.
+  const vatReversed = points.vat === null ? vatTotal : points.vat(vatTotal, vatRate);
+  const vatToReturns = round2(vatTotal - vatReversed);
+  if (vatToReturns > 0) {
+    const first = byAccount.keys().next().value as string;
+    byAccount.set(first, round2(byAccount.get(first)! + vatToReturns));
+  }
   const lines: PostingLine[] = [...byAccount]
     .filter(([, amount]) => amount > 0)
     .map(([accountCode, amount]) => ({ accountCode, side: 'debit' as const, amount, memo }));
-  if (lines.length === 0) lines.push({ accountCode: '4100', side: 'debit', amount: netTotal, memo });
-  if (vatTotal > 0) {
+  if (lines.length === 0) lines.push({ accountCode: '4100', side: 'debit', amount: round2(netTotal + vatToReturns), memo });
+  if (vatReversed > 0) {
     // Reverse original Cr Output VAT
     lines.push({
       accountCode: vatCode,
       side: 'debit',
-      amount: vatTotal,
+      amount: vatReversed,
       memo: `Output VAT reverse ${formatVatPercent(vatRate)}%`,
     });
   }
-  lines.push({
-    accountCode: controlCode,
-    side: 'credit',
-    amount: grandTotal,
-    memo,
-  });
+  const refund = round2(grandTotal - points.amount);
+  if (refund > 0) {
+    lines.push({
+      accountCode: controlCode,
+      side: 'credit',
+      amount: refund,
+      memo,
+    });
+  }
+  lines.push(...points.lines('credit', memo));
   lines.push(...cogsLines);
 
   assertBalanced(lines);
-  return { netTotal, vatTotal, grandTotal, cogsTotal, lines };
+  return { netTotal: round2(netTotal + vatToReturns), vatTotal: vatReversed, grandTotal, cogsTotal, lines };
 }
 
 /**

@@ -3,6 +3,7 @@ import { corrupt, must, postingSql } from '../clean-company';
 import { detector } from '../detector';
 
 const returned = randomUUID();
+const points = randomUUID();
 
 detector('CG-A05', [
   {
@@ -33,5 +34,18 @@ detector('CG-A05', [
       await corrupt(h, `${good.sql} ${short.sql} ${doc(randomUUID(), good.posting.tx, 'CHQ-RTN-0001')} ${doc(returned, short.posting.tx, 'CHQ-RTN-0002')}`);
     },
     expect: () => [{ subject: { kind: 'amount_differs', documentId: returned, number: 'CHQ-RTN-0002' }, difference: '-10000' }],
+  },
+  {
+    name: 'reads loyalty points paying part of a POS sale as a tender (revision 3)',
+    plant: async (h, c) => {
+      await must(h, 'admin', `INSERT INTO accounts(id,tenant_id,code,name,type,normal_side) VALUES ('${points}','${c.tenant}','2430','Loyalty points liability','liability','credit')`);
+      await corrupt(
+        h,
+        `UPDATE business_documents SET document_type = 'pos_sale' WHERE id = '${c.docs.invoice}';
+         UPDATE journal_lines SET amount = 1130 WHERE journal_entry_id = '${c.invoice.entry}' AND account_id = '${c.accounts['1300']}';
+         INSERT INTO journal_lines(tenant_id,journal_entry_id,account_id,side,amount) VALUES ('${c.tenant}','${c.invoice.entry}','${points}','debit',50);`,
+      );
+    },
+    expect: () => [],
   },
 ]);

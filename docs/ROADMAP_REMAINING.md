@@ -5,7 +5,7 @@
 
 ## Next, in this order (owner decision 2026-12-08, after v2.46.0)
 
-All 12 golden companies match their answer keys (v2.46.0). The keys are still drafts, and 101 golden events wait for features not built yet.
+All 12 golden companies match their answer keys (v2.46.0). The keys are still drafts. The v2.62.0 replay: 235 events pass, 0 differences, 101 wait for features not built yet (GC-011's five loyalty events and the two sales after them now run).
 
 | # | Work | Kind | Golden events it unlocks | Design |
 |---|---|---|---|---|
@@ -17,16 +17,16 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 | 4 | **Assets module** (register, depreciation, tags/QR/barcodes, moves across brands and locations, verification rounds with photos, maintenance and upgrades, licences) | Separate module, switchable | GC-003: 4, new GC-013 | `ASSETS_MODULE_DESIGN.md` |
 | 5 | Input VAT apportionment | Core: tax | GC-011, GC-012: 8 | to write |
 | 6 | Deferred revenue | Core: sales | GC-006: 3 | to write |
-| 7 | Loyalty points | Core: POS | GC-011: 5 | to write |
+| 7 | Loyalty points | Core: POS | GC-011: 5 | `LOYALTY_POINTS_DESIGN.md` |
 | 8 | E-commerce settlement (gateway, courier COD) | Core: commerce, bank | GC-005: 7 | to write |
 | 9 | Foreign currency | Core: all money screens | GC-006, GC-008: 12 | to write |
 | 10 | Industry modules, when a customer needs them: manufacturing and job costing, restaurant, hotel, property sales | Separate modules | GC-007/008: 16, GC-009: 13, GC-004: 12, GC-012: 13 | to write |
 
-Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 and checked on staging (v2.48.1, layout fixes v2.48.2). Item 2b Releases A and B are built (v2.50.0, v2.51.0–v2.51.3) and a posting was checked on staging; Releases C and D are later. Stock Levels values FIFO stock by its own lots (v2.51.4). Item 3 is built in v2.52.0 (its two database checks are added on production-style starts in v2.53.0; staging check pending). Item 4 phase A (register, depreciation, disposals, CG-F01–F06, GC-003 asset events) is built in v2.53.0, with its own Fixed assets menu from v2.53.1; phase B (places, custodians with signatures, brand transfers, photos and files, QR and barcode labels, scan page) in v2.55.0–v2.56.0, checked on staging; phase C (verification rounds, migration 082, G19, CG-F07) in v2.61.0; phases D to F are later. The BookOne design system (UI rule book, `design-system.test.ts`) applies to every new screen from v2.57.0. Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
+Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 and checked on staging (v2.48.1, layout fixes v2.48.2). Item 2b Releases A and B are built (v2.50.0, v2.51.0–v2.51.3) and a posting was checked on staging; Releases C and D are later. Stock Levels values FIFO stock by its own lots (v2.51.4). Item 3 is built in v2.52.0 (its two database checks are added on production-style starts in v2.53.0; staging check pending). Item 4 phase A (register, depreciation, disposals, CG-F01–F06, GC-003 asset events) is built in v2.53.0, with its own Fixed assets menu from v2.53.1; phase B (places, custodians with signatures, brand transfers, photos and files, QR and barcode labels, scan page) in v2.55.0–v2.56.0, checked on staging; phase C (verification rounds, migration 082, G19, CG-F07) in v2.61.0; phases D to F are later. Item 7 loyalty points is built in v2.62.0 (migration 085, G22, CG-A16, CG-A17; GC-011's five loyalty events pass; staging check pending). The BookOne design system (UI rule book, `design-system.test.ts`) applies to every new screen from v2.57.0. Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
 
 ### Design docs for items 5–8 (2026-12-11)
 
-Owner: "write all four design docs first, then build them one at a time". Written 2026-12-11; nothing built.
+Owner: "write all four design docs first, then build them one at a time". Written 2026-12-11. Item 7 built in v2.62.0; items 5, 6 and 8 not built yet.
 
 | # | Design | Migration | DB guard | Sentinel checks | New accounts |
 |---|---|---|---|---|---|
@@ -46,7 +46,7 @@ Points that cut across the four:
 - **Accountant questions.** Every doc depends on answers that are still open: GC-006 CA-Q2 (VAT timing on up-front invoices), GC-011 CA-Q2, Q3 and Q4 (apportionment, points at face value, VAT when points pay), GC-012 CA-Q3, GC-005 CA-Q1 and Q2 (when sales are recognised, VAT on gateway fees). The answer keys are still drafts.
 - **Owner decisions, taken 2026-12-11.** The owner accepted the recommendations. Where Sri Lankan practice allows more than one approach, it is a company setting with the recommendation as the default (section 12 of each doc, and the two fixed-assets questions). The golden answer keys pass on the defaults. Accountant questions stay open; each one is either a setting or flagged for confirmation.
 - **Build order (2026-12-11):** fixed assets phase C (verification), then item 7 loyalty points, item 5 input VAT apportionment, item 6 deferred revenue and item 8 online shop settlement. Each is its own release.
-- **AI-native BookOne (item 9, 2026-12-11):** designed in `AI_AGENTS_DESIGN.md`: the right-side AI panel with chat history and sessions, Ask the books (read only) and the reconciliation agent (suggests cases; people confirm). Releases A and B are built together. It touches no posting path, so it can go before item 7 if the owner chooses (decision D2).
+- **AI-native BookOne (item 9, 2026-12-11):** designed in `AI_AGENTS_DESIGN.md`: the right-side AI panel with chat history and sessions, Ask the books (read only) and the reconciliation agent (suggests cases; people confirm). Releases A and B are built together. Owner decision (D2): built after item 8.
 
 ### Definition of done for every item (owner decision 2026-12-08)
 

@@ -111,6 +111,7 @@ export type {
   PostingLine,
   SaleLineInput,
   BuiltSalePosting,
+  PointsTender,
   PurchaseLineBucket,
 } from './engine/document-posting';
 export {
@@ -363,3 +364,19 @@ export {
 
 export * from './professional-statements';
 export * from './money';
+export {
+  LOYALTY_DEFAULTS,
+  pointsFor,
+  earnBaseFor,
+  deferredValueFor,
+  checkRedeem,
+  lotValueFor,
+  consumeFifo,
+  expiryDateFor,
+  expiringLots,
+  clawbackPointsFor,
+  vatWithPoints,
+  pointsBalance,
+  loyaltyPosting,
+} from './loyalty';
+export type { LoyaltySettings, LoyaltyEarnBase, LoyaltyAllocation, LoyaltyVatOnPoints, SaleForPoints, RedeemCheck, PointsLot, Consumption, LoyaltyPostingLine } from './loyalty';

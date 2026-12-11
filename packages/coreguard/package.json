@@ -1,6 +1,6 @@
 {
   "name": "@bookone/coreguard",
-  "version": "2.16.0",
+  "version": "2.17.0",
   "private": true,
   "description": "CoreGuard: BookOne financial integrity (guard tests, Sentinel checks, registry).",
   "main": "./src/index.ts",

@@ -194,8 +194,12 @@ const completeSaleSchema = z.object({
   registerId: z.string().uuid(),
   shiftId: z.string().uuid(),
   partyName: z.string().min(1).max(255).default('Walk-in'),
+  /** The picked customer, so points go to the right one even when two share a name. */
+  partyId: z.string().uuid().optional().nullable(),
   invoiceKind: z.enum(['commercial', 'tax_invoice']).default('commercial'),
   tender: z.enum(['cash', 'card', 'bank', 'mixed']),
+  /** Loyalty points paying part of the bill (docs/LOYALTY_POINTS_DESIGN.md); the tender pays the rest. */
+  loyaltyPoints: z.number().int().positive().optional(),
   cashAmount: z.number().min(0).optional().default(0),
   cardAmount: z.number().min(0).optional().default(0),
   bankAmount: z.number().min(0).optional().default(0),
@@ -261,10 +265,14 @@ export async function completePosSale(
     });
 
     const payCode = paymentCodeForTender(parsed.tender, register.defaultPaymentAccountCode);
-    const tenderNote =
+    const tenderNote = [
       parsed.tender === 'mixed'
         ? `Mixed tender cash=${parsed.cashAmount} card=${parsed.cardAmount} bank=${parsed.bankAmount}`
-        : `Tender: ${parsed.tender}`;
+        : `Tender: ${parsed.tender}`,
+      parsed.loyaltyPoints ? `Points: ${parsed.loyaltyPoints}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
     // Brand/location auto-filled inside createCommercialDocument (POS has no brand UI).
     // Prefer register location when set.
@@ -272,8 +280,10 @@ export async function completePosSale(
       idempotencyKey: parsed.operationKey,
       documentType: 'pos_sale',
       partyName: parsed.partyName || 'Walk-in',
+      ...(parsed.partyId ? { partyId: parsed.partyId } : {}),
       issueDate: new Date().toISOString().slice(0, 10),
       paymentAccountCode: payCode,
+      ...(parsed.loyaltyPoints ? { loyaltyPoints: parsed.loyaltyPoints } : {}),
       // Mixed tender: card and bank parts go to their own accounts, the rest is cash.
       ...(parsed.tender === 'mixed'
         ? {
@@ -745,8 +755,8 @@ export interface PosZReport {
   returnsCount: number;
   returnsTotal: number;
   netSales: number;
-  tenderSales: { cash: number; card: number; bank: number; mixed: number };
-  tenderRefunds: { cash: number; card: number; bank: number };
+  tenderSales: { cash: number; card: number; bank: number; mixed: number; points: number };
+  tenderRefunds: { cash: number; card: number; bank: number; points: number };
   cashIn: number;
   cashOut: number;
   tickets: {
@@ -818,17 +828,23 @@ export async function getShiftZReport(shiftId: string): Promise<PosZReport | nul
     let salesTotal = 0;
     let returnsCount = 0;
     let returnsTotal = 0;
-    const tenderSales = { cash: 0, card: 0, bank: 0, mixed: 0 };
-    const tenderRefunds = { cash: 0, card: 0, bank: 0 };
+    const tenderSales = { cash: 0, card: 0, bank: 0, mixed: 0, points: 0 };
+    const tenderRefunds = { cash: 0, card: 0, bank: 0, points: 0 };
     let cashIn = 0;
     let cashOut = 0;
+    // Loyalty points are a tender, not cash: they stay out of expected cash (docs/LOYALTY_POINTS_DESIGN.md section 6).
+    const { pointsTenderByDocument } = await import('@/lib/loyalty-db');
+    const pointsPaid = await pointsTenderByDocument(user.tenantId, docs.map((d) => d.id));
 
     for (const d of docs) {
-      const total = Number(d.total);
+      const points = pointsPaid.get(d.id) ?? 0;
+      const total = round2(Number(d.total) - points);
+      if (d.documentType === 'pos_sale') tenderSales.points = round2(tenderSales.points + points);
+      else tenderRefunds.points = round2(tenderRefunds.points + points);
       const mode = (d.paymentMode || '').toLowerCase();
       if (d.documentType === 'pos_sale') {
         salesCount += 1;
-        salesTotal = round2(salesTotal + total);
+        salesTotal = round2(salesTotal + total + points);
         if (mode === 'cash') {
           tenderSales.cash = round2(tenderSales.cash + total);
           cashIn = round2(cashIn + total);
@@ -847,7 +863,7 @@ export async function getShiftZReport(shiftId: string): Promise<PosZReport | nul
         }
       } else if (d.documentType === 'sales_return' || d.posMode === 'return') {
         returnsCount += 1;
-        returnsTotal = round2(returnsTotal + total);
+        returnsTotal = round2(returnsTotal + total + points);
         if (mode === 'card') {
           tenderRefunds.card = round2(tenderRefunds.card + total);
         } else if (mode === 'bank') {

@@ -2861,6 +2861,8 @@ textarea.input {
   min-height: 0;
   padding: 16px 18px 12px;
 }
+/* An extra tab (supplier Withholding tax, customer Points) hides the party form: `display: flex` must not override [hidden]. */
+.party-form-body[hidden] { display: none; }
 
 /* The fieldset only carries "disabled" for view-only users. A fieldset does not pass a
    height limit to its children, so the tab panel never scrolled and long tabs ran
@@ -12822,4 +12824,40 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
   .avr-result-cell, .avr-decision-cell { min-width: 0; }
   .avr-table td[data-label="Note"] { grid-column: 1 / -1; }
   .avr-table td .field, .avr-table td .field input { width: 100%; max-width: none; }
+}
+/* Sales → Loyalty points and the customer's Points tab (v2.62.0). */
+.loyalty-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.loyalty-grid .field { margin: 0; }
+.loyalty-msg { margin: 0 16px 12px; }
+.loyalty-table td.loyalty-wrap { white-space: normal; min-width: 160px; overflow-wrap: break-word; }
+.loyalty-nowrap { white-space: nowrap; }
+.loyalty-table .asset-sub { display: block; }
+.table.loyalty-table { min-width: 0; }
+.loyalty-table th.num, .loyalty-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.loyalty-toolbar { margin: 0; padding: 12px 16px; }
+.loyalty-head-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0; font-size: 13px; color: var(--ink-muted); }
+.loyalty-head-sum strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.loyalty-basis { max-width: 720px; margin: 16px 20px 20px; }
+.loyalty-points-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.loyalty-balance { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 16px; margin: 0; max-width: 720px; }
+.loyalty-balance > div { display: grid; gap: 2px; }
+.loyalty-balance dt { font-size: 12px; color: var(--ink-muted); }
+.loyalty-balance dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.loyalty-adjust { margin: 0; }
+.pos-points-block { border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px; }
+.pos-points-block .pos-muted, .pos-points-block .pos-change { margin: 0; }
+@media (max-width: 1100px) {
+  .loyalty-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .screen-tab-panel .loyalty-table td, .screen-tab-panel .loyalty-table th { white-space: normal; }
+  .screen-tab-panel .loyalty-table td.loyalty-wrap { min-width: 0; }
+  .screen-tab-panel .loyalty-table td.loyalty-nowrap, .screen-tab-panel .loyalty-table td.num { white-space: nowrap; }
+}
+/* Narrow: the months table keeps month, earned, spent, closing and the books (the rest is on wider screens). */
+@media (max-width: 900px) {
+  .loyalty-table .loyalty-opt { display: none; }
+  .screen-tab-panel .loyalty-table td.loyalty-wrap, .loyalty-table td.loyalty-wrap { min-width: 110px; }
+  .loyalty-table th, .loyalty-table td { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 640px) {
+  .loyalty-grid { grid-template-columns: 1fr; }
 }

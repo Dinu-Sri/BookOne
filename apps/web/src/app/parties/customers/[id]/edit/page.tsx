@@ -1,9 +1,12 @@
 import { redirect } from 'next/navigation';
+import { getCustomerPoints } from '@/app/actions/loyalty';
 import { getParty } from '@/app/actions/parties';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { PermissionDeniedCard } from '@/components/layout/permission-denied-card';
+import { todayString } from '@/components/module/list-page';
 import { PartyForm } from '@/components/parties/party-form';
+import { CustomerPointsPanel } from '@/components/sales/loyalty-forms';
 import { jobCanWrite } from '@/lib/access';
 
 export default async function EditCustomerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +19,8 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
     redirect('/login');
   }
   if (!party || !party.isCustomer) redirect('/parties/customers');
+  // The Points tab shows to jobs that can see Loyalty points (Sales → Discounts access).
+  const points = await getCustomerPoints(id, { history: true }).catch(() => null);
 
   if (!jobCanWrite(tenant, 'Customers')) {
     return (
@@ -33,7 +38,17 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
   return (
     <BookOneShell active="Customers" tenant={tenant}>
       <div className="workspace party-workspace">
-        <PartyForm mode="edit" roleContext="customer" party={party} backHref="/parties/customers" />
+        <PartyForm
+          mode="edit"
+          roleContext="customer"
+          party={party}
+          backHref="/parties/customers"
+          extraTabs={
+            points && (points.enabled || points.history.length > 0)
+              ? [{ id: 'points', label: 'Points', content: <CustomerPointsPanel partyId={id} data={points} canAdjust={jobCanWrite(tenant, 'Discounts')} today={todayString()} /> }]
+              : []
+          }
+        />
       </div>
     </BookOneShell>
   );

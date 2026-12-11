@@ -43,6 +43,7 @@ export const NAV_HINTS: Record<string, string> = {
   POS: 'The shop counter till.',
   'POS History': 'Past till sales and shifts.',
   Discounts: 'Discount rules for your prices.',
+  'Loyalty points': 'Points customers earn at the till, what they are worth and when they expire.',
   // Purchase
   'Purchase Orders': 'Orders you send to suppliers.',
   'Goods Received': 'Stock that arrived from suppliers.',

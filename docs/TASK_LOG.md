@@ -1,3 +1,11 @@
+## 2026-12-11 — Loyalty points (roadmap item 7, v2.62.0)
+
+v2.62.0: POS sales to a named customer earn points (Dr 4070 · Cr 2430); points pay part of a later bill on the POS pay sheet; returns give spent points back first and take back what the returned part earned; monthly expiry run; corrections with a reason; Sales → Loyalty points (Liability, Customers, Expire points, Settings, What it posts) and a customer Points tab; receipt and Z report lines; AgentBridge `list_loyalty_points` and `loyalty_liability`. Settings for the valid alternatives (allocation face value or SLFRS 15 relative price with breakage; VAT on the full price or the money part). CoreGuard 2.17.0: migration 085 and guard G22, checks CG-A16 and CG-A17, CG-A05 revision 3 (points count as tender on POS bills). Golden GC-011 now replays its loyalty events: 28 passed, 4 waiting (input VAT apportionment). Dev app checked at 1920, 1366×768 and 768; six layout findings fixed, including the party form showing under an extra tab (also fixes the supplier Withholding tax tab). CHG-20261211-loyalty-points.
+
+## 2026-12-11 — Phase C checked on staging (v2.61.0)
+
+Staging v2.61.0 · fcc7090: a one-asset round started, counted by scan, approved with a signature and closed with nothing posted; report and Due count correct; layout fits at 1366 and stacks at 768. The sign-up tiles need a fresh sign-up to check. Report wording "1 assets" fixed for the next version. AI module to be built after item 8 (owner). CHG-20261211-assets-phase-c-staging-check.
+
 ## 2026-12-11 — Design doc: AI-native BookOne (roadmap item 9)
 
 New AI_AGENTS_DESIGN: right-side AI panel (header icon between the date selector and notifications, history and sessions), Ask the books (read only, every figure cited), reconciliation agent (suggested cases only; a person confirms). Migration 087, guard G24, proposed checks CG-X01–X03. Docs only, no version bump.

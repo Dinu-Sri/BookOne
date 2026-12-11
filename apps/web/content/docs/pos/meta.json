@@ -1,4 +1,4 @@
 {
   "title": "POS",
-  "pages": ["index"]
+  "pages": ["index", "loyalty-points"]
 }

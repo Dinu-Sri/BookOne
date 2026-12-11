@@ -299,7 +299,11 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
       await assertDimensionScope(original);
       const { withholdingReversalProblem } = await import('@/lib/withholding-db');
       const { assetReversalProblem } = await import('@/lib/assets-db');
-      const problem = (await withholdingReversalProblem(user.tenantId, transactionId)) ?? (await assetReversalProblem(user.tenantId, transactionId));
+      const { loyaltyReversalProblem } = await import('@/lib/loyalty-db');
+      const problem =
+        (await withholdingReversalProblem(user.tenantId, transactionId)) ??
+        (await assetReversalProblem(user.tenantId, transactionId)) ??
+        (await loyaltyReversalProblem(user.tenantId, transactionId));
       if (problem) throw new Error(problem);
       return reverseOperation({
         tenantId: user.tenantId,

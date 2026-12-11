@@ -59,6 +59,18 @@ import {
   DISCOUNTS_ALLOWED_ACCOUNT,
 } from '@bookone/accounting';
 import { childKey, postOperation, allocate, recordMovements, type OperationKind } from '@bookone/ledger-core';
+import type { LoyaltySettings } from '@bookone/accounting';
+import {
+  earnOnSale,
+  ensureLoyaltyAccounts,
+  loyaltySettings,
+  planRedeem,
+  planReturn,
+  recordRedeem,
+  recordReturn,
+  type RedeemPlan,
+  type ReturnPlan,
+} from '@/lib/loyalty-db';
 import { OPERATION_KEY_MESSAGE } from '@/lib/coreguard-error-map';
 import { oncePerForm } from '@/lib/operation';
 import { inDimensionScope, requireTenantContext } from '@bookone/auth';
@@ -184,6 +196,10 @@ const createSchema = z.object({
   paymentAccountCode: z.string().max(20).optional(), // POS / cash invoice / cash purchase
   /** A counter sale paid in more than one way: these parts go to their own accounts, the rest to paymentAccountCode. */
   otherPayments: z.array(z.object({ accountCode: z.string().max(20), amount: z.number().positive() })).max(5).optional(),
+  /** POS: loyalty points paying part of the sale (docs/LOYALTY_POINTS_DESIGN.md). */
+  loyaltyPoints: z.number().int().positive().optional(),
+  /** POS: earn points on this sale (yes unless false, when the company has points on). */
+  loyaltyEarn: z.boolean().optional(),
   saleChannel: z.enum(['local', 'export']).optional().default('local'),
   invoiceKind: z.enum(['commercial', 'tax_invoice']).optional().default('commercial'),
   placeOfSupply: z.string().max(255).optional(),
@@ -2099,6 +2115,9 @@ export async function createCommercialDocumentWithUser(
       }
 
       let transactionId: string | null = null;
+      let loyaltyCfg: LoyaltySettings | undefined;
+      let loyaltyRedeem: RedeemPlan | null = null;
+      let loyaltyReturn: ReturnPlan | null = null;
       let postedAt: Date | null = null;
       let amountInWords: string | null = null;
       // May be adjusted when sales return reverses VAT
@@ -2276,13 +2295,23 @@ export async function createCommercialDocumentWithUser(
           paymentAccountCode = '5100';
           postedTotal = grnInvAmt;
         } else if (parsed.documentType === 'sales_return') {
-          const built = buildSalesReturnPosting({
+          const returnInput = {
             lines: saleLines,
             headerDiscount,
             refundCashAccountCode: parsed.paymentAccountCode ?? null,
             vatRatePercent: returnVatRate,
             memo: documentNumber,
-          });
+          };
+          let built = buildSalesReturnPosting(returnInput);
+          // A POS sale paid partly with points gives the points back first, cash after (docs/LOYALTY_POINTS_DESIGN.md section 3).
+          if (linkedSource?.documentType === 'pos_sale' && parsed.sourceDocumentId && !asDraft) {
+            loyaltyCfg = await loyaltySettings(user.tenantId);
+            loyaltyReturn = await planReturn({ tenantId: user.tenantId, sourceDocumentId: parsed.sourceDocumentId, returnTotal: built.grandTotal }, loyaltyCfg);
+            if (loyaltyReturn.tender) {
+              await ensureLoyaltyAccounts(user.tenantId, loyaltyCfg);
+              built = buildSalesReturnPosting({ ...returnInput, pointsRefund: loyaltyReturn.tender });
+            }
+          }
           postingLines = built.lines;
           accountingType = 'sales_return';
           direction = 'money_out';
@@ -2399,10 +2428,33 @@ export async function createCommercialDocumentWithUser(
           };
           let built = buildSalesInvoicePosting(saleInput);
           const others = parsed.documentType === 'pos_sale' ? (parsed.otherPayments ?? []) : [];
-          if (others.length > 0) {
-            const rest = (Math.round(built.grandTotal * 100) - others.reduce((t, p) => t + Math.round(p.amount * 100), 0)) / 100;
-            if (rest < 0) throw new Error('The card and bank parts are more than the sale.');
-            built = buildSalesInvoicePosting({ ...saleInput, cashSplit: [{ accountCode: cashCode!, amount: rest }, ...others] });
+          // Loyalty points paying part of a POS sale: checked and the customer's points locked here, written after the document.
+          if (parsed.documentType === 'pos_sale' && parsed.loyaltyPoints && !asDraft) {
+            loyaltyCfg = await loyaltySettings(user.tenantId);
+            loyaltyRedeem = await planRedeem(
+              { tenantId: user.tenantId, partyId: party.id, partyName: party.name, points: parsed.loyaltyPoints, billTotal: built.grandTotal },
+              loyaltyCfg,
+            );
+            await ensureLoyaltyAccounts(user.tenantId, loyaltyCfg);
+          }
+          const pointsTender = loyaltyRedeem?.tender;
+          if (others.length > 0 || pointsTender) {
+            const rest =
+              (Math.round(built.grandTotal * 100) -
+                others.reduce((t, p) => t + Math.round(p.amount * 100), 0) -
+                Math.round((pointsTender?.amount ?? 0) * 100)) /
+              100;
+            if (rest < 0) throw new Error(pointsTender ? 'The points, card and bank parts are more than the sale.' : 'The card and bank parts are more than the sale.');
+            built = buildSalesInvoicePosting({
+              ...saleInput,
+              ...(others.length > 0 ? { cashSplit: [{ accountCode: cashCode!, amount: rest }, ...others] } : {}),
+              ...(pointsTender ? { pointsTender } : {}),
+            });
+            // VAT on the cash part only (company setting) moves the points part's VAT into revenue.
+            if (pointsTender && built.vatTotal !== docTaxTotal) {
+              docTaxTotal = built.vatTotal;
+              supplyExVat = built.netTotal;
+            }
           }
           postingLines = built.lines;
           paymentAccountCode = cashCode ?? '1300';
@@ -2802,6 +2854,61 @@ export async function createCommercialDocumentWithUser(
               eq(businessDocuments.id, parsed.sourceDocumentId),
             ),
           );
+      }
+
+      // Loyalty points (docs/LOYALTY_POINTS_DESIGN.md): written in this transaction, after the document they name.
+      if (!asDraft && transactionId && (loyaltyRedeem || parsed.documentType === 'pos_sale' || loyaltyReturn)) {
+        const loyaltyCtx = {
+          tenantId: user.tenantId,
+          userId: user.id,
+          partyName: party.name,
+          brandId: dimensions.brandId,
+          locationId: dimensions.locationId,
+        };
+        if (loyaltyRedeem) {
+          await recordRedeem(
+            { tenantId: user.tenantId, userId: user.id, partyId: party.id, documentId: document.id, transactionId, date: parsed.issueDate, operationKey: postKey },
+            loyaltyRedeem,
+          );
+        }
+        if (parsed.documentType === 'pos_sale' && parsed.loyaltyEarn !== false) {
+          loyaltyCfg ??= await loyaltySettings(user.tenantId);
+          await earnOnSale(
+            loyaltyCtx,
+            {
+              partyId: party.id,
+              documentId: document.id,
+              documentNumber,
+              date: parsed.issueDate,
+              operationKey: postKey,
+              sale: {
+                totalInclVat: docTotal,
+                netExclVat: supplyExVat,
+                exemptAmount: Math.max(0, Math.round((supplyExVat - taxableNet) * 100) / 100),
+                pointsPaid: loyaltyRedeem?.tender.amount ?? 0,
+              },
+            },
+            loyaltyCfg,
+          );
+        }
+        if (loyaltyReturn && loyaltyCfg && parsed.sourceDocumentId) {
+          await recordReturn(
+            loyaltyCtx,
+            {
+              partyId: party.id,
+              sourceDocumentId: parsed.sourceDocumentId,
+              returnDocumentId: document.id,
+              returnNumber: documentNumber,
+              transactionId,
+              date: parsed.issueDate,
+              operationKey: postKey,
+              returnTotal: docTotal,
+              returnNet: supplyExVat,
+            },
+            loyaltyReturn,
+            loyaltyCfg,
+          );
+        }
       }
 
       // P1: apply return against source open balance (subledger integrity).

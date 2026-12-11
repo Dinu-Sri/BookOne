@@ -324,6 +324,15 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     additionalProperties: false,
     properties: { status: { type: 'string', enum: ['open', 'counting', 'review', 'closed', 'cancelled', 'all'] } },
   },
+  list_loyalty_points: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      customer: { type: 'string', minLength: 1, maxLength: 120 },
+      expiringWithinDays: { type: 'integer', minimum: 0, maximum: 366 },
+    },
+  },
+  loyalty_liability: { type: 'object', additionalProperties: false, properties: {} },
   list_withholding: {
     type: 'object',
     additionalProperties: false,

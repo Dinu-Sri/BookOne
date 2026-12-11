@@ -183,6 +183,10 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'asset_depreciation_lines',
   'asset_disposals',
   'asset_verification_items',
+  // Loyalty points (migration 085): settings, the register, then what each row used.
+  'loyalty_settings',
+  'loyalty_entries',
+  'loyalty_consumptions',
 ] as const;
 
 export const TRADING_COUNT_KEYS = [
@@ -308,6 +312,10 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'asset_depreciation_lines',
   'asset_disposals',
   'asset_verification_items',
+  // Loyalty points (migration 085): settings, the register, then what each row used.
+  'loyalty_settings',
+  'loyalty_entries',
+  'loyalty_consumptions',
 ] as const;
 
 /**
@@ -332,6 +340,10 @@ export const ARCHIVE_SQL_TABLES = [
   'asset_depreciation_lines',
   'asset_disposals',
   'asset_verification_items',
+  // Loyalty points (migration 085): settings, the register, then what each row used.
+  'loyalty_settings',
+  'loyalty_entries',
+  'loyalty_consumptions',
 ] as const;
 
 /** Columns that point at a user (remapped to the person restoring). */
@@ -356,6 +368,7 @@ export const ARCHIVE_USER_FK_KEYS = [
   'handedOverBy',
   'cancelledBy',
   'decidedBy',
+  'updatedBy',
 ] as const;
 
 export function camelKey(column: string): string {

@@ -31,6 +31,7 @@ import {
   publishPosDisplay,
 } from '@/lib/pos/customer-display-channel';
 import { createQuickProduct } from '@/app/actions/inventory';
+import { getCustomerPoints, getDocumentPoints } from '@/app/actions/loyalty';
 import { posLinkedReturnPreview, posPrintEffects, posPrintModeLabel, vatOn } from '@bookone/accounting';
 
 import { askConfirm } from '@/components/ui/ask';
@@ -88,6 +89,10 @@ export function PosTerminal({
   const [products, setProducts] = useState<PosProductLite[]>(() => bootstrap.products);
   const [saveBusyKey, setSaveBusyKey] = useState<string | null>(null);
   const [partyName, setPartyName] = useState('Walk-in');
+  // The picked customer's id, so points go to the right one when two share a name ('' = walk-in).
+  const [partyId, setPartyId] = useState('');
+  const [loyalty, setLoyalty] = useState<{ enabled: boolean; points: number; pointValue: number; minRedeemPoints: number } | null>(null);
+  const [usePoints, setUsePoints] = useState('');
   const [headerDiscount, setHeaderDiscount] = useState(0);
   const [discountId, setDiscountId] = useState('');
   const [invoiceKind, setInvoiceKind] = useState<'commercial' | 'tax_invoice'>('commercial');
@@ -273,8 +278,44 @@ export function PosTerminal({
       ? linkedReturnPreview.total
       : Math.round((net + vat) * 100) / 100;
 
+  // Loyalty points pay part of a sale (docs/LOYALTY_POINTS_DESIGN.md); the tender pays what is left (`due`).
+  const pointsMax =
+    mode === 'sale' && loyalty?.enabled && loyalty.points > 0 && loyalty.pointValue > 0
+      ? Math.min(loyalty.points, Math.floor(total / loyalty.pointValue + 1e-9))
+      : 0;
+  const pointsNum = pointsMax > 0 ? Math.max(0, Math.floor(Number(usePoints.replace(/[^0-9]/g, '')) || 0)) : 0;
+  const pointsPay = loyalty && pointsNum > 0 ? Math.min(total, Math.round(pointsNum * loyalty.pointValue * 100) / 100) : 0;
+  const due = Math.round((total - pointsPay) * 100) / 100;
+
   const cashNum = Number(String(cashTendered).replace(/[^0-9.]/g, '')) || 0;
-  const change = tender === 'cash' ? Math.max(0, Math.round((cashNum - total) * 100) / 100) : 0;
+  const change = tender === 'cash' ? Math.max(0, Math.round((cashNum - due) * 100) / 100) : 0;
+
+  useEffect(() => {
+    setUsePoints('');
+    if (!partyId || mode !== 'sale') {
+      setLoyalty(null);
+      return;
+    }
+    let live = true;
+    getCustomerPoints(partyId)
+      .then((r) => {
+        if (live) setLoyalty(r ? { enabled: r.enabled, points: r.points, pointValue: r.pointValue, minRedeemPoints: r.minRedeemPoints } : null);
+      })
+      .catch(() => live && setLoyalty(null));
+    return () => {
+      live = false;
+    };
+  }, [partyId, mode]);
+
+  function choosePoints(raw: string) {
+    setUsePoints(raw);
+    const n = Math.max(0, Math.floor(Number(raw.replace(/[^0-9]/g, '')) || 0));
+    const pay = loyalty ? Math.min(total, Math.round(n * loyalty.pointValue * 100) / 100) : 0;
+    const left = Math.max(0, Math.round((total - pay) * 100) / 100);
+    setCashTendered(String(left));
+    setMixedCash(String(left));
+    setMixedCard('0');
+  }
 
   // Push cart to customer display
   useEffect(() => {
@@ -630,6 +671,7 @@ export function PosTerminal({
       }
       setSourceTicket(res.ticket);
       setPartyName(res.ticket.partyName);
+      setPartyId(bootstrap.partyOptions.find((p) => p.name === res.ticket!.partyName)?.id ?? '');
       setFreeReturn(false);
       setCart([]);
       setStatus(`Loaded ${res.ticket.documentNumber}`);
@@ -657,6 +699,7 @@ export function PosTerminal({
     }
     setError(null);
     setTender('cash');
+    setUsePoints('');
     setCashTendered(String(total));
     setMixedCash(String(total));
     setMixedCard('0');
@@ -722,7 +765,7 @@ export function PosTerminal({
             subtotal: Number(data.doc.subtotal),
             tax: Number(data.doc.taxTotal),
             total: Number(data.doc.total),
-            footer: data.register?.receiptFooter ?? register?.receiptFooter,
+            footer: [await pointsFooter(id), data.register?.receiptFooter ?? register?.receiptFooter].filter(Boolean).join('\n') || undefined,
             paperChars: 42,
           });
           refreshThermalStatus();
@@ -752,14 +795,24 @@ export function PosTerminal({
 
   function completeSale() {
     if (!shiftId || !registerId) return;
-    if (tender === 'cash' && cashNum + 0.001 < total) {
-      setError('Cash tendered is less than total');
+    if (pointsNum > 0 && loyalty) {
+      if (pointsNum > pointsMax) {
+        setError(`Use up to ${pointsMax} points on this bill.`);
+        return;
+      }
+      if (pointsNum < loyalty.minRedeemPoints) {
+        setError(`Points pay from ${loyalty.minRedeemPoints} points.`);
+        return;
+      }
+    }
+    if (tender === 'cash' && cashNum + 0.001 < due) {
+      setError(pointsPay > 0 ? 'Cash tendered is less than what is left after points' : 'Cash tendered is less than total');
       return;
     }
     if (tender === 'mixed') {
       const c = Number(mixedCash) || 0;
       const card = Number(mixedCard) || 0;
-      if (Math.round((c + card) * 100) / 100 + 0.001 < total) {
+      if (Math.round((c + card) * 100) / 100 + 0.001 < due) {
         setError('Mixed tenders must cover total');
         return;
       }
@@ -772,12 +825,14 @@ export function PosTerminal({
         registerId,
         shiftId,
         partyName: partyName || 'Walk-in',
+        partyId: partyId || null,
+        ...(pointsNum > 0 ? { loyaltyPoints: pointsNum } : {}),
         invoiceKind: bootstrap.vatRegistered ? invoiceKind : 'commercial',
         tender,
         cashAmount:
           tender === 'cash' ? cashNum : tender === 'mixed' ? Number(mixedCash) || 0 : 0,
-        cardAmount: tender === 'card' ? total : tender === 'mixed' ? Number(mixedCard) || 0 : 0,
-        bankAmount: tender === 'bank' ? total : 0,
+        cardAmount: tender === 'card' ? due : tender === 'mixed' ? Number(mixedCard) || 0 : 0,
+        bankAmount: tender === 'bank' ? due : 0,
         headerDiscount: discountId ? 0 : discountAmt,
         discountId: discountId || null,
         lines: cart.map((l) => ({
@@ -800,6 +855,8 @@ export function PosTerminal({
       setDiscountId('');
       setHeaderDiscount(0);
       setInvoiceKind('commercial');
+      setUsePoints('');
+      if (partyId) void getCustomerPoints(partyId).then((r) => r && setLoyalty({ enabled: r.enabled, points: r.points, pointValue: r.pointValue, minRedeemPoints: r.minRedeemPoints })).catch(() => undefined);
       setStatus(`Sale ${res.documentNumber} complete`);
       const kick = tender === 'cash' || tender === 'mixed';
       await finishPrint(res.id, { kickDrawer: kick, mode: 'sale' });
@@ -1217,10 +1274,16 @@ export function PosTerminal({
             <div className="pos-cart-head">
               <label>
                 Customer
-                <select value={partyName} onChange={(e) => setPartyName(e.target.value)}>
-                  <option value="Walk-in">Walk-in</option>
+                <select
+                  value={partyId}
+                  onChange={(e) => {
+                    setPartyId(e.target.value);
+                    setPartyName(bootstrap.partyOptions.find((p) => p.id === e.target.value)?.name ?? 'Walk-in');
+                  }}
+                >
+                  <option value="">Walk-in</option>
                   {bootstrap.partyOptions.map((p) => (
-                    <option key={p.id} value={p.name}>
+                    <option key={p.id} value={p.id}>
                       {p.code ? `${p.code} — ` : ''}
                       {p.name}
                     </option>
@@ -1491,6 +1554,7 @@ export function PosTerminal({
                     Sales tender — Cash {money(zPreview.tenderSales.cash)} · Card{' '}
                     {money(zPreview.tenderSales.card)} · Bank {money(zPreview.tenderSales.bank)} · Mixed{' '}
                     {money(zPreview.tenderSales.mixed)}
+                    {zPreview.tenderSales.points > 0 ? ` · Points ${money(zPreview.tenderSales.points)}` : ''}
                   </p>
                 </div>
                 <div className="pos-cash-block">
@@ -1557,6 +1621,33 @@ export function PosTerminal({
               {mode === 'return' ? 'Refund' : 'Total due'}{' '}
               <strong>LKR {money(total)}</strong>
             </p>
+            {pointsMax > 0 && loyalty ? (
+              <div className="pos-cash-block pos-points-block">
+                <label>
+                  Pay with points
+                  <input className="input" value={usePoints} onChange={(e) => choosePoints(e.target.value)} inputMode="numeric" placeholder="0" />
+                </label>
+                <div className="pos-chips">
+                  <button type="button" onClick={() => choosePoints(String(pointsMax))}>
+                    Use {pointsMax.toLocaleString('en-LK')}
+                  </button>
+                  {usePoints ? (
+                    <button type="button" onClick={() => choosePoints('')}>
+                      None
+                    </button>
+                  ) : null}
+                </div>
+                <p className="pos-muted">
+                  {partyName} has {loyalty.points.toLocaleString('en-LK')} points · one point pays LKR {money(loyalty.pointValue)}
+                  {loyalty.minRedeemPoints > 0 ? ` · from ${loyalty.minRedeemPoints} points` : ''}
+                </p>
+                {pointsPay > 0 ? (
+                  <p className="pos-change">
+                    Points pay <strong>LKR {money(pointsPay)}</strong> · left to pay <strong>LKR {money(due)}</strong>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="pos-tender-tabs">
               {(mode === 'return'
                 ? (['cash', 'card', 'bank'] as Tender[])
@@ -1585,7 +1676,7 @@ export function PosTerminal({
                   />
                 </label>
                 <div className="pos-chips">
-                  <button type="button" onClick={() => setCashTendered(String(total))}>
+                  <button type="button" onClick={() => setCashTendered(String(due))}>
                     Exact
                   </button>
                   {CASH_CHIPS.map((c) => (
@@ -1640,11 +1731,22 @@ export function PosTerminal({
                 ? 'Posting…'
                 : mode === 'return'
                   ? `Complete refund · LKR ${money(total)}`
-                  : `Complete sale · LKR ${money(total)}`}
+                  : `Complete sale · LKR ${money(due)}${pointsPay > 0 ? ' + points' : ''}`}
             </button>
           </div>
         </div>
       ) : null}
     </div>
   );
+}
+
+/** Points on a bill for the thermal slip: "Points used 20 (LKR 20.00) · Points earned 11". */
+async function pointsFooter(documentId: string): Promise<string> {
+  try {
+    const p = await getDocumentPoints(documentId);
+    if (!p) return '';
+    return [p.spent ? `Points used ${p.spent} (LKR ${p.spentValue.toFixed(2)})` : '', p.earned ? `Points earned ${p.earned}` : ''].filter(Boolean).join(' · ');
+  } catch {
+    return '';
+  }
 }

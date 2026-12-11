@@ -48,6 +48,8 @@ export async function replay(input: {
   gaps: readonly GoldenGap[];
   /** Event id → which waiting or missing event it builds on. */
   after: Readonly<Record<string, string>>;
+  /** Modules BookOne has now: an event that needs one of these is entered, not left waiting. */
+  built?: ReadonlySet<string>;
   /** The real date: the replay runs with the clock of the scenario. */
   today: string;
 }): Promise<CompanyReport> {
@@ -61,7 +63,7 @@ export async function replay(input: {
   const fail = (id: string, text: string) => report.failures.push(`${company.code} ${id}: ${text}`);
 
   for (const event of events) {
-    if (event.requiresModule || after[event.id]) {
+    if ((event.requiresModule && !input.built?.has(event.requiresModule)) || after[event.id]) {
       report.waiting += 1;
       skipped.add(event.id);
       continue;

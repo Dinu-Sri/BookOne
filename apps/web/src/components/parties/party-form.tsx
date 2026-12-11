@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   createPartyFromForm,
   updatePartyFromForm,
@@ -51,6 +51,12 @@ export function PartyForm({
   const isVendorDefault = party?.isVendor ?? roleContext === 'vendor';
   const [tab, setTab] = useState<TabId | string>('identity');
   const extraOpen = extraTabs.some((t) => t.id === tab);
+  // `#points` in a link opens that extra tab (Loyalty points → a customer).
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id && extraTabs.some((t) => t.id === id)) setTab(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="party-form-shell">

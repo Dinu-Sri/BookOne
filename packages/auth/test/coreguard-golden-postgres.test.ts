@@ -1,7 +1,7 @@
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { goldenCodes, loadGolden } from '../../coreguard/src/golden/dsl';
-import { AFTER, GOLDEN_GAPS } from '../../coreguard/src/golden/gaps';
+import { AFTER, BUILT_MODULES, GOLDEN_GAPS } from '../../coreguard/src/golden/gaps';
 import { sqlProbe } from '../../coreguard/src/golden/probe';
 import { replay, type CompanyReport } from '../../coreguard/src/golden/replay';
 import { goldenDriver } from './golden-driver';
@@ -69,7 +69,7 @@ describe.skipIf(!runPg)('golden companies', () => {
     await driver.setup();
     const probe = sqlProbe({ sql, tenantId, golden, reports: driver.reports });
     await probe.take();
-    const report = await replay({ golden, driver, probe, gaps: GOLDEN_GAPS, after: AFTER[code] ?? {}, today: new Date(vi.getRealSystemTime()).toISOString().slice(0, 10) });
+    const report = await replay({ golden, driver, probe, gaps: GOLDEN_GAPS, after: AFTER[code] ?? {}, built: BUILT_MODULES, today: new Date(vi.getRealSystemTime()).toISOString().slice(0, 10) });
     reports.push(report);
     if (process.env.GOLDEN_OUT) (await import('node:fs')).appendFileSync(process.env.GOLDEN_OUT, report.failures.map((f) => `${f}
 `).join(''));

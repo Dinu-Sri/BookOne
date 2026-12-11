@@ -13,6 +13,7 @@ type Inputs = Record<string, any>;
 const rupees = (cents: number) => cents / 100;
 const done: DriverResult = { status: 'done' };
 const refused = (reason: string): DriverResult => ({ status: 'refused', reason });
+const LOYALTY_LIABILITY = '2430';
 
 /** What the person who counts types in. The key gives these only in the summary text. */
 const COUNTS: Record<string, { location: string; lines: Record<string, number> }> = {
@@ -37,6 +38,8 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
   const docs = new Map<string, { id: string; transactionId?: string }>();
   const entries = new Map<string, string>();
   const product = (sku: string) => company.products.find((p) => p.sku === sku)!;
+  /** Loyalty points (GC-011): what one point pays, in cents, from the key's events; 100 when the key gives none. */
+  const pointValueCents = () => Number(golden.scenario.events.find((e) => e.type === 'loyalty_points_issued')?.inputs.pointValue ?? 100);
 
   const result = (r: any): DriverResult => ((r?.ok ?? r?.success) ? done : refused(String(r?.error ?? JSON.stringify(r))));
   const form = (values: Record<string, string>) => {
@@ -99,7 +102,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     };
   };
 
-  const sale = (e: GoldenEvent, documentType: 'sales_invoice' | 'pos_sale', paymentAccountCode?: string, otherPayments?: Inputs[]) => {
+  const sale = (e: GoldenEvent, documentType: 'sales_invoice' | 'pos_sale', paymentAccountCode?: string, otherPayments?: Inputs[], extra: Inputs = {}) => {
     const lines: Inputs[] = [];
     for (const l of e.inputs.lines as Inputs[]) {
       // A negative line in the key is a discount on the line before it: BookOne has a discount field instead.
@@ -112,7 +115,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       }
     }
     return commercial(e.inputs.document ?? e.id, {
-      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), lines,
+      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), ...extra, lines,
     });
   };
 
@@ -299,8 +302,21 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     goods_received_note: (e) => purchase(e, 'goods_receipt'),
     sales_invoice: (e) => sale(e, 'sales_invoice'),
     pos_sale: (e) => {
-      const [first, ...rest] = e.inputs.payment as Inputs[];
-      return sale(e, 'pos_sale', first!.account, rest.map((p) => ({ accountCode: p.account, amount: rupees(p.amount) })));
+      // A payment to the points liability is loyalty points paying part of the bill (GC-011 E11): the till takes points, not an account.
+      const paid = e.inputs.payment as Inputs[];
+      const points = paid.filter((p) => p.account === LOYALTY_LIABILITY).reduce((s, p) => s + p.amount, 0);
+      const [first, ...rest] = paid.filter((p) => p.account !== LOYALTY_LIABILITY);
+      return sale(e, 'pos_sale', first!.account, rest.map((p) => ({ accountCode: p.account, amount: rupees(p.amount) })), {
+        // The key gives points as their own events (loyalty_points_issued), so the sale earns none at the till.
+        loyaltyEarn: false,
+        ...(points ? { loyaltyPoints: Math.round(points / pointValueCents()) } : {}),
+      });
+    },
+    loyalty_points_issued: async (e) => {
+      const r = await (await actions('loyalty')).issuePointsForBill!({ documentId: doc(e.inputs.bill).id, operationKey: randomUUID() } as never);
+      if (!r.ok) return refused(String(r.error));
+      const want = Number(e.inputs.pointsIssued);
+      return r.points === want ? done : refused(`BookOne gave ${r.points} points; the key gives ${want}.`);
     },
     sales_return: (e) => {
       const i = e.inputs;
@@ -557,6 +573,16 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           await sql`UPDATE parties SET wht_rate_bp = ${Math.round(rate * 10_000)}, wht_threshold = ${above[1]!.replace(/,/g, '')},
             wht_kind = 'a resident individual service provider' WHERE id = ${people.get(p.id)!}`;
         }
+      }
+      // Loyalty points (GC-011, rule SM-04): "earn 1 point per LKR 100 spent", points at face value, VAT on the full price.
+      const earn = /earn (\d+) points? per LKR ([\d,]+)/i.exec(company.parties.map((p) => String((p as Inputs).note ?? '')).join(' '));
+      if (golden.scenario.events.some((e) => e.type === 'loyalty_points_issued') && earn) {
+        const r = await (await actions('loyalty')).saveLoyaltySettings!({
+          enabled: true, earnUnit: Number(earn[2]!.replace(/,/g, '')), pointsPerUnit: Number(earn[1]), pointValue: rupees(pointValueCents()),
+          earnBase: 'total_incl_vat', earnOnExempt: true, earnOnPointsPaid: false, allocation: 'face_value', breakageRateBp: 0,
+          expiryMonths: 12, minRedeemPoints: 0, vatOnPoints: 'full_price', liabilityAccountCode: LOYALTY_LIABILITY, deferralAccountCode: '4070',
+        } as never);
+        if (!r.ok) throw new Error(`Loyalty settings: ${r.error}`);
       }
       const opened = new Set(golden.scenario.events.filter((e) => e.type === 'opening_stock').map((e) => e.inputs.product));
       for (const p of company.products) {

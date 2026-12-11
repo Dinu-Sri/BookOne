@@ -55,7 +55,7 @@ export default async function VerificationReportPage({ params }: { params: Promi
           <div>
             <dt>Result</dt>
             <dd>
-              {s.total} assets: {s.found} found, {s.elsewhere} somewhere else, {s.damaged} damaged, {s.notFound} not found
+              {s.total} {s.total === 1 ? 'asset' : 'assets'}: {s.found} found, {s.elsewhere} somewhere else, {s.damaged} damaged, {s.notFound} not found
               {s.uncounted ? `, ${s.uncounted} not counted` : ''}
               {s.unknown ? `; ${s.unknown} ${s.unknown === 1 ? 'tag' : 'tags'} not on the list` : ''}
             </dd>

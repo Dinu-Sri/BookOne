@@ -72,6 +72,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G16: 'Withholding tax kept from payments changed or deleted',
   G17: 'Fixed asset depreciation or disposal changed or deleted',
   G19: 'Asset verification round changed out of order or after it closed',
+  G22: 'Loyalty points changed, used twice or expired early',
   G18: "Fixed asset place, history, label code or signature changed, or another company's place",
   G11: 'Payments for someone else without payer, reason and reference',
 };

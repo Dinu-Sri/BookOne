@@ -11,11 +11,15 @@ export async function rows<T = Row>(query: ReturnType<typeof sql>): Promise<T[]>
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 const str = (v: unknown) => (v == null ? null : String(v));
 
-export type AssetSettings = { depreciationStart: DepreciationStartRule; tagPrefix: string };
+export type AssetSettings = { depreciationStart: DepreciationStartRule; tagPrefix: string; verifyEveryMonths: number };
 
 export async function assetSettings(tenantId: string): Promise<AssetSettings> {
-  const [r] = await rows(sql`SELECT depreciation_start, tag_prefix FROM asset_settings WHERE tenant_id = ${tenantId}::uuid`);
-  return { depreciationStart: (r?.depreciation_start as DepreciationStartRule) ?? 'next_month', tagPrefix: String(r?.tag_prefix ?? 'AST') };
+  const [r] = await rows(sql`SELECT depreciation_start, tag_prefix, verify_every_months FROM asset_settings WHERE tenant_id = ${tenantId}::uuid`);
+  return {
+    depreciationStart: (r?.depreciation_start as DepreciationStartRule) ?? 'next_month',
+    tagPrefix: String(r?.tag_prefix ?? 'AST'),
+    verifyEveryMonths: r?.verify_every_months == null ? 12 : n(r.verify_every_months),
+  };
 }
 
 export type AssetCategory = {
@@ -93,6 +97,9 @@ export type AssetRow = {
   /** Signature state of the current assignment: none asked, waiting, or signed. */
   acceptance: 'none' | 'waiting' | 'signed';
   code: string | null;
+  /** Phase C (migration 082): condition and the day it was last verified in a closed round. */
+  condition: 'good' | 'damaged' | 'under_repair';
+  lastVerifiedOn: string | null;
   state: AssetState;
   postedMonths: string[];
   hasHistory: boolean;
@@ -157,6 +164,8 @@ export async function assetRows(tenantId: string, filter: { id?: string } = {}):
       note: str(r.note),
       brandId: str(r.brand_id),
       brand: str(r.brand_name),
+      condition: ((r.condition as string) ?? 'good') as AssetRow['condition'],
+      lastVerifiedOn: str(r.last_verified_on),
       locationId: str(r.location_id),
       location: str(r.location_name),
       areaId: str(r.area_id),
@@ -258,8 +267,53 @@ export function webAssetPort() {
           area: a.area,
           custodian: a.custodian,
           lastDepreciatedMonth: a.postedMonths.at(-1) ?? a.state.depreciatedThrough,
+          condition: a.condition,
+          lastVerifiedOn: a.lastVerifiedOn,
         }));
       return { ok: true, items, note: 'A person adds, depreciates and disposes assets in BookOne (Fixed assets).' };
+    },
+    async verifications(tenantId: string, filter: { status?: string }) {
+      const status = filter.status ?? 'open';
+      const statuses = status === 'all' ? ['counting', 'review', 'closed', 'cancelled'] : status === 'open' ? ['counting', 'review'] : [status];
+      return withTenantContext(tenantId, async () => {
+        const rounds = await rows(sql`
+          SELECT r.id, r.number, r.name, r.status, r.started_on, r.deadline, r.closed_on, r.approver_name, r.cancel_reason
+            FROM asset_verification_rounds r
+           WHERE r.tenant_id = ${tenantId}::uuid AND r.status = ANY(${`{${statuses.join(',')}}`}::text[])
+           ORDER BY r.created_at DESC LIMIT 50`);
+        const items = rounds.length
+          ? await rows(sql`
+              SELECT round_id, asset_id, COALESCE(tag, scanned_text) AS tag, name, result, decision, note
+                FROM asset_verification_items WHERE round_id = ANY(${`{${rounds.map((r) => String(r.id)).join(',')}}`}::uuid[])`)
+          : [];
+        return {
+          ok: true,
+          rounds: rounds.map((r) => {
+            const mine = items.filter((i) => String(i.round_id) === String(r.id));
+            const assets = mine.filter((i) => i.asset_id);
+            const by = (x: string | null) => assets.filter((i) => (i.result ?? null) === x).length;
+            return {
+              number: String(r.number),
+              name: String(r.name),
+              status: String(r.status),
+              startedOn: String(r.started_on),
+              deadline: str(r.deadline),
+              closedOn: str(r.closed_on),
+              approvedBy: str(r.approver_name),
+              cancelReason: str(r.cancel_reason),
+              counts: {
+                assets: assets.length, found: by('found'), elsewhere: by('elsewhere'), damaged: by('damaged'), notFound: by('not_found'),
+                notCounted: by(null), notOnList: mine.length - assets.length,
+              },
+              differences: mine
+                .filter((i) => !i.asset_id || (i.result && i.result !== 'found'))
+                .slice(0, 200)
+                .map((i) => ({ tag: str(i.tag), name: str(i.name), result: i.asset_id ? str(i.result) : 'not_on_list', decision: str(i.decision), note: str(i.note) })),
+            };
+          }),
+          note: 'Read only. A person counts, decides and closes verification rounds in BookOne (Fixed assets → Asset verification).',
+        };
+      });
     },
   };
 }

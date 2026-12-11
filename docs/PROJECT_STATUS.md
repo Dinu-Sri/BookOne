@@ -1,3 +1,7 @@
+## 2026-12-11 — Fixed assets phase C built (v2.61.0)
+
+Asset verification rounds are built and checked locally; check on staging after deploy (start, count, approve with a signature, report, the Due filter). Next: item 7 loyalty points.
+
 ## 2026-12-11 — Decisions for items 5–8 and fixed assets
 
 The owner accepted the recommendations. Where more than one approach is valid, it is a company setting with the recommendation as the default. Next: fixed assets phase C, then loyalty, input VAT, deferred revenue and online shop settlement.

@@ -28,7 +28,7 @@ export default async function AssetsPage() {
       <h1 className="sr-only">Asset register</h1>
       <Suspense fallback={<div className="workspace">Loading…</div>}>
         <AssetRegisterList
-          rows={registerRows(register.assets)}
+          rows={registerRows(register.assets, setup.settings.verifyEveryMonths)}
           categories={setup.categories.map((c) => ({ id: c.id, name: c.name }))}
           locations={places.locations.map((l) => ({ id: l.id, name: l.name }))}
           toAdd={register.toAdd.length}

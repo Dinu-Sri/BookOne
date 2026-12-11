@@ -13,8 +13,8 @@ import { db, sql, withTenantContext } from '@bookone/db';
 import { childKey, postOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
 import { signatureFromDataUrl, storeAssetBytes } from '@/lib/asset-files';
-import { brandMoveProblem, brandTransferLines, moveScope, type BrandId } from '@/lib/asset-tracking';
 import { assetCategories, assetRows, rows, type AssetRow } from '@/lib/assets-db';
+import { assertAfterHistory, assetFor, moveAssetNow, placesOf } from '@/lib/asset-writes';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { assertModuleWrite } from '@/lib/module-access';
 import { oncePerForm } from '@/lib/operation';
@@ -48,40 +48,9 @@ function refresh(assetId?: string) {
 
 // ── Places ──
 
-export type AssetPlaces = {
-  brands: { id: string; name: string }[];
-  locations: { id: string; name: string; brandId: string | null; brand: string | null }[];
-  areas: { id: string; locationId: string; name: string; assets: number }[];
-  departments: { id: string; name: string; assets: number }[];
-  staff: { id: string; name: string }[];
-};
+import type { AssetPlaces } from '@/lib/asset-writes';
+export type { AssetPlaces };
 
-async function placesOf(tenantId: string): Promise<AssetPlaces> {
-  const [brands, locations, areas, departments, staff] = await Promise.all([
-    rows(sql`SELECT id, name FROM brands WHERE tenant_id = ${tenantId}::uuid AND voided_at IS NULL ORDER BY name`),
-    rows(sql`
-      SELECT l.id, l.name, l.brand_id, b.name AS brand FROM locations l LEFT JOIN brands b ON b.id = l.brand_id
-       WHERE l.tenant_id = ${tenantId}::uuid AND l.voided_at IS NULL AND COALESCE(l.location_type, 'branch') NOT IN ('quarantine', 'on_rent', 'repair', 'wash') ORDER BY l.name`),
-    rows(sql`
-      SELECT r.id, r.location_id, r.name, (SELECT count(*) FROM assets a WHERE a.area_id = r.id AND a.status = 'active')::int AS assets
-        FROM asset_areas r JOIN locations l ON l.id = r.location_id
-       WHERE r.tenant_id = ${tenantId}::uuid AND r.archived_at IS NULL
-         AND COALESCE(l.location_type, 'branch') NOT IN ('quarantine', 'on_rent', 'repair', 'wash') ORDER BY r.name`),
-    rows(sql`
-      SELECT d.id, d.name, (SELECT count(*) FROM assets a WHERE a.custodian_department_id = d.id AND a.status = 'active')::int AS assets
-        FROM asset_departments d WHERE d.tenant_id = ${tenantId}::uuid AND d.archived_at IS NULL ORDER BY d.name`),
-    rows(sql`
-      SELECT id, COALESCE(NULLIF(display_name, ''), name) AS name FROM parties
-       WHERE tenant_id = ${tenantId}::uuid AND kind = 'staff' AND voided_at IS NULL AND merged_into_id IS NULL ORDER BY 2`),
-  ]);
-  return {
-    brands: brands.map((b) => ({ id: String(b.id), name: String(b.name) })),
-    locations: locations.map((l) => ({ id: String(l.id), name: String(l.name), brandId: l.brand_id ? String(l.brand_id) : null, brand: l.brand ? String(l.brand) : null })),
-    areas: areas.map((a) => ({ id: String(a.id), locationId: String(a.location_id), name: String(a.name), assets: Number(a.assets) })),
-    departments: departments.map((d) => ({ id: String(d.id), name: String(d.name), assets: Number(d.assets) })),
-    staff: staff.map((p) => ({ id: String(p.id), name: String(p.name) })),
-  };
-}
 
 /** Brands, locations, areas, departments and staff members to choose from. Rental bays (on rent, repair, wash) and quarantine places hold stock, not assets, so they are left out. */
 export async function getAssetPlaces(): Promise<AssetPlaces> {
@@ -141,18 +110,7 @@ export async function saveAssetDepartment(input: z.input<typeof departmentSchema
 
 // ── Moves ──
 
-async function assetFor(tenantId: string, assetId: string): Promise<AssetRow> {
-  const [a] = await assetRows(tenantId, { id: assetId });
-  if (!a) throw new Error('Asset not found.');
-  if (a.status !== 'active') throw new Error(`Asset ${a.tag} was disposed on ${a.disposedOn}; it stays where it was.`);
-  return a;
-}
 
-/** Moves, assignments and returns are kept in date order: a new one is not dated before the last one. Signing is dated when it happens. */
-async function assertAfterHistory(assetId: string, on: string) {
-  const [last] = await rows(sql`SELECT max(happened_on) AS d FROM asset_events WHERE asset_id = ${assetId}::uuid AND kind IN ('moved', 'assigned', 'returned')`);
-  if (last?.d && on < String(last.d)) throw new Error(`The asset's last event is dated ${String(last.d)}; date this on or after it.`);
-}
 
 const moveSchema = z.object({
   assetId: uuid,
@@ -175,75 +133,9 @@ export async function moveAsset(input: z.input<typeof moveSchema>): Promise<Resu
     const m = moveSchema.parse(input);
     return await withTenantContext(user.tenantId, () =>
       oncePerForm({ tenantId: user.tenantId, operationKey: m.operationKey, kind: 'asset_move', request: { ...m, operationKey: undefined } }, async () => {
-        await db().execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`asset-run:${user.tenantId}`}))`);
-        const a = await assetFor(user.tenantId, m.assetId);
-        const places = await placesOf(user.tenantId);
-        const location = m.locationId ? places.locations.find((l) => l.id === m.locationId) : null;
-        if (m.locationId && !location) throw new Error('Choose a location.');
-        const areaId = m.areaId ?? null;
-        if (areaId && !places.areas.some((x) => x.id === areaId && x.locationId === m.locationId)) throw new Error('Choose an area of that location.');
-        let brandId: BrandId;
-        if (location?.brandId) {
-          if (m.brandId !== undefined && m.brandId !== location.brandId) throw new Error(`${location.name} belongs to ${location.brand}; an asset there belongs to it too.`);
-          brandId = location.brandId;
-        } else {
-          brandId = m.brandId !== undefined ? m.brandId : a.brandId;
-          if (brandId && !places.brands.some((b) => b.id === brandId)) throw new Error('Choose a brand.');
-        }
-        const from = { brandId: a.brandId, locationId: a.locationId, areaId: a.areaId };
-        const to = { brandId, locationId: m.locationId, areaId };
-        const scope = moveScope(from, to);
-        if (scope === 'none') throw new Error(`Asset ${a.tag} is already there.`);
-        if (scope === 'brand') {
-          const problem = brandMoveProblem(a.state, a.postedMonths, m.date, a.acquiredOn);
-          if (problem) throw new Error(problem);
-        } else if (m.date < a.acquiredOn) throw new Error(`This asset was acquired on ${a.acquiredOn}; it moves on or after that day.`);
-        await assertAfterHistory(a.id, m.date);
-        let transactionId: string | null = null;
-        let moved: { cost: number; accumulated: number } | null = null;
-        if (scope === 'brand') {
-          const category = (await assetCategories(user.tenantId)).find((c) => c.id === a.categoryId);
-          if (!category) throw new Error('The asset category was not found.');
-          moved = { cost: a.now.cost, accumulated: a.now.accumulated };
-          const name = (id: BrandId) => (id ? (places.brands.find((b) => b.id === id)?.name ?? 'another brand') : 'no brand');
-          const memo = `Brand transfer: ${a.tag} ${a.name}, ${name(a.brandId)} to ${name(brandId)}`.slice(0, 200);
-          const lines = brandTransferLines(moved, { cost: category.cost.id, accumulated: category.accumulated?.id ?? null }, a.brandId, brandId);
-          const posted = await postOperation({
-            tenantId: user.tenantId,
-            userId: user.id,
-            operationKey: childKey(m.operationKey, 'entry'),
-            kind: 'asset_brand_transfer',
-            date: m.date,
-            transaction: {
-              accountingType: 'adjustment',
-              direction: 'move_money',
-              party: 'Fixed assets',
-              description: memo,
-              paymentMethod: 'Other',
-              paymentAccountId: category.cost.id,
-              categoryCode: category.cost.code,
-              categoryName: category.cost.name,
-              categorySource: 'assets',
-              notes: m.note,
-              amount: moved.cost.toFixed(2),
-            },
-            memo,
-            lines: lines.map((l) => ({ accountId: l.account, side: l.side, amount: l.amount.toFixed(2), memo, brandId: l.brandId ?? undefined })),
-            audit: { action: 'CREATE', tableName: 'asset_events', newValues: { asset: a.tag, from: a.brandId, to: brandId, ...moved }, notes: memo },
-          });
-          transactionId = posted.transactionId;
-        }
-        await db().execute(sql`
-          UPDATE assets SET brand_id = ${brandId}::uuid, location_id = ${m.locationId}::uuid, area_id = ${areaId}::uuid, updated_at = now()
-           WHERE id = ${a.id}::uuid AND tenant_id = ${user.tenantId}::uuid`);
-        await db().execute(sql`
-          INSERT INTO asset_events(tenant_id, asset_id, kind, happened_on, from_brand_id, to_brand_id, from_location_id, to_location_id, from_area_id, to_area_id,
-                                   transaction_id, cost_moved, accumulated_moved, note, created_by)
-          VALUES (${user.tenantId}::uuid, ${a.id}::uuid, 'moved', ${m.date}, ${a.brandId}::uuid, ${brandId}::uuid, ${a.locationId}::uuid, ${m.locationId}::uuid,
-                  ${a.areaId}::uuid, ${areaId}::uuid, ${transactionId}::uuid, ${moved ? moved.cost.toFixed(2) : null}, ${moved ? moved.accumulated.toFixed(2) : null},
-                  ${m.note || null}, ${user.id}::uuid)`);
-        refresh(a.id);
-        return { ok: true as const, transactionId, scope };
+        const done = await moveAssetNow(user, m);
+        refresh(m.assetId);
+        return { ok: true as const, ...done };
       }),
     );
   } catch (e) {

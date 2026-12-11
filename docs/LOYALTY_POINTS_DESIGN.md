@@ -65,7 +65,7 @@ A customer's points are **Available** until spent or expired. An earn row is **O
 
 ## 7. CoreGuard (Rule Zero)
 
-- **G21** (migration 084, `coreguard.trg_g21_loyalty`): `loyalty_entries` and `loyalty_consumptions` are never changed or deleted; kind and sign agree (earn and restore positive, the rest negative); points are whole and non-zero; value = points × the value of the earn rows used; party is the company's customer; a consumption never takes more than its earn row has left; expire only on or after `expires_on`.
+- **G22** (migration 085, `coreguard.trg_g22_loyalty`): `loyalty_entries` and `loyalty_consumptions` are never changed or deleted; kind and sign agree (earn and restore positive, the rest negative); points are whole and non-zero; value = points × the value of the earn rows used; party is the company's customer; a consumption never takes more than its earn row has left; expire only on or after `expires_on`.
 - **CG-A16** (high): points register ≠ books: Σ `loyalty_entries.value` ≠ balance of 2430; an earn, clawback or expiry row whose entry does not move 2430 and 4070 by its value; a sale entry debiting 2430 without matching `redeem` rows.
 - **CG-A17** (high): points ledger arithmetic: consumptions over an earn row's points; points expired before `expires_on` or left open more than a month after it; points earned on a sale ≠ the rule (§3) on that sale.
 - Family: register-against-books checks like CG-A06 (advance ledger) and CG-A13 (cheques), so the A family. IDs set in the cross-document review of 2026-12-11: CG-A16 and CG-A17.
@@ -74,7 +74,7 @@ A customer's points are **Available** until spent or expired. An earn row is **O
 ## 8. Tests
 
 - Pure (`@bookone/accounting`): earn, both allocations (46.00 and 45.53), redeem limits, FIFO consumption, return clawback, expiry; the four golden points counts from their bill totals.
-- Database: every G21 refusal; earn, redeem and return in one transaction with the sale; the expiry run is idempotent.
+- Database: every G22 refusal; earn, redeem and return in one transaction with the sale; the expiry run is idempotent.
 - Detectors for CG-A16 and CG-A17 (plant a 2430 line with no entry row, an over-consumed lot).
 - Golden replay: the adapter maps `loyalty_points_issued` to the issue writer and a `pos_sale` payment on 2430 to the points tender; E03b, E04b, E11, E13b, E17b leave "waiting" and match to the cent, with 2430 and `openAdvancesAndDeposits` LOYALTY at each month end.
 

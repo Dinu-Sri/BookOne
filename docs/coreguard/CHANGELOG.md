@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.16.0
+
+- Guard G19 (migration `082_asset_verification.sql`, docs/ASSETS_MODULE_DESIGN.md section 13, fixed assets phase C): asset verification rounds. A round is never deleted (cancel instead), starts in counting and moves counting → review → closed (review may go back to counting; counting or review may be cancelled); a closed or cancelled round and its items never change; its number, start and scope (this company's brand, locations and categories) are kept. Items, frozen at the start, are never removed and keep their asset, tag, name and expected place; results are entered only while counting and decisions with their entries only in review, each decision one its result allows (`coreguard.asset_verification_decision_ok`). A round goes to review only when every asset has a result, and closes only when every item is decided, every write-off is posted as a write-off disposal and every asset found elsewhere is at the place found (`trg_g19_rounds`, `trg_g19_items`). CHECK `asset_verification_rounds_closed_ck`: a closed round has its date, approver's name and signature.
+- New check CG-F07 (warning, revision 1, as proposed in the design's section 10): a closed round with an asset not counted or not decided, or a write-off never posted; a write-off posted from a round not yet approved; an asset marked verified with no approved round that day. Three detector cases.
+- `assets` gains `condition` and `last_verified_on`; `asset_settings.verify_every_months` (default 12); `asset_events` kinds `verified` and `condition`; `asset_files.round_id`.
+- The pilot clean-up and the company backup include the round tables; a restored round keeps no counters (they were users of the original company).
+- Financial surface: `apps/web/src/lib/asset-verification.ts`, `apps/web/src/lib/asset-writes.ts`, `apps/web/src/app/actions/asset-verification.ts`.
+
 ## 2.15.0
 
 - Guard G15 extended (migration `080_stocktake_undo.sql`, docs/STOCKTAKE_DESIGN.md section 12, owner decision 2026-12-10, stocktake Release C): a posted stocktake can be undone once. Only `posted` becomes `reversed`, with `reversed_at`, `reversed_by`, `reversal_operation_key` (unique per company) and a `reversal_reason`; the undo changes nothing else (posting details never change); `reversed` is final; undo details are written only by the undo. Undo links in `stocktake_postings` (`undo_difference`, `undo_damaged_move`, `undo_write_down`) are written while the stocktake is still posted, in the step that undoes it; posting links stay only while awaiting posting. Migration 076 no longer narrows the state check on start once 080 has widened it. Eight guard tests.

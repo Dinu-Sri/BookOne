@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { listAssets } from '@/app/actions/assets';
+import { getAssetSetup, listAssets } from '@/app/actions/assets';
 import { getLabelAssets } from '@/app/actions/asset-media';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { LabelOptions } from '@/components/assets/label-options';
@@ -37,7 +37,7 @@ export default async function AssetLabelsPage({ searchParams }: { searchParams: 
   const show = new Set((p.show ?? 'name').split(',').filter(Boolean));
 
   const chosen = (p.ids ?? '').split(',').filter(Boolean);
-  const ids = chosen.length ? chosen.slice(0, 500) : filterAssetList(registerRows((await listAssets()).assets), p).slice(0, 500).map((a) => a.id);
+  const ids = chosen.length ? chosen.slice(0, 500) : filterAssetList(registerRows((await listAssets()).assets, (await getAssetSetup()).settings.verifyEveryMonths), p).slice(0, 500).map((a) => a.id);
   const items = await getLabelAssets(ids);
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost'}`;

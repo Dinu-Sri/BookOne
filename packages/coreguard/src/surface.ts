@@ -27,6 +27,8 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/lib/assets.ts',
   'apps/web/src/lib/assets-db.ts',
   'apps/web/src/lib/asset-tracking.ts',
+  'apps/web/src/lib/asset-verification.ts',
+  'apps/web/src/lib/asset-writes.ts',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/withholding.ts',
   'packages/db/src/schema/transactions.ts',
@@ -77,4 +79,5 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/app/actions/withholding.ts',
   'apps/web/src/app/actions/assets.ts',
   'apps/web/src/app/actions/asset-tracking.ts',
+  'apps/web/src/app/actions/asset-verification.ts',
 ];

@@ -241,6 +241,10 @@ export function applyAssetRestoreSafety(tables: Record<string, Record<string, un
   if (tables.asset_acceptances) {
     tables.asset_acceptances = tables.asset_acceptances.map((row) => ({ ...row, token: randomBytes(20).toString('hex') }));
   }
+  // Counters of a verification round are users of the original company; in the restored company anyone with count access may count.
+  if (tables.asset_verification_rounds) {
+    tables.asset_verification_rounds = tables.asset_verification_rounds.map((row) => ({ ...row, counterIds: [] }));
+  }
 }
 
 /** Restored connections stay excluded. Force posting stop and revoke approvals. */

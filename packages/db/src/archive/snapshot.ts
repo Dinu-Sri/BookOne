@@ -303,7 +303,9 @@ export async function collectLiveStoragePointers(tenantId: string): Promise<stri
       .where(eq(printDesignAssets.tenantId, tenantId)),
     db().execute(sql`select storage_key as "storageKey" from asset_files where tenant_id = ${tenantId}::uuid`),
     db().execute(
-      sql`select signature_key as "signatureKey" from asset_acceptances where tenant_id = ${tenantId}::uuid and signature_key is not null`,
+      sql`select signature_key as "signatureKey" from asset_acceptances where tenant_id = ${tenantId}::uuid and signature_key is not null
+          union all
+          select signature_key from asset_verification_rounds where tenant_id = ${tenantId}::uuid and signature_key is not null`,
     ),
   ]);
   return collectStoragePointers({

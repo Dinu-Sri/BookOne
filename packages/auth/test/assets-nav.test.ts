@@ -19,7 +19,7 @@ const labels = (suites: ReturnType<typeof filterVisibleSuites>, id: string) => s
 describe('Fixed assets menu', () => {
   it('is a main menu with its own items when the module is on', () => {
     const shown = filterVisibleSuites({ ...base, modules: { ...modulesForPlan('business'), assets: true } });
-    expect(labels(shown, 'assets')).toEqual(['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset']);
+    expect(labels(shown, 'assets')).toEqual(['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset verification', 'Asset categories', 'Areas and departments', 'Scan asset']);
     expect(labels(shown, 'company')).toContain('Asset Settings');
     expect(labels(shown, 'accounting')).not.toContain('Fixed assets');
   });

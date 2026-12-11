@@ -70,6 +70,8 @@ export type StocktakePort = {
 /** Fixed asset register (docs/ASSETS_MODULE_DESIGN.md): read only. */
 export type AssetPort = {
   list(tenantId: string, filter: { status?: string }): Promise<unknown>;
+  /** Phase C: verification rounds with counts by result and their differences. Read only. */
+  verifications?(tenantId: string, filter: { status?: string }): Promise<unknown>;
 };
 
 export type ChequePort = {
@@ -302,6 +304,18 @@ export class AgentBridgeService {
     if (!port) return fail('FEATURE_DISABLED', 'The fixed asset register is not wired on this runtime.');
     if (filter.status !== undefined && !['active', 'disposed', 'all'].includes(filter.status)) return fail('INVALID_ARGUMENT', 'status must be active, disposed or all.');
     return port.list(next.tenantId, filter);
+  }
+
+  /** Asset verification rounds (docs/ASSETS_MODULE_DESIGN.md 13.8). Read only: a person counts, decides and closes in BookOne. */
+  async listAssetVerifications(actor: Actor, filter: { status?: string }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.assets;
+    if (!port?.verifications) return fail('FEATURE_DISABLED', 'Asset verification is not wired on this runtime.');
+    if (filter.status !== undefined && !['open', 'counting', 'review', 'closed', 'cancelled', 'all'].includes(filter.status)) {
+      return fail('INVALID_ARGUMENT', 'status must be open, counting, review, closed, cancelled or all.');
+    }
+    return port.verifications(next.tenantId, filter);
   }
 
   async listCheques(actor: Actor, filter: { status?: string; dueWithinDays?: number }) {
@@ -1442,6 +1456,7 @@ export const TOOL_NAMES = [
   'get_receipt',
   'list_withholding',
   'list_assets',
+  'list_asset_verifications',
 ] as const;
 
 export const COMMERCE_READ_TOOL_NAMES = [

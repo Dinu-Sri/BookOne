@@ -66,12 +66,13 @@ function Message({ error }: { error: string | null }) {
   ) : null;
 }
 
-/** The company's rules: when depreciation starts and the tag prefix. */
-export function AssetSettingsForm({ settings, canWrite }: { settings: { depreciationStart: string; tagPrefix: string }; canWrite: boolean }) {
+/** The company's rules: when depreciation starts, the tag prefix and how often assets are verified (phase C). */
+export function AssetSettingsForm({ settings, canWrite }: { settings: { depreciationStart: string; tagPrefix: string; verifyEveryMonths: number }; canWrite: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [rule, setRule] = useState(settings.depreciationStart);
   const [prefix, setPrefix] = useState(settings.tagPrefix);
+  const [every, setEvery] = useState(String(settings.verifyEveryMonths));
   const [error, setError] = useState<string | null>(null);
 
   function save(e: React.FormEvent) {
@@ -79,7 +80,7 @@ export function AssetSettingsForm({ settings, canWrite }: { settings: { deprecia
     setError(null);
     start(() => {
       void withFormPending(async () => {
-        const r = await saveAssetSettings({ depreciationStart: rule as 'next_month', tagPrefix: prefix });
+        const r = await saveAssetSettings({ depreciationStart: rule as 'next_month', tagPrefix: prefix, verifyEveryMonths: Number(every) });
         if (!r.ok) return setError(r.error);
         pushStatusToast({ kind: 'success', message: 'Fixed asset rules saved.' });
         router.refresh();
@@ -107,6 +108,23 @@ export function AssetSettingsForm({ settings, canWrite }: { settings: { deprecia
           disabledReason="Your job cannot change fixed assets."
         />
         <TextField id="asset-prefix" label="Tag prefix" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} maxLength={10} help="Tags read like AST-000001." disabled={!canWrite} />
+        <SelectField
+          id="asset-verify-every"
+          label="Verify assets every"
+          value={every}
+          onChange={setEvery}
+          options={[
+            { value: '3', label: '3 months' },
+            { value: '6', label: '6 months' },
+            { value: '12', label: '12 months (recommended)' },
+            { value: '24', label: '24 months' },
+            { value: '0', label: 'No reminders' },
+            ...(['0', '3', '6', '12', '24'].includes(String(settings.verifyEveryMonths)) ? [] : [{ value: String(settings.verifyEveryMonths), label: `${settings.verifyEveryMonths} months` }]),
+          ]}
+          help="An asset is due this long after it was last verified, or after it was bought."
+          disabled={!canWrite}
+          disabledReason="Your job cannot change fixed assets."
+        />
       </div>
       <Message error={error} />
       {canWrite ? (

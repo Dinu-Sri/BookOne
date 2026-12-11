@@ -51,6 +51,8 @@ export const PERMISSION_KEYS = [
   'purchase.returns.write',
   'assets.register.read',
   'assets.register.write',
+  'assets.verification.count',
+  'assets.verification.approve',
   'purchase.payments.read',
   'purchase.payments.write',
   'purchase.aging.read',
@@ -260,6 +262,8 @@ export const ACTION_PERMISSIONS: {
   { key: 'inventory.stocktakes.count', label: 'Enter stocktake counts (without seeing expected quantities)', module: 'inventory' },
   { key: 'inventory.stocktakes.approve', label: 'Approve and post a stocktake (stock and money change)', module: 'inventory' },
   { key: 'agent_bridge.stocktake_read', label: 'Let assistants read stocktakes and their differences', module: 'inventory' },
+  { key: 'assets.verification.count', label: 'Count assets in a verification round', module: 'assets' },
+  { key: 'assets.verification.approve', label: 'Approve and close an asset verification round (write-offs and moves post)', module: 'assets' },
 ];
 
 export function moduleOfKey(key: string): string {
@@ -302,7 +306,7 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Advances') return 'accounting.accounts';
   if (label === 'Cheques') return 'sales.payments';
   if (label === 'Withholding tax') return 'purchase.payments';
-  if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings'].includes(label ?? '')) return 'assets.register';
+  if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings', 'Asset verification'].includes(label ?? '')) return 'assets.register';
   return screenKeyFromHref(href);
 }
 

@@ -843,6 +843,8 @@ describe('backup covers cheques, withholding, stocktakes and fixed assets (v2.58
     'asset_depreciation_runs',
     'asset_depreciation_lines',
     'asset_disposals',
+    'asset_verification_rounds',
+    'asset_verification_items',
   ];
 
   it('dumps and restores every table of the four modules, parents first', async () => {

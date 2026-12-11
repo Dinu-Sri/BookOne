@@ -308,6 +308,7 @@ export function AssetRegisterList({
           onChange={(v) => set({ status: v === 'active' ? '' : v })}
           options={[
             { value: 'active', label: 'In use' },
+            { value: 'due', label: 'Due for verification' },
             { value: 'disposed', label: 'Disposed' },
             { value: 'all', label: 'All assets' },
           ]}

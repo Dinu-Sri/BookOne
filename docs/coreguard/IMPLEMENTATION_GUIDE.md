@@ -110,6 +110,7 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G16 | "Tax kept from a payment stays as it was recorded, and a month paid to the IRD stays paid. To correct a payment, undo it and pay again." |
 | G17 | "An asset's depreciation and disposals stay as they were posted, and its cost and life stay fixed once it has them. Record a correction as a new entry." |
 | G18 | "An asset's history, label codes and signatures are kept as recorded, and an asset at a location of a brand belongs to that brand. Move it to change where it is." |
+| G19 | "A verification round stays as it was approved or cancelled. Results are entered while it is counted, decisions in review, and it closes when every difference is decided and its write-offs and moves are done." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -517,6 +518,7 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G16 | Withholding tax deductions: never deleted; a new one is not yet paid to the IRD; payment, supplier, bill, dates, gross, rate, amount, kind and certificate fixed; the IRD payment (entry, date, reference) is written once, on or after the deduction date, and never changes | `withholding_deductions` I/U/D | 077 |
 | G17 | Fixed asset register: depreciation runs, lines and disposals never changed or deleted; depreciation from the first month, after the opening depreciation, while in use, once a month; no more units leave than the asset has; money facts fixed and no delete once it has history (or an opening entry); disposed only when no units are left, for good | `assets`, `asset_depreciation_runs`, `asset_depreciation_lines`, `asset_disposals` I/U/D | 078 |
 | G18 | Where an asset is and who has it: brand, location, area and custodian are the company's, the area is in the location, an asset at a location of a brand belongs to it; `asset_events` append only and naming only the company's places, people and entries (removed with an asset added by mistake unless a brand transfer was posted); label codes kept, a retired code stays retired; a signed acceptance stays as signed, never deleted | `assets` I/U (place columns), `asset_events`, `asset_codes`, `asset_acceptances` I/U/D | 079 |
+| G19 | Asset verification rounds: never deleted; start in counting; counting → review → closed (review may return to counting; counting or review may be cancelled); closed or cancelled rounds and their items never change; scope, number and start kept; the frozen list (asset, tag, name, expected place) kept; results only while counting, decisions and their entries only in review, each decision one its result allows (`coreguard.asset_verification_decision_ok`); review only when every asset has a result; close only when every item is decided, every write-off posted as a write-off disposal and every update-location done; places and entries are the company's | `asset_verification_rounds`, `asset_verification_items` I/U/D | 082 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 
@@ -574,6 +576,7 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-F04 | A closed month without the depreciation of an asset in use | high | assets |
 | CG-F05 | An asset whose purchase or opening entry was voided or reversed; more added to the register from one entry than it put on the cost account | high | assets |
 | CG-F06 | A disposed asset with cost or depreciation left; a disposal whose entry does not credit the cost account by the cost removed, or was reversed | high | assets |
+| CG-F07 | A closed verification round with an asset not counted or not decided, or a write-off never posted; a write-off posted from a round not yet approved; an asset marked verified with no approved round that day | warning | assets |
 | CG-F08 | An asset's brand, location, area or custodian of another company; an area outside its location; an asset whose brand is not its location's | critical | assets |
 | CG-F09 | A move between brands whose brand transfer entry is undone, or does not move exactly the cost and depreciation recorded between the two brands (or touches other accounts); an asset not in the brand of its last move | high | assets |
 | CG-P01 | A trigger, function or index in `guards/manifest.ts` is missing or disabled | critical | 3 |

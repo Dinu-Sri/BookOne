@@ -119,7 +119,7 @@ export function isPosNavItem(label: string): boolean {
 }
 
 /** Menu labels of the Fixed assets module; all use the one permission `assets.register` (SCREEN_DEFS label 'Fixed assets'). */
-export const ASSET_NAV_LABELS = ['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings'] as const;
+export const ASSET_NAV_LABELS = ['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset verification', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings'] as const;
 
 export function isAssetsNavItem(label: string): boolean {
   return label === 'Fixed assets' || (ASSET_NAV_LABELS as readonly string[]).includes(label);

@@ -24,8 +24,9 @@ export const NAV_HINTS: Record<string, string> = {
   Disposals: 'Assets sold, scrapped, lost or written off, with their gain or loss.',
   'Asset categories': 'Asset groups with their accounts and how they lose value.',
   'Areas and departments': 'Rooms and bays inside locations, and departments that can hold assets.',
+  'Asset verification': 'Count the assets in a place, review what was missing or moved, and close the round with a signature.',
   'Scan asset': 'Point a phone at an asset label, or type its tag, to open the asset.',
-  'Asset Settings': 'When depreciation starts and the asset tag prefix.',
+  'Asset Settings': 'When depreciation starts, the asset tag prefix and how often assets are verified.',
   Reconciliation: 'Check your bank statement against your books.',
   Cashbook: 'Your personal money in and out.',
   // Parties

@@ -152,6 +152,9 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       'inventory.stocktakes.approve',
       // Stocktake read tools (v2.60.0): assistants read counts and differences; starting, counting, approving, posting and undoing stay human.
       'agent_bridge.stocktake_read',
+      // Asset verification (v2.61.0): counters count; approving and closing a round posts write-offs and moves.
+      'assets.verification.count',
+      'assets.verification.approve',
     ]);
   });
 
@@ -160,6 +163,14 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
     const can = (['owner', 'admin', 'accountant', 'purchasing', 'sales', 'viewer'] as const).filter((r) => allows(role(r), key, 'write'));
     expect(can).toEqual(['owner', 'admin']);
     expect(templateByKey('warehouse')!.grants).not.toContain(key);
+  });
+
+  it('only an owner or an admin approves and closes an asset verification round (ASSETS_MODULE_DESIGN 13.5)', () => {
+    const key = 'assets.verification.approve';
+    const withAssets = (r: Parameters<typeof role>[0]): ResolveInput => ({ ...role(r), modules: { ...role(r).modules, assets: true } });
+    const can = (['owner', 'admin', 'accountant', 'purchasing', 'sales', 'viewer'] as const).filter((r) => allows(withAssets(r), key, 'write'));
+    expect(can).toEqual(['owner', 'admin']);
+    expect((['owner', 'admin'] as const).every((r) => allows(withAssets(r), 'assets.verification.count', 'write'))).toBe(true);
   });
 
   it('only an owner or an admin approves a refund to someone who did not pay (BR-2)', () => {

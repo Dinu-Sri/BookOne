@@ -591,6 +591,37 @@ export async function getBusinessOverview(input?: {
     }
 
     try {
+      // Asset verification reminders (docs/ASSETS_MODULE_DESIGN.md section 13.4): assets due, rounds past their deadline.
+      if (can('assets.register.read')) {
+        queryCount += 1;
+        const { verificationReminders } = await import('@/app/actions/asset-verification');
+        const r = await verificationReminders();
+        if (r.lateRounds > 0) {
+          attentionItems.push({
+            id: 'asset-rounds-late',
+            label: 'Verification rounds past their deadline',
+            count: r.lateRounds,
+            href: '/assets/verification',
+            freshness: 'current',
+            note: 'Finish counting and close them, or cancel them.',
+          });
+        }
+        if (r.due > 0) {
+          attentionItems.push({
+            id: 'assets-verification-due',
+            label: 'Assets due for verification',
+            count: r.due,
+            href: '/assets/verification?tab=due',
+            freshness: 'current',
+            note: 'Start a verification round to count them. How often is set in Asset Settings.',
+          });
+        }
+      }
+    } catch {
+      /* optional */
+    }
+
+    try {
       if (tenant.agentBridgeEnabled && can('purchase.inbox.read')) {
         queryCount += 1;
         const [{ count }] = await db()

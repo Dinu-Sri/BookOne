@@ -176,11 +176,13 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'assets',
   'asset_codes',
   'asset_acceptances',
+  'asset_verification_rounds',
   'asset_events',
   'asset_files',
   'asset_depreciation_runs',
   'asset_depreciation_lines',
   'asset_disposals',
+  'asset_verification_items',
 ] as const;
 
 export const TRADING_COUNT_KEYS = [
@@ -299,11 +301,13 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'assets',
   'asset_codes',
   'asset_acceptances',
+  'asset_verification_rounds',
   'asset_events',
   'asset_files',
   'asset_depreciation_runs',
   'asset_depreciation_lines',
   'asset_disposals',
+  'asset_verification_items',
 ] as const;
 
 /**
@@ -321,11 +325,13 @@ export const ARCHIVE_SQL_TABLES = [
   'assets',
   'asset_codes',
   'asset_acceptances',
+  'asset_verification_rounds',
   'asset_events',
   'asset_files',
   'asset_depreciation_runs',
   'asset_depreciation_lines',
   'asset_disposals',
+  'asset_verification_items',
 ] as const;
 
 /** Columns that point at a user (remapped to the person restoring). */
@@ -347,6 +353,9 @@ export const ARCHIVE_USER_FK_KEYS = [
   'actor',
   'requestedBy',
   'removedBy',
+  'handedOverBy',
+  'cancelledBy',
+  'decidedBy',
 ] as const;
 
 export function camelKey(column: string): string {

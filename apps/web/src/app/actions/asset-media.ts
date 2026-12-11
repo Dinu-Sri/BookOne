@@ -190,13 +190,22 @@ export async function removeAssetFile(input: { fileId: string }): Promise<Result
   }
 }
 
-/** Where a file (or a custodian's signature, `sig-<acceptance id>`) is stored, for the signed-in download route; null if gone. */
+/**
+ * Where a file (or a custodian's signature, `sig-<acceptance id>`, or a verification approver's signature, `avr-<round id>`) is
+ * stored, for the signed-in download route; null if gone.
+ */
 export async function assetFileForDownload(fileId: string): Promise<{ tenantId: string; storageKey: string; contentType: string; fileName: string } | null> {
   const user = await reader();
   const sig = /^sig-(.+)$/.exec(String(fileId ?? ''));
-  const id = uuid.safeParse(sig ? sig[1] : fileId);
+  const avr = /^avr-(.+)$/.exec(String(fileId ?? ''));
+  const id = uuid.safeParse(sig ? sig[1] : avr ? avr[1] : fileId);
   if (!id.success) return null;
   return withTenantContext(user.tenantId, async () => {
+    if (avr) {
+      const [s] = await rows(sql`
+        SELECT signature_key FROM asset_verification_rounds WHERE id = ${id.data}::uuid AND tenant_id = ${user.tenantId}::uuid AND signature_key IS NOT NULL`);
+      return s ? { tenantId: user.tenantId, storageKey: String(s.signature_key), contentType: 'image/png', fileName: 'approver-signature.png' } : null;
+    }
     if (sig) {
       const [s] = await rows(sql`
         SELECT signature_key FROM asset_acceptances WHERE id = ${id.data}::uuid AND tenant_id = ${user.tenantId}::uuid AND signature_key IS NOT NULL`);

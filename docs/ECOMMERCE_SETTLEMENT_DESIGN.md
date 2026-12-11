@@ -64,7 +64,7 @@ Batch: **Draft** (imported or typed, lines being matched) → **Ready** (all lin
 
 ## 7. CoreGuard (Rule Zero)
 
-- **G22** (migration 085, `coreguard.trg_g22_settlement`): batches and lines are never deleted; after posting, channel, reference, bank, dates, amounts and lines never change; status moves only draft → posted → banked and posted → reversed (once, with its reversal entry); a posted batch has its entry; CHECK `net_amount` = the section 3 formula; one live batch per (channel, reference); an order or credit note is in at most one live batch per line kind (partial unique index).
+- **G23** (migration 086, `coreguard.trg_g23_settlement`): batches and lines are never deleted; after posting, channel, reference, bank, dates, amounts and lines never change; status moves only draft → posted → banked and posted → reversed (once, with its reversal entry); a posted batch has its entry; CHECK `net_amount` = the section 3 formula; one live batch per (channel, reference); an order or credit note is in at most one live batch per line kind (partial unique index).
 - Sentinel IDs: register-against-books checks belong to the A family, as CG-A13 (cheques) does. IDs set in the cross-document review of 2026-12-11: **CG-A18** and **CG-A19** (the reserved CG-L15/L16 are not used).
   - **CG-A18** (high), settlement register agrees with the books: each live batch's entry credits clearing by `clearing`, debits bank by `net`, fee by `fee_net`, input VAT by `fee_vat`; a reversed batch has a mirror reversal; per channel, clearing balance = open orders − unsettled refunds − open chargebacks. At 30 Apr 1210 is a **credit** of 5,310.00 (CN-0001 refunded before the May payout) and 1220 is 0; at 31 May both are 0.
   - **CG-A19** (warning), stale clearing: an item older than the channel's `overdue_days`; a clearing account with no channel; an order settled twice.
@@ -75,7 +75,7 @@ Batch: **Draft** (imported or typed, lines being matched) → **Ready** (all lin
 
 - Pure, `packages/accounting/test/settlement.test.ts`, written first: E06 (10,759.24 / 332.76), E14 (14,033.74 / 598.26 / 14,632.00), E07 (8,496.00 / 700.00 / 126.00), a chargeback, a negative net, an unmatched refund refused, a net off by 1 cent refused.
 - CSV: `apps/web/test/settlement-import.test.ts` with fictional fixture files (comma and semicolon, LKR with thousands separators, refunds as negative rows).
-- Database: G22 cases (change after post, double settle, delete) in `packages/auth/test/settlement-postgres.test.ts`; detectors for CG-A18/A15 in `packages/coreguard/test`.
+- Database: G23 cases (change after post, double settle, delete) in `packages/auth/test/settlement-postgres.test.ts`; detectors for CG-A18/A19 in `packages/coreguard/test`.
 - Golden: replay handlers for `gateway_settlement` and `courier_remittance` in `packages/coreguard/src/golden/replay.ts`; the seven events lose `requiresModule` and pass to the cent, with April and May trial balances unchanged (1100 at 30 Apr 1,252,212.64).
 
 ## 9. AgentBridge

@@ -319,6 +319,11 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     additionalProperties: false,
     properties: { status: { type: 'string', enum: ['active', 'disposed', 'all'] } },
   },
+  list_asset_verifications: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { status: { type: 'string', enum: ['open', 'counting', 'review', 'closed', 'cancelled', 'all'] } },
+  },
   list_withholding: {
     type: 'object',
     additionalProperties: false,

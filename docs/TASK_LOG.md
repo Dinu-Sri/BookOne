@@ -1,3 +1,7 @@
+## 2026-12-11 — Fixed assets phase C: verification rounds (v2.61.0)
+
+v2.61.0: verification rounds (start, count by scan or row with photos, review decisions, approve with signature; write-offs and moves post on approval through the Disposals and Move cores), reminders setting and Due filter, dashboard items, printable report, AgentBridge `list_asset_verifications`. Migration 082, guard G19, check CG-F07 (warning), CoreGuard 2.16.0. Checked in the dev app at 1920, 1366 and 768 (seven layout and wording findings fixed, including a signature pad that took no ink inside a tab). CHG-20261211-assets-phase-c-verification.
+
 ## 2026-12-11 — Decisions for items 5–8 and fixed assets
 
 Section 12 of the four design docs rewritten as decided tables (Fixed or Setting, with the default). The two fixed-assets questions are settled: depreciation start is the existing setting, and the low-value threshold is a new setting, off by default, built in phase E. Build order recorded in ROADMAP_REMAINING. Docs only.

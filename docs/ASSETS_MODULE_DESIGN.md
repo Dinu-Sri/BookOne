@@ -205,7 +205,7 @@ Plus:
 |---|---|---|
 | A — Accounting core | Categories, register, capitalise from bill or cash purchase, opening assets, monthly depreciation, disposal and write-off, reports, CG-F01–F06 | GC-003 E02, E08b, E14, E19 pass; the ledger agrees with the register |
 | B — Where and who | Brands, locations, areas, custodians, assign/return with the custodian's signature, moves (brand transfer entry between brands), history, photos and files, tags, QR and barcodes, labels, scan page, CG-F08 | Assets can be found, labelled and moved |
-| C — Verification | Rounds, phone counting, photos per round, differences, approvals and write-offs, report for the auditor, CG-F07 | Yearly verification end to end |
+| C — Verification | Rounds, phone counting, photos per round, differences, approvals and write-offs, report for the auditor, CG-F07 (build detail: section 13) | Yearly verification end to end |
 | D — Care and digital | Maintenance, service plans and meter readings for every physical asset, upgrades and parts, warranty and AMC, vehicle documents and expiry reminders, licences with seats, subscriptions | Machines, vehicles and software fully tracked |
 | E — Scale | CSV import, bulk actions, notifications, more reports | Large companies |
 | F — Tax and value | Capital allowance tax book, revaluation, GC-013 | Tax return support |
@@ -218,3 +218,91 @@ Each phase is its own release with a CHG, tests first, and the UI checklist. Scr
 - ~~Low-value threshold?~~ **Decided 2026-12-11:** a company setting in Fixed assets settings, default 0 (off). When set (e.g. LKR 50,000), a purchase line on an asset account below it is offered as an expense, with the person choosing. It is never expensed silently. Build it with phase E (CSV import and bulk work).
 - ~~Do moves between brands post an entry?~~ **Decided 2026-12-10:** yes, the zero-net brand transfer entry in section 3 (owner asked for advice; recommended because BookOne already reports by brand). Moves within a brand post nothing.
 - ~~Custodian signature in phase B or phase D?~~ **Decided 2026-12-10:** phase B. The custodian accepts assigned items on their phone with a signature; the acceptance is kept in the asset history.
+
+## 13. Phase C build: verification rounds (2026-12-11)
+
+Owner: "Start phase C". This refines section 7 for the build. Decisions follow the owner's rule of 2026-12-11: where practice differs, a company setting with the recommendation as default.
+
+### 13.1 States
+
+`counting` → `review` → `closed`, and `counting` or `review` → `cancelled`. Review can go back to counting (more counting is needed). Nothing is posted before **Approve and close**. A cancelled or closed round never changes.
+
+### 13.2 Data (migration 082, tenant RLS, SQL only)
+
+- `asset_settings.verify_every_months` (integer, default 12; 0 = no reminders). Setting.
+- `assets.condition` (`good` | `damaged` | `under_repair`, default `good`) and `assets.last_verified_on` (date text, null = never). Next due = (last verified, else acquired) + the setting's months.
+- `asset_verification_rounds`: number `AVR-YYYY-0001` per company, name, scope (`brand_id`, `location_ids`, `category_ids`; empty = whole company), deadline, counters (`counter_ids` users; empty = anyone with count access), status, who and when for start, hand-over to review, close or cancel, the approver's typed name and signature file, note.
+- `asset_verification_items`: one row per asset **frozen at start** (active assets in scope: tag, name, expected brand, location, area, custodian copied). Then: result (`found` | `elsewhere` | `damaged` | `not_found`), place found (location, area), note, counted by and when; decision, decided by and when; on close the disposal or brand transfer entry it made. **Unknown tags** are rows with no asset and the scanned text.
+- Photos: `asset_files.round_id` (photos of an asset taken in a round; at most 5 per asset per round).
+- `asset_events.kind` gains `verified` (counted in a closed round) and `condition` (marked damaged or under repair).
+
+### 13.3 Rules (pure, `apps/web/src/lib/asset-verification.ts`)
+
+| Result | Decisions allowed at review | Default |
+|---|---|---|
+| Found | — (confirmed) | confirmed |
+| Found somewhere else | **Update location** (moves the asset; between brands this posts the brand transfer entry at book value), **Leave as recorded** | none: the reviewer chooses |
+| Damaged | **Mark under repair**, **Keep using** (condition damaged), **Write off** | none |
+| Not found | **Write off**, **Keep looking** (not verified, stays due) | none |
+| Unknown tag | **Noted** (add it to the register separately) | none |
+
+- A round goes to review only when every item has a result. "Mark the rest not found" sets the uncounted ones in one step.
+- A round closes only when every difference has a decision.
+- **Write-off** posts the disposal entry of section 6 (kind `write_off`, all units, dated the close date) through the same code as Disposals. It is refused, and nothing in the round posts, if the asset's depreciation is not run up to the month before, the month is closed, or the asset changed since the start (moved, disposed, re-tagged): the reviewer fixes that first.
+- Counted assets get `last_verified_on` = close date and a `verified` event; "Keep looking" items do not.
+- Owner and staff separation: someone who counted in the round cannot approve it, except the company owner (recorded), like stocktakes.
+
+### 13.4 Screens
+
+- **Fixed assets → Verification** (`/assets/verification`), ScreenTabs: **In progress**, **Closed**, **Cancelled**, **Due** (assets due or overdue for verification, with the next due date). Button **Start a round**.
+- **Start a round**: name, scope (brand, locations, categories), deadline, counters. Shows how many assets will be counted.
+- **Round page** tabs: **Count** (list with search and scan, result buttons, place found, note, photos; works on a phone), **Differences** (review and decisions, with photos), **Summary** (counts by result, who counted, what will post), **History**. Actions: Hand over for review, Back to counting, Approve and close (signature pad and name), Cancel.
+- **Report for the auditor** (`/assets/verification/[id]/report`, print or save as PDF): scope, dates, counters, results, differences and decisions with photos, entries posted, approver's name and signature.
+- Asset page: condition, last verified, next due, and the rounds it was in. Register: filter **Due for verification**. Scan page: when a round is open, the scanned asset can be counted in it.
+- Dashboard reminder: **Assets due for verification** and **Verification rounds past their deadline**, like Stocktakes due.
+
+### 13.5 Permissions
+
+`assets.verification.count` (count in rounds, no other asset writes) and `assets.verification.approve` (approve and close; posts write-offs and transfers). Starting, reviewing and cancelling need `assets.register.write`.
+
+### 13.6 CoreGuard (rules before code)
+
+- **Guard G19** (migration 082):
+  - rounds and items are never deleted;
+  - status moves only along 13.1;
+  - a closed or cancelled round and its items never change;
+  - an item's asset and frozen copy never change;
+  - a result or decision must be one the table in 13.3 allows;
+  - a round closes only when every item has a result and every difference a decision;
+  - a write-off or update-location decision on a closed round names its entry, and the asset is disposed or at the place found;
+  - everything named belongs to the company.
+- **CG-F07** (warning, as in section 10), revision 1:
+  - a closed round with an item without a result or decision;
+  - a write-off decision whose asset is not disposed by a write-off on or before the close date;
+  - an asset disposal of kind write-off that points to a round item of a round that is not closed;
+  - an asset whose `last_verified_on` is after any round closed for it, or set with no closed round.
+- Financial surface: `lib/asset-verification.ts`, `lib/asset-writes.ts` (disposal and move shared by Disposals, Move and verification), `actions/asset-verification.ts`.
+
+### 13.7 Tests
+
+- Pure:
+  - decisions allowed per result;
+  - can hand over and can close;
+  - next due date;
+  - round numbering;
+  - the summary.
+- Database (G19): every refusal in 13.6, and the maintenance bypass.
+- Writer (Postgres, `COREGUARD_PILOT=1`):
+  - start freezes the list;
+  - count;
+  - hand over;
+  - close posts a write-off equal to the Disposals entry, and updates a location within a brand and across brands (transfer);
+  - Keep looking is not verified;
+  - a counter cannot approve;
+  - nothing posts when one write-off is refused;
+  - Sentinel is clean after each.
+- Detector cases for CG-F07.
+
+### 13.8 AgentBridge
+
+Read only: `list_asset_verifications` (rounds with status, counts by result and the differences) under the existing assets read ability. No tool counts, decides or closes.

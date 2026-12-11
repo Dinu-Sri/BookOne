@@ -75,6 +75,7 @@ const GUIDE: Record<string, string> = {
   'CG-F04': 'high',
   'CG-F05': 'high',
   'CG-F06': 'high',
+  'CG-F07': 'warning',
   'CG-F08': 'critical',
   'CG-F09': 'high',
   'CG-P03': 'high',
@@ -139,7 +140,7 @@ describe('version, lock and ratchet', () => {
       checks: REGISTRY.length,
       severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G14', 'G15', 'G16', 'G17', 'G18'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G14', 'G15', 'G16', 'G17', 'G18', 'G19'],
       ledgerWriterFiles: writers.length,
       // The companies without a difference that has no waiver.
       goldenScenarios: goldenCodes().filter((code) => !GOLDEN_GAPS.some((g) => g.code === code && !g.waiver)),
@@ -182,4 +183,5 @@ it('every guard in the ratchet has its triggers and function in the manifest, an
   expect(MANIFEST_FUNCTIONS.map((f) => f.name)).toEqual(
     expect.arrayContaining(['trg_g18_asset_places', 'trg_g18_asset_events', 'trg_g18_asset_codes', 'trg_g18_asset_acceptances']),
   );
+  expect(MANIFEST_FUNCTIONS.map((f) => f.name)).toEqual(expect.arrayContaining(['trg_g19_rounds', 'trg_g19_items']));
 });

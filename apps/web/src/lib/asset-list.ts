@@ -19,13 +19,15 @@ export type AssetListRow = {
   cost: number;
   accumulated: number;
   bookValue: number;
+  /** Phase C: in use and due (or overdue) for verification. */
+  verifyDue?: boolean;
 };
 
 export type AssetSortKey = 'tag' | 'name' | 'category' | 'where' | 'custodian' | 'acquiredOn' | 'units' | 'cost' | 'accumulated' | 'bookValue' | 'status';
 export type AssetListFilter = { q?: string; status?: string; category?: string; location?: string; from?: string; to?: string; sort?: string; dir?: string };
 
 export const ASSET_SORT_KEYS: readonly AssetSortKey[] = ['tag', 'name', 'category', 'where', 'custodian', 'acquiredOn', 'units', 'cost', 'accumulated', 'bookValue', 'status'];
-export const ASSET_STATUS_WORDS = { active: 'In use', disposed: 'Disposed', all: 'All' } as const;
+export const ASSET_STATUS_WORDS = { active: 'In use', due: 'Due for verification', disposed: 'Disposed', all: 'All' } as const;
 
 const inRange = (date: string, from?: string, to?: string) => (!from || date >= from) && (!to || date <= to);
 const cmp = (a: unknown, b: unknown) =>
@@ -33,12 +35,12 @@ const cmp = (a: unknown, b: unknown) =>
 
 export function filterAssetList<T extends AssetListRow>(rows: T[], f: AssetListFilter): T[] {
   const q = (f.q ?? '').trim().toLowerCase();
-  const status = f.status === 'all' || f.status === 'disposed' ? f.status : 'active';
+  const status = f.status === 'all' || f.status === 'disposed' || f.status === 'due' ? f.status : 'active';
   const sort = (ASSET_SORT_KEYS as readonly string[]).includes(f.sort ?? '') ? (f.sort as AssetSortKey) : 'tag';
   const dir = f.dir === 'asc' || f.dir === 'desc' ? f.dir : sort === 'tag' || sort === 'acquiredOn' ? 'desc' : 'asc';
   const list = rows.filter(
     (r) =>
-      (status === 'all' || r.status === status) &&
+      (status === 'all' || (status === 'due' ? r.status === 'active' && Boolean(r.verifyDue) : r.status === status)) &&
       (!f.category || r.categoryId === f.category) &&
       (!f.location || (f.location === 'none' ? !r.locationId : r.locationId === f.location)) &&
       inRange(r.acquiredOn, f.from, f.to) &&

@@ -22,7 +22,7 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 | 9 | Foreign currency | Core: all money screens | GC-006, GC-008: 12 | to write |
 | 10 | Industry modules, when a customer needs them: manufacturing and job costing, restaurant, hotel, property sales | Separate modules | GC-007/008: 16, GC-009: 13, GC-004: 12, GC-012: 13 | to write |
 
-Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 and checked on staging (v2.48.1, layout fixes v2.48.2). Item 2b Releases A and B are built (v2.50.0, v2.51.0–v2.51.3) and a posting was checked on staging; Releases C and D are later. Stock Levels values FIFO stock by its own lots (v2.51.4). Item 3 is built in v2.52.0 (its two database checks are added on production-style starts in v2.53.0; staging check pending). Item 4 phase A (register, depreciation, disposals, CG-F01–F06, GC-003 asset events) is built in v2.53.0, with its own Fixed assets menu from v2.53.1; phase B (places, custodians with signatures, brand transfers, photos and files, QR and barcode labels, scan page) in v2.55.0–v2.56.0, checked on staging; phases C (verification rounds) to F are later. The BookOne design system (UI rule book, `design-system.test.ts`) applies to every new screen from v2.57.0. Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
+Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 and checked on staging (v2.48.1, layout fixes v2.48.2). Item 2b Releases A and B are built (v2.50.0, v2.51.0–v2.51.3) and a posting was checked on staging; Releases C and D are later. Stock Levels values FIFO stock by its own lots (v2.51.4). Item 3 is built in v2.52.0 (its two database checks are added on production-style starts in v2.53.0; staging check pending). Item 4 phase A (register, depreciation, disposals, CG-F01–F06, GC-003 asset events) is built in v2.53.0, with its own Fixed assets menu from v2.53.1; phase B (places, custodians with signatures, brand transfers, photos and files, QR and barcode labels, scan page) in v2.55.0–v2.56.0, checked on staging; phase C (verification rounds, migration 082, G19, CG-F07) in v2.61.0; phases D to F are later. The BookOne design system (UI rule book, `design-system.test.ts`) applies to every new screen from v2.57.0. Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
 
 ### Design docs for items 5–8 (2026-12-11)
 
@@ -30,12 +30,12 @@ Owner: "write all four design docs first, then build them one at a time". Writte
 
 | # | Design | Migration | DB guard | Sentinel checks | New accounts |
 |---|---|---|---|---|---|
-| 5 | `INPUT_VAT_APPORTIONMENT_DESIGN.md` | 082 | G19 | CG-T04, CG-T05; CG-T02 revision 2 | 6970 |
-| 6 | `DEFERRED_REVENUE_DESIGN.md` | 083 | G20 | CG-A14, CG-A15 | 2420 |
-| 7 | `LOYALTY_POINTS_DESIGN.md` | 084 | G21 | CG-A16, CG-A17 | 2430, 4070 |
-| 8 | `ECOMMERCE_SETTLEMENT_DESIGN.md` | 085 | G22 | CG-A18, CG-A19; CG-T02 extended | clearing in 1201–1299 |
+| 5 | `INPUT_VAT_APPORTIONMENT_DESIGN.md` | 083 | G20 | CG-T04, CG-T05; CG-T02 revision 2 | 6970 |
+| 6 | `DEFERRED_REVENUE_DESIGN.md` | 084 | G21 | CG-A14, CG-A15 | 2420 |
+| 7 | `LOYALTY_POINTS_DESIGN.md` | 085 | G22 | CG-A16, CG-A17 | 2430, 4070 |
+| 8 | `ECOMMERCE_SETTLEMENT_DESIGN.md` | 086 | G23 | CG-A18, CG-A19; CG-T02 extended | clearing in 1201–1299 |
 
-The numbers are reserved in this order. If an item is built out of order, it keeps its own numbers, and the next free migration is used only if a number is already taken.
+The numbers are reserved in this order. Fixed assets phase C, built first, takes migration 082 and guard G19 (2026-12-11), so items 5–8 moved up by one. If an item is built out of order, it keeps its own numbers, and the next free migration is used only if a number is already taken.
 
 Points that cut across the four:
 

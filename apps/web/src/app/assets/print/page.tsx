@@ -92,9 +92,9 @@ export default async function AssetPrintPage({ searchParams }: { searchParams: P
     );
   } else {
     const [register, setup] = await Promise.all([listAssets(), getAssetSetup()]);
-    const rows = filterAssetList(registerRows(register.assets), p);
+    const rows = filterAssetList(registerRows(register.assets, setup.settings.verifyEveryMonths), p);
     const t = listTotals(rows);
-    const status = p.status === 'all' || p.status === 'disposed' ? p.status : 'active';
+    const status = p.status === 'all' || p.status === 'disposed' || p.status === 'due' ? p.status : 'active';
     const category = setup.categories.find((c) => c.id === p.category)?.name;
     body = (
       <>

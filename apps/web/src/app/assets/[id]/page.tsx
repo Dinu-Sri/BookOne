@@ -1,7 +1,10 @@
 import { isLiquidTenderCode } from '@bookone/accounting';
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getAsset, getAssetSetup } from '@/app/actions/assets';
 import { getAssetHistory, getAssetPlaces } from '@/app/actions/asset-tracking';
+import { openRoundsForAsset, roundsForAsset } from '@/app/actions/asset-verification';
+import { CountInRound } from '@/components/assets/verification-forms';
 import { AssetWherePanel } from '@/components/assets/asset-tracking-forms';
 import { listAssetFiles } from '@/app/actions/asset-media';
 import { AssetFilesPanel, AssetLabelPanel } from '@/components/assets/asset-media-forms';
@@ -14,7 +17,8 @@ import { AssetTabs, type AssetTab } from '@/components/assets/asset-tabs';
 import { PagedTable } from '@/components/ui/paged-table';
 import { DISPOSAL_WORDS, METHOD_WORDS } from '@/lib/assets';
 import { EVENT_WORDS } from '@/lib/asset-tracking';
-import { assertScreenAccess, jobCanWrite } from '@/lib/access';
+import { DECISION_LABEL, RESULT_LABEL, STATUS_LABEL, nextVerificationDue } from '@/lib/asset-verification';
+import { assertScreenAccess, getMyAccess, jobCanWrite } from '@/lib/access';
 
 export const metadata = { title: 'Fixed asset' };
 
@@ -33,14 +37,18 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   let places;
   let history;
   let files;
+  let rounds;
+  let counting;
   try {
-    [tenant, found, setup, places, history, files] = await Promise.all([
+    [tenant, found, setup, places, history, files, rounds, counting] = await Promise.all([
       getTenantInfo(),
       getAsset(id),
       getAssetSetup(),
       getAssetPlaces(),
       getAssetHistory(id),
       listAssetFiles(id),
+      roundsForAsset(id),
+      openRoundsForAsset(id),
     ]);
   } catch {
     redirect(`/login?from=/assets/${id}`);
@@ -49,10 +57,15 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   if (!found) notFound();
   const { asset, lines, disposals, schedule } = found;
   const canWrite = Boolean(tenant.modules?.assets) && jobCanWrite(tenant, 'Fixed assets');
+  const access = await getMyAccess();
+  const canCount = Boolean(tenant.modules?.assets) && Boolean(access?.allows('assets.verification.count', 'write'));
   const s = asset.state;
   const paying = setup.accounts.filter((a) => a.type === 'asset' && isLiquidTenderCode(a.code));
 
   const where = [asset.location, asset.area].filter(Boolean).join(' · ');
+  const nextDue = asset.status === 'active' ? nextVerificationDue(asset.lastVerifiedOn, asset.acquiredOn, setup.settings.verifyEveryMonths) : null;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const CONDITION_WORDS = { good: 'Good', damaged: 'Damaged, in use', under_repair: 'Under repair' } as const;
   const tabs: AssetTab[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'where', label: 'Where and who' },
@@ -71,6 +84,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         <h1 className="sr-only">
           {asset.tag} {asset.name}
         </h1>
+        {canCount ? <CountInRound rounds={counting} /> : null}
         <AssetTabs
           backHref="/assets"
           backLabel="Asset register"
@@ -146,6 +160,36 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                       </dd>
                     </div>
                   </dl>
+                </section>
+                <section className="asset-overview-card" aria-label="Verification">
+                  <h2>Verification</h2>
+                  <dl className="ux-statement asset-glance">
+                    <div>
+                      <dt>Condition </dt>
+                      <dd>{asset.condition === 'good' ? 'Good' : <Badge tone="warning">{CONDITION_WORDS[asset.condition]}</Badge>}</dd>
+                    </div>
+                    <div>
+                      <dt>Last verified </dt>
+                      <dd>{asset.lastVerifiedOn ?? 'Never'}</dd>
+                    </div>
+                    <div>
+                      <dt>Next due </dt>
+                      <dd>{nextDue ? nextDue <= todayIso ? <Badge tone="danger">{nextDue}</Badge> : nextDue : '—'}</dd>
+                    </div>
+                  </dl>
+                  {rounds.length ? (
+                    <ul className="asset-rounds">
+                      {rounds.slice(0, 5).map((r) => (
+                        <li key={r.roundId}>
+                          <Link href={`/assets/verification/${r.roundId}`}>{r.number}</Link> · {STATUS_LABEL[r.status]}
+                          {r.result ? ` · ${RESULT_LABEL[r.result]}` : ''}
+                          {r.decision && r.decision !== 'confirmed' ? ` · ${DECISION_LABEL[r.decision]}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Not in a verification round yet.</p>
+                  )}
                 </section>
               </div>
             ),

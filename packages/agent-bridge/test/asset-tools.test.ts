@@ -19,6 +19,10 @@ async function svc(enabled = true, calls: unknown[] = [], wired = true) {
       calls.push({ tenantId, ...filter });
       return { ok: true, items: [] };
     },
+    verifications: async (tenantId, filter) => {
+      calls.push({ verifications: tenantId, ...filter });
+      return { ok: true, rounds: [] };
+    },
   };
   return new AgentBridgeService({
     store,
@@ -38,7 +42,18 @@ describe('AgentBridge fixed asset tool', () => {
   it('is a read tool of every reading assistant, and no tool adds, depreciates or disposes of assets', () => {
     expect(TOOL_NAMES).toContain('list_assets');
     expect(toolsForActor(actor(['read']))).toContain('list_assets');
-    expect(TOOL_NAMES.filter((n) => /asset|depreciat|dispos/i.test(n))).toEqual(['list_assets']);
+    expect(TOOL_NAMES.filter((n) => /asset|depreciat|dispos|verif/i.test(n))).toEqual(['list_assets', 'list_asset_verifications']);
+    expect(toolsForActor(actor(['read']))).toContain('list_asset_verifications');
+  });
+
+  it('reads verification rounds of the caller’s company only; nothing counts, decides or closes', async () => {
+    const calls: unknown[] = [];
+    const r = await call(await svc(true, calls), actor(['read']), 'list_asset_verifications', { status: 'closed' });
+    expect(structured(r)?.ok).toBe(true);
+    expect(calls).toEqual([{ verifications: 't1', status: 'closed' }]);
+    const bad = await call(await svc(true), actor(['read']), 'list_asset_verifications', { status: 'approved' });
+    expect(structured(bad)?.code ?? bad.error?.message).toMatch(/INVALID_ARGUMENT|status/i);
+    expect(TOOL_NAMES.filter((n) => /count|close_round|decide|verify_asset/i.test(n) && /asset|round/i.test(n))).toEqual([]);
   });
 
   it('reads the caller’s company only, by status', async () => {

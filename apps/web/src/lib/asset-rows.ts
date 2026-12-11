@@ -1,11 +1,15 @@
 import type { AssetRegisterRow } from '@/components/assets/asset-list';
 import type { AssetRow } from '@/lib/assets-db';
 import { METHOD_WORDS } from '@/lib/assets';
+import { nextVerificationDue } from '@/lib/asset-verification';
 
 const SOURCE_WORDS = { purchase: 'From a purchase', opening: 'Owned before BookOne (posted against equity)', in_books: 'Owned before BookOne (in the opening balances)' } as const;
 
-/** Register rows for the list and its print: units, cost, depreciation and book value as they are now. */
-export function registerRows(assets: AssetRow[]): AssetRegisterRow[] {
+/**
+ * Register rows for the list and its print: units, cost, depreciation and book value as they are now. With `verifyEveryMonths`
+ * (Asset Settings), an asset in use whose next verification is today or earlier is marked due.
+ */
+export function registerRows(assets: AssetRow[], verifyEveryMonths = 0, today = new Date().toISOString().slice(0, 10)): AssetRegisterRow[] {
   return assets.map((a) => ({
     id: a.id,
     tag: a.tag,
@@ -30,5 +34,6 @@ export function registerRows(assets: AssetRow[]): AssetRegisterRow[] {
     lastMonth: a.postedMonths.at(-1) ?? a.state.depreciatedThrough ?? null,
     sourceWords: SOURCE_WORDS[a.source],
     canRemove: !a.hasHistory && a.source !== 'opening',
+    verifyDue: a.status === 'active' && (nextVerificationDue(a.lastVerifiedOn, a.acquiredOn, verifyEveryMonths) ?? '9999') <= today,
   }));
 }

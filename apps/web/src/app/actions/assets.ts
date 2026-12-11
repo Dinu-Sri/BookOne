@@ -26,7 +26,7 @@ import {
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { assertModuleWrite } from '@/lib/module-access';
 import { oncePerForm } from '@/lib/operation';
-import { assertEligiblePaymentTender } from '@/lib/payment-tender';
+import { accountByCode, categoryOf, disposeAssetNow } from '@/lib/asset-writes';
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 const round2 = (x: number) => Math.round(x * 100) / 100;
@@ -48,15 +48,6 @@ function refresh() {
   revalidatePath('/assets');
 }
 
-async function accountByCode(tenantId: string, code: string) {
-  const [a] = await db()
-    .select({ id: accounts.id, code: accounts.code, name: accounts.name, type: accounts.type, isActive: accounts.isActive })
-    .from(accounts)
-    .where(and(eq(accounts.tenantId, tenantId), eq(accounts.code, code), isNull(accounts.voidedAt)))
-    .limit(1);
-  if (!a) throw new Error(`Account ${code} not found.`);
-  return a;
-}
 
 // ── Reads ──
 
@@ -189,6 +180,8 @@ export async function previewDepreciation(forMonth: string): Promise<Result<{ mo
 const settingsSchema = z.object({
   depreciationStart: z.enum(['next_month', 'same_month']),
   tagPrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,10}$/, 'Use 1 to 10 letters or digits for the tag prefix.'),
+  /** Phase C: months between verifications; 0 turns the reminders off. */
+  verifyEveryMonths: z.number().int().min(0, 'Enter 0 to 120 months.').max(120, 'Enter 0 to 120 months.').default(12),
 });
 
 export async function saveAssetSettings(input: z.input<typeof settingsSchema>): Promise<Result<object>> {
@@ -197,8 +190,10 @@ export async function saveAssetSettings(input: z.input<typeof settingsSchema>): 
     const s = settingsSchema.parse(input);
     await withTenantContext(user.tenantId, () =>
       db().execute(sql`
-        INSERT INTO asset_settings(tenant_id, depreciation_start, tag_prefix) VALUES (${user.tenantId}::uuid, ${s.depreciationStart}, ${s.tagPrefix})
-        ON CONFLICT (tenant_id) DO UPDATE SET depreciation_start = EXCLUDED.depreciation_start, tag_prefix = EXCLUDED.tag_prefix, updated_at = now()`),
+        INSERT INTO asset_settings(tenant_id, depreciation_start, tag_prefix, verify_every_months)
+        VALUES (${user.tenantId}::uuid, ${s.depreciationStart}, ${s.tagPrefix}, ${s.verifyEveryMonths})
+        ON CONFLICT (tenant_id) DO UPDATE SET depreciation_start = EXCLUDED.depreciation_start, tag_prefix = EXCLUDED.tag_prefix,
+          verify_every_months = EXCLUDED.verify_every_months, updated_at = now()`),
     );
     refresh();
     return { ok: true };
@@ -383,11 +378,6 @@ async function insertAsset(
   return { id: String(made!.id), tag };
 }
 
-async function categoryOf(tenantId: string, id: string) {
-  const c = (await assetCategories(tenantId)).find((x) => x.id === id);
-  if (!c) throw new Error('Choose a category.');
-  return c;
-}
 
 /** Each of `copies` separate assets gets an even share of the totals, to the cent. */
 function copyShares(copies: number, cost: number, residual: number, accumulated: number) {
@@ -582,6 +572,8 @@ export async function removeAsset(id: string): Promise<Result<object>> {
       if (a.source === 'opening') throw new Error('This asset posted an opening entry; dispose of it as written off instead.');
       const [moved] = await rows(sql`SELECT 1 FROM asset_events WHERE asset_id = ${assetId}::uuid AND transaction_id IS NOT NULL LIMIT 1`);
       if (moved) throw new Error('This asset was moved between brands, which posted an entry; dispose of it instead.');
+      const [counted] = await rows(sql`SELECT 1 FROM asset_verification_items WHERE asset_id = ${assetId}::uuid LIMIT 1`);
+      if (counted) throw new Error('This asset is in a verification round; dispose of it as written off instead.');
       await db().execute(sql`DELETE FROM assets WHERE id = ${assetId}::uuid AND tenant_id = ${user.tenantId}::uuid`);
       refresh();
       return { ok: true as const };
@@ -694,61 +686,9 @@ export async function disposeAsset(input: z.input<typeof disposeSchema>): Promis
     if (d.kind === 'sale' && !(d.proceeds > 0)) throw new Error('Enter the amount the asset was sold for.');
     return await withTenantContext(user.tenantId, () =>
       oncePerForm({ tenantId: user.tenantId, operationKey: d.operationKey, kind: 'asset_disposal', request: { ...d, operationKey: undefined } }, async () => {
-        await db().execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`asset-run:${user.tenantId}`}))`);
-        const [a] = await assetRows(user.tenantId, { id: d.assetId });
-        if (!a) throw new Error('Asset not found.');
-        if (a.status !== 'active') throw new Error(`Asset ${a.tag} was already disposed on ${a.disposedOn}.`);
-        if (d.date < a.acquiredOn) throw new Error(`Asset ${a.tag} was acquired on ${a.acquiredOn}; it leaves on or after that day.`);
-        const disposalMonth = d.date.slice(0, 7);
-        const later = a.postedMonths.find((m) => m > disposalMonth);
-        if (later) throw new Error(`Depreciation for ${later} is already posted for ${a.tag}; it leaves in ${later} or later.`);
-        const missing = monthsToRun(a.state, new Set(a.postedMonths), addMonths(disposalMonth, -1));
-        if (missing.length) throw new Error(`Run depreciation for ${missing[0]} first, so the asset leaves at its book value.`);
-        const category = await categoryOf(user.tenantId, a.categoryId);
-        const split = disposalSplit(a.state, d.units);
-        const proceedsAccount = d.kind === 'sale' ? await accountByCode(user.tenantId, d.proceedsAccountCode ?? '') : null;
-        if (proceedsAccount) assertEligiblePaymentTender(proceedsAccount);
-        const lines = disposalLines(
-          { cost: split.cost, accumulated: split.accumulated, proceeds: round2(d.proceeds) },
-          { cost: category.cost.id, accumulated: category.accumulated?.id ?? null, disposal: category.disposal.id, proceeds: proceedsAccount?.id ?? null },
-        );
-        const gain = round2(d.proceeds - (split.cost - split.accumulated));
-        const words = { sale: 'Sold', scrap: 'Scrapped', loss: 'Lost', donation: 'Given away', write_off: 'Written off' }[d.kind];
-        const memo = `${words}: ${a.tag} ${a.name}${d.units < a.now.units ? ` (${d.units} of ${a.now.units})` : ''}`.slice(0, 200);
-        const posted = await postOperation({
-          tenantId: user.tenantId,
-          userId: user.id,
-          operationKey: childKey(d.operationKey, 'entry'),
-          kind: 'asset_disposal',
-          date: d.date,
-          transaction: {
-            accountingType: 'adjustment',
-            direction: proceedsAccount ? 'money_in' : 'move_money',
-            party: 'Fixed assets',
-            description: memo,
-            paymentMethod: proceedsAccount ? (proceedsAccount.code === '1000' ? 'Cash' : 'Bank') : 'Other',
-            paymentAccountId: proceedsAccount?.id ?? category.cost.id,
-            categoryCode: category.cost.code,
-            categoryName: category.cost.name,
-            categorySource: 'assets',
-            notes: d.reason,
-          },
-          memo,
-          // The whole entry is in the brand the asset is in (phase B), where its cost and depreciation now sit.
-          lines: lines.map((l) => ({ accountId: l.account, side: l.side, amount: l.amount.toFixed(2), memo, brandId: a.brandId ?? undefined })),
-          audit: { action: 'CREATE', tableName: 'asset_disposals', newValues: { asset: a.tag, kind: d.kind, units: d.units, gain }, notes: memo },
-        });
-        await db().execute(sql`
-          INSERT INTO asset_disposals(tenant_id, asset_id, disposed_on, kind, units, cost_removed, accumulated_removed, proceeds, proceeds_account_id, gain,
-                                      transaction_id, reason, created_by)
-          VALUES (${user.tenantId}::uuid, ${a.id}::uuid, ${d.date}, ${d.kind}, ${d.units}, ${split.cost.toFixed(2)}, ${split.accumulated.toFixed(2)},
-                  ${round2(d.proceeds).toFixed(2)}, ${proceedsAccount?.id ?? null}::uuid, ${gain.toFixed(2)}, ${posted.transactionId}::uuid,
-                  ${d.reason || null}, ${user.id}::uuid)`);
-        if (d.units === a.now.units) {
-          await db().execute(sql`UPDATE assets SET status = 'disposed', disposed_on = ${d.date}, updated_at = now() WHERE id = ${a.id}::uuid`);
-        }
+        const done = await disposeAssetNow(user, d);
         refresh();
-        return { ok: true as const, transactionId: posted.transactionId, gain };
+        return { ok: true as const, ...done };
       }),
     );
   } catch (e) {

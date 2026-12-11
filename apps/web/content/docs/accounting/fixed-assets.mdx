@@ -7,7 +7,7 @@ description: Keep a register of what the company owns, post depreciation each mo
 
 A **fixed asset** is something the company buys to use for more than a year: furniture, vehicles, machines, computers, buildings, land or software. Its cost is not an expense on the day you buy it. It sits on the balance sheet and is spread over its **useful life** as **depreciation**. When it leaves (sold, scrapped, lost, given away), its cost and depreciation leave the books and the difference with what you got for it is a **gain or loss**.
 
-**Fixed assets** is a module with its own menu: **Asset register**, **Add asset**, **Depreciation**, **Disposals** and **Asset categories**, plus **Company → Asset Settings**. BookOne support turns it on for your company under **Control room → Modules**; until then the menu is hidden. You need the **Fixed assets** permission (`assets.register`); the Accountant job has it.
+**Fixed assets** is a module with its own menu: **Asset register**, **Add asset**, **Depreciation**, **Disposals**, **Asset verification** and **Asset categories**, plus **Company → Asset Settings**. BookOne support turns it on for your company under **Control room → Modules**; until then the menu is hidden. You need the **Fixed assets** permission (`assets.register`); the Accountant job has it.
 
 ## 1. Set up categories
 
@@ -26,7 +26,7 @@ Open **Fixed assets → Asset categories**: a list like the product list (search
 
 Once a category has assets, its cost and accumulated depreciation accounts stay as they are.
 
-**Company → Asset Settings**: depreciation starts **the month after purchase** (the default) or **the month of purchase**, and the tag prefix (tags read like `AST-000001`).
+**Company → Asset Settings**: depreciation starts **the month after purchase** (the default) or **the month of purchase**, and the tag prefix (tags read like `AST-000001`), and how often assets are verified (**every 12 months** by default; 3, 6 or 24 months, or no reminders).
 
 ## The Asset register
 
@@ -116,10 +116,34 @@ Every asset has a **label**: a QR code, its tag and the tag as a barcode. The QR
 
 **Photos and files**: on the asset page add photos (taken with the phone's camera or chosen) and documents such as the invoice, warranty card or manual (PDF or image), up to 10 at a time, 12 MB each. Photos are turned upright and made smaller. They are private: only people signed in to your company can open them. **Remove** takes one off the asset; the history keeps that it was added.
 
+## 8. Verify what you have
+
+Once a year (or as often as **Company → Asset Settings** says), count the assets to check that the register is right: is everything still there, in the place recorded, and in working order? Auditors ask for this count.
+
+**Fixed assets → Asset verification** has four tabs: **In progress**, **Closed**, **Cancelled** and **Due** (assets due or overdue, with the date each is next due). The dashboard reminds you of assets due and of rounds past their deadline. The **Asset register** has a **Due for verification** filter.
+
+1. **Start a round.** Name it and choose what it covers: a brand, locations and categories (leave them empty for everything), a deadline and the counters (leave empty for anyone with count access). The screen shows how many assets that is. The assets in use there are listed the moment the round starts; moving one later does not change the list.
+2. **Count.** On the **Count** tab, scan each label with a phone or scanner (the asset is marked **Found**), or choose a result for each asset: **Found**, **Found somewhere else** (choose where), **Damaged** or **Not found**, with a note and up to 5 photos. A scanned label that is not on the list is kept for the reviewer. From **Scan asset**, an asset that is in a round being counted shows **Found here**. **Mark the rest not found** sets every asset not counted yet in one step. Then **Hand over for review**.
+3. **Review.** On the **Differences** tab, decide each one:
+
+| What was found | Decisions |
+|---|---|
+| Found somewhere else | **Update location** (moves the asset; between brands this posts the brand transfer entry) or **Leave as recorded** |
+| Damaged | **Mark under repair**, **Keep using** or **Write off** |
+| Not found | **Write off** or **Keep looking** |
+| Not on the list | **Noted** (add it to the register separately if it is yours) |
+
+   **Back to counting** reopens counting if more is needed.
+4. **Approve and close.** On the **Summary** tab, the approver types their name and signs. Nothing is posted before this. Closing does everything in one step: each **Write off** posts a disposal exactly as **Disposals** does (cost and depreciation leave at book value, dated the close date), each **Update location** moves the asset, conditions are set, and every asset seen is marked **verified** that day. If one write-off cannot post (for example depreciation for last month is not run yet, or the asset changed after the round started), nothing posts and the round stays in review.
+
+Someone who counted does not approve the round; only the company owner may approve their own count, and the round records that. **Report** opens the round for the auditor (print or save as PDF): what it covered, who counted, every result, the differences with photos and decisions, the entries posted and the approver's signature. A closed or cancelled round cannot change.
+
+Permissions: **Count assets in a verification round** (`assets.verification.count`) and **Approve and close an asset verification round** (`assets.verification.approve`, Owner and Admin). Starting, reviewing and cancelling need **Fixed assets** write access.
+
 ## What BookOne checks
 
-CoreGuard compares the register with the books every day: the cost and accumulated depreciation accounts must agree with the register, no asset is depreciated after it left, past its life or below its residual value, every closed month has its depreciation, and a purchase that was undone cannot stay in the register. Each asset's brand must match its location's brand and its cost in the books, and every brand transfer must move exactly the asset's cost and depreciation. Posted depreciation and disposals cannot be changed or deleted.
+CoreGuard compares the register with the books every day: the cost and accumulated depreciation accounts must agree with the register, no asset is depreciated after it left, past its life or below its residual value, every closed month has its depreciation, and a purchase that was undone cannot stay in the register. Each asset's brand must match its location's brand and its cost in the books, and every brand transfer must move exactly the asset's cost and depreciation. Posted depreciation and disposals cannot be changed or deleted. A verification round moves only from counting to review to closed, and a closed round cannot change; CoreGuard warns about a closed round with an asset not decided, a write-off never posted, or an asset marked verified with no approved round.
 
 ## For assistants
 
-Connected AI assistants can read the register with the `list_assets` tool. They cannot add, depreciate or dispose of assets.
+Connected AI assistants can read the register with the `list_assets` tool and verification rounds with `list_asset_verifications`. They cannot add, depreciate, dispose of, count or approve assets.

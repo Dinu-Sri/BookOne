@@ -59,6 +59,8 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g18_asset_events', 'asset_events', '079'),
   t('cg_g18_asset_codes', 'asset_codes', '079'),
   t('cg_g18_asset_acceptances', 'asset_acceptances', '079'),
+  t('cg_g19_rounds', 'asset_verification_rounds', '082'),
+  t('cg_g19_items', 'asset_verification_items', '082'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -111,6 +113,8 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g18_asset_events', '079'),
   f('trg_g18_asset_codes', '079'),
   f('trg_g18_asset_acceptances', '079'),
+  f('trg_g19_rounds', '082'),
+  f('trg_g19_items', '082'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

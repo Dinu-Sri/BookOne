@@ -11,7 +11,7 @@ Example (GC-011, April). Rent LKR 200,000 + VAT 36,000 = 236,000, paid from bank
 
 Today BookOne has only all-or-nothing: a tax invoice debits all VAT to `2300 Input VAT` (`buildVendorBillPosting` / `buildCashPurchasePosting` in `packages/accounting/src/engine/document-posting.ts`, gate in `engine/purchase-vat.ts`); a commercial invoice posts no VAT at all. There is no way to keep the VAT on the bill (the supplier is owed 236,000) but claim only part of it.
 
-## 2. Data (migration 082)
+## 2. Data (migration 083)
 
 - `business_documents.input_vat_use` varchar(10), default `taxable`: `taxable` (claim all, today's behaviour), `exempt` (claim none, add to cost), `common` (claim the taxable share). Used only on purchase posting documents (`isPurchaseInputVatPostingDocument`). Existing rows stay `taxable`, so nothing posted today changes.
 - `purchase_settings` gains `vat_apportionment` ('0'/'1', default '0'), `vat_ratio_method` (`month_to_date` | `fixed`), `vat_provisional_ratio_bp` (integer basis points, null = none) and `vat_adjustment_account_code` (default `6970`, created on first use as an expense "Input VAT apportionment adjustment"; 6950/6960 are taken by assets).
@@ -58,7 +58,7 @@ An apportionment row is **Claimed** (with its ratio and basis) or **Reversed** (
 
 ## 7. CoreGuard (Rule Zero)
 
-- **G19** (migration 082, `coreguard.trg_g19_input_vat`): apportionment and true-up rows are never deleted and never change except the reversal link written once; 0 ≤ num ≤ den, den > 0; claimable + blocked = VAT; claimable = the half-up formula; `exempt` claims 0; one row per transaction, one live true-up per year; `business_documents.input_vat_use` cannot change once `posted_at` is set. Message: *"VAT claimed on a shared cost stays as it was posted. To correct it, undo the document and enter it again."*
+- **G20** (migration 083, `coreguard.trg_g20_input_vat`): apportionment and true-up rows are never deleted and never change except the reversal link written once; 0 ≤ num ≤ den, den > 0; claimable + blocked = VAT; claimable = the half-up formula; `exempt` claims 0; one row per transaction, one live true-up per year; `business_documents.input_vat_use` cannot change once `posted_at` is set. Message: *"VAT claimed on a shared cost stays as it was posted. To correct it, undo the document and enter it again."*
 - **CG-T02 revision 2**: the document side becomes `tax_total − blocked` of its apportionment row. Without this, every apportioned bill flags. Exact, no tolerance; owner approval needed because it changes an existing check.
 - **CG-T04** (high): a live `exempt`/`common` purchase entry whose 2300 debit ≠ claimable, whose cost lines ≠ net + blocked, or whose credit ≠ gross; such a document without a row, or a row without its document; a `fixed` row whose ratio ≠ the setting's bp at posting.
 - **CG-T05** (high): a year ended with common VAT and no live true-up (after the year's last month is locked); a true-up whose amounts ≠ recomputed from the year's rows and supplies; a true-up entry that is not exactly 2300 against the adjustment account by its amount.
@@ -68,7 +68,7 @@ An apportionment row is **Claimed** (with its ratio and basis) or **Reversed** (
 ## 8. Tests
 
 - Pure (`packages/accounting/test/input-vat-apportionment.test.ts`): the golden fractions give 765205, 191301, 836771, 968910 and 40/100 gives 2160000 / 1080000 cents; half-up at exactly .5; spread over two lines; exempt; zero supplies fallback and refusal; num > den refused; true-up both signs. Posting tests extend `purchase-vat.test.ts` with the exact lines of section 4.
-- Database (`packages/auth/test/input-vat-postgres.test.ts`): G19 refuses update, delete and bad arithmetic; the writer recomputes and refuses a mismatched ratio; undo and purchase return; detectors for CG-T04, CG-T05 and CG-T02 rev 2 (clean on an apportioned bill, still fires on a hand-made 2300 entry).
+- Database (`packages/auth/test/input-vat-postgres.test.ts`): G20 refuses update, delete and bad arithmetic; the writer recomputes and refuses a mismatched ratio; undo and purchase return; detectors for CG-T04, CG-T05 and CG-T02 rev 2 (clean on an apportioned bill, still fires on a hand-made 2300 entry).
 - Golden: drop `requiresModule` for the eight events in `_model/gc011.py` / `gc012.py` (expected values unchanged) and map `inputVatClaim` in `packages/auth/test/golden-driver.ts`: `full` → taxable, `none` → exempt (today it becomes a commercial invoice and loses the VAT), a fraction → common. The driver never passes the fraction: GC-011 runs on `month_to_date`, GC-012 on `fixed` 40 %, and BookOne must reach the same fraction itself.
 
 ## 9. AgentBridge

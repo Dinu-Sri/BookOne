@@ -20,5 +20,6 @@ export const NAV_ACCESS_ALIASES: Record<string, string> = {
   'Asset categories': 'Fixed assets',
   'Areas and departments': 'Fixed assets',
   'Scan asset': 'Fixed assets',
+  'Asset verification': 'Fixed assets',
   'Asset Settings': 'Fixed assets',
 };

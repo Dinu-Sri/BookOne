@@ -14,7 +14,7 @@ Some invoices are billed up front for work done over many months: an annual supp
 
 Example (GC-006): on 5 Apr 2026 Pixel Lanka bills Lanka Retail Chain LKR 360,000 + VAT 64,800 = 424,800 for a SaaS subscription 1 Apr 2026 – 31 Mar 2027. The customer owes 424,800 and the IRD is owed 64,800 now. Each month end, 30,000 becomes income. After June, 90,000 is earned and 270,000 is still owed to the customer as service.
 
-## 2. Data (migration 083)
+## 2. Data (migration 084)
 
 - `sales_settings.deferred_revenue_account_code` (default `2420`). The account is created on first use as a current liability "Deferred revenue". It is **not** a control account: lines on it carry no party, like the golden entries (G10 does not apply); the schedule keeps the customer.
 - `inventory_products.earn_over_months` (integer, null = earned at once). A product with it (e.g. "Annual support") pre-fills the line; the person can change it.
@@ -63,17 +63,17 @@ A schedule is **Earning** (months left), **Earned** (all released), **Cancelled*
 
 ## 7. CoreGuard (Rule Zero)
 
-- **G20** (migration 083, `coreguard.trg_g20_deferred_revenue`): schedules and releases are never deleted; a schedule's invoice, line, customer, accounts, first month, months and amount never change; `credited` only grows and never above `amount`; status moves only Earning → Earned/Cancelled, or Earning → Reversed while nothing is released; a release is in the schedule's range, one per month, written with a live transaction, and the sum of releases + credited never exceeds the amount.
+- **G21** (migration 084, `coreguard.trg_g21_deferred_revenue`): schedules and releases are never deleted; a schedule's invoice, line, customer, accounts, first month, months and amount never change; `credited` only grows and never above `amount`; status moves only Earning → Earned/Cancelled, or Earning → Reversed while nothing is released; a release is in the schedule's range, one per month, written with a live transaction, and the sum of releases + credited never exceeds the amount.
 - **CG-A14** (critical): the deferral account balance ≠ Σ (amount − released − credited) of live schedules; a release entry whose debit on the deferral account or credit on the income account ≠ the release amount; an invoice line credited to the deferral account without a schedule.
 - **CG-A15** (high): a closed month (period lock) with a schedule month still to release (the missed-run check, like CG-F04).
 - Family: both are register-against-books checks, so they use the A family (like CG-A13 for cheques). IDs set in the cross-document review of 2026-12-11: CG-A14 and CG-A15.
 - Financial surface (add to `docs/coreguard/FINANCIAL_SURFACE.md` and `packages/coreguard/src/surface.ts`): `packages/accounting/src/deferred-revenue.ts` (already under `packages/accounting/**`), `apps/web/src/lib/deferred-revenue-db.ts`, `apps/web/src/app/actions/deferred-revenue.ts`, `packages/db/src/schema/deferred-revenue.ts`; `commercial-docs.ts` and `period-close.ts` change too.
-- Registered everywhere: ratchet, registry test, `coreguard-error-map.ts`, `coreguard-labels.ts`, `KNOWN_ERRORS.md`, `IMPLEMENTATION_GUIDE.md` §4.4 message for G20: "Deferred revenue stays as it was scheduled and released. To correct it, issue a credit note or undo the newest release."
+- Registered everywhere: ratchet, registry test, `coreguard-error-map.ts`, `coreguard-labels.ts`, `KNOWN_ERRORS.md`, `IMPLEMENTATION_GUIDE.md` §4.4 message for G21: "Deferred revenue stays as it was scheduled and released. To correct it, issue a credit note or undo the newest release."
 
 ## 8. Tests
 
 - Pure (`packages/accounting`, written first and failing): 360,000/12; 100,000/3 last-month cents; start mid-month still a whole month; credit note before any release, mid-way, after the last; partial credit re-spreads; plan refuses a later month while an earlier one is unreleased.
-- Database: G20 cases (delete, change amount, two releases for one month, over-release, status jump); writers for invoice, release, undo, credit note; G05 refusal in a closed month.
+- Database: G21 cases (delete, change amount, two releases for one month, over-release, status jump); writers for invoice, release, undo, credit note; G05 refusal in a closed month.
 - Detector tests for CG-A14 and CG-A15 (seed clean → 0 rows → plant one defect → exactly 1 row).
 - Golden: E09, E17a, E24a off "waiting" and passing to the cent; E03 unchanged; month-end trial balances above.
 

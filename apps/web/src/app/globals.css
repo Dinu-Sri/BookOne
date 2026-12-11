@@ -12737,3 +12737,89 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .wht-head-sum { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-muted); }
 .wht-head-sum strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 @media print { .wht-sheet { border: 0; box-shadow: none; } .wht-sheet-head .wht-cert-actions { display: none; } }
+
+/* Fixed assets → Asset verification (phase C, docs/ASSETS_MODULE_DESIGN.md section 13) */
+.avr-nowrap { white-space: nowrap; }
+.avr-msg { margin: 0; padding: 0 16px 12px; }
+.avr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.avr-head > div:first-child { min-width: 0; }
+.avr-head .asset-sub { display: block; }
+.avr-head-side { display: flex; align-items: center; gap: 10px; flex: none; }
+.avr-head .avr-msg { flex-basis: 100%; padding: 0; }
+.avr-progress { font-size: 13px; color: var(--ink-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.avr-scan-body { padding-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.avr-scan-body .field { margin: 0; }
+.avr-scan-body > .button { margin-top: 23px; }
+.avr-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.avr-toolbar .party-search { min-width: 0; width: 280px; max-width: 100%; }
+.avr-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.avr-pill { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+.avr-pill.is-active { background: var(--brand-soft); border-color: transparent; color: var(--brand-ink, var(--brand)); }
+.avr-table td { vertical-align: top; }
+.avr-table .field { margin: 0; }
+.avr-table .field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.avr-result-cell { min-width: 180px; }
+.avr-found { display: grid; gap: 6px; margin-top: 6px; }
+.avr-decision-cell { min-width: 190px; }
+.avr-save-cell { white-space: nowrap; text-align: right; }
+.avr-save-cell > .button + .button { margin-left: 6px; }
+.avr-save-cell .avr-photos { display: flex; justify-content: flex-end; margin-top: 6px; }
+.avr-photo-btn { gap: 4px; }
+.avr-row-error { display: block; margin-top: 4px; }
+.avr-row-unknown td { background: var(--warning-soft); }
+.avr-photos { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.avr-photos img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.avr-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.avr-summary > section:nth-child(n + 3) { grid-column: 1 / -1; }
+.avr-approve { max-width: 560px; padding-top: 4px; }
+.avr-approve > .field-error { margin: 0; }
+.avr-pad { height: 160px; }
+.avr-signature { display: block; max-width: 280px; max-height: 120px; border-bottom: 1px solid var(--line); }
+.avr-in-round { margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.avr-in-round > .ux-row:first-child { border-top: 0; }
+.avr-report h2 { font-size: 15px; margin: 18px 0 8px; }
+.avr-report-facts { margin: 8px 0 0; display: grid; gap: 4px; font-size: 13px; }
+.avr-report-facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+.avr-report-facts dt { color: var(--ink-muted); }
+.avr-report-facts dd { margin: 0; }
+.avr-report-photos img { width: 56px; height: 56px; object-fit: cover; margin: 0 4px 4px 0; border-radius: 4px; }
+.avr-report-sign p { margin: 0 0 8px; }
+@media (max-width: 1100px) {
+  .avr-summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .avr-scan-body { grid-template-columns: minmax(0, 1fr); }
+  .avr-scan-body > .button { margin-top: 0; justify-self: start; }
+  .avr-toolbar .party-search { width: 100%; }
+  .avr-table thead { display: none; }
+  .avr-table, .avr-table tbody, .avr-table tr, .avr-table td { display: block; width: 100%; }
+  .avr-table tr { padding: 10px 12px; border-top: 1px solid var(--line); }
+  .avr-table td { border: 0; padding: 4px 0; }
+  .avr-save-cell { text-align: left; }
+  .avr-save-cell .avr-photos { justify-content: flex-start; }
+}
+.avr-table .asset-sub { display: block; }
+.asset-rounds { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--ink-muted); }
+/* Verification tables fit their card (the 720px table minimum made the rounds list scroll at 1366). */
+.table.avr-table { min-width: 0; }
+.avr-table td.asset-wrap:first-child { min-width: 190px; }
+.avr-table th { white-space: nowrap; }
+.avr-head { padding: 12px 16px; }
+.avr-toolbar-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Under 1100px each verification row stacks into a labelled block: no sideways scroll on tablets. */
+@media (max-width: 1100px) {
+  .table.avr-table, .avr-table tbody, .avr-table tr, .avr-table td { display: block; width: auto; }
+  .avr-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .avr-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .avr-table td { padding: 0; border: 0; min-width: 0; text-align: left; white-space: normal; }
+  .avr-table td:first-child, .avr-table td.avr-result-cell, .avr-table td.avr-decision-cell, .avr-table td.avr-save-cell, .avr-table td[colspan] { grid-column: 1 / -1; }
+  .avr-table td.asset-wrap:first-child { min-width: 0; }
+  .avr-table td.num { text-align: left; }
+  .avr-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-muted); margin-bottom: 2px; }
+  .avr-table td.avr-save-cell { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 6px; }
+  .avr-save-cell > .button + .button { margin-left: 0; }
+  .avr-save-cell .avr-photos { margin-top: 0; }
+  .avr-result-cell, .avr-decision-cell { min-width: 0; }
+  .avr-table td[data-label="Note"] { grid-column: 1 / -1; }
+  .avr-table td .field, .avr-table td .field input { width: 100%; max-width: none; }
+}

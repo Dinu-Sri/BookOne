@@ -1,3 +1,7 @@
+## 2026-12-11 — Stocktake staging recheck (v2.60.1)
+
+v2.60.1: inline error messages red; dashboard dialogs centred; location picker wording and required star; schedule table widths at 1366. CHG-20261211-stocktake-staging-recheck.
+
 ## 2026-12-10 — Stocktake scheduled counts, campaigns, reminders, assistant tools (v2.60.0)
 
 v2.60.0: scheduled and repeating counts with reminders (Scheduled tab, dashboard), several places counted together as a campaign, AgentBridge stocktake read tools behind the new Stocktakes ability. Stocktake section complete. CHG-20261210-stocktake-schedules-assistants.

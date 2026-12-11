@@ -1,3 +1,7 @@
+## 2026-12-11 — Stocktake staging recheck (v2.60.1)
+
+v2.60.1 staging recheck of stocktake fixes red errors, the dashboard dialog and the schedule table; recheck after deploy.
+
 ## 2026-12-10 — Stocktake complete (v2.60.0)
 
 v2.60.0 stocktake section complete (Releases A–D): scheduled counts, campaigns, reminders and assistant read tools added; staging layout check of v2.59–2.60 next.

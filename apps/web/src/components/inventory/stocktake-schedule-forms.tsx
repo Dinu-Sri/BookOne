@@ -62,8 +62,9 @@ export function PlacePicker({
         }}
         options={places.filter((p) => !chosen.includes(p.id)).map((p) => ({ value: p.id, label: p.counting ? `${p.name} (counting: ${p.counting})` : p.name }))}
         searchable
+        required
         placeholder="Add a location…"
-        emptyReason="Add a location first under Company → Locations."
+        emptyReason={places.length ? 'Every location is chosen.' : 'Add a location first under Company → Locations.'}
         help={help}
       />
       {chosen.length ? (
@@ -253,7 +254,7 @@ export function ScheduleTable({ schedules, canWrite, today }: { schedules: Stock
           <tbody>
             {schedules.slice((safe - 1) * 10, safe * 10).map((s) => (
               <tr key={s.id} className={s.active ? undefined : 'stk-row-muted'}>
-                <td>
+                <td className="stk-sched-name">
                   <strong>{s.name}</strong>
                   {s.lastCampaign ? (
                     <Link href={`/inventory/stocktakes?campaign=${s.lastCampaign.id}`} className="stk-sku">
@@ -263,8 +264,8 @@ export function ScheduleTable({ schedules, canWrite, today }: { schedules: Stock
                     <span className="stk-sku">Last started {s.lastStartedAt.slice(0, 10)}</span>
                   ) : null}
                 </td>
-                <td>{s.places.join(', ')}</td>
-                <td>{s.countType === 'category' ? `Category: ${s.categoryName ?? '—'}` : 'Full count'}</td>
+                <td className="stk-sched-places">{s.places.join(', ')}</td>
+                <td className="stk-nowrap">{s.countType === 'category' ? `Category: ${s.categoryName ?? '—'}` : 'Full count'}</td>
                 <td className="stk-nowrap">{REPEAT_LABELS[s.repeatEvery]}</td>
                 <td className="stk-nowrap">{s.active ? (s.nextDue ?? '—') : '—'}</td>
                 <td>{s.active && s.due ? <Badge tone={DUE_WORDS[s.due].tone}>{DUE_WORDS[s.due].word}</Badge> : <Badge tone="neutral">Stopped</Badge>}</td>

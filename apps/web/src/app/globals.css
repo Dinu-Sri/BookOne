@@ -2019,6 +2019,12 @@ textarea.input {
   font-size: 13px;
 }
 
+/* Inline messages under a form or a row (stocktakes, assets, stock documents, withholding): red like .form-error. */
+.field-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
 .form-success {
   margin-top: 10px;
   color: var(--success, #0f7b4c);
@@ -9880,6 +9886,8 @@ a.bih-card:hover {
 }
 .dash-chart-table th[scope="row"], .dash-chart-table caption { text-align: left; }
 .dash-data-dialog {
+  /* The global reset zeroes margins; a modal <dialog> needs margin:auto to sit in the centre. */
+  margin: auto;
   width: min(720px, calc(100vw - 32px));
   max-height: min(80vh, 640px);
   overflow: auto;
@@ -12402,6 +12410,10 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .ux-tabs .ux-count.is-danger { background: var(--danger-soft); color: var(--danger); }
 .stk-campaign-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--brand-soft); }
 .stk-action-group { display: inline-flex; align-items: center; gap: 12px; }
+/* Schedule rows: keep the name and places readable beside the action buttons at 1366. */
+.stk-sched-name { min-width: 150px; }
+.stk-sched-name strong { display: block; }
+.stk-sched-places { min-width: 180px; }
 .stk-record-tabs .ux-count { background: var(--bg-subtle); color: var(--ink-soft); }
 .stk-glance dd { white-space: nowrap; }
 .stk-nowrap { white-space: nowrap; }

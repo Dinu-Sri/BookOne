@@ -21,6 +21,7 @@ import {
   type CapabilityTier,
   type EntityKind,
 } from '@/lib/entity-kind';
+import { ONBOARDING_COMING_SOON_MESSAGE, isOnboardingBucketOpen } from '@/lib/onboarding-availability';
 import { changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
 import { BUSINESS_SECTORS } from '@/lib/third-party-rules';
 
@@ -40,6 +41,9 @@ export async function completeEntityOnboarding(input: {
     const entityKind = parseEntityKind(input.entityKind) as EntityKind;
     if (entityKind === 'pending') {
       return { ok: false, error: 'Choose Personal, Sole prop, or Company.' };
+    }
+    if (!isOnboardingBucketOpen(entityKind)) {
+      return { ok: false, error: ONBOARDING_COMING_SOON_MESSAGE };
     }
     const capability: CapabilityTier =
       entityKind === 'sole_prop' ? input.capabilityTier ?? 'lite' : 'full';

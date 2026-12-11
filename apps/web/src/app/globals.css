@@ -5570,9 +5570,37 @@ textarea.input {
   background: #e8f4ff;
   box-shadow: 0 0 0 1px #1677c9;
 }
-.onboard-tile .emoji { font-size: 28px; }
+.onboard-tile:not(:disabled):hover { border-color: #b9cde3; }
+.onboard-tile:focus-visible { outline: 2px solid #1677c9; outline-offset: 2px; }
+.onboard-tile-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.onboard-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: #e8f1fb;
+  color: #1677c9;
+}
+.onboard-tile.active .onboard-tile-icon { background: #1677c9; color: #fff; }
 .onboard-tile strong { font-size: 16px; }
-.onboard-tile span { font-size: 13px; color: #5b6b7f; line-height: 1.4; }
+.onboard-tile-desc { font-size: 13px; color: #5b6b7f; line-height: 1.4; }
+.onboard-tile.is-soon {
+  cursor: not-allowed;
+  background: #f7f9fc;
+  border-style: dashed;
+}
+.onboard-tile.is-soon .onboard-tile-icon { background: #eef1f5; color: #8a97a8; }
+.onboard-tile.is-soon strong,
+.onboard-tile.is-soon .onboard-tile-desc { color: #8a97a8; }
 .onboard-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .onboard-continue {
   min-height: 44px;

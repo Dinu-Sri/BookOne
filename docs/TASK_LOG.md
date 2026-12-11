@@ -1,3 +1,7 @@
+## 2026-12-11 — Registration: Company only for now (v2.60.3)
+
+v2.60.3: onboarding tiles for personal finance and sole prop disabled with a Coming soon badge and refused by the server action; Company preselected; lucide icons (Wallet, Store, Building2) in place of emoji. CHG-20261211-onboarding-company-only.
+
 ## 2026-12-11 — Stocktake v2.60.2 staging check
 
 Staging v2.60.2 · dcdbb68: the Scheduled table is 732 of 732px at 1366 with every action visible, and fits on one row at 1920; at 768 it scrolls inside its card. No new findings. CHG-20261211-stocktake-staging-recheck.

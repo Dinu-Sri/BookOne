@@ -1,3 +1,7 @@
+## 2026-12-11 — Registration: Company only for now (v2.60.3)
+
+v2.60.3: sign-up offers Company (Pvt Ltd); personal finance and sole prop show Coming soon; icons replace emoji. Check with a fresh sign-up on staging after deploy.
+
 ## 2026-12-11 — Stocktake v2.60.2 checked on staging
 
 v2.60.2 checked on staging: the Scheduled table fits at 1366 and 1920, and at 768 it scrolls inside its card. The stocktake section is closed; input VAT apportionment (roadmap item 5) is next.

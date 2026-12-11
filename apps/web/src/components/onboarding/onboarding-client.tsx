@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { BrandLockup } from '@/components/ui/bookone-ui';
+import { Building2, Store, Wallet } from 'lucide-react';
+import { Badge, BrandLockup } from '@/components/ui/bookone-ui';
+import { isOnboardingBucketOpen, type OnboardingBucket } from '@/lib/onboarding-availability';
 import { withFormPending } from '@/components/ui/form-busy';
 import { GlossLabel } from '@/components/ui/gloss-label';
 import { SiToggle } from '@/components/ui/si-toggle';
@@ -12,12 +14,48 @@ import type { CapabilityTier } from '@/lib/entity-kind';
 import { SelectField } from '@/components/ui/select-field';
 import { BUSINESS_SECTORS } from '@/lib/third-party-rules';
 
-type Bucket = 'personal' | 'sole_prop' | 'company';
+type Bucket = OnboardingBucket;
+
+function OnboardTile({
+  bucket,
+  active,
+  onPick,
+  icon,
+  title,
+  description,
+}: {
+  bucket: Bucket;
+  active: boolean;
+  onPick: (b: Bucket) => void;
+  icon: ReactNode;
+  title: ReactNode;
+  description: string;
+}) {
+  const open = isOnboardingBucketOpen(bucket);
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      aria-disabled={!open || undefined}
+      disabled={!open}
+      className={`onboard-tile ${active ? 'active' : ''} ${open ? '' : 'is-soon'}`.trim()}
+      onClick={() => onPick(bucket)}
+    >
+      <span className="onboard-tile-head">
+        <span className="onboard-tile-icon">{icon}</span>
+        {open ? null : <Badge tone="neutral">Coming soon</Badge>}
+      </span>
+      <strong>{title}</strong>
+      <span className="onboard-tile-desc">{description}</span>
+    </button>
+  );
+}
 
 export function OnboardingClient() {
   const router = useRouter();
   const [si, setSi] = useState(false);
-  const [bucket, setBucket] = useState<Bucket | null>(null);
+  const [bucket, setBucket] = useState<Bucket | null>('company');
   const [soleTier, setSoleTier] = useState<CapabilityTier>('lite');
   const [sector, setSector] = useState('general');
   const [error, setError] = useState('');
@@ -28,6 +66,7 @@ export function OnboardingClient() {
   }, []);
 
   function pick(b: Bucket) {
+    if (!isOnboardingBucketOpen(b)) return;
     setBucket(b);
     setError('');
   }
@@ -69,43 +108,42 @@ export function OnboardingClient() {
           />
         </div>
         <p className="onboard-lead">
-          Pick one. You can grow later (e.g. personal → business). This takes a few seconds.
+          Company books are open now. Personal finance and sole proprietor books are coming soon.
         </p>
 
-        <div className="onboard-grid">
-          <button
-            type="button"
-            className={`onboard-tile ${bucket === 'personal' ? 'active' : ''}`}
-            onClick={() => pick('personal')}
-          >
-            <span className="emoji">👤</span>
-            <strong>
-              <GlossLabel k="personal" si={si} />
-            </strong>
-            <span>My money & tax — income, expenses, loans. Simple like Excel.</span>
-          </button>
-          <button
-            type="button"
-            className={`onboard-tile ${bucket === 'sole_prop' ? 'active' : ''}`}
-            onClick={() => pick('sole_prop')}
-          >
-            <span className="emoji">🏪</span>
-            <strong>
-              <GlossLabel k="business" si={si} /> · <GlossLabel k="sole_prop" si={si} />
-            </strong>
-            <span>Me + my shop. Personal and business books together for tax.</span>
-          </button>
-          <button
-            type="button"
-            className={`onboard-tile ${bucket === 'company' ? 'active' : ''}`}
-            onClick={() => pick('company')}
-          >
-            <span className="emoji">🏢</span>
-            <strong>
-              <GlossLabel k="company" si={si} /> (Pvt Ltd)
-            </strong>
-            <span>Company books — sales, purchase, banking, tax. Stock and POS are added on a higher plan.</span>
-          </button>
+        <div className="onboard-grid" role="radiogroup" aria-label="What are you using BookOne for?">
+          <OnboardTile
+            bucket="personal"
+            active={bucket === 'personal'}
+            onPick={pick}
+            icon={<Wallet size={22} strokeWidth={1.75} aria-hidden />}
+            title={<GlossLabel k="personal" si={si} />}
+            description="My money & tax — income, expenses, loans. Simple like Excel."
+          />
+          <OnboardTile
+            bucket="sole_prop"
+            active={bucket === 'sole_prop'}
+            onPick={pick}
+            icon={<Store size={22} strokeWidth={1.75} aria-hidden />}
+            title={
+              <>
+                <GlossLabel k="business" si={si} /> · <GlossLabel k="sole_prop" si={si} />
+              </>
+            }
+            description="Me + my shop. Personal and business books together for tax."
+          />
+          <OnboardTile
+            bucket="company"
+            active={bucket === 'company'}
+            onPick={pick}
+            icon={<Building2 size={22} strokeWidth={1.75} aria-hidden />}
+            title={
+              <>
+                <GlossLabel k="company" si={si} /> (Pvt Ltd)
+              </>
+            }
+            description="Company books — sales, purchase, banking, tax. Stock and POS are added on a higher plan."
+          />
         </div>
 
         {bucket === 'sole_prop' ? (

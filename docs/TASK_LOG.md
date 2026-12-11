@@ -1,3 +1,7 @@
+## 2026-12-11 — Stocktake staging recheck 2 (v2.60.2)
+
+v2.60.2: schedule row actions stack below 1600px so the Scheduled table fits at 1366 without a sideways scroll. CHG-20261211-stocktake-staging-recheck.
+
 ## 2026-12-11 — Stocktake staging recheck (v2.60.1)
 
 v2.60.1: inline error messages red; dashboard dialogs centred; location picker wording and required star; schedule table widths at 1366. CHG-20261211-stocktake-staging-recheck.

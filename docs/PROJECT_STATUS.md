@@ -1,3 +1,7 @@
+## 2026-12-11 — Stocktake staging recheck 2 (v2.60.2)
+
+v2.60.1 fixes confirmed on staging; v2.60.2 fits the Scheduled table at 1366; recheck after deploy.
+
 ## 2026-12-11 — Stocktake staging recheck (v2.60.1)
 
 v2.60.1 staging recheck of stocktake fixes red errors, the dashboard dialog and the schedule table; recheck after deploy.

@@ -265,12 +265,12 @@ export function ScheduleTable({ schedules, canWrite, today }: { schedules: Stock
                   ) : null}
                 </td>
                 <td className="stk-sched-places">{s.places.join(', ')}</td>
-                <td className="stk-nowrap">{s.countType === 'category' ? `Category: ${s.categoryName ?? '—'}` : 'Full count'}</td>
-                <td className="stk-nowrap">{REPEAT_LABELS[s.repeatEvery]}</td>
+                <td>{s.countType === 'category' ? `Category: ${s.categoryName ?? '—'}` : 'Full count'}</td>
+                <td>{REPEAT_LABELS[s.repeatEvery]}</td>
                 <td className="stk-nowrap">{s.active ? (s.nextDue ?? '—') : '—'}</td>
                 <td>{s.active && s.due ? <Badge tone={DUE_WORDS[s.due].tone}>{DUE_WORDS[s.due].word}</Badge> : <Badge tone="neutral">Stopped</Badge>}</td>
                 {canWrite ? (
-                  <td className="stk-row-actions">
+                  <td className="stk-row-actions stk-sched-actions">
                     <div className="stk-action-group">
                     {s.active ? (
                       <Button type="button" variant={s.due === 'due' || s.due === 'overdue' ? 'primary' : 'secondary'} onClick={() => startNow(s)} disabled={pending}>

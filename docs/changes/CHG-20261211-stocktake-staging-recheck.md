@@ -3,7 +3,7 @@
 Status: implemented; to be checked again on staging after the image is published.
 
 - Author/agent and date: Claude (Opus 5.5), 2026-12-11. Owner instruction: "Redeployed, recheck".
-- Product version: 2.60.0 → 2.60.1. CoreGuard unchanged (2.15.0): CSS and one form label only.
+- Product version: 2.60.0 → 2.60.1, then 2.60.2 after the second recheck. CoreGuard unchanged (2.15.0): CSS and one form label only.
 - QA repository: no rule or case changed; external UX/UXW/WB refs: none; pinned QA revision unchanged.
 
 ## Staging (v2.60.0 · 95966bc)
@@ -31,6 +31,22 @@ The test schedule `ZZ-TEST Month end` is left active on staging; stop it under S
 4. **Locations had no required star** on Start stocktake and Schedule counts. `required` on SelectField only adds the star and `aria-required`; it does not block the form.
 5. **At 1366 the schedule name wrapped one word per line** beside the action buttons. The name column now has a minimum of 150px and the places column 180px; "Full count" no longer wraps.
 
+## Second recheck (v2.60.1 · 63200ba), 2026-12-11
+
+Owner: "ok new version live in stage". Confirmed live at 1366×768:
+
+- the error "ZZ-TEST Kandy showroom has no stock to count." is red;
+- "Every location is chosen." and the Locations star show;
+- Flagged items opens in the centre and lists Stocktakes due 1.
+
+New finding, fixed in v2.60.2: the 150px and 180px minimums pushed the schedule row to 911px in a 732px table, so the actions (Start now, Edit, Stop) were behind a sideways scroll.
+
+- Below 1600px the actions now stack, with Start now above Edit and Stop.
+- The minimums are 110px.
+- Count and Repeat may wrap.
+
+The values were tried on the staging page with injected CSS first, and measured: the table is 732px in 732px, with every action visible. At 768 the table still scrolls sideways inside its card, as other tables do.
+
 ## Effect on existing data
 
 None.
@@ -40,7 +56,8 @@ None.
 - [x] No new control; registry SelectField only.
 - [x] Error colour is the shared `--danger`, the same as `.form-error`.
 - [x] Shared consumers: every `.field-error` message (31); the dashboard panel dialog (charts View data, Flagged items).
-- [ ] Recheck on staging after the image is published: red messages, centred dialog, schedule row at 1366.
+- [x] Rechecked on staging (v2.60.1): red messages, centred dialog, picker wording and star.
+- [ ] Recheck the v2.60.2 schedule row at 1366 after the image is published.
 
 ## CoreGuard impact (required)
 

@@ -12411,9 +12411,14 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .stk-campaign-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--brand-soft); }
 .stk-action-group { display: inline-flex; align-items: center; gap: 12px; }
 /* Schedule rows: keep the name and places readable beside the action buttons at 1366. */
-.stk-sched-name { min-width: 150px; }
+.stk-sched-name { min-width: 110px; }
 .stk-sched-name strong { display: block; }
-.stk-sched-places { min-width: 180px; }
+.stk-sched-places { min-width: 110px; }
+/* Below 1600px the row actions stack (Start now above Edit · Stop) so the table fits beside the guide without a sideways scroll. */
+@media (max-width: 1599px) {
+  .stk-sched-actions .stk-action-group { display: inline-grid; grid-template-columns: auto auto; justify-items: center; gap: 6px 12px; }
+  .stk-sched-actions .stk-action-group > .button { grid-column: 1 / -1; }
+}
 .stk-record-tabs .ux-count { background: var(--bg-subtle); color: var(--ink-soft); }
 .stk-glance dd { white-space: nowrap; }
 .stk-nowrap { white-space: nowrap; }

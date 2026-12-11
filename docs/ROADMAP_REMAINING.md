@@ -24,6 +24,27 @@ All 12 golden companies match their answer keys (v2.46.0). The keys are still dr
 
 Items 1 and 1b are done (v2.47.0–v2.47.3, checked on staging). Item 2 is built in v2.48.0 and checked on staging (v2.48.1, layout fixes v2.48.2). Item 2b Releases A and B are built (v2.50.0, v2.51.0–v2.51.3) and a posting was checked on staging; Releases C and D are later. Stock Levels values FIFO stock by its own lots (v2.51.4). Item 3 is built in v2.52.0 (its two database checks are added on production-style starts in v2.53.0; staging check pending). Item 4 phase A (register, depreciation, disposals, CG-F01–F06, GC-003 asset events) is built in v2.53.0, with its own Fixed assets menu from v2.53.1; phase B (places, custodians with signatures, brand transfers, photos and files, QR and barcode labels, scan page) in v2.55.0–v2.56.0, checked on staging; phases C (verification rounds) to F are later. The BookOne design system (UI rule book, `design-system.test.ts`) applies to every new screen from v2.57.0. Cheques issued to suppliers, printing, VAT on debit notes and two-step clearing are later items.
 
+### Design docs for items 5–8 (2026-12-11)
+
+Owner: "write all four design docs first, then build them one at a time". Written 2026-12-11; nothing built.
+
+| # | Design | Migration | DB guard | Sentinel checks | New accounts |
+|---|---|---|---|---|---|
+| 5 | `INPUT_VAT_APPORTIONMENT_DESIGN.md` | 082 | G19 | CG-T04, CG-T05; CG-T02 revision 2 | 6970 |
+| 6 | `DEFERRED_REVENUE_DESIGN.md` | 083 | G20 | CG-A14, CG-A15 | 2420 |
+| 7 | `LOYALTY_POINTS_DESIGN.md` | 084 | G21 | CG-A16, CG-A17 | 2430, 4070 |
+| 8 | `ECOMMERCE_SETTLEMENT_DESIGN.md` | 085 | G22 | CG-A18, CG-A19; CG-T02 extended | clearing in 1201–1299 |
+
+The numbers are reserved in this order. If an item is built out of order, it keeps its own numbers, and the next free migration is used only if a number is already taken.
+
+Points that cut across the four:
+
+- **Order.** GC-011 E14 and E18 (item 5) need the May and June sales E13 and E17, which wait on loyalty points (item 7). Item 5 can ship with E05a, E05b and all GC-012 events passing, and the rest pass when item 7 lands. Building item 7 before item 5 avoids this.
+- **CG-T02 is changed twice.** Item 5 (blocked VAT left out of the document side) and item 8 (VAT on courier and gateway fees with no purchase document) both change it. Build them as revision 2 and revision 3, never in parallel.
+- **Golden scenario inputs.** E03 (item 6) and E06, E07 and E14 of GC-005 (item 8) give only raw journal lines, so the replay needs structured inputs (schedule months, settled orders). Changing the scenario files needs your approval, because the expected values do not change.
+- **Accountant questions.** Every doc depends on answers that are still open: GC-006 CA-Q2 (VAT timing on up-front invoices), GC-011 CA-Q2, Q3 and Q4 (apportionment, points at face value, VAT when points pay), GC-012 CA-Q3, GC-005 CA-Q1 and Q2 (when sales are recognised, VAT on gateway fees). The answer keys are still drafts.
+- **Owner decisions.** Each doc's last section lists its questions with a recommended answer: 10 for item 5, 6 for item 6, 11 for item 7 and 8 for item 8. Answer them before each item is built.
+
 ### Definition of done for every item (owner decision 2026-12-08)
 
 An item is finished only when all of these are in the same change or its follow-up commits:

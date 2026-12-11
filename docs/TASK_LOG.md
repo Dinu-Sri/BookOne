@@ -1,3 +1,7 @@
+## 2026-12-11 — Design docs for roadmap items 5–8
+
+New: INPUT_VAT_APPORTIONMENT_DESIGN, DEFERRED_REVENUE_DESIGN, LOYALTY_POINTS_DESIGN, ECOMMERCE_SETTLEMENT_DESIGN. Each doc has its own migration (082–085), DB guard (G19–G22) and Sentinel check IDs (CG-T04/T05, CG-A14–A19). The order, CG-T02 and golden-input notes are in ROADMAP_REMAINING. Docs only, no version bump.
+
 ## 2026-12-11 — Registration: Company only for now (v2.60.3)
 
 v2.60.3: onboarding tiles for personal finance and sole prop disabled with a Coming soon badge and refused by the server action; Company preselected; lucide icons (Wallet, Store, Building2) in place of emoji. CHG-20261211-onboarding-company-only.

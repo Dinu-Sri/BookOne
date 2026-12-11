@@ -1,3 +1,7 @@
+## 2026-12-11 — Design docs for roadmap items 5–8
+
+Design docs written for input VAT apportionment, deferred revenue, loyalty points and online shop settlement (nothing built). Owner decisions and accountant questions are listed in ROADMAP_REMAINING; fixed assets phase C, then items 5–8 one at a time, after the answers.
+
 ## 2026-12-11 — Registration: Company only for now (v2.60.3)
 
 v2.60.3: sign-up offers Company (Pvt Ltd); personal finance and sole prop show Coming soon; icons replace emoji. Check with a fresh sign-up on staging after deploy.

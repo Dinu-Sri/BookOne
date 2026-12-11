@@ -34,6 +34,7 @@ Owner: "write all four design docs first, then build them one at a time". Writte
 | 6 | `DEFERRED_REVENUE_DESIGN.md` | 084 | G21 | CG-A14, CG-A15 | 2420 |
 | 7 | `LOYALTY_POINTS_DESIGN.md` | 085 | G22 | CG-A16, CG-A17 | 2430, 4070 |
 | 8 | `ECOMMERCE_SETTLEMENT_DESIGN.md` | 086 | G23 | CG-A18, CG-A19; CG-T02 extended | clearing in 1201–1299 |
+| 9 | `AI_AGENTS_DESIGN.md` (AI panel, Ask the books, reconciliation agent) | 087 | G24 | CG-X01–X03 (proposed) | none |
 
 The numbers are reserved in this order. Fixed assets phase C, built first, takes migration 082 and guard G19 (2026-12-11), so items 5–8 moved up by one. If an item is built out of order, it keeps its own numbers, and the next free migration is used only if a number is already taken.
 
@@ -45,6 +46,7 @@ Points that cut across the four:
 - **Accountant questions.** Every doc depends on answers that are still open: GC-006 CA-Q2 (VAT timing on up-front invoices), GC-011 CA-Q2, Q3 and Q4 (apportionment, points at face value, VAT when points pay), GC-012 CA-Q3, GC-005 CA-Q1 and Q2 (when sales are recognised, VAT on gateway fees). The answer keys are still drafts.
 - **Owner decisions, taken 2026-12-11.** The owner accepted the recommendations. Where Sri Lankan practice allows more than one approach, it is a company setting with the recommendation as the default (section 12 of each doc, and the two fixed-assets questions). The golden answer keys pass on the defaults. Accountant questions stay open; each one is either a setting or flagged for confirmation.
 - **Build order (2026-12-11):** fixed assets phase C (verification), then item 7 loyalty points, item 5 input VAT apportionment, item 6 deferred revenue and item 8 online shop settlement. Each is its own release.
+- **AI-native BookOne (item 9, 2026-12-11):** designed in `AI_AGENTS_DESIGN.md`: the right-side AI panel with chat history and sessions, Ask the books (read only) and the reconciliation agent (suggests cases; people confirm). Releases A and B are built together. It touches no posting path, so it can go before item 7 if the owner chooses (decision D2).
 
 ### Definition of done for every item (owner decision 2026-12-08)
 

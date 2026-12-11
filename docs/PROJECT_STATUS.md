@@ -1,3 +1,7 @@
+## 2026-12-11 — AI-native design written
+
+AI_AGENTS_DESIGN covers the AI panel, Ask the books and the reconciliation agent (nothing built). Nine owner decisions are open in its section 15, including build order (D2) and pricing (D3).
+
 ## 2026-12-11 — Fixed assets phase C built (v2.61.0)
 
 Asset verification rounds are built and checked locally; check on staging after deploy (start, count, approve with a signature, report, the Due filter). Next: item 7 loyalty points.

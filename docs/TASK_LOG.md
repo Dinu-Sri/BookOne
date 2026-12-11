@@ -1,3 +1,7 @@
+## 2026-12-11 — Design doc: AI-native BookOne (roadmap item 9)
+
+New AI_AGENTS_DESIGN: right-side AI panel (header icon between the date selector and notifications, history and sessions), Ask the books (read only, every figure cited), reconciliation agent (suggested cases only; a person confirms). Migration 087, guard G24, proposed checks CG-X01–X03. Docs only, no version bump.
+
 ## 2026-12-11 — Fixed assets phase C: verification rounds (v2.61.0)
 
 v2.61.0: verification rounds (start, count by scan or row with photos, review decisions, approve with signature; write-offs and moves post on approval through the Disposals and Move cores), reminders setting and Due filter, dashboard items, printable report, AgentBridge `list_asset_verifications`. Migration 082, guard G19, check CG-F07 (warning), CoreGuard 2.16.0. Checked in the dev app at 1920, 1366 and 768 (seven layout and wording findings fixed, including a signature pad that took no ink inside a tab). CHG-20261211-assets-phase-c-verification.

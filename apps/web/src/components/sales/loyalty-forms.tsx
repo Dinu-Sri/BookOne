@@ -297,7 +297,7 @@ export function ExpirePointsForm({ today, canWrite, expiryOn }: { today: string;
       {rows === null ? (
         <p className="ux-empty">Looking for points due…</p>
       ) : rows.length === 0 ? (
-        <p className="ux-empty">No points are due on or before {asOf}.</p>
+        <p className="ux-empty">No points are due on or before {new Date(`${asOf}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.</p>
       ) : (
         <>
           <div className="table-wrap">

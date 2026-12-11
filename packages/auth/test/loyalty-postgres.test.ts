@@ -171,6 +171,9 @@ describe.skipIf(!runPg)('loyalty points', () => {
   });
 
   it('a return gives the points back first and takes back what the sale earned', async () => {
+    const loyalty = await actions('loyalty');
+    // The POS refund sheet shows this before the return posts, so the cashier pays out only the money part.
+    expect(await loyalty.previewReturnPoints!(paidWithPoints as never, 1180 as never)).toEqual({ points: 20, amount: 20 });
     const r = await (await actions('commercial-docs')).createCommercialDocument!({
       documentType: 'sales_return',
       partyName: NIMAL,
@@ -187,6 +190,11 @@ describe.skipIf(!runPg)('loyalty points', () => {
     const rows = await sql`SELECT kind, points, value::text FROM loyalty_entries WHERE document_id = ${r.id} ORDER BY kind`;
     expect(rows.map((x) => `${x.kind} ${x.points} ${x.value}`)).toEqual(['return_clawback -11 -11.00', 'return_restore 20 20.00']);
     expect(await balance(NIMAL)).toBe(47);
+    // Receipt lines: the sale and the return.
+    expect(await loyalty.getDocumentPoints!(paidWithPoints as never)).toMatchObject({ earned: 11, spent: 20, spentValue: 20, restored: 0, takenBack: 0 });
+    expect(await loyalty.getDocumentPoints!(r.id as never)).toMatchObject({ earned: 0, spent: 0, restored: 20, takenBack: 11, paidValue: 20 });
+    // Nothing is left to give back on a second return of the same bill.
+    expect(await loyalty.previewReturnPoints!(paidWithPoints as never, 100 as never)).toBeNull();
   });
 
   it('an entry that moved points is not undone on its own', async () => {

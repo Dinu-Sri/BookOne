@@ -266,11 +266,24 @@ export async function earnOnSale(
 }
 
 /** What a sale earned and spent, for the receipt and the return screen. */
-export async function documentPoints(tenantId: string, documentId: string): Promise<{ earned: number; spent: number; spentValue: number }> {
+/**
+ * Points on one POS bill or return, for receipts: earned and spent on a sale, given back and taken back on a return.
+ * `paidValue` is what the points paid (a sale) or what came back as points (a return): the lines on the points accounts,
+ * the same figure the Z report uses, so it is right under either allocation setting.
+ */
+export async function documentPoints(
+  tenantId: string,
+  documentId: string,
+): Promise<{ earned: number; spent: number; spentValue: number; restored: number; takenBack: number; paidValue: number }> {
   const [r] = await rows(sql`SELECT COALESCE(SUM(points) FILTER (WHERE kind = 'earn'), 0) AS earned,
-      COALESCE(-SUM(points) FILTER (WHERE kind = 'redeem'), 0) AS spent, COALESCE(-SUM(value) FILTER (WHERE kind = 'redeem'), 0) AS spent_value
+      COALESCE(-SUM(points) FILTER (WHERE kind = 'redeem'), 0) AS spent,
+      COALESCE(SUM(points) FILTER (WHERE kind = 'return_restore'), 0) AS restored,
+      COALESCE(-SUM(points) FILTER (WHERE kind = 'return_clawback'), 0) AS taken_back
     FROM loyalty_entries WHERE tenant_id = ${tenantId}::uuid AND document_id = ${documentId}::uuid`);
-  return { earned: n(r?.earned), spent: n(r?.spent), spentValue: n(r?.spent_value) };
+  const spent = n(r?.spent);
+  const restored = n(r?.restored);
+  const paidValue = spent || restored ? ((await pointsTenderByDocument(tenantId, [documentId])).get(documentId) ?? 0) : 0;
+  return { earned: n(r?.earned), spent, spentValue: spent ? paidValue : 0, restored, takenBack: n(r?.taken_back), paidValue };
 }
 
 export type ReturnPlan = { restorePoints: number; restoreValue: number; tender: PointsTender | null };

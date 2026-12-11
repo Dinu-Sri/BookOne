@@ -148,6 +148,24 @@ export default async function PosReceiptPage({
               <span>{points.earned}</span>
             </div>
           ) : null}
+          {points?.restored ? (
+            <div>
+              <span>Given back as {points.restored} points</span>
+              <span>{points.paidValue.toFixed(2)}</span>
+            </div>
+          ) : null}
+          {points?.restored ? (
+            <div>
+              <span>Paid out</span>
+              <span>{(total - points.paidValue).toFixed(2)}</span>
+            </div>
+          ) : null}
+          {points?.takenBack ? (
+            <div>
+              <span>Points taken back</span>
+              <span>{points.takenBack}</span>
+            </div>
+          ) : null}
         </div>
         {doc.amountInWords ? <p className="words">{doc.amountInWords}</p> : null}
         {register?.receiptFooter ? <p className="center footer">{register.receiptFooter}</p> : null}

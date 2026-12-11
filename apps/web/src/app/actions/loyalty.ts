@@ -25,6 +25,7 @@ import {
   lockCustomerPoints,
   loyaltySettings,
   openLots,
+  planReturn,
   pointsHistory,
   postPoints,
 } from '@/lib/loyalty-db';
@@ -110,6 +111,20 @@ export async function getDocumentPoints(documentId: string) {
   await assertPermission('pos.terminal.write', 'read');
   if (!z.string().uuid().safeParse(documentId).success) return null;
   return withTenantContext(user.tenantId, () => documentPoints(user.tenantId, documentId));
+}
+
+/**
+ * POS refund sheet: of a return of this POS sale, how much comes back as points (points spent on it and not yet given back),
+ * so the cashier pays out only the rest. Reads only; the return itself works this out again when it posts.
+ */
+export async function previewReturnPoints(sourceDocumentId: string, returnTotal: number): Promise<{ points: number; amount: number } | null> {
+  const user = await requireTenantContext();
+  await assertPermission('pos.terminal.write', 'read');
+  if (!z.string().uuid().safeParse(sourceDocumentId).success || !(returnTotal > 0)) return null;
+  return withTenantContext(user.tenantId, async () => {
+    const plan = await planReturn({ tenantId: user.tenantId, sourceDocumentId, returnTotal }, await loyaltySettings(user.tenantId));
+    return plan.tender ? { points: plan.restorePoints, amount: plan.tender.amount } : null;
+  });
 }
 
 const settingsSchema = z.object({

@@ -31,7 +31,7 @@ import {
   publishPosDisplay,
 } from '@/lib/pos/customer-display-channel';
 import { createQuickProduct } from '@/app/actions/inventory';
-import { getCustomerPoints, getDocumentPoints } from '@/app/actions/loyalty';
+import { getCustomerPoints, getDocumentPoints, previewReturnPoints } from '@/app/actions/loyalty';
 import { posLinkedReturnPreview, posPrintEffects, posPrintModeLabel, vatOn } from '@bookone/accounting';
 
 import { askConfirm } from '@/components/ui/ask';
@@ -93,6 +93,8 @@ export function PosTerminal({
   const [partyId, setPartyId] = useState('');
   const [loyalty, setLoyalty] = useState<{ enabled: boolean; points: number; pointValue: number; minRedeemPoints: number } | null>(null);
   const [usePoints, setUsePoints] = useState('');
+  /** Refund sheet: what comes back as points on a return of a bill paid with points (undefined while it loads). */
+  const [returnPoints, setReturnPoints] = useState<{ points: number; amount: number } | null | undefined>(null);
   const [headerDiscount, setHeaderDiscount] = useState(0);
   const [discountId, setDiscountId] = useState('');
   const [invoiceKind, setInvoiceKind] = useState<'commercial' | 'tax_invoice'>('commercial');
@@ -286,6 +288,7 @@ export function PosTerminal({
   const pointsNum = pointsMax > 0 ? Math.max(0, Math.floor(Number(usePoints.replace(/[^0-9]/g, '')) || 0)) : 0;
   const pointsPay = loyalty && pointsNum > 0 ? Math.min(total, Math.round(pointsNum * loyalty.pointValue * 100) / 100) : 0;
   const due = Math.round((total - pointsPay) * 100) / 100;
+  const refundMoney = Math.round((total - (returnPoints?.amount ?? 0)) * 100) / 100;
 
   const cashNum = Number(String(cashTendered).replace(/[^0-9.]/g, '')) || 0;
   const change = tender === 'cash' ? Math.max(0, Math.round((cashNum - due) * 100) / 100) : 0;
@@ -703,6 +706,13 @@ export function PosTerminal({
     setCashTendered(String(total));
     setMixedCash(String(total));
     setMixedCard('0');
+    setReturnPoints(null);
+    if (mode === 'return' && !freeReturn && sourceTicket) {
+      setReturnPoints(undefined);
+      void previewReturnPoints(sourceTicket.id, total)
+        .then((r) => setReturnPoints(r))
+        .catch(() => setReturnPoints(null));
+    }
     setPayOpen(true);
   }
 
@@ -899,6 +909,8 @@ export function PosTerminal({
       setTicketQuery('');
       setReturnReason('');
       setFreeReturn(false);
+      setReturnPoints(null);
+      if (partyId) void getCustomerPoints(partyId).then((r) => r && setLoyalty({ enabled: r.enabled, points: r.points, pointValue: r.pointValue, minRedeemPoints: r.minRedeemPoints })).catch(() => undefined);
       setStatus(`Return ${res.documentNumber} complete`);
       const kick = refundTender === 'cash';
       await finishPrint(res.id, { kickDrawer: kick, mode: 'return' });
@@ -1712,10 +1724,21 @@ export function PosTerminal({
               </div>
             ) : null}
 
+            {mode === 'return' && returnPoints ? (
+              <div className="pos-cash-block pos-points-block">
+                <p className="pos-change">
+                  Points back <strong>{returnPoints.points.toLocaleString('en-LK')}</strong> (LKR {money(returnPoints.amount)}) · pay out{' '}
+                  <strong>LKR {money(refundMoney)}</strong>
+                </p>
+                <p className="pos-muted">This bill was paid partly with points, so they go back to the customer first.</p>
+              </div>
+            ) : null}
             {mode === 'return' ? (
               <p className="pos-muted">
-                Refund posts as sales return, restocks physical items, and pays out via{' '}
-                {tender === 'cash' ? 'Cash' : tender === 'card' ? 'Card clearing' : 'Bank'}.
+                {returnPoints === undefined
+                  ? 'Checking points on this bill…'
+                  : <>Refund posts as sales return, restocks physical items, and pays out via{' '}
+                    {tender === 'cash' ? 'Cash' : tender === 'card' ? 'Card clearing' : 'Bank'}.</>}
               </p>
             ) : null}
 
@@ -1724,13 +1747,13 @@ export function PosTerminal({
             <button
               type="button"
               className={`pos-btn primary pay wide ${mode === 'return' ? 'refund' : ''}`}
-              disabled={pending || returnBlocked}
+              disabled={pending || returnBlocked || (mode === 'return' && returnPoints === undefined)}
               onClick={mode === 'return' ? completeReturn : completeSale}
             >
               {pending
                 ? 'Posting…'
                 : mode === 'return'
-                  ? `Complete refund · LKR ${money(total)}`
+                  ? `Complete refund · LKR ${money(refundMoney)}${returnPoints ? ' + points' : ''}`
                   : `Complete sale · LKR ${money(due)}${pointsPay > 0 ? ' + points' : ''}`}
             </button>
           </div>
@@ -1745,7 +1768,12 @@ async function pointsFooter(documentId: string): Promise<string> {
   try {
     const p = await getDocumentPoints(documentId);
     if (!p) return '';
-    return [p.spent ? `Points used ${p.spent} (LKR ${p.spentValue.toFixed(2)})` : '', p.earned ? `Points earned ${p.earned}` : ''].filter(Boolean).join(' · ');
+    return [
+      p.spent ? `Points used ${p.spent} (LKR ${p.spentValue.toFixed(2)})` : '',
+      p.earned ? `Points earned ${p.earned}` : '',
+      p.restored ? `Points given back ${p.restored} (LKR ${p.paidValue.toFixed(2)})` : '',
+      p.takenBack ? `Points taken back ${p.takenBack}` : '',
+    ].filter(Boolean).join(' · ');
   } catch {
     return '';
   }

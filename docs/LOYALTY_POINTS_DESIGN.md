@@ -1,6 +1,6 @@
 # Loyalty points at the POS (roadmap item 7)
 
-> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, not built.
+> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
 > Golden: GC-011 Lanka Fresh Supermarkets, events E03b, E04b, E11, E13b, E17b (rule SM-04, `requiresModule: "loyalty points"`). CA questions CA-Q3 and CA-Q4 are still open.
 
 ## 1. What it is
@@ -90,17 +90,21 @@ Read only, base `read` capability: `list_loyalty_points` (customer balances, opt
 
 Tiers and status levels, bonus-point campaigns and per-product rates, partner and coalition programmes, points on invoices outside the POS, member cards and phone lookup apps, transfer between customers, cash-out of points, points in foreign currency.
 
-## 12. Decisions for the owner
+## 12. Decisions (owner, 2026-12-11)
 
-1. **Earn rate?** Recommend 1 point per LKR 100, as the golden.
-2. **Point value?** Recommend LKR 1.00.
-3. **Earn on the VAT-inclusive amount, exempt goods included?** Recommend yes: it is what the customer sees on the bill, and the golden does it.
-4. **Earn on the part paid with points?** Recommend no (B-0101 would earn 10 points on its 1,034.00 cash). The golden shows no points on B-0101.
-5. **Allocation: face value or relative stand-alone price?** Recommend face value now (golden, CA-Q3), with `relative_ssp` as a setting once the CA answers.
-6. **Expiry period?** Recommend 12 months from earning, first in first out, run monthly.
-7. **Breakage estimate method?** Recommend 0 % until 12 months of history, then expired ÷ earned over 24 months, set yearly by the accountant; used only with relative SSP.
-8. **VAT when points pay?** Recommend output VAT on the full price, as the golden (E11: 234.00 on 1,300.00). **The accountant must confirm (CA-Q4)**: VAT was already charged on the earning sale, so this may tax the points twice; the other view is VAT on the cash part only.
-9. **Can a customer go negative after a return?** Recommend yes, down to the points that sale earned; redemption is blocked until the balance is back above zero.
-10. **Walk-in customers?** Recommend no points without a named customer.
-11. **Account codes?** Recommend 2430 and 4070, as the golden chart.
-12. ~~Check IDs?~~ **Settled in review 2026-12-11:** CG-A16 / CG-A17 (A family; items 5–8 numbered together).
+Owner: "I will move with your recommendations based on standards of accounting and taxation in Sri Lanka. When there are two choices depending on the scenario, put a setting in the respective settings page for the company to choose." So each recommendation below is decided. Where Sri Lankan practice allows more than one approach, it is a **company setting** with the recommendation as the default. Settings are company data, are changed only by the owner or accountant, apply from the date they are saved (never re-posting the past), and are recorded in Activity.
+
+| # | Decision | Fixed or setting | Default |
+|---|---|---|---|
+| 1 | Earn rate | **Setting** (Loyalty settings) | 1 point per LKR 100 |
+| 2 | Point value | **Setting** | LKR 1.00 |
+| 3 | Points earned on | **Setting**: the bill including VAT, or the bill without VAT; exempt goods included or not | Including VAT, exempt goods included |
+| 4 | Points earned on the part paid with points | **Setting** | No |
+| 5 | How part of the sale is set aside for points | **Setting**: face value, or relative stand-alone selling price (SLFRS 15) | Face value (golden, CA-Q3) |
+| 6 | Expiry | **Setting**: months after earning, or never | 12 months, oldest points first, run monthly |
+| 7 | Breakage estimate | **Setting**: off, or expired ÷ earned over the last 24 months, set yearly by the accountant (relative method only) | Off until 12 months of history |
+| 8 | VAT when points pay | **Setting**: VAT on the full price, or VAT on the cash part only. The accountant must confirm which the IRD expects (CA-Q4). | VAT on the full price (golden E11: 234.00 on 1,300.00) |
+| 9 | A return can take the balance negative, down to the points that sale earned; redemption is blocked until it is back above zero | Fixed | — |
+| 10 | No points without a named customer | Fixed | — |
+| 11 | Accounts | **Setting** (account pickers) | 2430 liability, 4070 deferred revenue |
+| 12 | Check IDs CG-A16 / CG-A17 | Settled in review | — |

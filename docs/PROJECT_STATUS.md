@@ -1,3 +1,7 @@
+## 2026-12-11 — Decisions for items 5–8 and fixed assets
+
+The owner accepted the recommendations. Where more than one approach is valid, it is a company setting with the recommendation as the default. Next: fixed assets phase C, then loyalty, input VAT, deferred revenue and online shop settlement.
+
 ## 2026-12-11 — Design docs for roadmap items 5–8
 
 Design docs written for input VAT apportionment, deferred revenue, loyalty points and online shop settlement (nothing built). Owner decisions and accountant questions are listed in ROADMAP_REMAINING; fixed assets phase C, then items 5–8 one at a time, after the answers.

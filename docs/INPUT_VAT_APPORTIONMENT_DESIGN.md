@@ -1,6 +1,6 @@
 # Input VAT apportionment (roadmap item 5)
 
-> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, not built.
+> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
 > Golden: GC-011 E05a, E05b, E14, E18 (rule SM-02, CA-Q2); GC-012 E06a, E06b, E12, E18 (rule PR-03, CA-Q3). Both answer keys are drafts pending the chartered accountant.
 
 ## 1. What it is
@@ -83,15 +83,19 @@ New `apps/web/content/docs/purchase/input-vat-apportionment.mdx` (what it is, se
 
 A different use per line of one bill; capital goods adjustments over several years; blocked items (vehicles, entertainment) as a separate rule; SVAT; per-brand or per-location ratios; filing the VAT return; the property sales module (GC-012 E02 onwards).
 
-## 12. Decisions for the owner
+## 12. Decisions (owner, 2026-12-11)
 
-1. **Method?** Recommend direct attribution per document (taxable / exempt) plus the turnover ratio for common costs. Both goldens need exactly this.
-2. **Ratio period?** Recommend both methods as a company setting: `fixed` provisional (GC-012) as the default, `month_to_date` (GC-011) as the option. Accountant confirms which the IRD expects.
-3. **Annual true-up?** Recommend yes, once per financial year, dated the year's last day, posted before that month is locked; CG-T05 flags a missing one. Neither golden tests it (GC-012 says out of scope).
-4. **Which supplies count?** Recommend: zero-rated exports count as taxable; exempt sales count in the total; sales of fixed assets, land outside VAT, advances, forfeited deposits and interest are left out. Accountant confirms.
-5. **De-minimis?** Recommend none in v1; we know of no Sri Lankan threshold. Accountant confirms.
-6. **Which purchases are common?** Recommend the user chooses per document, required when the switch is on, never a silent default.
-7. **Where does blocked VAT go?** Recommend into the cost line, as both answer keys do, not a separate account.
-8. **True-up account?** Recommend one new account 6970, not spread back over the original expense accounts.
-9. **Loyalty sequencing.** E14 and E18 need May and June sales (E13, E17), which wait for loyalty (item 7, `AFTER` in `golden/gaps.ts`). Recommend: ship item 5 with E05a, E05b and all GC-012 events passing, put E14 → E13 and E18 → E17 in `AFTER` until item 7 lands. Alternative: build item 7 first.
-10. **CG-T02 revision 2.** Approve the change of an existing check (section 7).
+Owner: "I will move with your recommendations based on standards of accounting and taxation in Sri Lanka. When there are two choices depending on the scenario, put a setting in the respective settings page for the company to choose." So each recommendation below is decided. Where Sri Lankan practice allows more than one approach, it is a **company setting** with the recommendation as the default. Settings are company data, are changed only by the owner or accountant, apply from the date they are saved (never re-posting the past), and are recorded in Activity.
+
+| # | Decision | Fixed or setting | Default |
+|---|---|---|---|
+| 1 | Taxable or exempt costs: claim all or none by document. Common costs: split by the turnover ratio. | Fixed | — |
+| 2 | Ratio period | **Setting** (VAT settings): fixed provisional % or this month's sales so far | Fixed provisional % |
+| 3 | Annual true-up, once per financial year, dated the last day, before that month is locked | Fixed | — |
+| 4 | Supplies in the ratio: zero-rated exports count as taxable; asset disposals, land outside VAT, advances, forfeited deposits and interest are left out | Fixed (VAT Act); the accountant confirms | — |
+| 5 | De-minimis threshold | **Setting**: below this amount of common VAT in a month, claim it all | 0 (off). No Sri Lankan threshold is known. |
+| 6 | Use of each purchase (taxable / exempt / common) is chosen per document when apportionment is on. Nothing is defaulted silently. | Fixed | — |
+| 7 | Where blocked VAT goes | **Setting**: added to the cost line, or to a separate "Irrecoverable VAT" expense account | Added to the cost line (both answer keys) |
+| 8 | True-up account | **Setting** (account picker) | 6970 Input VAT apportionment adjustment |
+| 9 | Order: build after loyalty points (item 7), so GC-011 E14 and E18 pass in the same release | Fixed | — |
+| 10 | CG-T02 revision 2 (document side = tax total − blocked) | Approved | — |

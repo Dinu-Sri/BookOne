@@ -1,3 +1,7 @@
+## 2026-12-11 — Decisions for items 5–8 and fixed assets
+
+Section 12 of the four design docs rewritten as decided tables (Fixed or Setting, with the default). The two fixed-assets questions are settled: depreciation start is the existing setting, and the low-value threshold is a new setting, off by default, built in phase E. Build order recorded in ROADMAP_REMAINING. Docs only.
+
 ## 2026-12-11 — Design docs for roadmap items 5–8
 
 New: INPUT_VAT_APPORTIONMENT_DESIGN, DEFERRED_REVENUE_DESIGN, LOYALTY_POINTS_DESIGN, ECOMMERCE_SETTLEMENT_DESIGN. Each doc has its own migration (082–085), DB guard (G19–G22) and Sentinel check IDs (CG-T04/T05, CG-A14–A19). The order, CG-T02 and golden-input notes are in ROADMAP_REMAINING. Docs only, no version bump.

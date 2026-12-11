@@ -214,7 +214,7 @@ Each phase is its own release with a CHG, tests first, and the UI checklist. Scr
 
 ## 12. Decisions for the owner
 
-- Depreciation start: month after purchase (GC-003) or month of purchase as the default?
-- Low-value threshold for expensing small items (e.g. LKR 50,000)?
+- ~~Depreciation start?~~ **Decided 2026-12-11:** a company setting (`asset_settings.depreciation_start`, already built in phase A). The default is the month after purchase (GC-003); the month of purchase is the other choice.
+- ~~Low-value threshold?~~ **Decided 2026-12-11:** a company setting in Fixed assets settings, default 0 (off). When set (e.g. LKR 50,000), a purchase line on an asset account below it is offered as an expense, with the person choosing. It is never expensed silently. Build it with phase E (CSV import and bulk work).
 - ~~Do moves between brands post an entry?~~ **Decided 2026-12-10:** yes, the zero-net brand transfer entry in section 3 (owner asked for advice; recommended because BookOne already reports by brand). Moves within a brand post nothing.
 - ~~Custodian signature in phase B or phase D?~~ **Decided 2026-12-10:** phase B. The custodian accepts assigned items on their phone with a signature; the acceptance is kept in the asset history.

@@ -1,6 +1,6 @@
 # Deferred revenue (roadmap item 6)
 
-> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, not built.
+> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
 > Golden: GC-006 E09, E17a, E24a (rule IT-02, `requiresModule: "deferred revenue schedules"`); E03 already posts and must not change.
 
 ## 1. What it is
@@ -90,12 +90,16 @@ Read only, with the base `read` capability: `list_deferred_revenue` (optional `s
 
 By-days method, revenue on milestones or usage (GC-006 E07/E21 use plain invoices), deferral on POS sales, deferred costs (prepaid expenses), contract renewals and auto-invoicing (recurring invoices), foreign-currency schedules (item 9), IFRS 15 allocation across bundled lines.
 
-## 12. Decisions for the owner
+## 12. Decisions (owner, 2026-12-11)
 
-1. **Release automatically or by button?** Recommend a button with preview ("Release revenue for June"), a dashboard reminder and Close month refusing until done, like depreciation. Nothing posts on its own in BookOne today.
-2. **By month or by days?** Recommend by month only (whole months, equal parts, last month takes the cents). The golden April release of 30,000 needs it.
-3. **Which lines default to deferred?** Recommend only products with "Earned over … months" set, plus a manual switch on any service line. Never physical stock.
-4. **Credit note mid-contract?** Recommend: take from the unreleased part first, the rest from Sales returns `4100`; VAT reversed on the whole credit; remaining months re-spread.
-5. **Income account default?** Recommend the product's revenue account; `4000` if none. GC-006 uses `4010`.
-6. **Undo an invoice that has releases?** Recommend refused; undo the runs (newest first) or issue a credit note.
-7. ~~Check family?~~ **Settled in review 2026-12-11:** CG-A14 / CG-A15 (A family; items 5–8 numbered together).
+Owner: "I will move with your recommendations based on standards of accounting and taxation in Sri Lanka. When there are two choices depending on the scenario, put a setting in the respective settings page for the company to choose." So each recommendation below is decided. Where Sri Lankan practice allows more than one approach, it is a **company setting** with the recommendation as the default. Settings are company data, are changed only by the owner or accountant, apply from the date they are saved (never re-posting the past), and are recorded in Activity.
+
+| # | Decision | Fixed or setting | Default |
+|---|---|---|---|
+| 1 | How releases post | **Setting** (Sales settings): a button with a preview, or posted automatically on the first day of the next month (shown in Activity as posted by BookOne). Either way, Close month refuses while a release is due. | Button with a preview, plus a dashboard reminder |
+| 2 | How income is spread | **Setting**, also per invoice line: equal whole months, or by days in each month (SLFRS 15 allows either for services over time) | Equal whole months (the golden April release of 30,000 needs it) |
+| 3 | Which lines are deferred: products with "Earned over … months", plus a manual switch on any service line. Never physical stock. | Fixed | — |
+| 4 | Credit note mid-contract | **Setting**: take from the unreleased part first (the rest from Sales returns 4100, months re-spread), or split pro rata between released and unreleased | Unreleased part first |
+| 5 | Income account: the product's revenue account, or 4000 if none | Fixed | — |
+| 6 | An invoice with releases cannot be undone; undo the releases (newest first) or issue a credit note | Fixed | — |
+| 7 | Check IDs CG-A14 / CG-A15 | Settled in review | — |

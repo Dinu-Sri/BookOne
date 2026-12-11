@@ -1,6 +1,6 @@
 # E-commerce settlement: gateways and courier COD (roadmap item 8)
 
-> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, not built.
+> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
 > Golden: GC-005 Lanka Click & Collect, events E04, E05b, E06, E07, E09b, E13, E14 (`requiresModule: "e-commerce (gateway settlement, courier COD remittance)"`), rules EC-01 to EC-04. Builds on the Commerce API (`packages/commerce`, `docs/commerce/`), the payment-method mapping of migration 054 and `createGatewayClearingAccount` in `apps/web/src/lib/commerce-payment-accounts.ts`.
 
 ## 1. What it is
@@ -90,14 +90,18 @@ New optional ability **Online settlements** (`settlement_read`, `settlement_prop
 
 Live gateway or courier API connections (pulling payouts, tracking sync); marketplaces such as Daraz (seller-centre statements, commissions, their own returns); foreign-currency settlements (item 9); dispute handling for chargebacks; courier loss and damage claims; partial COD collection; partial shipments; moving POS card-terminal batches (1200, GC-005 E11) onto channels.
 
-## 12. Decisions for the owner
+## 12. Decisions (owner, 2026-12-11)
 
-1. **Which first?** Recommend PayHere (gateway, CSV import) and a generic courier by manual entry, then Koombiyo, Domex and Pronto presets as customers send sample files.
-2. **CSV formats?** Recommend no hard-coded formats: the Bank Import Studio mapper saved per channel; a preset only from a real (anonymised) sample file.
-3. **VAT on gateway fees?** Recommend a per-channel rate, default 0 % as the golden key assumes (CA-Q2), claimed only with the fee tax invoice number.
-4. **When is clearing overdue?** Recommend gateway `settle_days` + 3 days (10 days for T+7); courier 14 days after delivery. Warning only, never blocking.
-5. **When is the sale?** Recommend as the golden key: prepaid at dispatch, COD at delivery (CA-Q1).
-6. **Courier invoice netted or billed?** Recommend netted in the remittance with its invoice number (E07); a normal bill when there is no COD to net (E15).
-7. **Chargebacks?** Recommend a customer "returned payment" item in 1300, written off by credit note if lost, not straight to expense.
-8. ~~Sentinel IDs?~~ **Settled in review 2026-12-11:** CG-A18 / CG-A19 (A family; items 5–8 numbered together).
-9. **Fee tolerance?** Recommend 0 at batch level and a 1-cent-a-line warning against the agreed rate.
+Owner: "I will move with your recommendations based on standards of accounting and taxation in Sri Lanka. When there are two choices depending on the scenario, put a setting in the respective settings page for the company to choose." So each recommendation below is decided. Where Sri Lankan practice allows more than one approach, it is a **company setting** with the recommendation as the default. Settings are company data, are changed only by the owner or accountant, apply from the date they are saved (never re-posting the past), and are recorded in Activity.
+
+| # | Decision | Fixed or setting | Default |
+|---|---|---|---|
+| 1 | First channels: PayHere by CSV import and a generic courier by manual entry. Koombiyo, Domex and Pronto presets follow when customers send sample files. | Fixed | — |
+| 2 | No hard-coded CSV formats. The Bank Import Studio mapper is saved per channel, and presets are built only from real anonymised samples. | Fixed | — |
+| 3 | VAT on fees | **Setting** per channel (rate), claimed only with the fee's tax invoice number | 0 % (golden, CA-Q2) |
+| 4 | When an unsettled clearing balance is overdue | **Setting** per channel (days). A warning only. | Gateway: settle days + 3. Courier: 14 days after delivery. |
+| 5 | When the sale is recorded | **Setting** per channel: prepaid at payment or at dispatch; COD at dispatch or at delivery | Prepaid at dispatch, COD at delivery (golden, CA-Q1) |
+| 6 | Courier invoice | **Setting** per channel: netted in the remittance with its invoice number, or billed as a normal supplier bill | Netted when there is COD to net (E07); billed otherwise (E15) |
+| 7 | Chargebacks go to a customer "returned payment" item in 1300 and are written off by credit note if lost | Fixed | — |
+| 8 | Check IDs CG-A18 / CG-A19 | Settled in review | — |
+| 9 | Fee tolerance | **Setting** per channel | Batch must equal the bank to the cent; a 1-cent-per-line warning against the agreed rate |

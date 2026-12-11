@@ -43,7 +43,8 @@ Points that cut across the four:
 - **CG-T02 is changed twice.** Item 5 (blocked VAT left out of the document side) and item 8 (VAT on courier and gateway fees with no purchase document) both change it. Build them as revision 2 and revision 3, never in parallel.
 - **Golden scenario inputs.** E03 (item 6) and E06, E07 and E14 of GC-005 (item 8) give only raw journal lines, so the replay needs structured inputs (schedule months, settled orders). Changing the scenario files needs your approval, because the expected values do not change.
 - **Accountant questions.** Every doc depends on answers that are still open: GC-006 CA-Q2 (VAT timing on up-front invoices), GC-011 CA-Q2, Q3 and Q4 (apportionment, points at face value, VAT when points pay), GC-012 CA-Q3, GC-005 CA-Q1 and Q2 (when sales are recognised, VAT on gateway fees). The answer keys are still drafts.
-- **Owner decisions.** Each doc's last section lists its questions with a recommended answer: 10 for item 5, 6 for item 6, 11 for item 7 and 8 for item 8. Answer them before each item is built.
+- **Owner decisions, taken 2026-12-11.** The owner accepted the recommendations. Where Sri Lankan practice allows more than one approach, it is a company setting with the recommendation as the default (section 12 of each doc, and the two fixed-assets questions). The golden answer keys pass on the defaults. Accountant questions stay open; each one is either a setting or flagged for confirmation.
+- **Build order (2026-12-11):** fixed assets phase C (verification), then item 7 loyalty points, item 5 input VAT apportionment, item 6 deferred revenue and item 8 online shop settlement. Each is its own release.
 
 ### Definition of done for every item (owner decision 2026-12-08)
 

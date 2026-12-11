@@ -1,3 +1,7 @@
+## 2026-12-11 — Stocktake v2.60.2 staging check
+
+Staging v2.60.2 · dcdbb68: the Scheduled table is 732 of 732px at 1366 with every action visible, and fits on one row at 1920; at 768 it scrolls inside its card. No new findings. CHG-20261211-stocktake-staging-recheck.
+
 ## 2026-12-11 — Stocktake staging recheck 2 (v2.60.2)
 
 v2.60.2: schedule row actions stack below 1600px so the Scheduled table fits at 1366 without a sideways scroll. CHG-20261211-stocktake-staging-recheck.

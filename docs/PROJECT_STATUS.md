@@ -1,3 +1,7 @@
+## 2026-12-11 — Stocktake v2.60.2 checked on staging
+
+v2.60.2 checked on staging: the Scheduled table fits at 1366 and 1920, and at 768 it scrolls inside its card. The stocktake section is closed; input VAT apportionment (roadmap item 5) is next.
+
 ## 2026-12-11 — Stocktake staging recheck 2 (v2.60.2)
 
 v2.60.1 fixes confirmed on staging; v2.60.2 fits the Scheduled table at 1366; recheck after deploy.

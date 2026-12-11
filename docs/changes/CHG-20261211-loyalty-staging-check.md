@@ -47,7 +47,7 @@ Shared consumers: `documentPoints` (receipt page, thermal footer), POS terminal 
 
 ## CoreGuard impact (required)
 
-No posting, guard or check changes. `previewReturnPoints` reads only (permission `pos.terminal.write`, read). The receipt figure comes from `pointsTenderByDocument`, as the Z report. Both files are on the financial surface already (`apps/web/src/lib/loyalty-db.ts`, `apps/web/src/app/actions/loyalty.ts`).
+No posting, guard or check changes. The posting these screens describe stays covered by guard **G22** (loyalty rows), **CG-A16** (register equals 2430), **CG-A17** (lots and consumptions) and **CG-A05** revision 3 (points count as tender on POS bills and returns); the Postgres test runs the Sentinel clean after the return. `previewReturnPoints` reads only (permission `pos.terminal.write`, read). The receipt figure comes from `pointsTenderByDocument`, as the Z report. Both files are on the financial surface already (`apps/web/src/lib/loyalty-db.ts`, `apps/web/src/app/actions/loyalty.ts`).
 
 ## Tests
 

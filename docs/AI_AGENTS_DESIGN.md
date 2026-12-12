@@ -83,6 +83,24 @@ These two agents are the first of many (inventory, collections, document intake,
 
 Registry controls only (Button, TextField, SearchField, Badge, askConfirm); chips and cards from the `.ux-*` kit; `.ai-*` classes for the panel. Sending a message is not a form write, so it shows inline streaming, not the "Working… please wait" overlay. Any write the panel starts (for example "Start reconciliation agent") uses `withFormPending`. Checked at 1920, 1366×768 (panel docked, page content still usable at 946 px) and tablet (overlay sheet).
 
+### 3.6 The AI mark ("Orbit") and its mascot
+
+BookOne's own AI mark (owner's choice, 2026-12-12): three violet abacus beads on a ring. It replaces the generic sparkles icon in the header button, the panel header, the welcome screen, the run status line and the "something failed" note. Code: `apps/web/src/components/ai/ai-mark.tsx` (one `requestAnimationFrame` loop for every mark on screen, no animation library; it stops when no mark is mounted).
+
+| State | When | Motion |
+|---|---|---|
+| idle | Panel open, nothing running | Beads breathe (1x speed) |
+| thinking | Run started, nothing back yet | Beads circle with fading trails, bunching and spreading |
+| tool | A report is being read (chip without its result) | Beads spaced evenly, gold spark turning in the middle |
+| writing | Answer text arriving | Beads chase each other, stretched along the ring |
+| waiting | The assistant waits for the person (Release B approvals) | Ring turns dashed |
+| done | Run finished (2.6 s, then idle) | Beads merge into one bead, a tick draws itself, a small burst |
+| error | Run failed (2.2 s, then idle) | Beads fall to the bottom, flash red, shake |
+
+Mascot moments (the centre bead gets a face, the beads circle it): **first hello** (once per browser, empty chat), **limit reached** (the over-budget block, sleepy eyes and floating z), **something failed** (worried face beside the note), and for later releases **all matched** (reconciliation) and **month closed**.
+
+Every state except idle runs at 0.75x speed (owner's choice). With "reduce motion" on, the mark draws one still frame per state. The mark is decorative (`aria-hidden`); the text beside it ("Thinking…", "Reading your books…", "Writing…") carries the state for screen readers through the thread's `aria-live`.
+
 ## 4. Ask the books (agent `ask_books`)
 
 ### 4.1 What it answers

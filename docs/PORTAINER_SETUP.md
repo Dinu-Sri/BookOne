@@ -115,12 +115,15 @@ Below each variable, I explain what it is and how to get/generate it.
 | `S3_SECRET_KEY` | `minioadmin` | Change in production! `openssl rand -base64 32` |
 | `S3_BUCKET` | `bookone` | Bucket will be auto-created |
 
-### AI Assistant (OpenAI)
+### AI (v2.63.0 and later)
 
 | Variable | Value | How to Get |
 |----------|-------|------------|
-| `OPENAI_API_KEY` | `sk-...` | Get from https://platform.openai.com/api-keys |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Cost-effective default |
+| `PLATFORM_SECRETS_KEY` | 64 hex characters | Generate once: `openssl rand -hex 32`. Encrypts the provider keys saved in Control Room → AI. Keep a copy in your password manager; if it changes, every saved provider key must be entered again. Use a different value for staging and production. |
+| `ANTHROPIC_API_KEY` | optional | Only if you prefer the stack to Control Room. A key saved in Control Room → AI is used first. |
+| `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` | optional | Same as above, per provider. |
+
+Provider keys are normally added in **Control Room → AI** (written once, shown only as the last four characters), not here. After adding or changing `PLATFORM_SECRETS_KEY`, update the stack so the web container restarts with it. Control Room → AI shows a warning while the key is missing or the wrong size.
 
 ### Observability
 

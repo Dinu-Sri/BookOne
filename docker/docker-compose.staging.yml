@@ -70,6 +70,13 @@ services:
       - S3_REGION=${S3_REGION:-us-east-1}
       - S3_FORCE_PATH_STYLE=${S3_FORCE_PATH_STYLE:-true}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # AI (docs/AI_AGENTS_DESIGN.md 8.4): 32-byte key that encrypts the provider API keys saved in Control Room -> AI.
+      # Generate once with: openssl rand -hex 32. Keep it; if it changes, saved provider keys must be entered again.
+      - PLATFORM_SECRETS_KEY=${PLATFORM_SECRETS_KEY:-}
+      # Optional: a provider key from the stack instead of Control Room (Control Room's saved key wins).
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
       - NEXT_PUBLIC_POSTHOG_KEY=${NEXT_PUBLIC_POSTHOG_KEY:-}
       - CRON_SECRET=${CRON_SECRET:-}

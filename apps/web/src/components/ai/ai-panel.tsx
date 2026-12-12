@@ -8,7 +8,7 @@
  * Desktop (1100 px and wider): docked on the right, the page narrows, 420 px by default and 360–640 px by dragging its
  * left edge. Narrower: an overlay sheet with a scrim. Open or closed, width and the current chat are remembered per company.
  */
-import { Archive, ArchiveRestore, History, MessageSquarePlus, Pencil, Pin, PinOff, Sparkles, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Archive, ArchiveRestore, History, MessageSquarePlus, Pencil, Pin, PinOff, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,6 +22,7 @@ import {
   type AiPanelState,
   type AiSessionRow,
 } from '@/app/actions/ai-sessions';
+import { AiMark, runFailed, runMarkState } from '@/components/ai/ai-mark';
 import { AiMarkdown } from '@/components/ai/ai-markdown';
 import { AI_EVENT, aiPanelSignal, currentAiTenant, type AiPanelMessage } from '@/components/ai/ai-signal';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -52,7 +53,11 @@ function load(tenantId: string): Saved {
 }
 
 /** A live answer being streamed: its parts as they arrive. */
-type Live = { parts: AiViewPart[]; note?: string | null };
+/** failed: the request did not get an answer (not a stop by the person), so the mascot shows the "something failed" face. */
+type Live = { parts: AiViewPart[]; note?: string | null; failed?: boolean };
+
+/** Once per browser: the mascot says hello the first time the panel opens on an empty chat. */
+const HELLO_KEY = 'bookone.ai.hello';
 
 const SUGGESTIONS = ['What was our profit this month?', 'Who owes us the most?', 'How much VAT do we owe this month?', 'What did we pay in bank charges last month?'];
 
@@ -127,6 +132,9 @@ export function AiPanel() {
   const [archivedView, setArchivedView] = useState(false);
   const [find, setFind] = useState('');
   const [opening, setOpening] = useState(false);
+  /** Done or error, shown by the mark for a moment after a run ends. */
+  const [flash, setFlash] = useState<'done' | 'error' | null>(null);
+  const [hello, setHello] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -248,12 +256,46 @@ export function AiPanel() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [items, live, pendingQuestion]);
 
+  // ---------------------------------------------------------------- the mark (design 3.6)
+
+  // While a run goes: reading a report shows "tool", answer text arriving shows "writing", anything else "thinking".
+  // After it: done or error for a moment, then idle. The header's mark follows through the activity signal.
+  const markState = runMarkState(busy, live?.parts[live.parts.length - 1], flash);
+  const statusText = markState === 'tool' ? 'Reading your books…' : markState === 'writing' ? 'Writing…' : 'Thinking…';
+  const empty = items.length === 0 && !pendingQuestion && !live && !opening;
+
+  useEffect(() => {
+    aiPanelSignal({ action: 'activity', state: markState });
+  }, [markState]);
+
+  useEffect(() => {
+    if (!flash) return;
+    const id = window.setTimeout(() => setFlash(null), flash === 'done' ? 2600 : 2200);
+    return () => window.clearTimeout(id);
+  }, [flash]);
+
+  // The mascot's first hello: once per browser, on an empty chat the assistant can answer.
+  useEffect(() => {
+    if (!shown || view !== 'chat' || !empty || !panel || panel.blocked) return;
+    try {
+      if (localStorage.getItem(HELLO_KEY)) return;
+      localStorage.setItem(HELLO_KEY, '1');
+    } catch {
+      return;
+    }
+    setHello(true);
+    const id = window.setTimeout(() => setHello(false), 4500);
+    return () => window.clearTimeout(id);
+  }, [shown, view, empty, panel]);
+
   // ---------------------------------------------------------------- asking
 
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy) return;
     setBusy(true);
+    setFlash(null);
+    setHello(false);
     setDraft('');
     setPendingQuestion(text);
     setLive({ parts: [] });
@@ -269,7 +311,8 @@ export function AiPanel() {
       });
       if (!res.ok || !res.body) {
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setLive({ parts: [], note: err?.error ?? 'The assistant could not answer. Try again.' });
+        setLive({ parts: [], note: err?.error ?? 'The assistant could not answer. Try again.', failed: true });
+        setFlash('error');
         if (res.status === 402 || res.status === 403) void refreshPanel(false);
         return;
       }
@@ -301,7 +344,11 @@ export function AiPanel() {
         } else if (event === 'done') {
           // The answer is in; naming the chat may still follow, but the person can ask again now.
           setBusy(false);
-          setLive((l) => ({ parts: l?.parts ?? [], note: typeof d.note === 'string' ? d.note : null }));
+          // A provider or server failure ends the run with an error status, not a dropped stream: show it as failed.
+          const status = String(d.status ?? 'done');
+          const failed = runFailed(status);
+          setFlash(status === 'done' ? 'done' : failed ? 'error' : null);
+          setLive((l) => ({ parts: l?.parts ?? [], note: typeof d.note === 'string' ? d.note : null, failed }));
           const b = d.budget as { state: 'ok' | 'near' | 'over'; usedLkr: number; limitLkr: number } | undefined;
           if (b) setPanel((p) => (p ? { ...p, budget: { ...p.budget, ...b } } : p));
         } else if (event === 'title') {
@@ -310,7 +357,10 @@ export function AiPanel() {
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') setLive((l) => ({ parts: l?.parts ?? [], note: 'Stopped.' }));
-      else setLive((l) => ({ parts: l?.parts ?? [], note: 'The connection dropped. What was answered so far is kept.' }));
+      else {
+        setLive((l) => ({ parts: l?.parts ?? [], note: 'The connection dropped. What was answered so far is kept.', failed: true }));
+        setFlash('error');
+      }
     } finally {
       abortRef.current = null;
       setBusy(false);
@@ -320,7 +370,7 @@ export function AiPanel() {
         if (res.ok) {
           setItems(res.items);
           setTitle(res.session.title);
-          setLive((l) => (l?.note && l.note !== 'Stopped.' ? { parts: [], note: l.note } : null));
+          setLive((l) => (l?.note && l.note !== 'Stopped.' ? { parts: [], note: l.note, failed: l.failed } : null));
           setPendingQuestion(null);
         }
       }
@@ -422,7 +472,6 @@ export function AiPanel() {
 
   const blocked = panel?.blocked ?? null;
   const budget = panel?.budget;
-  const empty = items.length === 0 && !pendingQuestion && !live && !opening;
 
   const renderParts = (parts: AiViewPart[]) =>
     parts.map((p, i) =>
@@ -477,6 +526,7 @@ export function AiPanel() {
             <History size={16} />
           </Button>
           <div className="ai-title">
+            <AiMark size={22} state={markState} />
             {view === 'history' ? (
               <strong>History</strong>
             ) : (
@@ -574,14 +624,14 @@ export function AiPanel() {
             <div className="ai-thread" ref={threadRef} aria-live="polite">
               {blocked ? (
                 <div className="ai-empty">
-                  <Sparkles size={20} aria-hidden />
+                  {blocked.reason === 'over_budget' ? <AiMark size={64} moment="limit" /> : <AiMark size={40} />}
                   <p>{blocked.message}</p>
                 </div>
               ) : opening ? (
                 <p className="ai-thinking">Opening the chat…</p>
               ) : empty ? (
                 <div className="ai-welcome">
-                  <Sparkles size={22} aria-hidden />
+                  <AiMark size={64} moment={hello ? 'welcome' : null} />
                   <p>
                     <strong>Ask about your books.</strong> Answers come from BookOne&apos;s own reports, and each figure links to where it came from. The
                     assistant only reads; it never posts or changes anything.
@@ -637,8 +687,20 @@ export function AiPanel() {
               {live ? (
                 <div className="ai-msg is-ai">
                   {renderParts(live.parts)}
-                  {busy && live.parts.length === 0 ? <p className="ai-thinking">Reading your books…</p> : null}
-                  {live.note ? <p className="ai-note">{live.note}</p> : null}
+                  {busy ? (
+                    <p className="ai-status">
+                      <AiMark size={22} state={markState} />
+                      <span>{statusText}</span>
+                    </p>
+                  ) : null}
+                  {live.note && live.failed ? (
+                    <div className="ai-note is-failed">
+                      <AiMark size={40} moment="oops" />
+                      <p>{live.note}</p>
+                    </div>
+                  ) : live.note ? (
+                    <p className="ai-note">{live.note}</p>
+                  ) : null}
                 </div>
               ) : null}
             </div>

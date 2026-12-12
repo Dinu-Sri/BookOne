@@ -5,19 +5,22 @@
  * Ctrl+J (Cmd+J on a Mac) opens and closes the panel. The panel lives in the root layout so it stays open, and keeps its
  * chat streaming, while the person moves between screens; this button tells it which company is open.
  */
-import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/bookone-ui';
-import { AI_EVENT, aiPanelSignal, type AiPanelMessage } from '@/components/ai/ai-signal';
+import { AiMark, type AiMarkState } from '@/components/ai/ai-mark';
+import { AI_EVENT, aiPanelSignal, currentAiActivity, type AiPanelMessage } from '@/components/ai/ai-signal';
 
 export function AiButton({ tenantId }: { tenantId: string }) {
   const [open, setOpen] = useState(false);
+  const [activity, setActivity] = useState<AiMarkState>('idle');
 
   useEffect(() => {
     aiPanelSignal({ action: 'available', tenantId });
+    setActivity(currentAiActivity());
     const onState = (e: Event) => {
       const m = (e as CustomEvent<AiPanelMessage>).detail;
       if (m.action === 'state') setOpen(m.open);
+      if (m.action === 'activity') setActivity(m.state);
     };
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'j') {
@@ -43,7 +46,7 @@ export function AiButton({ tenantId }: { tenantId: string }) {
       aria-pressed={open}
       onClick={() => aiPanelSignal({ action: 'toggle' })}
     >
-      <Sparkles size={16} />
+      <AiMark size={20} state={activity} />
     </Button>
   );
 }

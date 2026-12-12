@@ -1,3 +1,7 @@
+## 2026-12-12 — AI mark "Orbit" (v2.63.1)
+
+The AI panel has its own animated mark and mascot. The compose files now pass `PLATFORM_SECRETS_KEY` to the web container, so it can be set in the Portainer stack. On staging after deploy: add `PLATFORM_SECRETS_KEY` to the stack and update it, add the Anthropic key in Control Room → AI, test the connection, turn the AI module on for one company and ask a few questions; then the evals. Also still to do: recheck the v2.62.1 refund sheet. Next: Release B (reconciliation agent), then items 5, 6 and 8.
+
 ## 2026-12-12 — Built-in AI Release A built (v2.63.0)
 
 The AI panel, Ask the books, Company → AI Settings and Control Room → AI are built and checked locally against a stand-in model; no live model has answered yet. On staging after deploy: set `PLATFORM_SECRETS_KEY`, add the Anthropic key in Control Room → AI, test the connection, turn the AI module on for one company and ask a few questions; then the evals. Also still to do: recheck the v2.62.1 refund sheet. Next: Release B (reconciliation agent), then items 5, 6 and 8.

@@ -12960,6 +12960,13 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .ai-chip-wait { margin: 0; padding: 4px 10px 8px; }
 .ai-thinking, .ai-note { margin: 0; font-size: 13px; color: var(--ink-muted); }
 .ai-note { padding: 6px 10px; border-radius: var(--radius-md); background: var(--surface-muted); }
+/* AI mark "Orbit" (components/ai/ai-mark.tsx, design 3.6). The svg is drawn by script; it never takes the brand colour. */
+.ai-mark { flex: none; display: block; overflow: visible; }
+.ai-header-btn .ai-mark { overflow: hidden; }
+.ai-mark-z { fill: var(--ink-muted); font-family: inherit; }
+.ai-status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--ink-muted); }
+.ai-note.is-failed { display: flex; align-items: center; gap: 10px; }
+.ai-note.is-failed p { margin: 0; }
 .ai-msg-foot { display: flex; align-items: center; gap: 4px; color: var(--ink-soft); font-size: 12px; }
 .ai-msg-foot .ai-model { margin-right: auto; }
 .ai-msg-foot button { border: 0; background: none; color: var(--ink-soft); padding: 4px; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; }

@@ -26,6 +26,7 @@ export const NAV_HINTS: Record<string, string> = {
   'Areas and departments': 'Rooms and bays inside locations, and departments that can hold assets.',
   'Asset verification': 'Count the assets in a place, review what was missing or moved, and close the round with a signature.',
   'Scan asset': 'Point a phone at an asset label, or type its tag, to open the asset.',
+  'AI Settings': 'Turn the AI assistant on or off, its monthly limit, its models and how long chats are kept.',
   'Asset Settings': 'When depreciation starts, the asset tag prefix and how often assets are verified.',
   Reconciliation: 'Check your bank statement against your books.',
   Cashbook: 'Your personal money in and out.',
@@ -85,6 +86,7 @@ export const NAV_HINTS: Record<string, string> = {
   Modules: 'Which modules each company can use.',
   Access: 'Everyone who can sign in, across all companies.',
   'ERP Health Check': 'CoreGuard checks that the books and stock agree.',
+  AI: 'AI providers, models, defaults and budgets for every company.',
 };
 
 export function navHint(label: string): string | null {

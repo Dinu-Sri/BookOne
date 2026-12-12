@@ -1,0 +1,214 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import type { CompanyAiView } from '@/app/actions/ai-settings';
+import { saveCompanyAi } from '@/app/actions/ai-settings';
+import { formatLKR2 } from '@/components/module/list-page';
+import { pushStatusToast } from '@/components/layout/status-toast';
+import { askConfirm } from '@/components/ui/ask';
+import { Badge, Button } from '@/components/ui/bookone-ui';
+import { withFormPending } from '@/components/ui/form-busy';
+import { SelectField } from '@/components/ui/select-field';
+import { TextField } from '@/components/ui/text-field';
+
+const ROLE_LABEL = {
+  main: { label: 'Answers (Ask the books)', help: 'Answers questions about the books.' },
+  light: { label: 'Short jobs', help: 'Names chats and other small jobs.' },
+  deep: { label: '"Think harder"', help: 'Used when someone asks the assistant to think harder. Costs more of the limit.' },
+} as const;
+
+const AGENT_LABEL: Record<string, string> = { ask_books: 'Ask the books', titles: 'Chat names' };
+
+/** Company → AI Settings (docs/AI_AGENTS_DESIGN.md section 12). */
+export function AiSettingsForm({ view, canWrite }: { view: CompanyAiView; canWrite: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [enabled, setEnabled] = useState(view.enabled ? 'on' : 'off');
+  const [ask, setAsk] = useState(view.askBooksEnabled ? 'on' : 'off');
+  const [retention, setRetention] = useState(view.retentionDays === null ? 'keep' : String(view.retentionDays));
+  const [limit, setLimit] = useState(view.ownerBudgetLkr === null ? '' : String(view.ownerBudgetLkr));
+  const [roles, setRoles] = useState<Record<string, string>>(Object.fromEntries(view.roles.map((r) => [r.role, r.chosen[0] ?? ''])));
+  const [error, setError] = useState<string | null>(null);
+  const why = 'Your job cannot change the AI settings.';
+
+  function nameOf(id: string): string {
+    for (const r of view.roles) {
+      const m = r.options.find((o) => o.id === id);
+      if (m) return m.name;
+    }
+    return 'a model no longer offered';
+  }
+
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const lkr = limit.trim() === '' ? null : Number(limit.replace(/,/g, ''));
+    if (lkr !== null && !Number.isFinite(lkr)) return setError('Enter the monthly limit in LKR, or leave it empty.');
+    const input = {
+      enabled: enabled === 'on',
+      askBooksEnabled: ask === 'on',
+      retentionDays: retention === 'keep' ? null : Number(retention),
+      ownerBudgetLkr: lkr,
+      roles: roles as Record<'main' | 'light' | 'deep', string>,
+      acceptNotice: false,
+    };
+    start(() => {
+      void withFormPending(async () => {
+        let r = await saveCompanyAi(input);
+        if (r.ok && r.needsNotice) {
+          const yes = await askConfirm({
+            title: 'Send questions to another AI provider?',
+            message: `${r.needsNotice.providers.join(' and ')} will receive the questions and the figures BookOne reads to answer them, and process them in their own country (shown under each model). Sri Lanka's Personal Data Protection Act No. 9 of 2022 covers sending personal data abroad. BookOne sends names and amounts, not phone numbers or ID numbers.`,
+            confirmLabel: 'I agree, use it',
+          });
+          if (!yes) return;
+          r = await saveCompanyAi({ ...input, acceptNotice: true });
+        }
+        if (!r.ok) return setError(r.error);
+        pushStatusToast({ kind: 'success', message: 'AI settings saved.' });
+        router.refresh();
+      });
+    });
+  }
+
+  const pct = view.limitLkr > 0 ? Math.min(100, Math.round((view.usedLkr / view.limitLkr) * 100)) : 100;
+
+  return (
+    <div className="ai-settings">
+      {!view.platformEnabled ? <p className="cr-ai-banner">BookOne has turned AI off for every company for now. These settings apply when it is back on.</p> : null}
+      <section className="ux-card" aria-label={`Use in ${view.monthLabel}`}>
+        <div className="ux-card-head">
+          <h2>Use in {view.monthLabel}</h2>
+          <span>Counted in Sri Lanka time; it starts again on the 1st</span>
+        </div>
+        <div className="ux-card-body ai-use">
+          <p className="ai-use-figure">
+            <strong>{formatLKR2(view.usedLkr)}</strong> of {formatLKR2(view.limitLkr)}{' '}
+            <Badge tone={pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'neutral'}>{pct} %</Badge>
+          </p>
+          <div className="ai-use-bar" aria-hidden>
+            <span style={{ width: `${pct}%` }} className={pct >= 100 ? 'is-over' : pct >= 80 ? 'is-near' : undefined} />
+          </div>
+          {view.usage.length ? (
+            <ul className="ai-use-list">
+              {view.usage.map((u) => (
+                <li key={u.agent}>
+                  <span>{AGENT_LABEL[u.agent] ?? u.agent}</span>
+                  <span>{u.calls} calls</span>
+                  <strong>{formatLKR2(u.costLkr)}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="ux-muted cr-ai-note">No AI use this month yet.</p>
+          )}
+        </div>
+      </section>
+
+      <form className="ux-card" onSubmit={save} aria-label="AI settings">
+        <div className="ux-card-head">
+          <h2>AI settings</h2>
+          <span>The assistant only reads the books; it never posts or changes anything</span>
+        </div>
+        <div className="ux-card-body ux-form-grid ai-settings-grid">
+          <SelectField
+            id="ai-on"
+            label="AI for this company"
+            value={enabled}
+            onChange={setEnabled}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off (no one can use AI)' },
+            ]}
+            disabled={!canWrite}
+            disabledReason={why}
+          />
+          <SelectField
+            id="ai-ask"
+            label="Ask the books"
+            value={ask}
+            onChange={setAsk}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+            help="The assistant in the header (Ctrl+J). Each person sees only what their job can open."
+            disabled={!canWrite || enabled === 'off'}
+            disabledReason={enabled === 'off' ? 'AI is off for this company.' : why}
+          />
+          <SelectField
+            id="ai-keep"
+            label="Keep chats for"
+            value={retention}
+            onChange={setRetention}
+            options={[
+              { value: '30', label: '30 days' },
+              { value: '90', label: '90 days (recommended)' },
+              { value: '365', label: '1 year' },
+              { value: 'keep', label: 'Keep until deleted' },
+            ]}
+            help="Counted from a chat's last message. Pinned chats stay. Chats are private to the person who asked."
+            disabled={!canWrite}
+            disabledReason={why}
+          />
+          <TextField
+            id="ai-limit"
+            label="Monthly limit (LKR)"
+            inputMode="decimal"
+            value={limit}
+            onChange={(e) => setLimit(e.target.value)}
+            placeholder={view.platformLimitLkr.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+            help={`Empty uses BookOne's limit for this company, ${formatLKR2(view.platformLimitLkr)}. You can set a lower one.`}
+            disabled={!canWrite}
+          />
+        </div>
+        <div className="ux-card-head ai-settings-sub">
+          <h2>Models</h2>
+          <span>From the models BookOne has tested and approved for each job</span>
+        </div>
+        <div className="ux-card-body ux-form-grid ai-settings-grid">
+          {view.roles.map((r) => {
+            const chosen = r.options.find((o) => o.id === roles[r.role]);
+            const defaultName = r.defaults.length ? nameOf(r.defaults[0]!) : 'none';
+            const info = ROLE_LABEL[r.role as keyof typeof ROLE_LABEL];
+            const shownModel = chosen ?? r.options.find((o) => o.id === r.defaults[0]);
+            return (
+              <SelectField
+                key={r.role}
+                id={`ai-role-${r.role}`}
+                label={info?.label ?? r.role}
+                value={roles[r.role] ?? ''}
+                onChange={(v) => setRoles((x) => ({ ...x, [r.role]: v }))}
+                options={[
+                  { value: '', label: `BookOne's choice (${defaultName})` },
+                  ...r.options.map((o) => ({ value: o.id, label: `${o.name} · ${o.providerName}` })),
+                ]}
+                help={`${info?.help ?? ''}${shownModel ? ` Data goes to: ${shownModel.dataLocation}.` : ''}`}
+                disabled={!canWrite}
+                disabledReason={why}
+              />
+            );
+          })}
+        </div>
+        {view.providerNoticeAt ? (
+          <p className="ux-muted cr-ai-note ai-settings-notice">
+            The notice about other AI providers was accepted on {new Date(view.providerNoticeAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.
+          </p>
+        ) : null}
+        {error ? (
+          <p className="field-error ai-settings-msg" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {canWrite ? (
+          <div className="ux-card-foot">
+            <Button type="submit" variant="primary" disabled={pending}>
+              Save AI settings
+            </Button>
+          </div>
+        ) : null}
+      </form>
+    </div>
+  );
+}

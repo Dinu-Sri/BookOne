@@ -63,6 +63,14 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g19_items', 'asset_verification_items', '082'),
   t('cg_g22_entries', 'loyalty_entries', '085'),
   t('cg_g22_consumptions', 'loyalty_consumptions', '085'),
+  t('cg_g24_platform_roles', 'platform_ai_settings', '087'),
+  t('cg_g24_company_roles', 'ai_settings', '087'),
+  t('cg_g24_models', 'platform_ai_models', '087'),
+  t('cg_g24_providers', 'platform_ai_providers', '087'),
+  t('cg_g24_messages', 'ai_messages', '087'),
+  t('cg_g24_steps', 'ai_steps', '087'),
+  t('cg_g24_runs', 'ai_runs', '087'),
+  t('cg_g24_usage', 'ai_usage_month', '087'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -119,6 +127,14 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g19_items', '082'),
   f('trg_g22_entries', '085'),
   f('trg_g22_consumptions', '085'),
+  f('g24_roles_ok', '087'),
+  f('trg_g24_roles', '087'),
+  f('trg_g24_models', '087'),
+  f('trg_g24_providers', '087'),
+  f('trg_g24_messages', '087'),
+  f('trg_g24_steps', '087'),
+  f('trg_g24_runs', '087'),
+  f('trg_g24_usage', '087'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

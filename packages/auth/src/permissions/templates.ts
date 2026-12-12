@@ -71,6 +71,8 @@ export const JOB_TEMPLATES: JobTemplate[] = [
     grants: unique([
       'agent_bridge.approve',
       'agent_bridge.post',
+      // AI (v2.63.0): accountants may ask the books; Ask the books reads only what the job can read.
+      'ai.assistant.use',
       ...prefixKeys(
         [
           'accounting.simple_entry',

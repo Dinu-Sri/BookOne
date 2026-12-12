@@ -1,0 +1,20 @@
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":"Need the TB."}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"content":"Checking "}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"content":"now."}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"trial_balance","arguments":""}}]}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_b","type":"function","function":{"name":"account_balance","arguments":"{\"code\":"}}]}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"as_of\":\"2026-11-30\"}"}}]}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"\"1000\"}"}}]}}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"c1","model":"deepseek-chat","choices":[],"usage":{"prompt_tokens":900,"completion_tokens":40,"prompt_cache_hit_tokens":600}}
+
+data: [DONE]
+

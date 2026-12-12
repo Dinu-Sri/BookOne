@@ -7,6 +7,7 @@ import type { NavItem, NavSuite } from './nav-suites';
 import {
   isPosNavItem,
   isAssetsNavItem,
+  isAiNavItem,
   isRentalNavItem,
   suiteModuleKey,
   type TenantModules,
@@ -19,6 +20,7 @@ export const CONTROL_ROOM_NAV_LABELS = [
   'Modules',
   'Access',
   'ERP Health Check',
+  'AI',
 ] as const;
 
 export function keepNavItem(args: {
@@ -65,6 +67,9 @@ export function filterVisibleSuites(input: FilterVisibleSuitesInput): NavSuite[]
       }
       if ((suite.id === 'company' || suite.id === 'inventory') && !input.modules.rental) {
         items = items.filter((item) => !isRentalNavItem(item.label));
+      }
+      if (suite.id === 'company' && !input.modules.ai) {
+        items = items.filter((item) => !isAiNavItem(item.label));
       }
       if (suite.id === 'company' && !input.modules.assets) {
         items = items.filter((item) => !isAssetsNavItem(item.label));

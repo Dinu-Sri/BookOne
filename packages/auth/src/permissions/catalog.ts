@@ -109,6 +109,9 @@ export const PERMISSION_KEYS = [
   'company.domains.write',
   'company.backup.read',
   'company.backup.write',
+  'company.ai_settings.read',
+  'company.ai_settings.write',
+  'ai.assistant.use',
   'company.lifecycle.write',
   'company.reset.write',
   'team.people.read',
@@ -183,6 +186,7 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'company.commerce', label: 'Commerce API', href: '/company/commerce', module: 'company', writeable: true },
   { keyPrefix: 'company.inventory_settings', label: 'Inventory Settings', href: '/company/inventory', module: 'company', writeable: true },
   { keyPrefix: 'company.rental_settings', label: 'Rental Settings', href: '/company/rental', module: 'company', writeable: true },
+  { keyPrefix: 'company.ai_settings', label: 'AI Settings', href: '/company/ai', module: 'company', writeable: true },
   { keyPrefix: 'company.brands', label: 'Brands', href: '/company/brands', module: 'company', writeable: true },
   { keyPrefix: 'company.locations', label: 'Locations', href: '/company/locations', module: 'company', writeable: true },
   { keyPrefix: 'company.domains', label: 'Domain Verification', href: '/company/domains', module: 'company', writeable: true },
@@ -264,6 +268,7 @@ export const ACTION_PERMISSIONS: {
   { key: 'agent_bridge.stocktake_read', label: 'Let assistants read stocktakes and their differences', module: 'inventory' },
   { key: 'assets.verification.count', label: 'Count assets in a verification round', module: 'assets' },
   { key: 'assets.verification.approve', label: 'Approve and close an asset verification round (write-offs and moves post)', module: 'assets' },
+  { key: 'ai.assistant.use', label: 'Use the AI assistant (Ask the books reads only what this job can read)', module: 'company' },
 ];
 
 export function moduleOfKey(key: string): string {

@@ -77,6 +77,17 @@ export const ARCHIVE_EXCLUDED_TABLES = [
   'agent_bridge_connections',
   'agent_bridge_upload_sessions',
   'agent_bridge_oauth_codes',
+  // Built-in AI (087): chats are private to each person and restore maps people to whoever restores, so chats, their runs,
+  // steps, feedback and usage stay with the original company. The AI settings travel (ARCHIVE_SQL_TABLES).
+  'ai_sessions',
+  'ai_messages',
+  'ai_runs',
+  'ai_steps',
+  'ai_feedback',
+  'ai_usage_month',
+  'platform_ai_settings',
+  'platform_ai_providers',
+  'platform_ai_models',
 ] as const;
 
 export const ARCHIVE_DATA_TABLE_NAMES = [
@@ -187,6 +198,8 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'loyalty_settings',
   'loyalty_entries',
   'loyalty_consumptions',
+  // Built-in AI settings (migration 087).
+  'ai_settings',
 ] as const;
 
 export const TRADING_COUNT_KEYS = [
@@ -316,6 +329,8 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'loyalty_settings',
   'loyalty_entries',
   'loyalty_consumptions',
+  // Built-in AI settings (migration 087).
+  'ai_settings',
 ] as const;
 
 /**
@@ -344,6 +359,8 @@ export const ARCHIVE_SQL_TABLES = [
   'loyalty_settings',
   'loyalty_entries',
   'loyalty_consumptions',
+  // Built-in AI settings (migration 087).
+  'ai_settings',
 ] as const;
 
 /** Columns that point at a user (remapped to the person restoring). */
@@ -369,6 +386,7 @@ export const ARCHIVE_USER_FK_KEYS = [
   'cancelledBy',
   'decidedBy',
   'updatedBy',
+  'providerNoticeBy',
 ] as const;
 
 export function camelKey(column: string): string {

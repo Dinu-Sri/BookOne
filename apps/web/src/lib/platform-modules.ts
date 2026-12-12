@@ -1,5 +1,5 @@
 /** Sellable / nav modules (accounting + company are always on). */
-export const MODULE_KEYS = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'assets', 'hr'] as const;
+export const MODULE_KEYS = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'assets', 'hr', 'ai'] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
 export type TenantModules = Record<ModuleKey, boolean>;
@@ -60,17 +60,22 @@ export const MODULE_CATALOG: {
     name: 'HR',
     summary: 'Employees and payroll (coming soon).',
   },
+  {
+    key: 'ai',
+    name: 'AI',
+    summary: 'The AI panel: Ask the books, within a monthly AI budget. Off until the super admin turns it on.',
+  },
 ];
 
 export function modulesForPlan(plan: string): TenantModules {
   const p = (plan || 'starter').toLowerCase();
   if (p === 'pro') {
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false, ai: false };
   }
   if (p === 'growth') {
-    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, assets: false, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, assets: false, hr: false, ai: false };
   }
-  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false };
+  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false };
 }
 
 export function modulesFromForm(formData: FormData, plan: string): TenantModules {
@@ -96,7 +101,7 @@ export function normalizeModules(raw: unknown, plan = 'starter'): TenantModules 
   const hasAny = MODULE_KEYS.some((k) => k in obj);
   if (!hasAny) {
     // Legacy tenants with no flags: keep everything sellable on (except HR).
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: false, assets: false, hr: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: false, assets: false, hr: false, ai: false };
   }
   const out = { ...base };
   for (const key of MODULE_KEYS) {
@@ -123,6 +128,11 @@ export const ASSET_NAV_LABELS = ['Asset register', 'Add asset', 'Depreciation', 
 
 export function isAssetsNavItem(label: string): boolean {
   return label === 'Fixed assets' || (ASSET_NAV_LABELS as readonly string[]).includes(label);
+}
+
+/** Menu labels of the AI module (Company → AI Settings); the panel itself is opened from the header. */
+export function isAiNavItem(label: string): boolean {
+  return label === 'AI Settings';
 }
 
 export function isRentalNavItem(label: string): boolean {

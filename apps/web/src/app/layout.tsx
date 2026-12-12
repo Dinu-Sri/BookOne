@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
+import { AiPanel } from '@/components/ai/ai-panel';
 import { FormBusyGuard } from '@/components/ui/form-busy';
 import { bookoneAppVersion, bookoneBuildId } from '@/lib/build-id';
 import './globals.css';
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         suppressHydrationWarning
       >
         {children}
+        <AiPanel />
         <FormBusyGuard />
       </body>
     </html>

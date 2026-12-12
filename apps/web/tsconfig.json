@@ -37,6 +37,9 @@
       "@bookone/accounting": [
         "../../packages/accounting/src"
       ],
+      "@bookone/ai": [
+        "../../packages/ai/src"
+      ],
       "@bookone/ledger-core": [
         "../../packages/ledger-core/src"
       ],

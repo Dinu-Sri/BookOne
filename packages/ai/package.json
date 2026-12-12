@@ -1,0 +1,18 @@
+{
+  "name": "@bookone/ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BookOne's own AI harness: provider adapters (Anthropic, OpenAI-compatible), role resolution, cost and the agent loop. No SDKs.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^4.1.12"
+  }
+}

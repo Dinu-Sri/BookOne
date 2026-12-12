@@ -735,6 +735,8 @@ export async function adminSetTenantEntityTierFromForm(formData: FormData): Prom
         : entityKind === 'sole_prop'
           ? modulesForEntityKind('sole_prop', nextTierInner, { preserveAdvancedView: preserveAdvanced })
           : normalizeModules(existing.modules, 'starter');
+    // A change of kind or tier keeps the AI switch where the super admin left it.
+    nextModules.ai = Boolean((existing.modules as { ai?: boolean } | null)?.ai) && entityKind !== 'personal' && entityKind !== 'pending';
 
     await db()
       .update(tenants)

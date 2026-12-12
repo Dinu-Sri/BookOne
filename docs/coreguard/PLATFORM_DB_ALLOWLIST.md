@@ -15,6 +15,7 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/app/actions/entity-lifecycle.ts` | 2 | Incorporation: a free name for the new company, then the new company, its owner and the archived one in one transaction. |
 | `apps/web/src/app/actions/expert-review-admin.ts` | 10 | Expert review of the golden companies: invites, standards library, disputes and sign-offs. Platform tables, no company data (super admin only). |
 | `apps/web/src/app/actions/invite-accept.ts` | 7 | Accepting an invite: the person does not belong to the company yet. |
+| `apps/web/src/app/actions/platform-ai.ts` | 1 | Control Room → AI: platform AI tables (providers, keys, models, defaults) and every company's AI usage and limits (super admin only). |
 | `apps/web/src/app/actions/platform.ts` | 6 | Control Room lists, audit history and new companies (super admin only). |
 | `apps/web/src/app/actions/review-portal.ts` | 5 | Expert review: a reviewer signs in and records decisions. Reviewers are not company users; platform tables only. |
 | `apps/web/src/app/actions/workspace-switch.ts` | 3 | A person's own companies, and opening another one. |

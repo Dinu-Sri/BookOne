@@ -155,6 +155,8 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       // Asset verification (v2.61.0): counters count; approving and closing a round posts write-offs and moves.
       'assets.verification.count',
       'assets.verification.approve',
+      // AI (v2.63.0): Ask the books reads only what the job can read; owner, admin and accountant get it.
+      'ai.assistant.use',
     ]);
   });
 

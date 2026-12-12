@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.18.0
+
+- Guard G24 (migration `087_ai_agents.sql`, docs/AI_AGENTS_DESIGN.md section 7, roadmap item 9 Release A): the built-in AI keeps its record. AI messages and steps are written once; a message is removed only with its archived chat (retention) and a step is added only to a running run, each of the same company. A run starts running, keeps who started it, for whom and when, only grows in steps, tokens and cost, finishes once and is never deleted. Monthly AI usage only grows. The platform's default AI roles and a company's overrides use only models approved for that role and not retired (`coreguard.g24_roles_ok`); a model cannot lose a role or be retired while it is used for it. A provider API key is stored only as AES-256-GCM ciphertext (12-byte nonce, 16-byte tag) with at most its last four characters (`trg_g24_roles`, `trg_g24_models`, `trg_g24_providers`, `trg_g24_messages`, `trg_g24_steps`, `trg_g24_runs`, `trg_g24_usage`). Eight guard tests.
+- New platform tables `platform_ai_providers` (Anthropic, OpenAI, DeepSeek, OpenRouter), `platform_ai_models` (the three Claude models seeded and approved: Sonnet 5.5 for main and reconcile, Haiku 5.5 for light, Opus 5.5 for deep) and `platform_ai_settings`; company tables `ai_settings`, `ai_sessions`, `ai_messages`, `ai_runs`, `ai_steps`, `ai_feedback`, `ai_usage_month` with row-level security.
+
 ## 2.17.0
 
 - Guard G22 (migration `085_loyalty_points.sql`, docs/LOYALTY_POINTS_DESIGN.md section 7, roadmap item 7): the loyalty points register. `loyalty_entries` and `loyalty_consumptions` are never changed or deleted (a correction is an `adjust` row with a reason). Kind and sign agree: earn and return_restore add points; redeem, return_clawback and expire take them; adjust goes either way. Points are never zero and the value moves the same way. The customer, document and entry belong to the company. An earn row records the amount, unit and rate the rule used. A consumption links a row that takes points to a lot of the same customer that added them, never uses more than the lot has left nor more than the row takes, and an expiry uses only lots on or after their expiry date (`trg_g22_entries`, `trg_g22_consumptions`).

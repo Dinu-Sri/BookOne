@@ -34,6 +34,7 @@ import {
   MapPin,
   ScanLine,
   Gift,
+  Sparkles,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -172,6 +173,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Inventory Settings', icon: Package, href: '/company/inventory' },
       { label: 'Rental Settings', icon: CalendarDays, href: '/company/rental' },
       { label: 'Asset Settings', icon: Armchair, href: '/company/assets' },
+      { label: 'AI Settings', icon: Sparkles, href: '/company/ai' },
       { label: 'Backup', icon: Archive, href: '/company/backup' },
     ],
   },
@@ -185,6 +187,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Companies', icon: Building2, href: '/control-room/companies' },
       { label: 'Modules', icon: SlidersHorizontal, href: '/control-room/modules' },
       { label: 'Access', icon: ShieldCheck, href: '/control-room/access' },
+      { label: 'AI', icon: Sparkles, href: '/control-room/ai' },
       { label: 'ERP Health Check', icon: CheckCircle2, href: '/control-room/health-check' },
     ],
   },

@@ -1,3 +1,7 @@
+## 2026-12-12 — Built-in AI Release A built (v2.63.0)
+
+The AI panel, Ask the books, Company → AI Settings and Control Room → AI are built and checked locally against a stand-in model; no live model has answered yet. On staging after deploy: set `PLATFORM_SECRETS_KEY`, add the Anthropic key in Control Room → AI, test the connection, turn the AI module on for one company and ask a few questions; then the evals. Also still to do: recheck the v2.62.1 refund sheet. Next: Release B (reconciliation agent), then items 5, 6 and 8.
+
 ## 2026-12-11 — Loyalty points checked on staging (v2.62.1 fix)
 
 v2.62.0 works on staging. v2.62.1 fixes the POS refund sheet for bills paid with points (it showed the full amount as cash). Recheck the refund sheet on staging after deploy. Next: item 5 input VAT apportionment.

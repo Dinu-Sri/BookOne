@@ -19,5 +19,6 @@ export default defineConfig({
   // assets, asset_*: the fixed asset register (078) is SQL-only so its checks and guard come with the tables.
   // stocktake_schedules, stocktake_campaigns: stocktake planning rows (081), SQL-only so their checks come with the tables.
   // loyalty_*: loyalty points settings, register and consumptions (085), SQL-only so guard G22 comes with the tables.
-  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*', '!stocktake_schedules', '!stocktake_campaigns', '!loyalty_*'],
+  // ai_*, platform_ai_*: the built-in AI (087), SQL-only so guard G24 comes with the tables.
+  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*', '!stocktake_schedules', '!stocktake_campaigns', '!loyalty_*', '!ai_*', '!platform_ai_*'],
 });

@@ -5,6 +5,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   // Database tests need more than the 5 s default on a busy machine; most of them already set this.
   test: { testTimeout: 60_000 },
+  // Web components rendered in tests use the same JSX runtime as Next.
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: [
       { find: /^@\//, replacement: `${path.resolve(__dirname, '../../apps/web/src').replace(/\\/g, '/')}/` },

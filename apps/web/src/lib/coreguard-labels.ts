@@ -73,6 +73,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G17: 'Fixed asset depreciation or disposal changed or deleted',
   G19: 'Asset verification round changed out of order or after it closed',
   G22: 'Loyalty points changed, used twice or expired early',
+  G24: 'AI record changed, or an AI role given a model not approved for it',
   G18: "Fixed asset place, history, label code or signature changed, or another company's place",
   G11: 'Payments for someone else without payer, reason and reference',
 };

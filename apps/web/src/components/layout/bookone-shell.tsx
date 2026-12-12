@@ -6,6 +6,8 @@ import { Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from '
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { bookoneAppVersion, bookoneBuildId, bookoneVersionLabel } from '@/lib/build-id';
 import { PeriodSelector } from '@/components/layout/period-selector';
+import { AiButton } from '@/components/ai/ai-button';
+import { AI_EVENT, currentAiOpen, type AiPanelMessage } from '@/components/ai/ai-signal';
 import { StatusToast } from '@/components/layout/status-toast';
 import { signOutCurrentUser } from '@/app/actions/auth-session';
 import { normalizeModules, type TenantModules } from '@/lib/platform-modules';
@@ -141,6 +143,8 @@ export interface TenantLite {
   /** First screen this job can open; used when a typed URL is denied. */
   landingHref?: string;
   agentBridgeEnabled?: boolean;
+  /** Show the header's AI button (see TenantInfo.aiAssistant). */
+  aiAssistant?: boolean;
   timezone?: string;
   baseCurrency?: string;
 }
@@ -163,6 +167,32 @@ export function BookOneShell({
 }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // While the AI panel is docked on a screen under 1500 px, fold the menu so the page keeps its room; unfold it when the
+  // panel closes, unless the person folded it themselves.
+  useEffect(() => {
+    let foldedForAi = false;
+    const narrow = () => window.innerWidth >= 1100 && window.innerWidth < 1500;
+    if (currentAiOpen() && narrow()) {
+      foldedForAi = true;
+      setSidebarOpen(false);
+    }
+    const onAi = (e: Event) => {
+      const m = (e as CustomEvent<AiPanelMessage>).detail;
+      if (m.action !== 'state') return;
+      if (m.open && narrow()) {
+        setSidebarOpen((open) => {
+          if (open) foldedForAi = true;
+          return false;
+        });
+      } else if (!m.open && foldedForAi) {
+        foldedForAi = false;
+        setSidebarOpen(true);
+      }
+    };
+    window.addEventListener(AI_EVENT, onAi);
+    return () => window.removeEventListener(AI_EVENT, onAi);
+  }, []);
   const isSuperAdmin = tenant?.platformRole === 'super_admin' || tenant?.userRole === 'super_admin';
 
   // Personal-only workspaces stay in cashbook (unless super admin / Control Room).
@@ -297,6 +327,7 @@ export function BookOneShell({
             ) : (
               <DateQuickAccess />
             )}
+            {tenant?.aiAssistant && tenant.id ? <AiButton tenantId={tenant.id} /> : null}
             <Button variant="secondary" className="icon" aria-label="Notifications">
               <Bell size={16} />
             </Button>

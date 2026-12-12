@@ -57,6 +57,7 @@ export interface TenantInfo {
     rental: boolean;
     assets: boolean;
     hr: boolean;
+    ai: boolean;
   };
   userEmail?: string;
   userName?: string;
@@ -70,6 +71,8 @@ export interface TenantInfo {
   landingHref?: string;
   /** Document Inbox is hidden until the company AgentBridge flag is on. */
   agentBridgeEnabled?: boolean;
+  /** The header's AI button: AI on for the platform and the company, the AI module on, and this job may use the assistant. */
+  aiAssistant?: boolean;
   timezone?: string;
   baseCurrency?: string;
 }
@@ -206,13 +209,16 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     if (user.platformRole === 'super_admin') {
       for (const label of CONTROL_ROOM_NAV_LABELS) accessByLabel[label] = 'write';
     }
+    const modules = normalizeModules(t.modules, t.plan);
+    const aiAssistant =
+      modules.ai && Boolean(access?.allows('ai.assistant.use', 'write')) && (await loadAiSwitches(user.tenantId));
     return {
       ...t,
       environment: t.environment ?? 'production',
       status: t.status ?? 'active',
       entityKind: t.entityKind ?? 'company',
       capabilityTier: t.capabilityTier ?? null,
-      modules: normalizeModules(t.modules, t.plan),
+      modules,
       userEmail: user.email,
       userName: user.name,
       userFirstName: firstNameFrom(user.name, user.email),
@@ -223,10 +229,24 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       accessByLabel,
       landingHref: landingHrefForAccess(access),
       agentBridgeEnabled: await loadAgentBridgeEnabled(user.tenantId),
+      aiAssistant,
       timezone: profile?.timezone || 'Asia/Colombo',
       baseCurrency: profile?.baseCurrency || 'LKR',
     };
   });
+}
+
+/** Platform AI switch and the company's AI and Ask the books switches (migration 087). A company with no settings row has them on. */
+async function loadAiSwitches(tenantId: string): Promise<boolean> {
+  try {
+    const rows = await db().execute(sql`
+      SELECT coalesce((SELECT enabled FROM platform_ai_settings WHERE id = 1), false)
+         AND coalesce((SELECT enabled AND ask_books_enabled FROM ai_settings WHERE tenant_id = ${tenantId}), true) AS on`);
+    const first = (rows as unknown as { on: boolean }[])[0];
+    return Boolean(first?.on);
+  } catch {
+    return false;
+  }
 }
 
 async function loadAgentBridgeEnabled(tenantId: string): Promise<boolean> {

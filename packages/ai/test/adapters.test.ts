@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anthropicAdapter, ANTHROPIC_VERSION, toAnthropicMessages } from '../src/anthropic';
+import { anthropicAdapter, ANTHROPIC_VERSION, strictSchema, toAnthropicMessages } from '../src/anthropic';
 import { ProviderError } from '../src/errors';
 import { openAiCompatibleAdapter, toOpenAiMessages } from '../src/openai-compatible';
 import { readSse } from '../src/sse';
@@ -58,6 +58,34 @@ describe('Anthropic adapter', () => {
       tools: [{ name: 'trial_balance', strict: true, input_schema: tools[0]!.inputSchema }],
     });
     for (const banned of ['temperature', 'top_p', 'top_k', 'tool_choice', 'thinking']) expect(c.body).not.toHaveProperty(banned);
+  });
+
+  it('sends strict tool schemas without the keywords Anthropic rejects, and keeps the bounds in the description', () => {
+    const schema = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['page', 'minimum', 'code', 'tags'],
+      properties: {
+        page: { type: 'integer', minimum: 1, maximum: 200, description: 'Page number, 1 first.' },
+        // A property may be called like a keyword: its name is kept.
+        minimum: { type: 'number', minimum: 0 },
+        code: { type: 'string', minLength: 1, maxLength: 20, pattern: '^[0-9]+$', enum: ['1000', '2000'] },
+        tags: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 5, uniqueItems: true },
+      },
+    };
+    expect(strictSchema(schema)).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: ['page', 'minimum', 'code', 'tags'],
+      properties: {
+        page: { type: 'integer', description: 'Page number, 1 first. From 1 to 200.' },
+        minimum: { type: 'number', description: 'At least 0.' },
+        code: { type: 'string', enum: ['1000', '2000'] },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+    });
+    // The original schema is not changed: our own validation still checks the bounds.
+    expect(schema.properties.page.minimum).toBe(1);
   });
 
   it('streams text, then the whole message in order with thinking kept exactly and the tool input parsed', async () => {

@@ -1,3 +1,7 @@
+## 2026-12-12 — AI questions on Anthropic fixed (v2.63.2)
+
+On staging, v2.63.1's key and connection work, but every question failed because of the tool schemas sent to Anthropic. v2.63.2 fixes it and adds Recent failures to Control Room → AI. After deploy: ask a few questions on ZZ-TEST and compare with the reports; recheck the v2.62.1 refund sheet. Release B (reconciliation agent) is being built next.
+
 ## 2026-12-12 — AI mark "Orbit" (v2.63.1)
 
 The AI panel has its own animated mark and mascot. The compose files now pass `PLATFORM_SECRETS_KEY` to the web container, so it can be set in the Portainer stack. On staging after deploy: add `PLATFORM_SECRETS_KEY` to the stack and update it, add the Anthropic key in Control Room → AI, test the connection, turn the AI module on for one company and ask a few questions; then the evals. Also still to do: recheck the v2.62.1 refund sheet. Next: Release B (reconciliation agent), then items 5, 6 and 8.

@@ -138,7 +138,11 @@ export type AiConsole = {
   byProvider: AiSpendRow[];
   byAgent: AiSpendRow[];
   last24h: { runs: number; failed: number; fallbacks: number };
+  /** The last failed runs (seven days) with the provider's own error text, so the super admin can see why. */
+  failures: AiFailureView[];
 };
+
+export type AiFailureView = { at: string | null; company: string; agent: string; model: string | null; error: string };
 
 const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 const n = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
@@ -159,7 +163,7 @@ export async function getAiConsole(): Promise<AiConsole> {
   await requirePlatformAdmin();
   const month = aiMonth();
   const sql = pg();
-  const [settingsRows, providerRows, modelRows, companyRows, aiSettingsRows, usageRows, runRows, byProvider, byAgent, last24] = await Promise.all([
+  const [settingsRows, providerRows, modelRows, companyRows, aiSettingsRows, usageRows, runRows, byProvider, byAgent, last24, failureRows] = await Promise.all([
     sql`SELECT enabled, roles, plan_budgets, usd_to_lkr, updated_at FROM platform_ai_settings WHERE id = 1`,
     sql<ProviderRow[]>`SELECT * FROM platform_ai_providers ORDER BY array_position(ARRAY['anthropic','openai','deepseek','openrouter']::varchar[], provider)`,
     sql<ModelRow[]>`SELECT * FROM platform_ai_models ORDER BY retired_at NULLS FIRST, provider, display_name`,
@@ -176,6 +180,14 @@ export async function getAiConsole(): Promise<AiConsole> {
           FROM ai_usage_month WHERE month = ${month} GROUP BY agent ORDER BY sum(cost_lkr) DESC`,
     sql`SELECT count(*) AS runs, count(*) FILTER (WHERE status = 'failed') AS failed, count(*) FILTER (WHERE fallbacks > 0) AS fallbacks
           FROM ai_runs WHERE started_at > now() - interval '24 hours'`,
+    // The model step's error is the provider's text (never the request); the run's own error is the fallback.
+    sql`SELECT r.started_at, r.tenant_id, r.agent, coalesce(s.model, r.model) AS model, coalesce(s.error, r.error, '') AS error
+          FROM ai_runs r
+          LEFT JOIN LATERAL (
+            SELECT st.model, st.error FROM ai_steps st WHERE st.run_id = r.id AND st.error IS NOT NULL ORDER BY st.step_no DESC LIMIT 1
+          ) s ON true
+         WHERE r.status = 'failed' AND r.started_at > now() - interval '7 days'
+         ORDER BY r.started_at DESC LIMIT 10`,
   ]);
   const s = settingsRows[0];
   if (!s) throw new Error('The AI tables are not set up yet (migration 087).');
@@ -214,6 +226,7 @@ export async function getAiConsole(): Promise<AiConsole> {
     };
   });
 
+  const companyName = new Map(companyRows.map((c) => [String(c.id), String(c.name ?? '')]));
   const companies: AiCompanyView[] = companyRows
     .map((c) => {
       const id = String(c.id);
@@ -278,6 +291,13 @@ export async function getAiConsole(): Promise<AiConsole> {
       failed: n(last24[0]?.failed),
       fallbacks: n(last24[0]?.fallbacks),
     },
+    failures: failureRows.map((r) => ({
+      at: iso(r.started_at),
+      company: companyName.get(String(r.tenant_id)) ?? String(r.tenant_id),
+      agent: String(r.agent),
+      model: r.model ? String(r.model) : null,
+      error: String(r.error ?? '') || 'No error text was recorded.',
+    })),
   };
 }
 

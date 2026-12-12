@@ -12967,6 +12967,7 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .ai-status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--ink-muted); }
 .ai-note.is-failed { display: flex; align-items: center; gap: 10px; }
 .ai-note.is-failed p { margin: 0; }
+.cr-ai-failure-text { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
 .ai-msg-foot { display: flex; align-items: center; gap: 4px; color: var(--ink-soft); font-size: 12px; }
 .ai-msg-foot .ai-model { margin-right: auto; }
 .ai-msg-foot button { border: 0; background: none; color: var(--ink-soft); padding: 4px; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; }

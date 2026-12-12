@@ -49,6 +49,14 @@ const PLAN_LABEL: Record<string, string> = {
 const usd = (v: number) => `USD ${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 const int = (v: number) => Math.round(v).toLocaleString();
 const num = (raw: string) => Number(raw.replace(/,/g, '').trim());
+const shortDateTime = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Colombo' })
+    : '—';
+const agentLabel = (agent: string) => {
+  const t = agent.replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 const shortDate = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleDateString('en-GB', {
@@ -216,6 +224,31 @@ export function AiOverview({ data }: { data: AiConsole }) {
         <SpendTable title="By provider" rows={data.byProvider} keyLabel="Provider" empty="No AI runs this month." />
         <SpendTable title="By agent" rows={data.byAgent} keyLabel="Agent" empty="No AI usage this month." />
       </div>
+
+      {data.failures.length > 0 ? (
+        <section className="ux-card" aria-label="Recent failures">
+          <div className="ux-card-head">
+            <h2>Recent failures</h2>
+            <span>Last 7 days · the provider&apos;s own message</span>
+          </div>
+          <div className="ux-rows">
+            {data.failures.map((f, i) => (
+              <div className="ux-row cr-ai-failure" key={`${f.at}-${i}`}>
+                <div className="ux-row-text">
+                  <strong>
+                    {f.company} · {agentLabel(f.agent)}
+                  </strong>
+                  <span className="ux-muted">
+                    {shortDateTime(f.at)}
+                    {f.model ? ` · ${f.model}` : ''}
+                  </span>
+                  <span className="cr-ai-failure-text">{f.error}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {watch.length > 0 ? (
         <section className="ux-card" aria-label="Companies near or over budget">

@@ -39,6 +39,53 @@ export function toAnthropicMessages(messages: Message[]): Array<{ role: 'user' |
   return out;
 }
 
+/**
+ * Keywords Anthropic's strict tool schemas reject with a 400 (structured outputs: no numeric, string-length or pattern
+ * constraints, no complex array constraints). They are removed from what is sent; `validateInput` still checks every one of
+ * them against the full schema before a tool runs, and numeric bounds are added to the field's description so the model
+ * still knows them.
+ */
+const STRICT_UNSUPPORTED = new Set([
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+  'minLength',
+  'maxLength',
+  'pattern',
+  'maxItems',
+  'uniqueItems',
+  'minProperties',
+  'maxProperties',
+]);
+
+export function strictSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(strictSchema);
+  if (!schema || typeof schema !== 'object') return schema;
+  const src = schema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(src)) {
+    if (STRICT_UNSUPPORTED.has(key)) continue;
+    if (key === 'minItems' && typeof value === 'number' && value > 1) continue;
+    if ((key === 'properties' || key === '$defs' || key === 'definitions') && value && typeof value === 'object' && !Array.isArray(value)) {
+      // Property names are data, not keywords: keep every name, clean each property's own schema.
+      out[key] = Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([name, sub]) => [name, strictSchema(sub)]));
+    } else if (key === 'enum' || key === 'const' || key === 'required') {
+      out[key] = value;
+    } else {
+      out[key] = strictSchema(value);
+    }
+  }
+  const min = typeof src.minimum === 'number' ? src.minimum : null;
+  const max = typeof src.maximum === 'number' ? src.maximum : null;
+  if (min !== null || max !== null) {
+    const bound = min !== null && max !== null ? `From ${min} to ${max}.` : min !== null ? `At least ${min}.` : `At most ${max}.`;
+    out.description = typeof out.description === 'string' && out.description ? `${out.description} ${bound}` : bound;
+  }
+  return out;
+}
+
 export function anthropicBody(spec: ModelSpec, request: ChatRequest): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: spec.modelId,
@@ -51,7 +98,7 @@ export function anthropicBody(spec: ModelSpec, request: ChatRequest): Record<str
     cache_control: { type: 'ephemeral' },
   };
   if (request.tools.length > 0) {
-    body.tools = request.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema, strict: true }));
+    body.tools = request.tools.map((t) => ({ name: t.name, description: t.description, input_schema: strictSchema(t.inputSchema), strict: true }));
   }
   if (spec.options.effort) body.output_config = { effort: spec.options.effort };
   if (spec.options.refusal_fallback === 'default') body.fallbacks = 'default';

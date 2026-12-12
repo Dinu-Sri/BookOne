@@ -16,6 +16,7 @@ vi.mock('@/app/actions/assets', () => ({ listAssets: vi.fn() }));
 vi.mock('@/lib/docs-search', () => ({ searchDocs: vi.fn(() => []) }));
 
 const { askBooksTools, ASK_TOOL_NAMES } = await import('@/lib/ai-tools');
+const { strictSchema } = await import('../../ai/src/anthropic');
 const { toolLabel, toView } = await import('@/lib/ai-view');
 const { AiMarkdown, safeHref } = await import('@/components/ai/ai-markdown');
 
@@ -63,6 +64,9 @@ describe('Ask the books tools follow the job (AI_AGENTS_DESIGN 5.2)', () => {
       expect(s.type, t.name).toBe('object');
       expect(s.additionalProperties, t.name).toBe(false);
       expect([...s.required].sort(), t.name).toEqual(Object.keys(s.properties).sort());
+      // What Anthropic receives (strict tools reject numeric, length and pattern constraints with a 400): none left.
+      const sent = JSON.stringify(strictSchema(t.inputSchema));
+      for (const k of ['minimum', 'maximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'maxItems']) expect(sent, `${t.name} ${k}`).not.toContain(`"${k}":`);
     }
   });
 

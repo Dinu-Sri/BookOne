@@ -1,3 +1,7 @@
+## 2026-12-12 — Reconciliation agent built (v2.64.0, AI Release B)
+
+The reconciliation agent is built and checked locally against a stand-in model. On staging after deploy: give the "Reconciliation agent" role a model if Control Room's defaults do not (Sonnet 5.5 is the default), run it on a ZZ-TEST reconciliation, check its suggestions against the statement, confirm a few and set one aside; also ask the books a few questions (v2.63.2) and recheck the v2.62.1 refund sheet. Next: items 5, 6 and 8.
+
 ## 2026-12-12 — AI questions on Anthropic fixed (v2.63.2)
 
 On staging, v2.63.1's key and connection work, but every question failed because of the tool schemas sent to Anthropic. v2.63.2 fixes it and adds Recent failures to Control Room → AI. After deploy: ask a few questions on ZZ-TEST and compare with the reports; recheck the v2.62.1 refund sheet. Release B (reconciliation agent) is being built next.

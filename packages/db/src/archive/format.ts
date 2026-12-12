@@ -85,6 +85,10 @@ export const ARCHIVE_EXCLUDED_TABLES = [
   'ai_steps',
   'ai_feedback',
   'ai_usage_month',
+  // Reconciliation agent (088): trial suggestions and saved rules stay with the original company; cases the AI suggested
+  // travel as plain reconciliation history (applyAiRestoreSafety).
+  'ai_recon_shadow',
+  'bank_reconciliation_rules',
   'platform_ai_settings',
   'platform_ai_providers',
   'platform_ai_models',

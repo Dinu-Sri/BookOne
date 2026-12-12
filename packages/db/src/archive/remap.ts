@@ -230,6 +230,7 @@ export function remapArchiveTables(args: {
 
   applyAgentBridgeRestoreSafety(tables);
   applyAssetRestoreSafety(tables);
+  applyAiRestoreSafety(tables);
   return { tables, uuidMap: map };
 }
 
@@ -245,6 +246,19 @@ export function applyAssetRestoreSafety(tables: Record<string, Record<string, un
   if (tables.asset_verification_rounds) {
     tables.asset_verification_rounds = tables.asset_verification_rounds.map((row) => ({ ...row, counterIds: [] }));
   }
+}
+
+/**
+ * AI runs stay with the original company (ARCHIVE_EXCLUDED_TABLES), so a reconciliation case the agent suggested is restored as
+ * plain history: no run, no AI detail, and the method 'ai_restored' (guard G24 keeps 'ai' for cases that name their run).
+ */
+export function applyAiRestoreSafety(tables: Record<string, Record<string, unknown>[]>): void {
+  if (!tables.bank_reconciliation_cases) return;
+  tables.bank_reconciliation_cases = tables.bank_reconciliation_cases.map((row) =>
+    row.aiRunId == null && row.matchMethod !== 'ai'
+      ? row
+      : { ...row, aiRunId: null, aiXact: null, aiDetail: null, matchMethod: row.matchMethod === 'ai' ? 'ai_restored' : row.matchMethod },
+  );
 }
 
 /** Restored connections stay excluded. Force posting stop and revoke approvals. */

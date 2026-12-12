@@ -29,6 +29,10 @@
   --brand-strong: #0d5fa8;
   --brand-soft: #e8f4ff;
   --brand-ink: #083a67;
+  /* AI suggestions: the Orbit mark's violet */
+  --ai-soft: #f1effc;
+  --ai-ink: #3f37a0;
+  --ai-line: #d4d0f4;
   --success: #15835f;
   --success-soft: #e8f7f0;
   --warning: #a76612;
@@ -11220,6 +11224,42 @@ a.bih-card:hover {
 .brc-v2 .brc-badge-needs_decision { background: var(--danger-soft); color: var(--danger); }
 .brc-v2 .brc-empty { margin: auto; padding: 32px 12px; text-align: center; color: var(--ink-soft); font-size: 13px; }
 
+/* Reconciliation agent (v2.64.0): who suggested a row, the agent at work, its rules */
+.brc-v2 .brc-row-badges { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
+.brc-ai-chip {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  white-space: nowrap; border: 1px solid transparent;
+}
+.brc-ai-chip.is-ai { background: var(--ai-soft); color: var(--ai-ink); border-color: var(--ai-line); }
+.brc-ai-chip.is-rule { background: var(--bg-subtle); color: var(--ink-muted); border-color: var(--line); }
+.brc-dock-actions .brc-ai-chip { align-self: center; }
+.brc-ai-start { display: inline-flex; align-items: center; gap: 6px; }
+.brc-ai-run {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; min-height: 36px;
+  border: 1px solid var(--ai-line); border-radius: var(--radius-md); background: var(--ai-soft);
+}
+.brc-ai-run > span { display: grid; line-height: 1.2; }
+.brc-ai-run strong { font-size: 13px; color: var(--ink); }
+.brc-ai-run small { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brc-toolbar .brc-rules-btn { margin-left: auto; }
+.brc-rules { display: grid; gap: 8px; }
+.brc-reject-field { margin-top: 14px; }
+.brc-reject-field .field { margin: 0; }
+.brc-rules h3 { margin: 6px 0 0; font-size: 13px; font-weight: 750; color: var(--ink); }
+.brc-rules ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+.brc-rule {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.brc-rule > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.brc-rule strong { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.brc-rule small { font-size: 12px; color: var(--ink-muted); }
+.brc-rule-actions { display: flex; gap: 6px; }
+@media (max-width: 640px) {
+  .brc-rule { grid-template-columns: 1fr; }
+  .brc-rule-actions { justify-content: flex-end; }
+}
+
 /* Action dock: what the selection is, and what to do */
 .brc-dock {
   position: relative;
@@ -11483,6 +11523,8 @@ a.bih-card:hover {
 @media (max-height: 640px), (max-width: 980px) {
   .brc-v2 .brc-list { flex: none; max-height: 46vh; }
   .brc-v2 .brc-pane { overflow: visible; }
+  /* Stacked: the workbench grows with its cards instead of squeezing them into one screen height. */
+  .brc-page .brc.brc-v2 { height: auto; grid-template-rows: none; }
 }
 /* Home table: three columns + action, fits beside the guide; cards on phones */
 .rin-table { min-width: 0 !important; width: 100%; }
@@ -12968,6 +13010,24 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .ai-note.is-failed { display: flex; align-items: center; gap: 10px; }
 .ai-note.is-failed p { margin: 0; }
 .cr-ai-failure-text { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+
+/* AI panel: Tasks tab (v2.64.0) */
+.ai-tasks { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
+.ai-task-here {
+  display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ai-line); border-radius: var(--radius-md); background: var(--ai-soft);
+}
+.ai-task-here p { margin: 0; display: grid; gap: 2px; font-size: 13px; color: var(--ink-muted); }
+.ai-task-here strong { color: var(--ink); }
+.ai-task-here .button { justify-self: start; }
+.ai-task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ai-task { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.ai-task-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ai-task-head strong { flex: 1; min-width: 0; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-task-meta, .ai-task-sum { margin: 0; font-size: 12px; color: var(--ink-muted); }
+.ai-task-sum { color: var(--ink); }
+.ai-task-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ai-task-progress small { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ai-task-acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; margin-top: 2px; }
 .ai-msg-foot { display: flex; align-items: center; gap: 4px; color: var(--ink-soft); font-size: 12px; }
 .ai-msg-foot .ai-model { margin-right: auto; }
 .ai-msg-foot button { border: 0; background: none; color: var(--ink-soft); padding: 4px; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; }

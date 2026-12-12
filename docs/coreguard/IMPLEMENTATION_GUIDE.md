@@ -112,7 +112,7 @@ Guards raise SQLSTATE `23514` with a message starting `COREGUARD Gxx:`. Add `app
 | G18 | "An asset's history, label codes and signatures are kept as recorded, and an asset at a location of a brand belongs to that brand. Move it to change where it is." |
 | G19 | "A verification round stays as it was approved or cancelled. Results are entered while it is counted, decisions in review, and it closes when every difference is decided and its write-offs and moves are done." |
 | G22 | "Loyalty points stay as they were recorded. Points are used once, only from the customer's own points, and expire on or after their date. Correct them with an adjustment." |
-| G24 | "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it." |
+| G24 | "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions." |
 | generic | "Nothing was saved because the books would have become inconsistent. The error has been logged." |
 
 Also list every code in `docs/KNOWN_ERRORS.md`.
@@ -258,7 +258,7 @@ export interface CheckDefinition {
   title: string;                    // for engineers
   explain: string;                  // plain words for the Health check screen
   remediation: string;              // what to look at
-  area: 'ledger' | 'statements' | 'subledgers' | 'inventory' | 'tax' | 'platform';
+  area: 'ledger' | 'statements' | 'subledgers' | 'inventory' | 'tax' | 'platform' | 'agents';
   severity: 'critical' | 'high' | 'warning' | 'info';
   scope: 'tenant' | 'platform';
   cadence: 'incremental' | 'full';
@@ -523,6 +523,7 @@ Do this as soon as Steps 0–2 are merged. It runs in parallel with Steps 3–11
 | G19 | Asset verification rounds: never deleted; start in counting; counting → review → closed (review may return to counting; counting or review may be cancelled); closed or cancelled rounds and their items never change; scope, number and start kept; the frozen list (asset, tag, name, expected place) kept; results only while counting, decisions and their entries only in review, each decision one its result allows (`coreguard.asset_verification_decision_ok`); review only when every asset has a result; close only when every item is decided, every write-off posted as a write-off disposal and every update-location done; places and entries are the company's | `asset_verification_rounds`, `asset_verification_items` I/U/D | 082 |
 | G22 | Loyalty points register: `loyalty_entries` and `loyalty_consumptions` never changed or deleted; kind and sign agree (earn and return_restore add points; redeem, return_clawback and expire take them; adjust either way, with a reason), points non-zero, value moves with the points; the customer, document and entry are the company's; an earn row records the amount and rate it used; a consumption links a row that takes points to an earlier lot of the same customer that added them, never uses more than the lot has left or the row takes, and an expiry uses only lots on or after their expiry date | `loyalty_entries`, `loyalty_consumptions` I/U/D | 085 |
 | G24 | Built-in AI record: `ai_messages` written once (removed only with an archived chat, of the same company); `ai_steps` written once, only into a running run of the same company; `ai_runs` start running, keep who and when, only grow in steps, tokens and cost, finish once and are never deleted; `ai_usage_month` only grows and is never deleted; platform defaults and company role overrides name only models approved for that role and not retired (`coreguard.g24_roles_ok`), the platform defaults always have main and light; a catalog model keeps its provider and id and cannot lose a role or retire while used for it; a provider key only as AES-GCM ciphertext with a 12-byte nonce, 16-byte tag and at most four characters shown; Anthropic on the Anthropic adapter, the rest OpenAI-compatible | `platform_ai_settings`, `ai_settings` I/U; `platform_ai_models` I/U/D; `platform_ai_providers` I/U; `ai_messages`, `ai_steps`, `ai_runs`, `ai_usage_month` I/U/D | 087 |
+| G24 (088) | Reconciliation agent: a case with `match_method = 'ai'` names its run and only those do; it comes from a running reconcile run of the same company and reconciliation and keeps it; it starts suggested or needs review with nothing confirmed or added; a person confirms it (`confirmed_by`) in a later transaction than the one that wrote it (`ai_xact`), and an entry is added from it only then. A run linked to a reconciliation is the reconcile agent's, on one of the same company, and keeps it; one running per reconciliation | `bank_reconciliation_cases` I/U; `ai_runs` I/U | 088 |
 | — | Close/reopen: `coreguard.lock_period` / `unlock_period` (tenant context, READ COMMITTED, G05 present, exclusive lock, fingerprint in the same transaction) | functions | 063 |
 | — | Retry safety: `coreguard.claim_operation`; post once: `cg_post_once_live`; one movement per document line: `cg_movement_once` | function, indexes | 064 |
 
@@ -590,6 +591,9 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-P03 | Web login is superuser, BYPASSRLS or table owner; a table with `tenant_id` has RLS off | high | 11 |
 | CG-P04 | Any `coreguard.bypass_log` row in the last 24 h (warning) | warning | 11 |
 | CG-P05 | A company without a successful full sweep in 26 h; worker heartbeat older than 2 min; dead jobs | high | 11 |
+| CG-X01 | An entry added from an AI suggestion with no person confirming it; a rule the AI proposed working without a person saving it | critical | AI Release B |
+| CG-X02 | An AI suggestion confirmed with no person, or confirmed while its run was still running with no workbench record of the person | high | AI Release B |
+| CG-X03 | A finished AI run with no steps; a run started after the company's monthly AI limit was reached | warning | AI Release B |
 
 Reference SQL for CG-L01 (copy the pattern for the others):
 ```sql

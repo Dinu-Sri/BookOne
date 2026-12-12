@@ -157,6 +157,8 @@ describe('AB-04 AgentBridge action keys through the actual resolver', () => {
       'assets.verification.approve',
       // AI (v2.63.0): Ask the books reads only what the job can read; owner, admin and accountant get it.
       'ai.assistant.use',
+      // Reconciliation agent (v2.64.0): starts a run that only suggests; owner, admin and accountant get it.
+      'ai.reconcile.run',
     ]);
   });
 

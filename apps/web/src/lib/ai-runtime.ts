@@ -27,7 +27,7 @@ import { aiLimitLkr, aiMonth, budgetState, type BudgetState, type PlanBudgets } 
 import { catalogModel, providerConfig, providerKey, roleLists, type ModelRow, type ProviderRow } from '@/lib/ai-catalog';
 import { normalizeModules, type TenantModules } from '@/lib/platform-modules';
 
-export type AiAgent = 'ask_books' | 'titles';
+export type AiAgent = 'ask_books' | 'titles' | 'reconcile';
 
 /** Why the assistant cannot answer right now, in words for the person asking. */
 export type AiBlock =
@@ -38,7 +38,9 @@ export type AiBlock =
   | 'no_permission'
   | 'personal'
   | 'over_budget'
-  | 'no_model';
+  | 'no_model'
+  | 'reconcile_off'
+  | 'reconcile_no_permission';
 
 export const AI_BLOCK_MESSAGE: Record<AiBlock, string> = {
   platform_off: 'The AI assistant is turned off for every company at the moment.',
@@ -49,11 +51,18 @@ export const AI_BLOCK_MESSAGE: Record<AiBlock, string> = {
   personal: 'The AI assistant is for business companies.',
   over_budget: "This month's AI limit is used up. It starts again next month, or the owner can raise it in Company → AI Settings.",
   no_model: 'No AI model is ready to answer. BookOne support has been told.',
+  reconcile_off: 'The reconciliation agent is turned off for this company. The owner can turn it on in Company → AI Settings.',
+  reconcile_no_permission: 'Your job does not include running the reconciliation agent. Ask the owner to add it in Team → Jobs.',
 };
 
 export type AiCompanySettings = {
   enabled: boolean;
   askBooksEnabled: boolean;
+  reconcileEnabled: boolean;
+  /** Start the reconciliation agent after each statement import. */
+  reconcileAfterImport: boolean;
+  /** Shadow mode: the agent's suggestions are kept hidden and compared with what people confirm. */
+  reconcileShadow: boolean;
   retentionDays: number | null;
   platformBudgetLkr: number | null;
   ownerBudgetLkr: number | null;
@@ -85,6 +94,9 @@ const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() 
 export const DEFAULT_COMPANY_AI: AiCompanySettings = {
   enabled: true,
   askBooksEnabled: true,
+  reconcileEnabled: true,
+  reconcileAfterImport: false,
+  reconcileShadow: false,
   retentionDays: 90,
   platformBudgetLkr: null,
   ownerBudgetLkr: null,
@@ -109,6 +121,9 @@ export async function loadAiState(tenantId: string, at: Date = new Date()): Prom
     ? {
         enabled: Boolean(row.enabled),
         askBooksEnabled: Boolean(row.ask_books_enabled),
+        reconcileEnabled: row.reconcile_enabled === undefined ? true : Boolean(row.reconcile_enabled),
+        reconcileAfterImport: Boolean(row.reconcile_after_import),
+        reconcileShadow: Boolean(row.reconcile_shadow),
         retentionDays: num(row.retention_days),
         platformBudgetLkr: num(row.platform_budget_lkr),
         ownerBudgetLkr: num(row.owner_budget_lkr),
@@ -150,6 +165,18 @@ export function askBlock(state: AiState, input: { canUse: boolean }): AiBlock | 
   return null;
 }
 
+/** The first reason the reconciliation agent cannot start, or null when it can (models are checked when the run starts). */
+export function reconcileBlock(state: AiState, input: { canRun: boolean }): AiBlock | null {
+  if (state.personal) return 'personal';
+  if (!state.platformEnabled) return 'platform_off';
+  if (!state.moduleOn) return 'module_off';
+  if (!state.settings.enabled) return 'company_off';
+  if (!state.settings.reconcileEnabled) return 'reconcile_off';
+  if (!input.canRun) return 'reconcile_no_permission';
+  if (state.budget === 'over') return 'over_budget';
+  return null;
+}
+
 /** The models that answer a role for this company, first to last, with the ones skipped and why. Call inside the company's context. */
 export async function modelsForRole(role: Role, state: AiState): Promise<{ specs: ModelSpec[]; skipped: Unavailable[] }> {
   const q = pgClient();
@@ -182,12 +209,16 @@ export async function startRun(input: {
   sessionId: string | null;
   agent: AiAgent;
   userId: string;
-  trigger?: 'chat' | 'button';
+  trigger?: 'chat' | 'button' | 'import';
+  /** Background agents act as the company's agent principal (section 8.2); chat runs as the person. */
+  principal?: string;
+  reconSessionId?: string | null;
 }): Promise<string> {
   return withTenantContext(input.tenantId, async () => {
     const [row] = await pgClient()<{ id: string }[]>`
-      INSERT INTO ai_runs (tenant_id, session_id, agent, trigger, principal, started_by)
-      VALUES (${input.tenantId}, ${input.sessionId}, ${input.agent}, ${input.trigger ?? 'chat'}, ${`user:${input.userId}`}, ${input.userId})
+      INSERT INTO ai_runs (tenant_id, session_id, agent, trigger, principal, started_by, recon_session_id)
+      VALUES (${input.tenantId}, ${input.sessionId}, ${input.agent}, ${input.trigger ?? 'chat'}, ${input.principal ?? `user:${input.userId}`},
+              ${input.userId}, ${input.reconSessionId ?? null})
       RETURNING id`;
     return row!.id;
   });

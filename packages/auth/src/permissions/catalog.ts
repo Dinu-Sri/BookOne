@@ -112,6 +112,7 @@ export const PERMISSION_KEYS = [
   'company.ai_settings.read',
   'company.ai_settings.write',
   'ai.assistant.use',
+  'ai.reconcile.run',
   'company.lifecycle.write',
   'company.reset.write',
   'team.people.read',
@@ -269,6 +270,7 @@ export const ACTION_PERMISSIONS: {
   { key: 'assets.verification.count', label: 'Count assets in a verification round', module: 'assets' },
   { key: 'assets.verification.approve', label: 'Approve and close an asset verification round (write-offs and moves post)', module: 'assets' },
   { key: 'ai.assistant.use', label: 'Use the AI assistant (Ask the books reads only what this job can read)', module: 'company' },
+  { key: 'ai.reconcile.run', label: 'Start the reconciliation agent (it suggests matches; a person confirms each one)', module: 'accounting' },
 ];
 
 export function moduleOfKey(key: string): string {

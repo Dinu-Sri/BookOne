@@ -1,6 +1,6 @@
 # AI-native BookOne: the AI panel, Ask the books and the reconciliation agent (roadmap item 9)
 
-Status: design; Release A being built (2026-12-11). The owner moved it before items 5, 6 and 8 and chose BookOne's own code for the harness and the model adapters, with the AI system controls in the Control Room (section 8.5). Owner instructions (2026-12-11): "making our erp an AI native one … inbuilt agentic experience which later stage to replace many human task … reconciliation agent, signature agent, inventory agent … safe and user friendly futuristic experience"; "we may build reconciliation agent and ask the books agent together … right side panel for AI tasks same like in claude code app … panel open icon between notification icon and date drop down in header … history and session management for chats."
+Status: Release A shipped in v2.63.0 (2026-12-12); Release B (reconciliation agent) shipped in v2.64.0 (2026-12-12). The owner moved it before items 5, 6 and 8 and chose BookOne's own code for the harness and the model adapters, with the AI system controls in the Control Room (section 8.5). Owner instructions (2026-12-11): "making our erp an AI native one … inbuilt agentic experience which later stage to replace many human task … reconciliation agent, signature agent, inventory agent … safe and user friendly futuristic experience"; "we may build reconciliation agent and ask the books agent together … right side panel for AI tasks same like in claude code app … panel open icon between notification icon and date drop down in header … history and session management for chats."
 
 ## 1. What it is
 
@@ -369,7 +369,7 @@ New read tools for outside assistants: `list_ai_runs` (status of agent runs). Th
 | Release | Contents |
 |---|---|
 | **A** | `packages/ai` harness and both adapters (own code, no SDK), migration 087 and G24, Control Room → AI, the panel with history and sessions, Ask the books, Company → AI settings, budget, evals |
-| **B** | Reconciliation agent: worker, `suggest_case` and `propose_rule`, workbench AI badges and bulk confirm rule, Tasks tab, shadow mode, CG-X01–X03 |
+| **B** | Reconciliation agent: worker, `suggest_case` and `propose_rule`, workbench AI badges and bulk confirm rule, Tasks tab, shadow mode, CG-X01–X03 — shipped v2.64.0: migration 088 (G24 for AI cases, `ai_recon_shadow`, `bank_reconciliation_rules`), the run in the background of the web process with progress and Stop, the agent button and "Not right" in the workbench, saved rules applied by the rules engine, the panel's Tasks tab, "Reconciliation agent" and "Agent suggestions" (trial) in Company → AI Settings |
 
 The owner asked for both together: A and B are built in one stretch and may ship in one version, but B depends on A's harness, so A's tests pass first.
 

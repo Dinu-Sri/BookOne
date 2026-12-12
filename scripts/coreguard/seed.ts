@@ -286,7 +286,8 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
         }
         for (const table of [
-          'ai_feedback', 'ai_steps', 'ai_messages', 'ai_runs', 'ai_sessions', 'ai_usage_month', 'ai_settings',
+          // AI runs and chats go after the reconciliation cases that name a run (migration 088), below.
+          'ai_recon_shadow', 'bank_reconciliation_rules', 'ai_feedback', 'ai_steps', 'ai_messages', 'ai_usage_month', 'ai_settings',
           'loyalty_consumptions', 'loyalty_entries', 'loyalty_settings', 'withholding_deductions', 'asset_verification_items', 'asset_events', 'asset_files', 'asset_verification_rounds', 'asset_codes', 'asset_disposals', 'asset_depreciation_lines', 'asset_depreciation_runs', 'assets',
           'asset_acceptances', 'asset_areas', 'asset_departments', 'asset_categories', 'asset_settings',
         ]) {
@@ -314,6 +315,11 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM bank_reconciliation_snapshots WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_reconciliation_session_imports WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_reconciliation_cases WHERE tenant_id = ${tenantId}`;
+        for (const table of ['ai_runs', 'ai_sessions']) {
+          // After the reconciliation cases that name a run; before the sessions a run works on.
+          const exists = await sql<{ t: string | null }[]>`SELECT to_regclass(${`public.${table}`})::text AS t`;
+          if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
+        }
         await sql`DELETE FROM bank_reconciliation_sessions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_import_issues WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM bank_statement_import_events WHERE tenant_id = ${tenantId}`;

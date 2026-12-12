@@ -6,6 +6,7 @@ import { ArrowLeft, Check, CircleAlert } from 'lucide-react';
 import {
   bulkConfirmStrongMatches,
   confirmCaseMatch,
+  confirmTransferCase,
   createCaseEntry,
   finishReconciliationSession,
   getCompareBoard,
@@ -23,6 +24,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
 import { withFormPending } from '@/components/ui/form-busy';
+import { AiRejectDialog, AiRulesDialog, ReconAgentButton, useReconRules } from '@/components/reconciliation/reconciliation-ai';
 
 function catLabel(account: { code: string; name: string }) {
   return `${account.code} · ${account.name}`;
@@ -96,6 +98,10 @@ export function ReconciliationCompare({
   const [finishOpen, setFinishOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>('todo');
+  const [rejectCase, setRejectCase] = useState<{ caseId: string; by: 'ai' | 'rule' } | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const { rules, reload: reloadRules } = useReconRules(sessionId);
 
   const load = useCallback(() => {
     start(() => {
@@ -119,6 +125,11 @@ export function ReconciliationCompare({
   useEffect(() => {
     load();
   }, [load]);
+
+  const afterAgent = useCallback(() => {
+    load();
+    reloadRules();
+  }, [load, reloadRules]);
 
   const bankRows = board?.bank ?? [];
   const bookRows = board?.book ?? [];
@@ -180,6 +191,22 @@ export function ReconciliationCompare({
 
   function toggle(list: string[], id: string, set: (v: string[]) => void) {
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  }
+
+  /** The agent grouped lines that add up: picking one picks the whole group, ready to confirm as one match. */
+  function pickGroup(row: CompareSideRow): boolean {
+    const g = row.ai?.group;
+    if (!g || (!g.bankLineIds.length && !g.transactionIds.length)) return false;
+    const on = row.bankLineId ? bankSel.includes(row.bankLineId) : row.transactionId ? bookSel.includes(row.transactionId) : false;
+    if (on) {
+      clearSelection();
+      return true;
+    }
+    setBankSel(g.bankLineIds.filter((id) => openBank.some((r) => r.bankLineId === id)));
+    setBookSel(g.transactionIds.filter((id) => openBook.some((r) => r.transactionId === id)));
+    setCreateCaseId(null);
+    setSearchOpen(false);
+    return true;
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string; confirmed?: number }>, okMsg: string) {
@@ -294,6 +321,13 @@ export function ReconciliationCompare({
   const bankShown = visible(bankRows);
   const bookShown = visible(bookRows);
   const hint = selectedBank[0]?.hint ?? selectedBook[0]?.hint ?? null;
+  // The one suggestion (agent or saved rule) behind the selection, for "Not right" and its explanation.
+  const aiRow = [...selectedBank, ...selectedBook].find((r) => r.ai) ?? null;
+  const transferRow =
+    selectedBank.length === 1 && selectedBook.length === 0 && selectedBank[0]?.status === 'needs_decision' && selectedBank[0].ai?.accountCode
+      ? selectedBank[0]
+      : null;
+  const proposedRules = rules.filter((r) => r.status === 'proposed').length;
 
   return (
     <div className="brc brc-v2">
@@ -316,6 +350,7 @@ export function ReconciliationCompare({
           <Link href={classicHref} className="brc-detail-link">
             Detailed view
           </Link>
+          <ReconAgentButton sessionId={sessionId} finished={finished} onSuggestions={afterAgent} />
           {board.obviousCount > 0 && !finished ? (
             <Button
               variant="secondary"
@@ -384,6 +419,11 @@ export function ReconciliationCompare({
             </button>
           ))}
         </div>
+        {rules.length > 0 && !finished ? (
+          <Button variant="ghost" type="button" className="brc-rules-btn" onClick={() => setRulesOpen(true)}>
+            {proposedRules ? `Rules to review (${proposedRules})` : `Saved rules (${rules.length})`}
+          </Button>
+        ) : null}
         <div className="brc-progress" aria-label={`${doneCount} of ${total} done`}>
           <span className="brc-progress-bar" aria-hidden>
             <i style={{ width: `${pct}%` }} />
@@ -413,6 +453,7 @@ export function ReconciliationCompare({
                   disabled={finished || pending || !row.selectable}
                   onToggle={() => {
                     if (!row.bankLineId || !row.selectable) return;
+                    if (pickGroup(row)) return;
                     toggle(bankSel, row.bankLineId, setBankSel);
                     setCreateCaseId(row.status === 'bank_only' ? row.caseId : null);
                     if (row.status !== 'bank_only') setSearchOpen(false);
@@ -438,7 +479,11 @@ export function ReconciliationCompare({
                   selected={Boolean(row.transactionId && bookSel.includes(row.transactionId))}
                   pairOn={Boolean(row.pairCaseId && selectedBank.some((b) => b.pairCaseId === row.pairCaseId))}
                   disabled={finished || pending || !row.selectable}
-                  onToggle={() => row.transactionId && row.selectable && toggle(bookSel, row.transactionId, setBookSel)}
+                  onToggle={() => {
+                    if (!row.transactionId || !row.selectable) return;
+                    if (pickGroup(row)) return;
+                    toggle(bookSel, row.transactionId, setBookSel);
+                  }}
                 />
               ))
             )}
@@ -469,16 +514,25 @@ export function ReconciliationCompare({
                   {uniquePair
                     ? hint || 'These look like the same payment.'
                     : amountsOk
-                      ? 'The amounts agree. Confirm to link them; nothing new is recorded.'
+                      ? (aiRow?.ai?.explanation ?? 'The amounts agree. Confirm to link them; nothing new is recorded.')
                       : 'The amounts do not agree. Pick other lines, or several that add up.'}
                 </span>
+              </>
+            ) : transferRow ? (
+              <>
+                <strong>
+                  {day(transferRow.date)} · {transferRow.description} · {money(transferRow.amount)}
+                </strong>
+                <span>{transferRow.hint}</span>
               </>
             ) : createRow ? (
               <>
                 <strong>
                   {day(createRow.date)} · {createRow.description} · {money(createRow.amount)}
                 </strong>
-                <span>Not in BookOne yet. Check it is not recorded differently, then add it with the right category.</span>
+                <span>
+                  {createRow.ai?.explanation ?? 'Not in BookOne yet. Check it is not recorded differently, then add it with the right category.'}
+                </span>
               </>
             ) : selectedBook.length === 1 ? (
               <>
@@ -496,7 +550,21 @@ export function ReconciliationCompare({
             )}
           </div>
           <div className="brc-dock-actions">
-            {createRow ? (
+            {aiRow?.ai ? (
+              <span className={`brc-ai-chip is-${aiRow.ai.by}`} title={aiRow.ai.by === 'ai' ? 'Suggested by the reconciliation agent' : 'Filled in by a saved rule'}>
+                {aiRow.ai.by === 'ai' ? 'AI suggestion' : 'Saved rule'}
+              </span>
+            ) : null}
+            {aiRow?.ai ? (
+              <Button variant="ghost" type="button" disabled={pending} onClick={() => setRejectCase({ caseId: aiRow.caseId, by: aiRow.ai!.by })}>
+                Not right
+              </Button>
+            ) : null}
+            {transferRow ? (
+              <Button variant="primary" type="button" disabled={pending} onClick={() => setTransferOpen(true)}>
+                Record transfer
+              </Button>
+            ) : createRow ? (
               <>
                 <Button variant="secondary" type="button" disabled={pending} onClick={doSearch}>
                   Search BookOne
@@ -595,6 +663,28 @@ export function ReconciliationCompare({
         onConfirm={addToBooks}
       />
 
+      <AiRejectDialog caseId={rejectCase?.caseId ?? null} by={rejectCase?.by ?? 'ai'} onClose={() => setRejectCase(null)} onDone={load} />
+      <AiRulesDialog open={rulesOpen} rules={rules} onClose={() => setRulesOpen(false)} onChanged={reloadRules} />
+      <ConfirmDialog
+        open={transferOpen}
+        title="Record this transfer?"
+        message={
+          transferRow
+            ? `Record ${money(Math.abs(transferRow.amount))} ${transferRow.amount < 0 ? 'moved from this bank to' : 'moved to this bank from'} ${transferRow.ai?.accountCode}${transferRow.ai?.accountName ? ` · ${transferRow.ai.accountName}` : ''}. It is recorded in your books as a transfer between your own accounts, not income or expense.`
+            : ''
+        }
+        confirmLabel="Record transfer"
+        tone="primary"
+        busy={pending}
+        onCancel={() => setTransferOpen(false)}
+        onConfirm={() => {
+          const row = transferRow;
+          setTransferOpen(false);
+          if (!row?.ai?.accountCode) return;
+          run(() => confirmTransferCase({ caseId: row.caseId, counterpartyAccountCode: row.ai!.accountCode! }), 'Transfer recorded');
+        }}
+      />
+
       <ConfirmDialog
         open={finishOpen}
         title="Review & finish"
@@ -667,7 +757,14 @@ function CompareRow({
     >
       <span className="brc-row-date">{day(row.date)}</span>
       <span className="brc-row-desc">{row.description}</span>
-      <span className={`brc-badge brc-badge-${row.status}`}>{statusLabel(row.status)}</span>
+      <span className="brc-row-badges">
+        {row.ai ? (
+          <span className={`brc-ai-chip is-${row.ai.by}`} aria-label={row.ai.by === 'ai' ? 'Suggested by AI' : 'Saved rule'}>
+            {row.ai.by === 'ai' ? 'AI' : 'Rule'}
+          </span>
+        ) : null}
+        <span className={`brc-badge brc-badge-${row.status}`}>{statusLabel(row.status)}</span>
+      </span>
       <span className={`brc-row-amt${row.amount < 0 ? ' is-out' : ' is-in'}`}>{money(row.amount)}</span>
     </button>
   );

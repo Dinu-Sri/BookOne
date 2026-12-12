@@ -8,7 +8,7 @@
  * Desktop (1100 px and wider): docked on the right, the page narrows, 420 px by default and 360–640 px by dragging its
  * left edge. Narrower: an overlay sheet with a scrim. Open or closed, width and the current chat are remembered per company.
  */
-import { Archive, ArchiveRestore, History, MessageSquarePlus, Pencil, Pin, PinOff, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Archive, ArchiveRestore, History, ListChecks, MessageSquarePlus, Pencil, Pin, PinOff, Square, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -24,6 +24,7 @@ import {
 } from '@/app/actions/ai-sessions';
 import { AiMark, runFailed, runMarkState } from '@/components/ai/ai-mark';
 import { AiMarkdown } from '@/components/ai/ai-markdown';
+import { AiTasks } from '@/components/ai/ai-tasks';
 import { AI_EVENT, aiPanelSignal, currentAiTenant, type AiPanelMessage } from '@/components/ai/ai-signal';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { askText } from '@/components/ui/ask';
@@ -117,7 +118,9 @@ export function AiPanel() {
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(DEFAULT_W);
   const [wide, setWide] = useState(true);
-  const [view, setView] = useState<'chat' | 'history'>('chat');
+  const [view, setView] = useState<'chat' | 'history' | 'tasks'>('chat');
+  // A background agent is working (Tasks tab): the mark waits while the chat is quiet.
+  const [tasksRunning, setTasksRunning] = useState(false);
   const [panel, setPanel] = useState<AiPanelState | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -260,7 +263,8 @@ export function AiPanel() {
 
   // While a run goes: reading a report shows "tool", answer text arriving shows "writing", anything else "thinking".
   // After it: done or error for a moment, then idle. The header's mark follows through the activity signal.
-  const markState = runMarkState(busy, live?.parts[live.parts.length - 1], flash);
+  const chatMark = runMarkState(busy, live?.parts[live.parts.length - 1], flash);
+  const markState = chatMark === 'idle' && tasksRunning ? 'waiting' : chatMark;
   const statusText = markState === 'tool' ? 'Reading your books…' : markState === 'writing' ? 'Writing…' : 'Thinking…';
   const empty = items.length === 0 && !pendingQuestion && !live && !opening;
 
@@ -525,10 +529,22 @@ export function AiPanel() {
           >
             <History size={16} />
           </Button>
+          <Button
+            variant="secondary"
+            className={`icon${view === 'tasks' ? ' is-on' : ''}`}
+            aria-label="Tasks"
+            title="Tasks"
+            aria-pressed={view === 'tasks'}
+            onClick={() => setView((v) => (v === 'tasks' ? 'chat' : 'tasks'))}
+          >
+            <ListChecks size={16} />
+          </Button>
           <div className="ai-title">
             <AiMark size={22} state={markState} />
             {view === 'history' ? (
               <strong>History</strong>
+            ) : view === 'tasks' ? (
+              <strong>Tasks</strong>
             ) : (
               <>
                 <strong title={title}>{title}</strong>
@@ -556,7 +572,9 @@ export function AiPanel() {
           </p>
         ) : null}
 
-        {view === 'history' ? (
+        {view === 'tasks' ? (
+          <AiTasks pathname={pathname} onRunningChange={setTasksRunning} />
+        ) : view === 'history' ? (
           <div className="ai-history">
             <div className="ai-history-tools">
               <SearchField id="ai-find" label="Find a chat" placeholder="Find a chat" value={find} onChange={setFind} />

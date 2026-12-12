@@ -45,3 +45,16 @@ CREATE TABLE settlement_allocations (id uuid PRIMARY KEY DEFAULT gen_random_uuid
   third_party_reason varchar(30), third_party_note varchar(500), third_party_reference varchar(120), third_party_attachment_id uuid,
   reverses_allocation_id uuid,
   created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), voided_at timestamptz);
+
+-- Bank reconciliation (024, the columns the AI guard and the agent checks read; v2.64.0).
+CREATE TABLE bank_reconciliation_sessions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  bank_account_id uuid NOT NULL REFERENCES accounts(id), period_from varchar(10) NOT NULL, period_to varchar(10) NOT NULL,
+  status varchar(30) NOT NULL DEFAULT 'ready', created_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE TABLE bank_reconciliation_cases (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  session_id uuid NOT NULL REFERENCES bank_reconciliation_sessions(id), case_type varchar(40) NOT NULL, confidence varchar(20) NOT NULL DEFAULT 'none',
+  state varchar(30) NOT NULL DEFAULT 'suggested', match_method varchar(20), explanation text, reason_codes jsonb NOT NULL DEFAULT '[]',
+  created_transaction_id uuid REFERENCES transactions(id), confirmed_by uuid REFERENCES users(id), confirmed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE TABLE bank_reconciliation_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  session_id uuid NOT NULL REFERENCES bank_reconciliation_sessions(id), case_id uuid REFERENCES bank_reconciliation_cases(id),
+  user_id uuid NOT NULL REFERENCES users(id), action varchar(40) NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

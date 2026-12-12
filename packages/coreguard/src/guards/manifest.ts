@@ -71,6 +71,8 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g24_steps', 'ai_steps', '087'),
   t('cg_g24_runs', 'ai_runs', '087'),
   t('cg_g24_usage', 'ai_usage_month', '087'),
+  t('cg_g24_ai_cases', 'bank_reconciliation_cases', '088'),
+  t('cg_g24_run_links', 'ai_runs', '088'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -135,6 +137,8 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g24_steps', '087'),
   f('trg_g24_runs', '087'),
   f('trg_g24_usage', '087'),
+  f('trg_g24_ai_cases', '088'),
+  f('trg_g24_run_links', '088'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

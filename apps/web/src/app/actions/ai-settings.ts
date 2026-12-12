@@ -18,8 +18,8 @@ import { userMessageForError } from '@/lib/coreguard-errors';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** Roles a company may choose in Release A; reconcile comes with the reconciliation agent. */
-const COMPANY_ROLES: Role[] = ['main', 'light', 'deep'];
+/** Roles a company may choose: answers, short jobs, "think harder" and (Release B) the reconciliation agent. */
+const COMPANY_ROLES: Role[] = ['main', 'light', 'deep', 'reconcile'];
 const RETENTION = [30, 90, 365] as const;
 
 export type CompanyAiModel = { id: string; name: string; provider: string; providerName: string; dataLocation: string; retentionNote: string };
@@ -27,6 +27,9 @@ export type CompanyAiModel = { id: string; name: string; provider: string; provi
 export type CompanyAiView = {
   enabled: boolean;
   askBooksEnabled: boolean;
+  reconcileEnabled: boolean;
+  reconcileAfterImport: boolean;
+  reconcileShadow: boolean;
   /** Days, or null to keep chats. */
   retentionDays: number | null;
   ownerBudgetLkr: number | null;
@@ -68,6 +71,9 @@ export async function getCompanyAi(): Promise<CompanyAiView> {
     return {
       enabled: state.settings.enabled,
       askBooksEnabled: state.settings.askBooksEnabled,
+      reconcileEnabled: state.settings.reconcileEnabled,
+      reconcileAfterImport: state.settings.reconcileAfterImport,
+      reconcileShadow: state.settings.reconcileShadow,
       retentionDays: state.settings.retentionDays,
       ownerBudgetLkr: state.settings.ownerBudgetLkr,
       platformLimitLkr: state.platformLimitLkr,
@@ -85,6 +91,9 @@ export async function getCompanyAi(): Promise<CompanyAiView> {
 export async function saveCompanyAi(input: {
   enabled: boolean;
   askBooksEnabled: boolean;
+  reconcileEnabled: boolean;
+  reconcileAfterImport: boolean;
+  reconcileShadow: boolean;
   retentionDays: number | null;
   ownerBudgetLkr: number | null;
   /** Role → the chosen model id, or '' for BookOne's default list. */
@@ -127,12 +136,16 @@ export async function saveCompanyAi(input: {
 
       const budget = input.ownerBudgetLkr === null ? null : Math.round(input.ownerBudgetLkr * 100) / 100;
       await q`
-        INSERT INTO ai_settings (tenant_id, enabled, ask_books_enabled, retention_days, owner_budget_lkr, roles, updated_by,
-                                 provider_notice_at, provider_notice_by)
-        VALUES (${user.tenantId}, ${input.enabled}, ${input.askBooksEnabled}, ${input.retentionDays}, ${budget}, ${JSON.stringify(roles)}::jsonb,
+        INSERT INTO ai_settings (tenant_id, enabled, ask_books_enabled, reconcile_enabled, reconcile_after_import, reconcile_shadow,
+                                 retention_days, owner_budget_lkr, roles, updated_by, provider_notice_at, provider_notice_by)
+        VALUES (${user.tenantId}, ${input.enabled}, ${input.askBooksEnabled}, ${input.reconcileEnabled === true},
+                ${input.reconcileEnabled === true && input.reconcileAfterImport === true}, ${input.reconcileShadow === true},
+                ${input.retentionDays}, ${budget}, ${JSON.stringify(roles)}::jsonb,
                 ${user.id}, CASE WHEN ${noticeNeeded} THEN now() END, ${noticeNeeded ? user.id : null})
         ON CONFLICT (tenant_id) DO UPDATE SET
-          enabled = EXCLUDED.enabled, ask_books_enabled = EXCLUDED.ask_books_enabled, retention_days = EXCLUDED.retention_days,
+          enabled = EXCLUDED.enabled, ask_books_enabled = EXCLUDED.ask_books_enabled, reconcile_enabled = EXCLUDED.reconcile_enabled,
+          reconcile_after_import = EXCLUDED.reconcile_after_import, reconcile_shadow = EXCLUDED.reconcile_shadow,
+          retention_days = EXCLUDED.retention_days,
           owner_budget_lkr = EXCLUDED.owner_budget_lkr, roles = EXCLUDED.roles, updated_at = now(), updated_by = EXCLUDED.updated_by,
           provider_notice_at = coalesce(ai_settings.provider_notice_at, EXCLUDED.provider_notice_at),
           provider_notice_by = coalesce(ai_settings.provider_notice_by, EXCLUDED.provider_notice_by)`;

@@ -239,6 +239,10 @@ export const bankReconciliationCases = pgTable('bank_reconciliation_cases', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   voidedAt: timestamp('voided_at', { withTimezone: true }),
+  /** The reconciliation agent's run that suggested this case (migration 088; match_method 'ai'). */
+  aiRunId: uuid('ai_run_id'),
+  /** What the agent (or a saved rule) suggests beyond the case: the account to add it to, lines that go together, a question. */
+  aiDetail: jsonb('ai_detail').$type<Record<string, unknown> | null>(),
 });
 
 export const bankReconciliationCaseBankLines = pgTable('bank_reconciliation_case_bank_lines', {

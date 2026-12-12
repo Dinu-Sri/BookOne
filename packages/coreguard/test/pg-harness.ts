@@ -38,6 +38,7 @@ export const STEP2_MIGRATIONS = [
   '082_asset_verification.sql',
   '085_loyalty_points.sql',
   '087_ai_agents.sql',
+  '088_ai_reconcile.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

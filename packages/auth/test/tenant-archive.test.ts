@@ -16,6 +16,7 @@ import {
 } from '../../db/src/archive/format';
 import { dbBackedAgentBridgeBlobKeys, missingOwnedAttachmentKeys } from '../../db/src/archive/format';
 import {
+  applyAiRestoreSafety,
   arApMatchesDocuments,
   invoiceTotalsFromTables,
   journalsAreBalanced,
@@ -916,5 +917,28 @@ describe('backup covers cheques, withholding, stocktakes and fixed assets (v2.58
       asset_acceptances: [{ signatureKey: 'tenants/t/assets/signatures/s.png' }, { signatureKey: null }],
     });
     expect(keys.sort()).toEqual(['tenants/t/assets/photos/a.jpg', 'tenants/t/assets/signatures/s.png']);
+  });
+});
+
+describe('cases the reconciliation agent suggested restore as plain history (migration 088)', () => {
+  it('drops the run and AI detail and keeps the case', () => {
+    const tables: Record<string, Record<string, unknown>[]> = {
+      bank_reconciliation_cases: [
+        { id: 'a', matchMethod: 'ai', aiRunId: 'run-1', aiXact: '9', aiDetail: { kind: 'create', accountCode: '6600' }, state: 'confirmed' },
+        { id: 'b', matchMethod: 'fuzzy', aiRunId: null, aiDetail: null, state: 'suggested' },
+        { id: 'c', matchMethod: 'rule', aiRunId: null, aiDetail: { kind: 'create', accountCode: '6600', ruleId: 'r' }, state: 'needs_review' },
+      ],
+    };
+    applyAiRestoreSafety(tables);
+    const [a, b, c] = tables.bank_reconciliation_cases!;
+    expect(a).toMatchObject({ id: 'a', matchMethod: 'ai_restored', aiRunId: null, aiXact: null, aiDetail: null, state: 'confirmed' });
+    expect(b).toEqual({ id: 'b', matchMethod: 'fuzzy', aiRunId: null, aiDetail: null, state: 'suggested' });
+    expect(c!.matchMethod).toBe('rule');
+  });
+
+  it('AI runs, trial suggestions and saved rules stay with the original company', () => {
+    for (const t of ['ai_runs', 'ai_recon_shadow', 'bank_reconciliation_rules']) {
+      expect(ARCHIVE_EXCLUDED_TABLES as readonly string[]).toContain(t);
+    }
   });
 });

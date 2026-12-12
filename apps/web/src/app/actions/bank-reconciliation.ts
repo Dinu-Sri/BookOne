@@ -48,6 +48,7 @@ import {
   journalLines,
   lte,
   or,
+  pgClient,
   sql,
   tenants,
   transactions,
@@ -816,6 +817,25 @@ type RebuildSeedStats = {
   periodTo: string;
 };
 
+type SavedReconRule = { id: string; contains: string; direction: 'in' | 'out'; accountCode: string };
+
+/** The company's saved reconciliation rules for this bank account (and for every account), longest text first. */
+async function activeReconRules(tenantId: string, bankAccountId: string): Promise<SavedReconRule[]> {
+  const rows = await pgClient()<{ id: string; contains: string; direction: 'in' | 'out'; account_code: string }[]>`
+    SELECT r.id, r.contains, r.direction, r.account_code FROM bank_reconciliation_rules r
+     WHERE r.tenant_id = ${tenantId} AND r.status = 'active' AND (r.bank_account_id IS NULL OR r.bank_account_id = ${bankAccountId})
+       AND EXISTS (SELECT 1 FROM accounts a WHERE a.tenant_id = r.tenant_id AND a.code = r.account_code AND a.voided_at IS NULL)
+     ORDER BY length(r.contains) DESC`;
+  return rows.map((r) => ({ id: r.id, contains: r.contains, direction: r.direction, accountCode: r.account_code }));
+}
+
+/** The saved rule that fits a bank line: its narration contains the text and the money goes the rule's way. */
+function ruleForLine(rules: SavedReconRule[], description: string, amount: number): SavedReconRule | null {
+  const text = (description ?? '').toLowerCase();
+  const dir = amount >= 0 ? 'in' : 'out';
+  return rules.find((r) => r.direction === dir && text.includes(r.contains.toLowerCase())) ?? null;
+}
+
 async function rebuildSessionSuggestionsInternal(
   tenantId: string,
   userId: string,
@@ -1291,6 +1311,8 @@ async function rebuildSessionSuggestionsInternal(
       ),
     );
   const casedSet = new Set(casedBank.map((x) => x.bankLineId));
+  // Saved rules (v2.64.0): an accountant saved "narration contains X → account"; the line is pre-filled, a person still confirms.
+  const savedRules = await activeReconRules(tenantId, session.bankAccountId);
 
   // Seed Add-to-BookOne (or possible transfer) for every uncased bank line
   for (const line of openBankLines) {
@@ -1298,6 +1320,7 @@ async function rebuildSessionSuggestionsInternal(
     const amt = Number(line.amount);
     const amtStr = Number.isFinite(amt) ? amt.toFixed(2) : '0.00';
     const asTransfer = looksLikeTransfer(line.description);
+    const rule = asTransfer ? null : ruleForLine(savedRules, line.description, amt);
     try {
       const [c] = await db()
         .insert(bankReconciliationCases)
@@ -1305,13 +1328,17 @@ async function rebuildSessionSuggestionsInternal(
           tenantId,
           sessionId,
           caseType: asTransfer ? 'transfer' : 'create_entry',
-          confidence: asTransfer ? 'review' : 'none',
+          confidence: asTransfer || rule ? 'review' : 'none',
           state: 'needs_review',
+          matchMethod: rule ? 'rule' : null,
+          aiDetail: rule ? { kind: 'create', accountCode: rule.accountCode, ruleId: rule.id } : null,
           explanation: asTransfer
             ? 'This may be a transfer between your accounts (not income or expense). Confirm or treat as normal entry.'
-            : 'No matching BookOne entry found for this bank transaction.',
-          reasonCodes: asTransfer ? ['possible_transfer'] : ['bank_only'],
-          userLabel: asTransfer ? 'Possible transfer' : 'Add to BookOne',
+            : rule
+              ? `Saved rule: narration contains "${rule.contains}", so add it to ${rule.accountCode}.`
+              : 'No matching BookOne entry found for this bank transaction.',
+          reasonCodes: asTransfer ? ['possible_transfer'] : rule ? ['saved_rule'] : ['bank_only'],
+          userLabel: asTransfer ? 'Possible transfer' : rule ? 'Saved rule' : 'Add to BookOne',
           resultLabel: asTransfer ? 'Transfer?' : 'Add entry',
           sortDate: line.date,
           sortAmount: amtStr,
@@ -2106,7 +2133,22 @@ export async function bulkConfirmStrongMatches(
             eq(bankReconciliationCases.state, 'suggested'),
           ),
         );
+      // AI suggestions join only when the bank line and the entry have the same amount and the same date (section 5.4);
+      // any other AI suggestion is confirmed one at a time.
+      const notExact = new Set(
+        (
+          await pgClient()<{ id: string }[]>`
+            SELECT k.id FROM bank_reconciliation_cases k
+              JOIN bank_reconciliation_case_bank_lines cl ON cl.case_id = k.id AND cl.voided_at IS NULL
+              JOIN bank_statement_lines l ON l.id = cl.bank_line_id
+              JOIN bank_reconciliation_case_book_transactions cb ON cb.case_id = k.id AND cb.voided_at IS NULL
+              JOIN transactions t ON t.id = cb.transaction_id
+             WHERE k.session_id = ${id} AND k.match_method = 'ai' AND k.voided_at IS NULL
+               AND (l.transaction_date <> t.date OR abs(abs(l.amount) - t.amount) >= 0.005)`
+        ).map((r) => r.id),
+      );
       for (const c of strong) {
+        if (notExact.has(c.id)) continue;
         const res = await confirmCaseMatch({ caseId: c.id });
         if (res.ok) confirmed += 1;
       }
@@ -3388,7 +3430,35 @@ export type CompareSideRow = {
   selectable: boolean;
   /** Bank-only lines: the category BookOne suggests when adding it (e.g. 6600 for "SERVICE CHARGES"). */
   suggestedCategory?: string | null;
+  /** Suggested by the reconciliation agent or a saved rule (v2.64.0); a person still confirms it. */
+  ai?: CompareAiInfo | null;
 };
+
+export type CompareAiInfo = {
+  by: 'ai' | 'rule';
+  /** match, group, create, transfer, outstanding, duplicate or unclear. */
+  kind: string;
+  /** create: the account to add it to; transfer: the other bank or cash account. */
+  accountCode: string | null;
+  accountName?: string | null;
+  /** Lines and entries the agent grouped together, to select them in one click. */
+  group: { bankLineIds: string[]; transactionIds: string[] } | null;
+  explanation: string | null;
+};
+
+function compareAiInfo(matchMethod: string | null, detail: Record<string, unknown> | null, explanation: string | null): CompareAiInfo | null {
+  if (matchMethod !== 'ai' && matchMethod !== 'rule') return null;
+  const d = detail ?? {};
+  const kind = typeof d.kind === 'string' ? d.kind : 'match';
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  return {
+    by: matchMethod,
+    kind,
+    accountCode: typeof d.accountCode === 'string' ? d.accountCode : null,
+    group: kind === 'group' ? { bankLineIds: ids(d.bankLineIds), transactionIds: ids(d.transactionIds) } : null,
+    explanation,
+  };
+}
 
 export type CompareBoard = {
   session: ReconSessionDetail['session'];
@@ -3420,6 +3490,8 @@ export async function getCompareBoard(
           state: bankReconciliationCases.state,
           confidence: bankReconciliationCases.confidence,
           explanation: bankReconciliationCases.explanation,
+          matchMethod: bankReconciliationCases.matchMethod,
+          aiDetail: bankReconciliationCases.aiDetail,
           bankLineId: bankReconciliationCaseBankLines.bankLineId,
           date: bankStatementLines.transactionDate,
           description: bankStatementLines.description,
@@ -3456,6 +3528,8 @@ export async function getCompareBoard(
           state: bankReconciliationCases.state,
           confidence: bankReconciliationCases.confidence,
           explanation: bankReconciliationCases.explanation,
+          matchMethod: bankReconciliationCases.matchMethod,
+          aiDetail: bankReconciliationCases.aiDetail,
           transactionId: bankReconciliationCaseBookTransactions.transactionId,
           date: transactions.date,
           description: transactions.description,
@@ -3501,6 +3575,7 @@ export async function getCompareBoard(
       const bank: CompareSideRow[] = bankRows.map((r) => {
         const confirmed = r.state === 'confirmed';
         const suggested = r.caseType === 'match_1_1' && !confirmed;
+        const ai = confirmed ? null : compareAiInfo(r.matchMethod, r.aiDetail ?? null, r.explanation);
         const status: CompareRowStatus = confirmed
           ? 'matched'
           : r.caseType === 'match_1_1'
@@ -3524,11 +3599,14 @@ export async function getCompareBoard(
               ? 'Matched — links two existing records'
               : suggested
               ? r.explanation || 'Same amount and a nearby date'
-              : r.caseType === 'transfer'
-                ? 'May be a transfer — match it or add to BookOne'
-                : 'Not in BookOne yet — search first, then create if needed',
+              : ai?.explanation
+                ? ai.explanation
+                : r.caseType === 'transfer'
+                  ? 'May be a transfer — match it or add to BookOne'
+                  : 'Not in BookOne yet — search first, then create if needed',
           pairCaseId: r.caseType === 'match_1_1' ? r.caseId : null,
           selectable: !confirmed,
+          ai,
         };
       });
 
@@ -3545,6 +3623,7 @@ export async function getCompareBoard(
         const confirmed = r.state === 'confirmed';
         const suggested = r.caseType === 'match_1_1' && !confirmed;
         const waiting = r.caseType === 'outstanding_book' && confirmed;
+        const ai = confirmed ? null : compareAiInfo(r.matchMethod, r.aiDetail ?? null, r.explanation);
         const status: CompareRowStatus = waiting
           ? 'waiting'
           : confirmed
@@ -3570,9 +3649,12 @@ export async function getCompareBoard(
                 ? 'Matched — links two existing records'
               : suggested
                 ? r.explanation || 'Same amount and a nearby date'
-                : 'On the books, not on this statement',
+                : ai?.explanation
+                  ? ai.explanation
+                  : 'On the books, not on this statement',
           pairCaseId: r.caseType === 'match_1_1' ? r.caseId : null,
           selectable: !confirmed,
+          ai,
         };
       });
 
@@ -3583,8 +3665,26 @@ export async function getCompareBoard(
       // Suggest a category for lines that are not in BookOne yet, using the
       // same rules as Simple Entry (on this company's chart).
       const [tenantRow] = await db().select({ entityKind: tenants.entityKind }).from(tenants).where(eq(tenants.id, user.tenantId)).limit(1);
+      // Name the accounts the agent picked (transfers name another bank or cash account, not in the posting lists).
+      const aiCodes = [...new Set([...bank, ...book].map((r) => r.ai?.accountCode).filter((c): c is string => Boolean(c)))];
+      if (aiCodes.length) {
+        const named = await db()
+          .select({ code: accounts.code, name: accounts.name })
+          .from(accounts)
+          .where(and(eq(accounts.tenantId, user.tenantId), inArray(accounts.code, aiCodes), isNull(accounts.voidedAt)));
+        const names = new Map(named.map((a) => [a.code, a.name]));
+        for (const r of [...bank, ...book]) if (r.ai?.accountCode) r.ai.accountName = names.get(r.ai.accountCode) ?? null;
+      }
       for (const row of bank) {
         if (row.status !== 'bank_only') continue;
+        // The agent's or a saved rule's account comes first, when it is still one this company posts to.
+        if (row.ai?.kind === 'create' && row.ai.accountCode) {
+          const list = row.amount > 0 ? posting.income : posting.expenses;
+          if (list.some((a) => a.code === row.ai!.accountCode)) {
+            row.suggestedCategory = row.ai.accountCode;
+            continue;
+          }
+        }
         const dir = row.amount > 0 ? 'money_in' : 'money_out';
         const list = row.amount > 0 ? posting.income : posting.expenses;
         try {
@@ -4037,46 +4137,9 @@ export async function confirmManyBanksOneBook(input: {
         );
       }
 
-      // Void open cases that currently own these bank lines
-      const owning = await db()
-        .select({
-          caseId: bankReconciliationCaseBankLines.caseId,
-        })
-        .from(bankReconciliationCaseBankLines)
-        .innerJoin(
-          bankReconciliationCases,
-          eq(bankReconciliationCases.id, bankReconciliationCaseBankLines.caseId),
-        )
-        .where(
-          and(
-            eq(bankReconciliationCases.sessionId, sessionId),
-            isNull(bankReconciliationCases.voidedAt),
-            isNull(bankReconciliationCaseBankLines.voidedAt),
-            inArray(bankReconciliationCaseBankLines.bankLineId, bankLineIds),
-            inArray(bankReconciliationCases.state, [
-              'suggested',
-              'needs_review',
-              'deferred',
-              'reopened',
-            ]),
-          ),
-        );
-      const ownIds = [...new Set(owning.map((o) => o.caseId))];
-      if (ownIds.length > 0) {
-        const now = new Date();
-        await db()
-          .update(bankReconciliationCases)
-          .set({ voidedAt: now, updatedAt: now })
-          .where(inArray(bankReconciliationCases.id, ownIds));
-        await db()
-          .update(bankReconciliationCaseBankLines)
-          .set({ voidedAt: now })
-          .where(inArray(bankReconciliationCaseBankLines.caseId, ownIds));
-        await db()
-          .update(bankReconciliationCaseBookTransactions)
-          .set({ voidedAt: now })
-          .where(inArray(bankReconciliationCaseBookTransactions.caseId, ownIds));
-      }
+      // Void open cases that currently own these bank lines or the BookOne entry (its "BookOne only" or
+      // waiting case, or a suggestion), so neither side stays on the to-do list once matched.
+      await voidOpenCasesOwning({ tenantId: user.tenantId, sessionId, bankLineIds, transactionIds: [transactionId] });
 
       const sortDate = lines.map((l) => l.date).sort().slice(-1)[0]!;
       const [created] = await db()

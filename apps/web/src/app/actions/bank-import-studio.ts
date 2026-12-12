@@ -948,6 +948,16 @@ export async function commitStudioImport(formData: FormData): Promise<
     } catch {
       /* non-fatal — listReconciliationSessions will retry later */
     }
+    // AI Release B: the company may start the reconciliation agent after each import. It runs in the background and only
+    // suggests; a refusal (AI off, no permission, nothing open, limit reached) leaves the import as it is.
+    if (sessionId) {
+      try {
+        const { startReconcileAfterImport } = await import('@/lib/ai-reconcile-auto');
+        await startReconcileAfterImport(sessionId);
+      } catch (e) {
+        console.error('[ai-reconcile] after import', e);
+      }
+    }
 
     revalidatePath('/cashbook');
     revalidatePath('/cashbook/import');

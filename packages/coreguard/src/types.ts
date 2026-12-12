@@ -1,5 +1,5 @@
 /** A Sentinel check (guide Step 3). Plain SQL on raw tables; never imports app or posting code (CI-8). */
-export type CheckArea = 'ledger' | 'statements' | 'subledgers' | 'inventory' | 'tax' | 'platform';
+export type CheckArea = 'ledger' | 'statements' | 'subledgers' | 'inventory' | 'tax' | 'platform' | 'agents';
 export type CheckSeverity = 'critical' | 'high' | 'warning' | 'info';
 
 export type CheckFinding = {

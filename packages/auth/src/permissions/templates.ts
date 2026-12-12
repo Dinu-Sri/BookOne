@@ -73,6 +73,8 @@ export const JOB_TEMPLATES: JobTemplate[] = [
       'agent_bridge.post',
       // AI (v2.63.0): accountants may ask the books; Ask the books reads only what the job can read.
       'ai.assistant.use',
+      // Reconciliation agent (v2.64.0): it only suggests; the accountant confirms each suggestion in the workbench.
+      'ai.reconcile.run',
       ...prefixKeys(
         [
           'accounting.simple_entry',

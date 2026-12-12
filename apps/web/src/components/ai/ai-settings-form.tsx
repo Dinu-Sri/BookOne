@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { CompanyAiView } from '@/app/actions/ai-settings';
+import type { ShadowSummary } from '@/app/actions/ai-reconcile';
 import { saveCompanyAi } from '@/app/actions/ai-settings';
 import { formatLKR2 } from '@/components/module/list-page';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -16,16 +17,20 @@ const ROLE_LABEL = {
   main: { label: 'Answers (Ask the books)', help: 'Answers questions about the books.' },
   light: { label: 'Short jobs', help: 'Names chats and other small jobs.' },
   deep: { label: '"Think harder"', help: 'Used when someone asks the assistant to think harder. Costs more of the limit.' },
+  reconcile: { label: 'Reconciliation agent', help: 'Suggests bank matches and entries for a person to confirm.' },
 } as const;
 
-const AGENT_LABEL: Record<string, string> = { ask_books: 'Ask the books', titles: 'Chat names' };
+const AGENT_LABEL: Record<string, string> = { ask_books: 'Ask the books', titles: 'Chat names', reconcile: 'Reconciliation agent' };
 
 /** Company → AI Settings (docs/AI_AGENTS_DESIGN.md section 12). */
-export function AiSettingsForm({ view, canWrite }: { view: CompanyAiView; canWrite: boolean }) {
+export function AiSettingsForm({ view, canWrite, shadow }: { view: CompanyAiView; canWrite: boolean; shadow?: ShadowSummary | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [enabled, setEnabled] = useState(view.enabled ? 'on' : 'off');
   const [ask, setAsk] = useState(view.askBooksEnabled ? 'on' : 'off');
+  // Reconciliation agent: off, on when a person starts it, or also after each statement import; shadow keeps it hidden.
+  const [recon, setRecon] = useState(!view.reconcileEnabled ? 'off' : view.reconcileAfterImport ? 'import' : 'button');
+  const [reconShow, setReconShow] = useState(view.reconcileShadow ? 'shadow' : 'show');
   const [retention, setRetention] = useState(view.retentionDays === null ? 'keep' : String(view.retentionDays));
   const [limit, setLimit] = useState(view.ownerBudgetLkr === null ? '' : String(view.ownerBudgetLkr));
   const [roles, setRoles] = useState<Record<string, string>>(Object.fromEntries(view.roles.map((r) => [r.role, r.chosen[0] ?? ''])));
@@ -48,9 +53,12 @@ export function AiSettingsForm({ view, canWrite }: { view: CompanyAiView; canWri
     const input = {
       enabled: enabled === 'on',
       askBooksEnabled: ask === 'on',
+      reconcileEnabled: recon !== 'off',
+      reconcileAfterImport: recon === 'import',
+      reconcileShadow: reconShow === 'shadow',
       retentionDays: retention === 'keep' ? null : Number(retention),
       ownerBudgetLkr: lkr,
-      roles: roles as Record<'main' | 'light' | 'deep', string>,
+      roles: roles as Record<'main' | 'light' | 'deep' | 'reconcile', string>,
       acceptNotice: false,
     };
     start(() => {
@@ -136,6 +144,37 @@ export function AiSettingsForm({ view, canWrite }: { view: CompanyAiView; canWri
             help="The assistant in the header (Ctrl+J). Each person sees only what their job can open."
             disabled={!canWrite || enabled === 'off'}
             disabledReason={enabled === 'off' ? 'AI is off for this company.' : why}
+          />
+          <SelectField
+            id="ai-recon"
+            label="Reconciliation agent"
+            value={recon}
+            onChange={setRecon}
+            options={[
+              { value: 'button', label: 'On, when someone starts it (recommended)' },
+              { value: 'import', label: 'On, also after each statement import' },
+              { value: 'off', label: 'Off' },
+            ]}
+            help="Suggests matches, entries and transfers in the reconciliation workbench. A person confirms every one; it never posts."
+            disabled={!canWrite || enabled === 'off'}
+            disabledReason={enabled === 'off' ? 'AI is off for this company.' : why}
+          />
+          <SelectField
+            id="ai-recon-shadow"
+            label="Agent suggestions"
+            value={reconShow}
+            onChange={setReconShow}
+            options={[
+              { value: 'show', label: 'Show in the workbench' },
+              { value: 'shadow', label: 'Trial: keep hidden and compare' },
+            ]}
+            help={
+              reconShow === 'shadow' && shadow && shadow.suggestions > 0
+                ? `Trial so far: of ${shadow.suggestions} hidden suggestions, people decided ${shadow.agreed} the same way and ${shadow.differed} differently; ${shadow.open} are not decided yet.`
+                : 'A trial runs the agent without showing its suggestions, to compare them with what your team confirms.'
+            }
+            disabled={!canWrite || enabled === 'off' || recon === 'off'}
+            disabledReason={enabled === 'off' ? 'AI is off for this company.' : recon === 'off' ? 'The reconciliation agent is off.' : why}
           />
           <SelectField
             id="ai-keep"

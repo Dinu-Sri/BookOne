@@ -409,9 +409,9 @@ function VatSummaryPanel({ summary, periodLabel }: { summary: VatReportSummary; 
             ) : (
               summary.correspondence.map((row, i) => (
                 <tr key={`${row.date}-${row.accountCode}-${row.side}-${i}`}>
-                  <td>{row.date}</td>
+                  <td className="rp-nowrap">{row.date}</td>
                   <td>{row.party}</td>
-                  <td>{row.accountCode}</td>
+                  <td className="rp-nowrap">{row.accountCode}</td>
                   <td>{row.side}</td>
                   <td>{row.memo}</td>
                   <td className="rp-num">{formatLKR(row.amount)}</td>

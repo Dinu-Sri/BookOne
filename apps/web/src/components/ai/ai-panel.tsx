@@ -602,6 +602,7 @@ export function AiPanel() {
                         <button
                           type="button"
                           className="ai-history-open"
+                          title={s.title}
                           disabled={archivedView}
                           onClick={() => {
                             void openSession(s.id);

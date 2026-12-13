@@ -1,6 +1,10 @@
+## 2026-12-13 — v2.64.4 and v2.65.0 checked on staging; table and AI history fixes (v2.65.1)
+
+Staging (ZZ-TEST v2.46 VAT): the v2.64.4 loose ends all show as intended. Input VAT on shared costs works end to end: 40 % setting, a "Both" cash purchase posted 7,200 claim / 10,800 to rent, the Input VAT screen and VAT summary agree, and reversing it marks it Undone and clears the totals. One finding fixed: a shared under-1100px rule made the input VAT tables split dates and ratios over lines at tablet; the VAT summary dates no longer split either. Also fixed (owner report): long chat titles made the AI History view wider than the panel and clipped its icons; titles now shorten with … and show in full on hover. Records: CHG-20261213-input-vat-apportionment, CHG-20261213-staging-loose-ends.
+
 ## 2026-12-13 — Input VAT on shared costs (v2.65.0)
 
-Roadmap item 5 is built: a company with taxable and exempt sales claims only the taxable share of VAT on shared costs (fixed provisional ratio by default, or the month's sales), exempt-use VAT goes to cost, and a year-end adjustment corrects the year to its actual share. CoreGuard 2.21.0 (G20, CG-T04, CG-T05, CG-T02 rev 2). Golden: 12/12 companies pass with the eight apportionment events running. Staging check pending. Stock items with shared VAT are refused for now (later item).
+Roadmap item 5 is built: a company with taxable and exempt sales claims only the taxable share of VAT on shared costs (fixed provisional ratio by default, or the month's sales), exempt-use VAT goes to cost, and a year-end adjustment corrects the year to its actual share. CoreGuard 2.21.0 (G20, CG-T04, CG-T05, CG-T02 rev 2). Golden: 12/12 companies pass with the eight apportionment events running. Checked on staging (see the entry above). Stock items with shared VAT are refused for now (later item).
 
 ## 2026-12-13 — Loose ends from the staging checks (v2.64.4)
 

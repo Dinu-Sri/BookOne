@@ -1,3 +1,7 @@
+## 2026-12-13 — v2.64.4 and v2.65.0 checked on staging; table and AI history fixes (v2.65.1)
+
+Staging (ZZ-TEST v2.46 VAT): the v2.64.4 loose ends all show as intended. Input VAT on shared costs works end to end: 40 % setting, a "Both" cash purchase posted 7,200 claim / 10,800 to rent, the Input VAT screen and VAT summary agree, and reversing it marks it Undone and clears the totals. One finding fixed: a shared under-1100px rule made the input VAT tables split dates and ratios over lines at tablet; the VAT summary dates no longer split either. Also fixed (owner report): long chat titles made the AI History view wider than the panel and clipped its icons; titles now shorten with … and show in full on hover. Records: CHG-20261213-input-vat-apportionment, CHG-20261213-staging-loose-ends.
+
 ## 2026-12-13 — Input VAT on shared costs (v2.65.0, roadmap item 5)
 
 Built item 5 from docs/INPUT_VAT_APPORTIONMENT_DESIGN.md: settings (Company → Sales settings), "VAT on this bill is for" on cash purchases and bills, posting with the claim row in the same transaction, returns at the bill's share, undo, Purchase → Input VAT with the year-end adjustment, the VAT summary line and AgentBridge `list_input_vat`. CoreGuard 2.21.0: migration 083, guard G20, CG-T04, CG-T05, CG-T02 revision 2. Golden: GC-011 and GC-012's eight apportionment events now run; all 12 companies pass. Checked in the dev app at three sizes; six layout findings fixed. Record: docs/changes/CHG-20261213-input-vat-apportionment.md.

@@ -1,9 +1,9 @@
 # CHG-20261213-input-vat-apportionment — Input VAT on shared costs (roadmap item 5)
 
-Status: implemented and checked locally (unit, Postgres and golden tests; the dev app at 1920, 1366×768 and tablet 768×1024); to be checked on staging after the image is published.
+Status: implemented and checked locally (unit, Postgres and golden tests; the dev app at 1920, 1366×768 and tablet 768×1024); checked on staging in v2.65.0 (results below); one tablet layout finding fixed in v2.65.1.
 
 - Author/agent and date: Claude (Opus 5.5), 2026-12-13. Owner instruction (2026-12-13): "Smaller loose ends from the recent staging checks and start item 5". Design: docs/INPUT_VAT_APPORTIONMENT_DESIGN.md (owner decisions section 12). Owner principle: where Sri Lankan practice allows more than one approach, it is a company setting with the recommendation as the default.
-- Product version: 2.64.4 → 2.65.0. CoreGuard 2.20.0 → 2.21.0.
+- Product version: 2.64.4 → 2.65.0; 2.65.1 for the staging layout fix. CoreGuard 2.20.0 → 2.21.0.
 - QA repository: no rule or case changed; external UX/UXW/WB refs: none; pinned QA revision unchanged. Golden GC-011 and GC-012 (draft keys) now replay their eight `input VAT apportionment` events.
 
 ## What it does
@@ -77,3 +77,17 @@ Shared consumers: `createCommercialDocument` and the approval flow (cash purchas
 ## After deploy (staging)
 
 On a VAT-registered test company: turn on VAT on shared costs (40 %); a cash purchase with "Both" posts the share and its row; Purchase → Input VAT shows it; the VAT summary shows the not-claimable line; undo the purchase and check it shows Undone.
+
+### Checked on staging, v2.65.0 · cd8b510 (ZZ-TEST v2.46 VAT, 2026-12-13)
+
+- Settings: turned VAT on shared costs on at a 40 % fixed ratio; it saved and reloaded as saved.
+- Cash purchase CSH-20261213-0001 (rent 100,000 + VAT 18,000, "Both"): the line beside the field read "Claim 7,200.00 of 18,000.00 (Provisional ratio 40.00%). 10,800.00 is added to Rent Expense." The journal posted 6100 Dr 110,800 / 2300 Dr 7,200 / 1000 Cr 118,000.
+- Purchase → Input VAT: the months, documents and head totals showed 18,000 / 7,200 / 10,800. The year-end form proposed "Claim more 10,800" (this company's sales are all taxable, so its actual share is 100 %), and Post stays disabled until 31 Dec.
+- Reports → VAT summary showed "Input tax not claimable (added to cost) LKR 10,800.00".
+- Reversed the purchase from Transactions: the row shows Undone, the head totals went back to 0, and the VAT summary line went away. Delete on a posted cash purchase is refused, so it cannot leave a claim behind.
+- Left on staging: the setting stays on (40 %) and the purchase plus its reversal remain on ZZ-TEST v2.46 VAT.
+
+**Finding fixed in v2.65.1:** at tablet the Documents and Months tables split dates, ratios and document numbers over two or three lines. The cause was the shared under-1100px rule `.screen-tab-panel .table td { white-space: normal }`, which is more specific than `.ivat-table td`. The input VAT rule now matches at the higher specificity, and the supplier column keeps a 120px minimum where it may wrap. Also fixed: the VAT summary on Reports split dates ("2026-12-/13") at 1309px; the date and account cells no longer wrap (`.rp-nowrap`). Previewed on staging by adding the same rule in the browser at 768×1024.
+
+**Owner report fixed in v2.65.1 (AI panel, not part of item 5):** "check ai chat history panel. its items are cropping". The History view's grid had no column template, so its column grew to the longest chat title (one line, no wrap) and ran 417px wide inside the 420px panel minus its 14px padding. "Archived", each row's third action icon and the privacy note were clipped, and a sideways scrollbar appeared. `.ai-history` and its lists now use `grid-template-columns: minmax(0, 1fr)`; a long title ends in … and shows in full on hover (`title`); the action icons no longer shrink. Previewed on staging by adding the rule in the browser: nothing in the panel passes its right edge.
+

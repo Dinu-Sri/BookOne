@@ -31,3 +31,8 @@ Existing classes and registry controls only; the deposit notice reuses `ux-card`
 ## After deploy (staging)
 
 ZZ-TEST v2.46 VAT dashboard: the customer strip shows "open invoices" and a line with the books' 1300 balance and the difference. No #418 in the console on the dashboard or POS. Control Room health: the asset findings sit under "Customers, suppliers and assets". Adding an asset owned before BookOne with "Yes: register it only" on an account with no opening balance is refused.
+
+### Checked on staging, v2.65.0 · cd8b510 (2026-12-13)
+
+All as above: the dashboard says "of 58,250.00 LKR open invoices" and "Receivables in the books 57,250.00. The 1,000.00 difference is credit notes not yet set against an invoice"; no console errors on the dashboard or POS (printer reads "Not connected"); the health page lists the six asset findings under "Customers, suppliers and assets"; an opening asset "register it only" on 1540 with nothing in the books was refused ("The books hold LKR 0.00 on account 1540 that is not in the register yet…"). Nothing was saved.
+

@@ -11533,7 +11533,8 @@ a.bih-card:hover {
 .brc-v2 .brc-head-main { flex: 1 1 260px; }
 .brc-page { container-type: inline-size; }
 @container (max-width: 900px) {
-  .brc.brc-v2 { height: auto; min-height: 0; grid-template-rows: none; }
+  /* As specific as the full-window height rule above, or that rule wins and the stacked lists run under the dock (v2.64.3). */
+  .brc-page .brc.brc-v2 { height: auto; min-height: 0; grid-template-rows: none; }
   .brc-v2 .brc-list { flex: none; max-height: 46vh; }
   .brc-v2 .brc-pane { overflow: visible; }
   .brc-v2 .brc-dock { position: sticky; bottom: 8px; z-index: 4; }

@@ -1,3 +1,7 @@
+## 2026-12-13 — v2.64.2 checked on staging; dock no longer covers rows (v2.64.3)
+
+Staging v2.64.2 · 85e9593: the returned cheque and CHQ-RTN-0001 both read −12,500; Refresh rebuilt the suggestions (matched 6, including the customer advance); a recheck on the v2.64.2 worker found nothing for CG-L15. v2.64.3: beside the docked AI panel at 1366 the stacked workbench kept its full-window height (the container rule was less specific than the height rule), so the action dock covered the last BookOne rows; the container rule now uses the same selector. CHG-20261213-recon-ledger-sign.
+
 ## 2026-12-13 — v2.64.1 CI failure fixed (v2.64.2)
 
 v2.64.2: the Docker image workflow failed on coreguard-bank-recon: the new ledger subquery was ambiguous in selects from transactions alone (Drizzle leaves their columns unqualified), so opening a reconciliation, Refresh and the import's candidates failed. The subquery now uses its own aliases and names "transactions"."id"; new test bank-ledger-sign.test.ts; the browser test reproduced and passed locally. CHG-20261213-recon-ledger-sign.

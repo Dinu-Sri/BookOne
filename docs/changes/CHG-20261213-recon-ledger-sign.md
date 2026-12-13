@@ -1,4 +1,4 @@
-# CHG-20261213-recon-ledger-sign — Reconciliation reads the bank's ledger; workbench beside the AI panel (v2.64.1, v2.64.2)
+# CHG-20261213-recon-ledger-sign — Reconciliation reads the bank's ledger; workbench beside the AI panel (v2.64.1, v2.64.2, v2.64.3)
 
 Status: implemented and checked locally (unit, detector and registry tests; the dev app against `bookone_pilot`). Found while checking v2.64.0 on staging.
 
@@ -32,6 +32,12 @@ Tests: CG-L15 detector (2 cases) and registry; `ai-reconcile.test.ts` 15 (ledger
 The Docker image workflow failed on `e2e/coreguard-bank-recon.spec.ts`: the reconciliation page showed `Failed query: … WHERE "transaction_id" = "id" …` instead of the board. In a select from `transactions` alone (no join) Drizzle writes that table's columns without its name, so the ledger subquery's `id`, `voided_at`, `amount` and `side` were ambiguous and Postgres rejected the book candidates query (opening a reconciliation, Refresh, the statement import's candidates). Selects with a join qualified their columns, which is why the case list and compare query had worked locally.
 
 Fix: `bankLedgerNet` writes its subquery with its own aliases and names the outer `"transactions"."id"`. Regression test `packages/auth/test/bank-ledger-sign.test.ts` renders the query from `transactions` alone and requires every column qualified (fails on v2.64.1, passes now). Reproduced and rechecked with the pilot's browser test run locally (restricted app login, production build).
+
+## v2.64.3 — staging check of v2.64.2; the dock covered rows beside the AI panel
+
+Staging v2.64.2 · 85e9593 (both workflows green), ZZ-TEST v2.46 VAT: the returned cheque line and CHQ-RTN-0001 now both read −12,500 and can be confirmed together (not confirmed, test data left as it was); Refresh rebuilt the suggestions (matched 6: the deposit with "Payment for INV-20261208-0001", the returned cheque with CHQ-RTN-0001, and the 59,000 customer advance that had not been picked up before); a company recheck on the v2.64.2 worker (CoreGuard 2.20.0) raised no CG-L15 finding. The AI note on the returned cheque line still has the wording of its run before the fix until Run AI again.
+
+Finding: at 1366×768 with the AI panel docked the workbench stacks (no horizontal overflow, nothing past the panel), but the action dock covered the last BookOne rows (the bank charge and CHQ-RTN-0001) and scrolling did not move them out. The v2.64.1 container rule `.brc.brc-v2 { height: auto }` lost to the more specific full-window rule `.brc-page .brc.brc-v2 { height: calc(100dvh - …) }`, so the stacked board kept a fixed grid row and its lists ran under the sticky dock. Fix: the container rule uses the same selector. Checked on staging by injecting the rule (no row under the dock at the bottom of the page) and locally on the dev app after the change.
 
 ## CoreGuard impact (required)
 

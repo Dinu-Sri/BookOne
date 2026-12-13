@@ -85,6 +85,8 @@ export function AiTasks({ pathname, onRunningChange }: { pathname: string; onRun
   }
 
   const hereRunning = here ? tasks?.some((t) => t.sessionId === here && t.status === 'running') : false;
+  // Same words as the workbench header: once this reconciliation has a run, the button runs it again.
+  const hereRan = here ? tasks?.some((t) => t.sessionId === here) : false;
 
   return (
     <div className="ai-tasks">
@@ -100,7 +102,7 @@ export function AiTasks({ pathname, onRunningChange }: { pathname: string; onRun
             disabled={pending || hereRunning}
             onClick={() => act(() => startReconcileAgent(here), 'The agent started. You can keep working.')}
           >
-            {hereRunning ? 'Working…' : 'Reconcile with AI'}
+            {hereRunning ? 'Working…' : hereRan ? 'Run AI again' : 'Reconcile with AI'}
           </Button>
         </div>
       ) : null}

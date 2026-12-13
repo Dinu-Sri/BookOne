@@ -31,6 +31,7 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/lib/asset-writes.ts',
   'apps/web/src/lib/loyalty-db.ts',
   'apps/web/src/lib/ai-reconcile-tools.ts',
+  'apps/web/src/lib/bank-ledger-sign.ts',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/withholding.ts',
   'packages/db/src/schema/transactions.ts',

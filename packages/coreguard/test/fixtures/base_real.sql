@@ -55,6 +55,21 @@ CREATE TABLE bank_reconciliation_cases (id uuid PRIMARY KEY DEFAULT gen_random_u
   state varchar(30) NOT NULL DEFAULT 'suggested', match_method varchar(20), explanation text, reason_codes jsonb NOT NULL DEFAULT '[]',
   created_transaction_id uuid REFERENCES transactions(id), confirmed_by uuid REFERENCES users(id), confirmed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+-- Bank lines and the case links (022, 024; the columns CG-L15 reads; v2.64.1).
+CREATE TABLE bank_statement_imports (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  user_id uuid NOT NULL REFERENCES users(id), period varchar(7) NOT NULL, file_name varchar(255) NOT NULL,
+  bank_account_id uuid REFERENCES accounts(id), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE bank_statement_lines (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  import_id uuid NOT NULL REFERENCES bank_statement_imports(id), row_number numeric(10, 0) NOT NULL, transaction_date varchar(10) NOT NULL,
+  description varchar(1000) NOT NULL, amount numeric(18, 2) NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE bank_reconciliation_case_bank_lines (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  case_id uuid NOT NULL REFERENCES bank_reconciliation_cases(id), bank_line_id uuid NOT NULL REFERENCES bank_statement_lines(id),
+  allocated_amount numeric(18, 2), role varchar(30) NOT NULL DEFAULT 'primary', created_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz,
+  UNIQUE (case_id, bank_line_id));
+CREATE TABLE bank_reconciliation_case_book_transactions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  case_id uuid NOT NULL REFERENCES bank_reconciliation_cases(id), transaction_id uuid NOT NULL REFERENCES transactions(id),
+  allocated_amount numeric(18, 2), role varchar(30) NOT NULL DEFAULT 'primary', created_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz,
+  UNIQUE (case_id, transaction_id));
 CREATE TABLE bank_reconciliation_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
   session_id uuid NOT NULL REFERENCES bank_reconciliation_sessions(id), case_id uuid REFERENCES bank_reconciliation_cases(id),
   user_id uuid NOT NULL REFERENCES users(id), action varchar(40) NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

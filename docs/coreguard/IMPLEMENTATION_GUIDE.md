@@ -547,6 +547,7 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-L12 | Live transaction without an `audit_log` row | warning | 11 |
 | CG-L13 | `coreguard.verify_chain()` returns rows | critical | 11 |
 | CG-L14 | Entry or transaction without a seal row (written with triggers off); line whose `created_at` ≠ its entry's `created_at` (added later) | critical | 3 |
+| CG-L15 | A confirmed reconciliation match (match, group, transfer, added entry) whose bank lines do not add up to what its BookOne entries moved on that bank in the ledger | high | v2.64.1 |
 | CG-S01 | Account with a balance whose type maps to neither P&L nor SoFP; Assets ≠ Liabilities + Equity + (Revenue − Expenses) | critical | 3 |
 | CG-S02 | Cash/bank/card-clearing accounts ≠ opening cash + cash movements recomputed from lines | high | 11 |
 | CG-S03 | Active period lock without a fingerprint, or `coreguard.tb_through_period()` hash ≠ the stored fingerprint (a closed month changed) | critical | 3 |

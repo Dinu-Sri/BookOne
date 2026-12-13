@@ -11526,6 +11526,20 @@ a.bih-card:hover {
   /* Stacked: the workbench grows with its cards instead of squeezing them into one screen height. */
   .brc-page .brc.brc-v2 { height: auto; grid-template-rows: none; }
 }
+/* Beside the docked AI panel the workbench is narrower than the window (v2.64.1): it never grows past its space, the header
+   wraps its buttons, and below 900px of its own width it stacks like a narrow screen. */
+.brc.brc-v2 { grid-template-columns: minmax(0, 1fr); }
+.brc-v2 .brc-head { flex-wrap: wrap; row-gap: 8px; }
+.brc-v2 .brc-head-main { flex: 1 1 260px; }
+.brc-page { container-type: inline-size; }
+@container (max-width: 900px) {
+  .brc.brc-v2 { height: auto; min-height: 0; grid-template-rows: none; }
+  .brc-v2 .brc-list { flex: none; max-height: 46vh; }
+  .brc-v2 .brc-pane { overflow: visible; }
+  .brc-v2 .brc-dock { position: sticky; bottom: 8px; z-index: 4; }
+  .brc-v2 .brc-board { grid-template-columns: 1fr; }
+  .brc-v2 .brc-head-main p { white-space: normal; }
+}
 /* Home table: three columns + action, fits beside the guide; cards on phones */
 .rin-table { min-width: 0 !important; width: 100%; }
 .rin-table .rin-status { min-width: 180px; }

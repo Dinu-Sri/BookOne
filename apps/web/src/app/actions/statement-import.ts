@@ -2,6 +2,7 @@
 
 import { childKey } from '@bookone/ledger-core';
 import { bankLineKey } from '@/lib/bank-line-key';
+import { bankLedgerNet, signedBankAmount } from '@/lib/bank-ledger-sign';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { writeDeniedMessage } from '@/lib/access';
@@ -199,6 +200,7 @@ async function loadBookCandidates(
       paymentAccountId: transactions.paymentAccountId,
       transferSourceAccountId: transactions.transferSourceAccountId,
       bookDomain: transactions.bookDomain,
+      ledgerNet: bankLedgerNet(bankAccountId),
     })
     .from(transactions)
     .where(
@@ -218,12 +220,9 @@ async function loadBookCandidates(
   const out: BookCandidate[] = [];
   for (const r of rows) {
     if (bookDomain && r.bookDomain && r.bookDomain !== bookDomain) continue;
-    const signed = bookSignedAmount(
-      r.direction,
-      Number(r.amount),
-      r.paymentAccountId,
-      r.transferSourceAccountId,
-      bankAccountId,
+    const signed = signedBankAmount(
+      r.ledgerNet,
+      bookSignedAmount(r.direction, Number(r.amount), r.paymentAccountId, r.transferSourceAccountId, bankAccountId),
     );
     if (signed == null) continue;
     out.push({
@@ -647,6 +646,7 @@ async function loadImportView(
           direction: transactions.direction,
           paymentAccountId: transactions.paymentAccountId,
           transferSourceAccountId: transactions.transferSourceAccountId,
+          ledgerNet: bankLedgerNet(imp.bankAccountId),
         })
         .from(transactions)
         .where(
@@ -658,12 +658,9 @@ async function loadImportView(
         );
       for (const t of txs) {
         const signed =
-          bookSignedAmount(
-            t.direction,
-            Number(t.amount),
-            t.paymentAccountId,
-            t.transferSourceAccountId,
-            imp.bankAccountId,
+          signedBankAmount(
+            t.ledgerNet,
+            bookSignedAmount(t.direction, Number(t.amount), t.paymentAccountId, t.transferSourceAccountId, imp.bankAccountId),
           ) ?? (t.direction === 'money_out' ? -Number(t.amount) : Number(t.amount));
         bookById.set(t.id, {
           date: t.date,

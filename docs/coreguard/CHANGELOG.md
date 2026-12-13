@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.20.0
+
+- New check CG-L15 (high, area `ledger`, revision 1): a confirmed reconciliation case (`match_1_1`, `group_match`, `transfer`, `create_entry`) whose bank lines do not add up to the ledger's movement on the session's bank account for its BookOne entries (linked entries and the entry it added). Found on staging (v2.64.0): a dishonoured cheque (`CHQ-RTN`, an `invoice_bill` row marked `money_in` against the bank, ledger Cr bank) was shown as money in, so the workbench offered the cheque deposit as its match and would have confirmed it. Two detector cases; the test schema gains the statement-line and case-link tables.
+- The workbench, the statement import and the reconciliation agent now sign BookOne entries from their journal lines on the bank (`apps/web/src/lib/bank-ledger-sign.ts`, on the financial surface: 81 entries); the direction is used only for an entry with no line on that bank.
+
 ## 2.19.0
 
 - Guard G24 extended (migration `088_ai_reconcile.sql`, docs/AI_AGENTS_DESIGN.md sections 5 and 7, roadmap item 9 Release B): the reconciliation agent only suggests. A reconciliation case written by the AI (`match_method = 'ai'`) names its run, and only AI cases do; it comes from a running reconcile run of the same company and reconciliation and keeps that run; it starts as suggested or needs review with nothing confirmed or added. A person confirms it (`confirmed_by`), in a later database transaction than the one that wrote it (`ai_xact`), and an entry is added from it only then (`trg_g24_ai_cases`). A run that works on a reconciliation is the reconcile agent's, on a reconciliation of the same company, and keeps it (`trg_g24_run_links`); one running reconcile run per reconciliation (`ai_runs_one_recon_uq`). Five guard tests.

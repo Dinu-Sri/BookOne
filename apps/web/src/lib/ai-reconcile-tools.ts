@@ -89,11 +89,24 @@ function shiftDate(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** An entry's amount as this bank account sees it: money in positive, money out negative; null if it does not touch it. */
+/**
+ * An entry's amount as this bank account sees it: money in positive, money out negative; null if it does not touch it. Read from
+ * the entry's ledger lines on the bank (`ledger_net`) when it has any: a dishonoured cheque is a money_in row against the bank
+ * whose ledger credits the bank. Rows without ledger lines fall back to the direction.
+ */
 export function signedForBank(
-  row: { direction: string; amount: number; payment_account_id: string; transfer_source_account_id: string | null },
+  row: {
+    direction: string;
+    amount: number;
+    payment_account_id: string;
+    transfer_source_account_id: string | null;
+    ledger_net?: string | number | null;
+  },
   bankAccountId: string,
 ): number | null {
+  if (row.ledger_net !== null && row.ledger_net !== undefined && Number.isFinite(Number(row.ledger_net))) {
+    return Math.round(Number(row.ledger_net) * 100) / 100;
+  }
   if (row.direction === 'money_in' && row.payment_account_id === bankAccountId) return row.amount;
   if (row.direction === 'money_out' && row.payment_account_id === bankAccountId) return -row.amount;
   if (row.direction === 'move_money') {
@@ -201,9 +214,13 @@ async function bookCandidates(
       case_id: string | null;
       case_type: string | null;
       touched: boolean | null;
+      ledger_net: string | null;
     }[]
   >`
     SELECT t.id, t.date, t.description, t.amount, t.direction, t.payment_account_id, t.transfer_source_account_id, t.receipt_ref,
+           (SELECT SUM(CASE WHEN jl.side = 'debit' THEN jl.amount ELSE -jl.amount END)
+              FROM journal_entries je JOIN journal_lines jl ON jl.journal_entry_id = je.id
+             WHERE je.transaction_id = t.id AND jl.account_id = ${c.bankAccountId} AND je.voided_at IS NULL AND jl.voided_at IS NULL) AS ledger_net,
            k.id AS case_id, k.case_type, EXISTS (SELECT 1 FROM bank_reconciliation_events e WHERE e.case_id = k.id) AS touched
       FROM transactions t
       LEFT JOIN LATERAL (

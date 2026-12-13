@@ -133,6 +133,22 @@ describe('BookOne entries are signed as the bank sees them', () => {
     expect(signedForBank(row('move_money', 'cash', 'b1'), 'b1')).toBe(-500);
     expect(signedForBank(row('money_out', 'cash'), 'b1')).toBeNull();
   });
+  it('reads the ledger when the entry has lines on the bank: a dishonoured cheque is money out (CG-L15)', () => {
+    // CHQ-RTN: an invoice_bill row marked money_in against the bank, whose ledger credits the bank 500.
+    expect(signedForBank({ ...row('money_in', 'b1'), ledger_net: '-500.00' }, 'b1')).toBe(-500);
+    expect(signedForBank({ ...row('money_out', 'b1'), ledger_net: '-12.30' }, 'b1')).toBe(-12.3);
+    expect(signedForBank({ ...row('money_in', 'b1'), ledger_net: null }, 'b1')).toBe(500);
+  });
+});
+
+describe('the bank sign for the workbench', async () => {
+  const { signedBankAmount } = await import('@/lib/bank-ledger-sign');
+  it('prefers the ledger, and falls back to the direction only when no line touches the bank', () => {
+    expect(signedBankAmount('-12500.00', 12500)).toBe(-12500);
+    expect(signedBankAmount(null, 12500)).toBe(12500);
+    expect(signedBankAmount(undefined, null)).toBeNull();
+    expect(signedBankAmount('0', 400)).toBe(0);
+  });
 });
 
 describe('the agent prompt', () => {

@@ -11,7 +11,7 @@ apps/web/src/lib/ledger-lines.ts    apps/web/src/lib/entry-party.ts
 apps/web/src/lib/operation.ts    apps/web/src/lib/cheques.ts    apps/web/src/lib/stocktake.ts
 apps/web/src/lib/stocktake-posting.ts    apps/web/src/lib/stock-moves.ts    apps/web/src/lib/withholding.ts
 apps/web/src/lib/withholding-db.ts    apps/web/src/lib/assets.ts    apps/web/src/lib/assets-db.ts    apps/web/src/lib/asset-tracking.ts    apps/web/src/lib/asset-verification.ts    apps/web/src/lib/asset-writes.ts
-apps/web/src/lib/loyalty-db.ts    apps/web/src/lib/ai-reconcile-tools.ts
+apps/web/src/lib/loyalty-db.ts    apps/web/src/lib/ai-reconcile-tools.ts    apps/web/src/lib/bank-ledger-sign.ts
 packages/db/src/schema/{accounts,transactions,journal-entries,journal-lines,business-documents,settlement-allocations,
   party-advances,opening-balances,inventory,inventory-settings,reconciliation,sales-settings,purchase-settings,
   tenants,company-settings,parties,cheques,stocktakes,withholding}.ts

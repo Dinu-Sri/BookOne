@@ -7,6 +7,7 @@
  */
 
 import { bankLineKey } from '@/lib/bank-line-key';
+import { bankLedgerNet, signedBankAmount } from '@/lib/bank-ledger-sign';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { writeDeniedMessage } from '@/lib/access';
@@ -381,6 +382,7 @@ async function loadBookCandidates(
       paymentAccountId: transactions.paymentAccountId,
       transferSourceAccountId: transactions.transferSourceAccountId,
       bookDomain: transactions.bookDomain,
+      ledgerNet: bankLedgerNet(bankAccountId),
     })
     .from(transactions)
     .where(
@@ -409,12 +411,9 @@ async function loadBookCandidates(
     ) {
       continue;
     }
-    const signed = bookSignedAmount(
-      r.direction,
-      Number(r.amount),
-      r.paymentAccountId,
-      r.transferSourceAccountId,
-      bankAccountId,
+    const signed = signedBankAmount(
+      r.ledgerNet,
+      bookSignedAmount(r.direction, Number(r.amount), r.paymentAccountId, r.transferSourceAccountId, bankAccountId),
     );
     if (signed == null) continue;
     out.push({
@@ -565,6 +564,7 @@ async function refreshSessionCounts(tenantId: string, sessionId: string) {
           direction: transactions.direction,
           paymentAccountId: transactions.paymentAccountId,
           transferSourceAccountId: transactions.transferSourceAccountId,
+          ledgerNet: bankLedgerNet(session.bankAccountId),
         })
         .from(bankReconciliationCaseBookTransactions)
         .innerJoin(transactions, eq(transactions.id, bankReconciliationCaseBookTransactions.transactionId))
@@ -576,12 +576,9 @@ async function refreshSessionCounts(tenantId: string, sessionId: string) {
         );
       for (const row of books) {
         const signed =
-          bookSignedAmount(
-            row.direction,
-            Number(row.amount),
-            row.paymentAccountId,
-            row.transferSourceAccountId,
-            session.bankAccountId,
+          signedBankAmount(
+            row.ledgerNet,
+            bookSignedAmount(row.direction, Number(row.amount), row.paymentAccountId, row.transferSourceAccountId, session.bankAccountId),
           ) ?? Number(row.amount);
         outstandingNet += signed;
       }
@@ -1834,6 +1831,7 @@ export async function openReconciliationSession(
                 direction: transactions.direction,
                 paymentAccountId: transactions.paymentAccountId,
                 transferSourceAccountId: transactions.transferSourceAccountId,
+                ledgerNet: bankLedgerNet(session.bankAccountId),
               })
               .from(bankReconciliationCaseBookTransactions)
               .innerJoin(
@@ -1859,12 +1857,9 @@ export async function openReconciliationSession(
         const book = bookByCase.get(c.id);
         let bookAmt: number | null = null;
         if (book) {
-          bookAmt = bookSignedAmount(
-            book.direction,
-            Number(book.amount),
-            book.paymentAccountId,
-            book.transferSourceAccountId,
-            session.bankAccountId,
+          bookAmt = signedBankAmount(
+            book.ledgerNet,
+            bookSignedAmount(book.direction, Number(book.amount), book.paymentAccountId, book.transferSourceAccountId, session.bankAccountId),
           );
         }
         let connection: ReconCaseRow['connection'] = 'match';
@@ -3538,6 +3533,7 @@ export async function getCompareBoard(
           direction: transactions.direction,
           paymentAccountId: transactions.paymentAccountId,
           transferSourceAccountId: transactions.transferSourceAccountId,
+          ledgerNet: bankLedgerNet(opened.detail.session.bankAccountId),
         })
         .from(bankReconciliationCases)
         .innerJoin(
@@ -3613,12 +3609,9 @@ export async function getCompareBoard(
       const bankAccountId = opened.detail.session.bankAccountId;
       const book: CompareSideRow[] = bookRows.map((r) => {
         const signed =
-          bookSignedAmount(
-            r.direction,
-            Number(r.amount),
-            r.paymentAccountId,
-            r.transferSourceAccountId,
-            bankAccountId,
+          signedBankAmount(
+            r.ledgerNet,
+            bookSignedAmount(r.direction, Number(r.amount), r.paymentAccountId, r.transferSourceAccountId, bankAccountId),
           ) ?? Number(r.amount);
         const confirmed = r.state === 'confirmed';
         const suggested = r.caseType === 'match_1_1' && !confirmed;

@@ -78,7 +78,7 @@ describe('company settings GET after requireTenantContext (BUG-0054 / HTTP-104)'
     const tax = functionBody(source, 'saveTaxProfile');
     expect(profile).toContain("await requireWriteOrRedirect('company.details.write', '/company/details')");
     expect(profile).toContain('withTenantContext(user.tenantId');
-    expect(tax).toContain("await requireWriteOrRedirect('company.tax.write', '/company/tax')");
+    expect(tax).toContain("await requireWriteOrRedirect('company.tax.write', '/tax/registrations')");
     expect(tax).toContain('withTenantContext(user.tenantId');
   });
 });

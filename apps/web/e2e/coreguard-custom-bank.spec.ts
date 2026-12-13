@@ -112,17 +112,15 @@ test('Viewer sees Chart of Accounts without write actions', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0);
 
   // Verify Commerce using the same Viewer session so the shared sign-in limit remains exercised normally.
-  await page.goto('/company/commerce');
-  const commerceTitle = page.getByRole('heading', { name: 'Commerce API' });
-  if (new URL(page.url()).pathname === '/company/commerce') {
+  // v2.66.0: keys are on E-commerce → Developer API, posting controls on Channels.
+  await page.goto('/ecommerce/developer');
+  const commerceTitle = page.getByRole('heading', { name: 'Developer API' });
+  if (new URL(page.url()).pathname === '/ecommerce/developer') {
     await expect(commerceTitle).toBeVisible();
-    // v2.20.0: keys are on Developer, posting controls on Settings.
-    const developerTab = page.getByRole('tab', { name: 'Developer' });
-    if ((await developerTab.count()) > 0) await developerTab.click();
     const issue = page.getByRole('button', { name: 'Issue scoped key' });
     if ((await issue.count()) > 0) {
       await expect(issue).toBeDisabled();
-      await page.getByRole('tab', { name: 'Settings' }).click();
+      await page.goto('/ecommerce/channels');
       await expect(page.getByRole('button', { name: 'Save pauses and posting' })).toBeDisabled();
     } else {
       await expect(issue).toHaveCount(0);

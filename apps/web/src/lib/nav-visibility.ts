@@ -68,6 +68,10 @@ export function filterVisibleSuites(input: FilterVisibleSuitesInput): NavSuite[]
       if ((suite.id === 'company' || suite.id === 'inventory') && !input.modules.rental) {
         items = items.filter((item) => !isRentalNavItem(item.label));
       }
+      // Input VAT and withholding tax read purchase documents: hidden with the Purchase module, as they were in its menu.
+      if (suite.id === 'tax' && !input.modules.purchase) {
+        items = items.filter((item) => item.label !== 'Input VAT' && item.label !== 'Withholding tax');
+      }
       if (suite.id === 'company' && !input.modules.ai) {
         items = items.filter((item) => !isAiNavItem(item.label));
       }

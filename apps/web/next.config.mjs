@@ -28,6 +28,17 @@ const nextConfig = {
       bodySizeLimit: '40mb',
     },
   },
+  // Tax and E-commerce menus (v2.66.0): every old address keeps working. The CommerceBridge tab addresses
+  // (/company/commerce?tab=…) are mapped by app/company/commerce/page.tsx, which reads the tab.
+  async redirects() {
+    return [
+      { source: '/purchase/input-vat', destination: '/tax/input-vat', permanent: true },
+      { source: '/purchase/withholding', destination: '/tax/withholding', permanent: true },
+      { source: '/purchase/withholding/:path*', destination: '/tax/withholding/:path*', permanent: true },
+      { source: '/company/tax', destination: '/tax/registrations', permanent: true },
+      { source: '/company/commerce/packing-slip', destination: '/ecommerce/orders/packing-slip', permanent: true },
+    ];
+  },
   // Intentionally NO global no-cache headers: Cloudflare's edge cache was
   // caching stale HTML that referenced deleted JS chunks, which caused the
   // "Unexpected token '<'" errors. We let Next.js send its own Cache-Control

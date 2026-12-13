@@ -320,7 +320,7 @@ export async function remitWithholding(input: z.input<typeof remitSchema>): Prom
         return { ok: true as const, transactionId: posted.transactionId, amount };
       }),
     );
-    revalidatePath('/purchase/withholding');
+    revalidatePath('/tax/withholding');
     revalidatePath('/journal');
     revalidatePath('/reports');
     return { ok: true, transactionId: (out as { transactionId: string }).transactionId, amount: (out as { amount: number }).amount };

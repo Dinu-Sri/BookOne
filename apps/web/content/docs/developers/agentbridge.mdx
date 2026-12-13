@@ -9,7 +9,7 @@ AgentBridge is BookOne’s authorized agent connection for **unpaid domestic ser
 
 Protocol: MCP **2025-06-18** (also `2025-03-26`, `2024-11-05`). Schema `ab-06.1`. Product **2.17.0**.
 
-Human approval is **not** an agent-callable permission. `grant_approval` is refused for a connected agent. Mapping **Apply** stays on **Company → Commerce API**.
+Human approval is **not** an agent-callable permission. `grant_approval` is refused for a connected agent. Mapping **Apply** stays on **E-commerce → Online catalogue**.
 
 ## Company flags (do not change without the owner)
 
@@ -105,7 +105,7 @@ Example: "Which counts are due, and what was short at the shop last month?" Call
 | `list_withholding` | `read` | `months`: per month `keptMinor`, `paidMinor`, `toPayMinor` (cents) and `dueOn` (the 15th of the next month). `items`: each deduction with `certificateNumber`, `date`, `supplier`, `supplierPartyId`, `bill`, `billAmountMinor`, `ratePercent`, `taxKeptMinor` and `status` (`to_pay`, `paid`, `reversed`). Optional `month` (`YYYY-MM`) |
 | `list_assets` | `read` | `items`: each fixed asset with `tag`, `name`, `category`, `acquiredOn`, `units`, `costMinor`, `accumulatedDepreciationMinor`, `bookValueMinor` (cents), `status` (`active`, `disposed`), `disposedOn`, `lastDepreciatedMonth`, and where it is and who has it: `brand`, `location`, `area`, `custodian` (person or department; `null` when none). Optional `status` (`active`, `disposed`, `all`) |
 
-No tool keeps tax, changes a supplier's rate or pays the IRD: tax is kept by a person on **Pay Vendors** and paid on **Purchase → Withholding tax**. Use it to remind the user what is due by the 15th, or to answer "how much WHT did we keep from R. Silva in May?".
+No tool keeps tax, changes a supplier's rate or pays the IRD: tax is kept by a person on **Pay Vendors** and paid on **Tax → Withholding tax**. Use it to remind the user what is due by the 15th, or to answer "how much WHT did we keep from R. Silva in May?".
 
 ## Loyalty points (read only)
 
@@ -122,7 +122,7 @@ No tool earns, spends, expires or corrects points: they are earned and spent at 
 |------|------------|--------|
 | `list_input_vat` | `read` | `settings` (`enabled`, `ratioMethod`, `provisionalRatioBp`, `deMinimisMinor`, `blockedTo`, `adjustmentAccountCode`); `months`: per month `documents`, `vatMinor`, `claimedMinor`, `notClaimedMinor`; `documents`: each exempt or shared-use purchase with `document`, `documentType`, `date`, `supplier`, `use` (`exempt` or `common`), `ratio` (`num`, `den`, `basis`), `vatMinor`, `claimedMinor`, `notClaimedMinor`, `undone` (returns negative); `yearEndAdjustments`. Optional `month` (YYYY-MM) |
 
-No tool posts a purchase, changes the ratio or posts the year-end adjustment: the claim is made when a person posts each purchase, and a person posts the adjustment on **Purchase → Input VAT**.
+No tool posts a purchase, changes the ratio or posts the year-end adjustment: the claim is made when a person posts each purchase, and a person posts the adjustment on **Tax → Input VAT**.
 
 ## Confirm health
 

@@ -17,12 +17,14 @@ These values appear on printed invoices and purchase documents.
 
 ## Tax
 
-**Company → Tax**
+The **Tax** menu holds everything about tax:
 
-- TIN, VAT number, SVAT  
-- Default tax rate (informational for tax profile)  
+- **Tax → Tax numbers**: TIN, VAT number, SVAT, tax office  
+- **Tax → VAT settings**: VAT registered, VAT rate, export rate, tax invoice department code, and VAT on shared costs  
+- **Tax → Input VAT** and **Tax → Withholding tax** (with the Purchase module)  
+- **Tax → Tax overview**: this month's VAT and withholding tax to pay, for jobs that can see reports  
 
-Sales VAT behaviour is controlled mainly under **Sales settings** (`vatRegistered`, rates).
+Until v2.66.0 these were under Company → Tax Info, Sales settings and Purchase; old links still work.
 
 ## Sales settings
 
@@ -30,8 +32,6 @@ Sales VAT behaviour is controlled mainly under **Sales settings** (`vatRegistere
 
 | Setting | Effect |
 |---------|--------|
-| VAT registered | Enables tax invoices and output VAT posting |
-| VAT rate % | Used on tax invoices |
 | Enforce credit limit | Blocks credit invoices over party `creditLimit` |
 | Default channel / kind | Defaults on new invoices |
 
@@ -79,11 +79,11 @@ Hire products are type **Rental** on Inventory → Products. The calendar is **I
 
 If you have locations, prefer selecting one on purchases and sales so stock levels stay location-aware.
 
-## Commerce API
+## E-commerce
 
-**Company → Commerce API**
+**E-commerce** menu (it was Company → Commerce API until v2.66.0)
 
-Connect WooCommerce or a custom website. Issue a scoped key once. Use **Link existing products** or **Publish from BookOne**. Viewer can open the screen and cannot issue keys. Public contract: [Developers & Integrations](/docs/developers).
+Connect WooCommerce or a custom website on **Channels** and **Developer API**. Issue a scoped key once. Use **Link existing products** or **Publish from BookOne**. Viewer can open the screen and cannot issue keys. Public contract: [Developers & Integrations](/docs/developers).
 
 ## AgentBridge
 

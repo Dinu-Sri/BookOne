@@ -109,8 +109,8 @@ export async function saveInputVatSettings(input: z.input<typeof settingsSchema>
         VALUES (${user.tenantId}::uuid, ${user.id}::uuid, 'UPDATE', 'input_vat_settings', ${user.tenantId}::uuid,
                 ${JSON.stringify({ ...p, provisionalRatioBp: bp })}::jsonb, 'Saved VAT on shared costs settings')`);
     });
-    revalidatePath('/company/sales');
-    revalidatePath('/purchase/input-vat');
+    revalidatePath('/tax/vat');
+    revalidatePath('/tax/input-vat');
     return { ok: true };
   } catch (error) {
     return { ok: false, error: userMessageForError(error, 'Could not save the VAT settings.') };
@@ -243,7 +243,7 @@ export async function postInputVatTrueUp(input: z.input<typeof trueUpSchema>): P
         return { ok: true as const, adjustment: plan.adjustment };
       }),
     );
-    revalidatePath('/purchase/input-vat');
+    revalidatePath('/tax/input-vat');
     revalidatePath('/journal');
     revalidatePath('/reports');
     return result;

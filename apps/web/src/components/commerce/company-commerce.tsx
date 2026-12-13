@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ECOMMERCE_SCREENS, ecommercePath, type EcommerceScreen } from '@/lib/ecommerce-routes';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormFooter, FormShell } from '@/components/ui/form-shell';
@@ -194,6 +196,8 @@ function locationReason(locationType: string) {
 }
 
 export function CompanyCommerce(props: {
+  /** E-commerce menu (v2.66.0): which screen this is; it shows only that screen's tabs. */
+  screen: EcommerceScreen;
   canWrite: boolean;
   /** QA-1126-06: connections need Inventory; say so before the Owner fills the form. */
   inventoryOff?: boolean;
@@ -210,6 +214,11 @@ export function CompanyCommerce(props: {
   paymentAccounts: Array<{ code: string; name: string }>;
   initialOrderId?: string;
 }) {
+  const router = useRouter();
+  const screenDef = ECOMMERCE_SCREENS[props.screen];
+  const screenTabs = TABS.filter((t) => screenDef.tabs.includes(t.id));
+  /** Only Channels has two parts; a one-part screen has no tab strip and its panel is plain content. */
+  const multiTab = screenTabs.length > 1;
   const [tab, setTab] = useState<Tab>(props.initialTab);
   const [previewing, setPreviewing] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -254,24 +263,26 @@ export function CompanyCommerce(props: {
   const signature = JSON.stringify([selected?.id ?? '', productId, sku, externalProductId, externalVariantId]);
   const preview = mappingPreview?.signature === signature ? mappingPreview.items : [];
   const empty = props.connections.length === 0;
-  const mappingReturn = `/company/commerce?tab=mapping${selected ? `&connection=${selected.id}` : ''}`;
+  const mappingReturn = ecommercePath('mapping', { connection: selected?.id });
 
   function syncUrl(nextTab: Tab, nextId: string) {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams();
-    params.set('tab', nextTab);
-    if (nextId) params.set('connection', nextId);
-    window.history.replaceState(null, '', `/company/commerce?${params}`);
+    window.history.replaceState(null, '', ecommercePath(nextTab, { connection: nextId }));
   }
 
   function changeTab(next: Tab) {
+    // A tab of another screen (e.g. the overview's next step) opens that screen.
+    if (!screenDef.tabs.includes(next)) {
+      router.push(ecommercePath(next, { connection: selected?.id ?? selectedId }));
+      return;
+    }
     setTab(next);
     syncUrl(next, selected?.id ?? selectedId);
   }
 
   function openCreate() {
     setCreating(true);
-    setTab('overview');
+    if (screenDef.tabs.includes('overview')) setTab('overview');
     setActionError(null);
   }
 
@@ -373,7 +384,7 @@ export function CompanyCommerce(props: {
         title: 'Choose a shop or warehouse',
         detail: `${locationName} cannot hold online store stock. Save a branch or warehouse on this store.`,
         tab: 'settings' as Tab,
-        label: 'Open Settings',
+        label: 'Open Channels',
       };
     }
     if (!hasActiveKey) {
@@ -384,7 +395,7 @@ export function CompanyCommerce(props: {
             ? 'Create a key under Developer and paste it into the BookOne Commerce plugin on your WooCommerce site.'
             : 'Create a key under Developer and give it to whoever runs your website, to keep on the website server.',
         tab: 'developer' as Tab,
-        label: 'Open Developer',
+        label: 'Open Developer API',
       };
     }
     if (!keyUsed) {
@@ -392,7 +403,7 @@ export function CompanyCommerce(props: {
         title: 'Test the key',
         detail: 'Use Test connection under Developer to check your website can sign in with the key.',
         tab: 'developer' as Tab,
-        label: 'Open Developer',
+        label: 'Open Developer API',
       };
     }
     if (!mapped) {
@@ -400,7 +411,7 @@ export function CompanyCommerce(props: {
         title: 'Map products and test sync',
         detail: 'Link your website products to BookOne products: choose, preview, then apply. Nothing changes on the website yet.',
         tab: 'mapping' as Tab,
-        label: 'Open Products',
+        label: 'Open Online catalogue',
       };
     }
     if (!stockPublished) {
@@ -408,38 +419,43 @@ export function CompanyCommerce(props: {
         title: 'Publish BookOne stock',
         detail: `Send the stock BookOne has at ${locationName} for your linked products to the website.`,
         tab: 'mapping' as Tab,
-        label: 'Open Products',
+        label: 'Open Online catalogue',
       };
     }
     return {
       title: 'Verify stock and orders',
       detail: 'Place a test order on your website and check it arrives under Orders with the right items and total.',
       tab: 'orders' as Tab,
-      label: 'Open Orders',
+      label: 'Open Online orders',
     };
   })();
 
   function tabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const nextIndex =
       event.key === 'ArrowRight'
-        ? (index + 1) % TABS.length
+        ? (index + 1) % screenTabs.length
         : event.key === 'ArrowLeft'
-          ? (index + TABS.length - 1) % TABS.length
+          ? (index + screenTabs.length - 1) % screenTabs.length
           : event.key === 'Home'
             ? 0
             : event.key === 'End'
-              ? TABS.length - 1
+              ? screenTabs.length - 1
               : null;
     if (nextIndex === null) return;
     event.preventDefault();
-    const next = TABS[nextIndex].id;
+    const next = screenTabs[nextIndex]!.id;
     changeTab(next);
     document.getElementById(`commerce-tab-${next}`)?.focus();
   }
 
   return (
     <div className="workspace party-workspace commerce-workspace commerce-v2">
-      <FormShell backHref="/company/details" backParent="Company" size="wide" fillViewport>
+      <FormShell
+        backHref={props.screen === 'overview' ? '/dashboard' : '/ecommerce'}
+        backParent={props.screen === 'overview' ? 'Dashboard' : 'E-commerce'}
+        size="wide"
+        fillViewport
+      >
         {creating ? (
           <form action={createCommerceConnectionFromForm} className="commerce-create-view">
             <input type="hidden" name="tab" value="developer" />
@@ -537,9 +553,9 @@ export function CompanyCommerce(props: {
             <header className="commerce-page-head">
               <div className="commerce-title-row">
                 <div>
-                  <h1 className="commerce-page-title">Commerce API</h1>
+                  <h1 className="commerce-page-title">{screenDef.title}</h1>
                   <p className="commerce-page-lead">
-                    Connect your website so BookOne can share stock levels and receive orders.{' '}
+                    {screenDef.lead}{' '}
                     <a href="/docs/developers" target="_blank" rel="noopener noreferrer">
                       Developers &amp; Integrations
                     </a>
@@ -682,8 +698,9 @@ export function CompanyCommerce(props: {
               </section>
             ) : (
               <>
+                {multiTab ? (
                 <div className="party-tabs" role="tablist">
-                  {TABS.map(({ id, label }, index) => (
+                  {screenTabs.map(({ id, label }, index) => (
                     <button
                       key={id}
                       type="button"
@@ -705,13 +722,14 @@ export function CompanyCommerce(props: {
                     </button>
                   ))}
                 </div>
+                ) : null}
 
                 {tab === 'overview' && selected ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-overview"
-                    aria-labelledby="commerce-tab-overview"
+                    aria-labelledby={multiTab ? 'commerce-tab-overview' : undefined}
                   >
                     <div className="commerce-panel-stack commerce-overview">
                       {openOrders > 0 ? (
@@ -720,10 +738,10 @@ export function CompanyCommerce(props: {
                             <strong>
                               {openOrders} web order{openOrders === 1 ? ' is' : 's are'} waiting for you
                             </strong>
-                            <span>Confirm, dispatch or mark them paid from the Orders tab.</span>
+                            <span>Confirm, dispatch or mark them paid from Online orders.</span>
                           </div>
                           <Button type="button" variant="primary" onClick={() => changeTab('orders')}>
-                            Open Orders
+                            Open Online orders
                           </Button>
                         </div>
                       ) : null}
@@ -760,7 +778,7 @@ export function CompanyCommerce(props: {
                         <div className="ux-next-row is-ok">
                           <div>
                             <strong>Your store is connected and up to date.</strong>
-                            <span>New web orders show here and on the Orders tab as they arrive.</span>
+                            <span>New web orders show here and in Online orders as they arrive.</span>
                           </div>
                         </div>
                       ) : null}
@@ -811,9 +829,9 @@ export function CompanyCommerce(props: {
                 {tab === 'orders' && selected ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-orders"
-                    aria-labelledby="commerce-tab-orders"
+                    aria-labelledby={multiTab ? 'commerce-tab-orders' : undefined}
                   >
                     <CommerceWebOrders
                       key={`orders-${selected.id}`}
@@ -827,7 +845,7 @@ export function CompanyCommerce(props: {
                 ) : null}
 
                 {tab === 'prices' && selected ? (
-                  <div className="party-tab-panel" role="tabpanel" id="commerce-panel-prices" aria-labelledby="commerce-tab-prices">
+                  <div className="party-tab-panel" role={multiTab ? 'tabpanel' : undefined} id="commerce-panel-prices" aria-labelledby={multiTab ? 'commerce-tab-prices' : undefined}>
                     <CommercePrices key={`prices-${selected.id}`} connectionId={selected.id} canWrite={props.canWrite} data={selected.prices} />
                   </div>
                 ) : null}
@@ -835,9 +853,9 @@ export function CompanyCommerce(props: {
                 {tab === 'payments' && selected ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-payments"
-                    aria-labelledby="commerce-tab-payments"
+                    aria-labelledby={multiTab ? 'commerce-tab-payments' : undefined}
                   >
                     <CommercePaymentsCard
                         key={`payments-${selected.id}`}
@@ -853,9 +871,9 @@ export function CompanyCommerce(props: {
                 {tab === 'settings' && selected ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-settings"
-                    aria-labelledby="commerce-tab-settings"
+                    aria-labelledby={multiTab ? 'commerce-tab-settings' : undefined}
                   >
                     <div className="commerce-panel-stack">
                     <form action={updateCommerceConnectionFromForm} className="commerce-card">
@@ -948,9 +966,9 @@ export function CompanyCommerce(props: {
                 {tab === 'developer' && selected ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-developer"
-                    aria-labelledby="commerce-tab-developer"
+                    aria-labelledby={multiTab ? 'commerce-tab-developer' : undefined}
                   >
                     <p className="field-help">
                       For whoever builds or runs your website. Issue a key, paste it into the plugin or your server, then
@@ -1063,9 +1081,9 @@ export function CompanyCommerce(props: {
                 {tab === 'mapping' ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-mapping"
-                    aria-labelledby="commerce-tab-mapping"
+                    aria-labelledby={multiTab ? 'commerce-tab-mapping' : undefined}
                   >
                     {!selected ? (
                       <section className="commerce-empty-panel">
@@ -1385,9 +1403,9 @@ export function CompanyCommerce(props: {
                 {tab === 'activity' ? (
                   <div
                     className="party-tab-panel"
-                    role="tabpanel"
+                    role={multiTab ? 'tabpanel' : undefined}
                     id="commerce-panel-activity"
-                    aria-labelledby="commerce-tab-activity"
+                    aria-labelledby={multiTab ? 'commerce-tab-activity' : undefined}
                   >
                     {!selected ? (
                       <section className="commerce-empty-panel">

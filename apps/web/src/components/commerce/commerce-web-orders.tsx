@@ -468,7 +468,7 @@ export function CommerceWebOrders({
                 {['shipped', 'out_for_delivery', 'delivered'].includes(open.fulfilment.status) ? actionForm('returned', 'Mark returned') : null}
                 <a
                   className="button secondary"
-                  href={`/company/commerce/packing-slip?connection=${encodeURIComponent(connectionId)}&order=${encodeURIComponent(open.id)}`}
+                  href={`/ecommerce/orders/packing-slip?connection=${encodeURIComponent(connectionId)}&order=${encodeURIComponent(open.id)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

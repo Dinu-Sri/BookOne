@@ -17,9 +17,9 @@ export default async function WithholdingCertificatePage({ params }: { params: P
   try {
     [tenant, cert] = await Promise.all([getTenantInfo(), getWithholdingCertificate(id)]);
   } catch {
-    redirect(`/login?from=/purchase/withholding/${id}`);
+    redirect(`/login?from=/tax/withholding/${id}`);
   }
-  await assertScreenAccess('/purchase/withholding', 'read');
+  await assertScreenAccess('/tax/withholding', 'read');
   if (!cert) notFound();
   const status =
     cert.status === 'paid'
@@ -32,7 +32,7 @@ export default async function WithholdingCertificatePage({ params }: { params: P
     <BookOneShell active="Withholding tax" tenant={tenant}>
       <div className="workspace ux-page wht-cert">
         <div className="wht-cert-actions">
-          <FormBackLink href={`/purchase/withholding?month=${cert.month}`} parent="Withholding tax" />
+          <FormBackLink href={`/tax/withholding?month=${cert.month}`} parent="Withholding tax" />
         </div>
         <section className="ux-card wht-sheet" aria-label="Certificate">
           <header className="wht-sheet-head">

@@ -1,5 +1,5 @@
 /** Sellable / nav modules (accounting + company are always on). */
-export const MODULE_KEYS = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'assets', 'hr', 'ai'] as const;
+export const MODULE_KEYS = ['sales', 'purchase', 'inventory', 'pos', 'rental', 'assets', 'hr', 'ai', 'ecommerce'] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
 export type TenantModules = Record<ModuleKey, boolean>;
@@ -8,7 +8,7 @@ export const PLANS = ['starter', 'growth', 'pro'] as const;
 export type PlanId = (typeof PLANS)[number];
 
 export const MODULE_CATALOG: {
-  key: ModuleKey | 'accounting' | 'company';
+  key: ModuleKey | 'accounting' | 'company' | 'tax';
   name: string;
   summary: string;
   alwaysOn?: boolean;
@@ -23,6 +23,12 @@ export const MODULE_CATALOG: {
     key: 'company',
     name: 'Company',
     summary: 'Profile, tax, brands, locations, domains.',
+    alwaysOn: true,
+  },
+  {
+    key: 'tax',
+    name: 'Tax',
+    summary: 'VAT settings, input VAT, withholding tax and tax numbers.',
     alwaysOn: true,
   },
   {
@@ -65,17 +71,22 @@ export const MODULE_CATALOG: {
     name: 'AI',
     summary: 'The AI panel: Ask the books, within a monthly AI budget. Off until the super admin turns it on.',
   },
+  {
+    key: 'ecommerce',
+    name: 'E-commerce',
+    summary: 'Online orders, catalogue and prices for WooCommerce and custom websites; brand websites later.',
+  },
 ];
 
 export function modulesForPlan(plan: string): TenantModules {
   const p = (plan || 'starter').toLowerCase();
   if (p === 'pro') {
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false, ai: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false, ai: false, ecommerce: true };
   }
   if (p === 'growth') {
-    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, assets: false, hr: false, ai: false };
+    return { sales: true, purchase: true, inventory: true, pos: false, rental: false, assets: false, hr: false, ai: false, ecommerce: true };
   }
-  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false };
+  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false, ecommerce: false };
 }
 
 export function modulesFromForm(formData: FormData, plan: string): TenantModules {
@@ -94,19 +105,23 @@ export function modulesFromForm(formData: FormData, plan: string): TenantModules
 
 export function normalizeModules(raw: unknown, plan = 'starter'): TenantModules {
   const base = modulesForPlan(plan);
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  // Nothing stored: plan defaults, but E-commerce stays on (it was open to every company before v2.66.0; see below).
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...base, ecommerce: true };
   const obj = raw as Record<string, unknown>;
   // Empty object → treat as “legacy full access” for existing tenants, then apply plan defaults
   // only for missing keys; prefer explicit false when set.
   const hasAny = MODULE_KEYS.some((k) => k in obj);
   if (!hasAny) {
     // Legacy tenants with no flags: keep everything sellable on (except HR).
-    return { sales: true, purchase: true, inventory: true, pos: true, rental: false, assets: false, hr: false, ai: false };
+    return { sales: true, purchase: true, inventory: true, pos: true, rental: false, assets: false, hr: false, ai: false, ecommerce: true };
   }
   const out = { ...base };
   for (const key of MODULE_KEYS) {
     if (key in obj) out[key] = Boolean(obj[key]);
   }
+  // CommerceBridge was part of Company, open to every company, until E-commerce became its own module (v2.66.0).
+  // A company saved before then has no 'ecommerce' flag: keep it on, so nobody loses the screens.
+  if (!('ecommerce' in obj)) out.ecommerce = true;
   return out;
 }
 
@@ -116,6 +131,7 @@ export function suiteModuleKey(suiteId: string): ModuleKey | null {
   if (suiteId === 'purchase') return 'purchase';
   if (suiteId === 'inventory') return 'inventory';
   if (suiteId === 'assets') return 'assets';
+  if (suiteId === 'ecommerce') return 'ecommerce';
   return null;
 }
 

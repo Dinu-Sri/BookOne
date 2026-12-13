@@ -13113,3 +13113,16 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .ux-filter-row { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 0; }
 .ux-filter-row .select-field { min-width: 200px; flex: 0 1 240px; }
 .set-notice { margin: 8px 0 0; color: var(--ink-soft); font-size: 13px; }
+
+/* Tax overview (v2.66.0) */
+.tax-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
+.tax-statement { padding: 0 16px 12px; max-width: 600px; }
+.tax-statement .is-total + div { margin-top: 10px; }
+.tax-month-foot { margin: 0; padding: 0 16px 14px; }
+.tax-links { list-style: none; margin: 0; padding: 0 16px 8px; }
+.tax-links li { display: grid; grid-template-columns: minmax(130px, 180px) minmax(0, 1fr); gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tax-links li:first-child { border-top: 0; }
+.tax-links a { font-weight: 650; }
+.tax-links span { color: var(--ink-muted); font-size: 13px; }
+@media (max-width: 640px) { .tax-links li { grid-template-columns: minmax(0, 1fr); } }
+.set-moved-note { margin: 0; padding: 10px 16px 0; }

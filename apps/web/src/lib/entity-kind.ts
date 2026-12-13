@@ -17,6 +17,8 @@ export type TenantModulesShape = {
   hr: boolean;
   /** Built-in AI (087): off until the super admin turns it on. */
   ai: boolean;
+  /** E-commerce menu (v2.66.0); on for companies saved before it existed. */
+  ecommerce: boolean;
 };
 
 export function parseEntityKind(raw: unknown): EntityKind {
@@ -37,11 +39,11 @@ export function modulesForEntityKind(
   },
 ): TenantModulesShape {
   if (entityKind === 'personal' || entityKind === 'pending') {
-    return { sales: false, purchase: false, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false };
+    return { sales: false, purchase: false, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false, ecommerce: false };
   }
   if (entityKind === 'sole_prop') {
     if (capability === 'full') {
-      return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false, ai: false };
+      return { sales: true, purchase: true, inventory: true, pos: true, rental: true, assets: false, hr: false, ai: false, ecommerce: true };
     }
     // lite: sales/purchase on; inventory/pos only if preserving view after downgrade
     return {
@@ -53,10 +55,12 @@ export function modulesForEntityKind(
       assets: false,
       hr: false,
       ai: false,
+      // Online orders already taken stay reachable after a downgrade, like inventory history.
+      ecommerce: !!opts?.preserveAdvancedView,
     };
   }
   // company — starter-like defaults
-  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false };
+  return { sales: true, purchase: true, inventory: false, pos: false, rental: false, assets: false, hr: false, ai: false, ecommerce: false };
 }
 
 export type ModuleWriteKey = 'sales' | 'purchase' | 'inventory' | 'pos' | 'rental' | 'assets' | 'hr';

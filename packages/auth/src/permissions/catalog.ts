@@ -180,11 +180,11 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'rental.dispatch', label: 'Dispatch / returns', href: '/inventory/on-rent', module: 'rental', writeable: true },
   { keyPrefix: 'assets.register', label: 'Fixed assets', href: '/assets', module: 'assets', writeable: true },
   { keyPrefix: 'company.details', label: 'Company Details', href: '/company/details', module: 'company', writeable: true },
-  { keyPrefix: 'company.tax', label: 'Tax Info', href: '/company/tax', module: 'company', writeable: true },
+  { keyPrefix: 'company.tax', label: 'Tax Info', href: '/tax/registrations', module: 'company', writeable: true },
   { keyPrefix: 'company.sales_settings', label: 'Sales Settings', href: '/company/sales', module: 'company', writeable: true },
   { keyPrefix: 'company.document_styles', label: 'Document styles', href: '/company/document-styles', module: 'company', writeable: true },
   { keyPrefix: 'company.purchase_settings', label: 'Purchase Settings', href: '/company/purchase', module: 'company', writeable: true },
-  { keyPrefix: 'company.commerce', label: 'Commerce API', href: '/company/commerce', module: 'company', writeable: true },
+  { keyPrefix: 'company.commerce', label: 'Commerce API', href: '/ecommerce', module: 'company', writeable: true },
   { keyPrefix: 'company.inventory_settings', label: 'Inventory Settings', href: '/company/inventory', module: 'company', writeable: true },
   { keyPrefix: 'company.rental_settings', label: 'Rental Settings', href: '/company/rental', module: 'company', writeable: true },
   { keyPrefix: 'company.ai_settings', label: 'AI Settings', href: '/company/ai', module: 'company', writeable: true },
@@ -287,10 +287,15 @@ export function screenKeyFromHref(href: string): string | null {
   if (path.startsWith('/cashbook/recon')) return 'accounting.reconciliation';
   // Cheques and customer debit notes are part of receiving payments.
   if (path.startsWith('/sales/cheques') || path.startsWith('/sales/debit-notes')) return 'sales.payments';
-  // Withholding tax is kept when suppliers are paid and paid to the IRD from the same job.
-  if (path.startsWith('/purchase/withholding')) return 'purchase.payments';
+  // Withholding tax is kept when suppliers are paid and paid to the IRD from the same job (Tax menu from v2.66.0).
+  if (path.startsWith('/tax/withholding') || path.startsWith('/purchase/withholding')) return 'purchase.payments';
   // Input VAT on shared costs is read with Purchases; the year-end adjustment also needs Sales settings.
-  if (path.startsWith('/purchase/input-vat')) return 'purchase.bills';
+  if (path.startsWith('/tax/input-vat') || path.startsWith('/purchase/input-vat')) return 'purchase.bills';
+  // VAT settings moved out of Sales settings and keep its permission; the overview and tax numbers use Tax Info.
+  if (path.startsWith('/tax/vat')) return 'company.sales_settings';
+  if (path === '/tax' || path.startsWith('/tax/registrations') || path === '/company/tax') return 'company.tax';
+  // Every E-commerce screen is CommerceBridge and keeps its one permission.
+  if (path === '/ecommerce' || path.startsWith('/ecommerce/')) return 'company.commerce';
   // Loyalty points are a promotion like discounts; saving settings, adjusting and expiring points also need Sales settings.
   if (path.startsWith('/sales/loyalty')) return 'sales.discounts';
   // The Fixed assets menu and its company settings share one permission.
@@ -318,6 +323,9 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Cheques') return 'sales.payments';
   if (label === 'Withholding tax') return 'purchase.payments';
   if (label === 'Input VAT') return 'purchase.bills';
+  if (label === 'VAT settings') return 'company.sales_settings';
+  if (label === 'Tax overview' || label === 'Tax numbers') return 'company.tax';
+  if (['E-commerce overview', 'Online orders', 'Online catalogue', 'Online prices', 'Payments and delivery', 'Channels', 'Developer API'].includes(label ?? '')) return 'company.commerce';
   if (label === 'Loyalty points') return 'sales.discounts';
   if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings', 'Asset verification'].includes(label ?? '')) return 'assets.register';
   return screenKeyFromHref(href);

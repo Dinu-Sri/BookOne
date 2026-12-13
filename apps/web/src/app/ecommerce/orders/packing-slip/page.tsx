@@ -18,15 +18,15 @@ export default async function PackingSlipPage({
   try {
     tenant = await getTenantInfo();
   } catch {
-    redirect('/login?from=/company/commerce');
+    redirect('/login?from=/ecommerce/orders');
   }
-  if ((tenant.accessByLabel?.['Commerce API'] ?? 'none') === 'none') redirect(tenant.landingHref ?? '/?denied=1');
+  if ((tenant.accessByLabel?.['Commerce API'] ?? 'none') === 'none' || tenant.modules?.ecommerce === false) redirect(tenant.landingHref ?? '/?denied=1');
   const q = await searchParams;
   const operator = await operatorFromSession();
   const order = await withCommerceService(operator.tenantId, (service) =>
     service.getWebOrder(operator, q.connection ?? '', q.order ?? ''),
   ).catch(() => null);
-  if (!order) redirect('/company/commerce?tab=orders');
+  if (!order) redirect('/ecommerce/orders');
 
   const view = await withTenantContext(operator.tenantId, async () => {
     const chosen = await inUseVersion(operator.tenantId, 'packing_slip');
@@ -43,7 +43,7 @@ export default async function PackingSlipPage({
   });
   if (view) {
     return (
-      <DesignPrintSheet design={view.design} data={view.data} backHref="/company/commerce?tab=orders" backLabel="Back to orders" />
+      <DesignPrintSheet design={view.design} data={view.data} backHref="/ecommerce/orders" backLabel="Back to orders" />
     );
   }
 

@@ -122,7 +122,7 @@ export function CommercePrices({ connectionId, canWrite, data }: { connectionId:
                     <td className="commerce-inline-actions">
                       <Button
                         type="button"
-                        onClick={() => router.push(`/company/commerce?tab=prices&connection=${connectionId}&list=${l.id}`)}
+                        onClick={() => router.push(`/ecommerce/prices?connection=${connectionId}&list=${l.id}`)}
                       >
                         Edit prices
                       </Button>

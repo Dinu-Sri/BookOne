@@ -27,9 +27,9 @@ export default async function WithholdingPage({ searchParams }: { searchParams: 
   try {
     [tenant, register, options] = await Promise.all([getTenantInfo(), listWithholding(), getDocumentFormOptions()]);
   } catch {
-    redirect('/login?from=/purchase/withholding');
+    redirect('/login?from=/tax/withholding');
   }
-  await assertScreenAccess('/purchase/withholding', 'read');
+  await assertScreenAccess('/tax/withholding', 'read');
   const canWrite = jobCanWrite(tenant, 'Pay Vendors');
   const months = register.months;
   const month = raw && /^\d{4}-\d{2}$/.test(raw) ? raw : (months.find((m) => m.toPay > 0)?.month ?? months[0]?.month ?? null);
@@ -71,7 +71,7 @@ export default async function WithholdingPage({ searchParams }: { searchParams: 
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    <Link className="wht-cert-link" href={`/purchase/withholding/${r.id}`}>
+                    <Link className="wht-cert-link" href={`/tax/withholding/${r.id}`}>
                       {r.certificateNumber}
                     </Link>
                   </td>
@@ -131,7 +131,7 @@ export default async function WithholdingPage({ searchParams }: { searchParams: 
           <a className="button secondary" href={`/api/withholding/schedule?month=${schedule.month}`}>
             Download CSV
           </a>
-          <Link className="button primary" href={`/purchase/withholding/schedule?month=${schedule.month}`}>
+          <Link className="button primary" href={`/tax/withholding/schedule?month=${schedule.month}`}>
             Open printable schedule
           </Link>
         </div>
@@ -181,7 +181,7 @@ export default async function WithholdingPage({ searchParams }: { searchParams: 
               {months.length ? (
                 <nav className="wht-head-months" aria-label="Months">
                   {months.slice(0, 12).map((m) => (
-                    <Link key={m.month} href={`/purchase/withholding?month=${m.month}`} aria-current={m.month === month ? 'page' : undefined}>
+                    <Link key={m.month} href={`/tax/withholding?month=${m.month}`} aria-current={m.month === month ? 'page' : undefined}>
                       {m.month}
                     </Link>
                   ))}

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSalesSettings, saveSalesSettingsFromForm } from '@/app/actions/sales-settings';
 import {
@@ -20,8 +21,6 @@ import {
   TextRow,
 } from '@/components/settings/settings-kit';
 import { ThirdPartySettingsRows } from '@/components/settings/third-party-settings-rows';
-import { InputVatSettingsCard } from '@/components/settings/input-vat-settings-card';
-import { getInputVatSettingsForPage } from '@/app/actions/input-vat';
 import { formatDocumentNumber } from '@/lib/document-number';
 import { jobCanWrite } from '@/lib/access';
 import { sectorNeedsAttachment } from '@/lib/third-party-rules';
@@ -56,7 +55,6 @@ export default async function CompanySalesSettingsPage() {
   let registers;
   let sector: string | null = null;
   let locationOptions: { id: string; name: string; code: string | null }[] = [];
-  let inputVat: Awaited<ReturnType<typeof getInputVatSettingsForPage>> | null = null;
   try {
     [tenant, settings, registers] = await Promise.all([
       getTenantInfo(),
@@ -64,7 +62,6 @@ export default async function CompanySalesSettingsPage() {
       listPosRegisters(),
     ]);
     const company = await getCompanySettingsData().catch(() => null);
-    inputVat = await getInputVatSettingsForPage().catch(() => null);
     sector = company?.profile?.businessSector ?? null;
     locationOptions = (company?.locations ?? []).map((l) => ({
       id: l.id,
@@ -85,7 +82,7 @@ export default async function CompanySalesSettingsPage() {
           <div className="ux-head-text">
             <div>
               <h1 className="page-title">Sales settings</h1>
-              <p>Set VAT, how invoices and quotations are numbered, and your shop tills.</p>
+              <p>Set how invoices and quotations are numbered, and your shop tills.</p>
             </div>
           </div>
         </header>
@@ -95,27 +92,14 @@ export default async function CompanySalesSettingsPage() {
             <SettingsForm
               id="sales-settings"
               action={canWrite ? saveSalesSettingsFromForm : undefined}
-              title="Invoices and VAT"
+              title="Invoices"
               saveLabel="Save sales settings"
               readOnly={!canWrite}
               readOnlyNote="Read only: this job cannot change sales settings."
             >
-              <SettingsSection title="VAT">
-                <SwitchRow
-                  name="vatRegistered"
-                  label="VAT registered"
-                  help="Turns on tax invoices for office invoices and the POS."
-                  defaultChecked={settings.vatRegistered}
-                />
-                <TextRow name="vatRatePercent" label="VAT rate %" help="For local tax invoices." inputMode="decimal" defaultValue={settings.vatRatePercent} />
-                <TextRow name="exportVatRatePercent" label="Export VAT rate %" inputMode="decimal" defaultValue={settings.exportVatRatePercent} />
-                <TextRow
-                  name="taxInvoiceDeptCode"
-                  label="Tax invoice department code"
-                  help="Tax invoice serials look like 26JUL_01/1, where 01 is this code."
-                  defaultValue={settings.taxInvoiceDeptCode}
-                />
-              </SettingsSection>
+              <p className="set-notice set-moved-note">
+                VAT registration, rates and the tax invoice code moved to <Link href="/tax/vat">Tax → VAT settings</Link>.
+              </p>
 
               <SettingsSection title="New invoices">
                 <SelectRow
@@ -190,10 +174,6 @@ export default async function CompanySalesSettingsPage() {
                 <SelectRow name="quoteReset" label="Start again at 1" defaultValue={settings.quoteReset} options={RESET_OPTIONS} />
               </SettingsSection>
             </SettingsForm>
-
-            {settings.vatRegistered && inputVat ? (
-              <InputVatSettingsCard settings={inputVat.settings} expenseAccounts={inputVat.expenseAccounts} readOnly={!canWrite} />
-            ) : null}
 
             <section className="ux-card" id="pos-registers" aria-labelledby="pos-registers-title">
               <header className="ux-card-head">

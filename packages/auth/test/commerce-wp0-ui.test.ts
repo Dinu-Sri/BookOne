@@ -41,8 +41,10 @@ describe('Commerce API screen', () => {
     }
   });
 
-  it('old ?tab=connections links still open the screen (Overview)', () => {
+  it('old /company/commerce?tab= links open the matching E-commerce screen (unknown tabs: the overview)', () => {
     const page = read('apps/web/src/app/company/commerce/page.tsx');
-    expect(page).toMatch(/\?\? 'overview'/);
+    expect(page).toMatch(/redirect\(ecommercePath\(one\('tab'\), rest\)\)/);
+    const routes = read('apps/web/src/lib/ecommerce-routes.ts');
+    expect(routes).toMatch(/return hit \?\? 'overview'/);
   });
 });

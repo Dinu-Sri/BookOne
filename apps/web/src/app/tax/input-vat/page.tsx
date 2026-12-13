@@ -19,9 +19,9 @@ export default async function InputVatPage({ searchParams }: { searchParams: Pro
   try {
     [tenant, data] = await Promise.all([getTenantInfo(), getInputVatOverview(yearParam)]);
   } catch {
-    redirect('/login?from=/purchase/input-vat');
+    redirect('/login?from=/tax/input-vat');
   }
-  await assertScreenAccess('/purchase/input-vat', 'read');
+  await assertScreenAccess('/tax/input-vat', 'read');
   const canAdjust = jobCanWrite(tenant, 'Sales Settings');
   const { settings, year, years, months, documents, trueUps, plan, yearEnded } = data;
   const live = documents.filter((d) => !d.reversed);
@@ -33,7 +33,7 @@ export default async function InputVatPage({ searchParams }: { searchParams: Pro
   const off = !settings.enabled ? (
     <p className="ux-empty">
       VAT on shared costs is off. A company that sells both taxable and exempt goods turns it on in{' '}
-      <Link href="/company/sales">Company → Sales settings</Link>; until then every purchase claims all its VAT.
+      <Link href="/tax/vat">Tax → VAT settings</Link>; until then every purchase claims all its VAT.
     </p>
   ) : null;
 
@@ -166,7 +166,7 @@ export default async function InputVatPage({ searchParams }: { searchParams: Pro
         <ScreenTabs
           label="Input VAT"
           actions={
-            <Link href="/company/sales" className="button secondary">
+            <Link href="/tax/vat" className="button secondary">
               VAT settings
             </Link>
           }
@@ -175,7 +175,7 @@ export default async function InputVatPage({ searchParams }: { searchParams: Pro
               {years.length > 1 ? (
                 <nav className="wht-head-months" aria-label="Financial years">
                   {years.slice(0, 6).map((y) => (
-                    <Link key={y.endDate} href={`/purchase/input-vat?year=${y.endDate}`} aria-current={y.endDate === year.endDate ? 'page' : undefined}>
+                    <Link key={y.endDate} href={`/tax/input-vat?year=${y.endDate}`} aria-current={y.endDate === year.endDate ? 'page' : undefined}>
                       {y.label}
                     </Link>
                   ))}

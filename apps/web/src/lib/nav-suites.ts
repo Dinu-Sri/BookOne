@@ -35,6 +35,9 @@ import {
   ScanLine,
   Gift,
   Sparkles,
+  Store,
+  Truck,
+  Code2,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -121,10 +124,20 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Import Purchases', icon: Globe2, href: '/purchase/import' },
       { label: 'Purchase Returns', icon: BookOpenCheck, href: '/purchase/returns' },
       { label: 'Pay Vendors', icon: Landmark, href: '/purchase/payments' },
-      { label: 'Withholding tax', icon: Percent, href: '/purchase/withholding' },
-      { label: 'Input VAT', icon: Percent, href: '/purchase/input-vat' },
       { label: 'AP Aging', icon: CalendarDays, href: '/purchase/aging' },
       { label: 'Suppliers', icon: Building2, href: '/purchase/suppliers' },
+    ],
+  },
+  {
+    id: 'tax',
+    label: 'Tax',
+    icon: Percent,
+    items: [
+      { label: 'Tax overview', icon: LayoutDashboard, href: '/tax' },
+      { label: 'VAT settings', icon: SlidersHorizontal, href: '/tax/vat' },
+      { label: 'Input VAT', icon: Percent, href: '/tax/input-vat' },
+      { label: 'Withholding tax', icon: Percent, href: '/tax/withholding' },
+      { label: 'Tax numbers', icon: FileText, href: '/tax/registrations' },
     ],
   },
   {
@@ -161,6 +174,20 @@ export const NAV_SUITES: NavSuite[] = [
     ],
   },
   {
+    id: 'ecommerce',
+    label: 'E-commerce',
+    icon: Store,
+    items: [
+      { label: 'E-commerce overview', icon: LayoutDashboard, href: '/ecommerce' },
+      { label: 'Online orders', icon: ClipboardList, href: '/ecommerce/orders' },
+      { label: 'Online catalogue', icon: Package, href: '/ecommerce/catalogue' },
+      { label: 'Online prices', icon: Tags, href: '/ecommerce/prices' },
+      { label: 'Payments and delivery', icon: Truck, href: '/ecommerce/payments' },
+      { label: 'Channels', icon: Plug, href: '/ecommerce/channels' },
+      { label: 'Developer API', icon: Code2, href: '/ecommerce/developer' },
+    ],
+  },
+  {
     id: 'company',
     label: 'Company',
     icon: Building2,
@@ -170,7 +197,6 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Print designs', icon: Printer, href: '/company/print-designs' },
       { label: 'Purchase Settings', icon: ShoppingCart, href: '/company/purchase' },
       { label: 'AgentBridge', icon: Bot, href: '/company/agent-bridge' },
-      { label: 'Commerce API', icon: Plug, href: '/company/commerce' },
       { label: 'Inventory Settings', icon: Package, href: '/company/inventory' },
       { label: 'Rental Settings', icon: CalendarDays, href: '/company/rental' },
       { label: 'Asset Settings', icon: Armchair, href: '/company/assets' },

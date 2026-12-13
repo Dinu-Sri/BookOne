@@ -51,7 +51,7 @@ describe('Commerce WP3-WP7 (web side)', () => {
     expect(dev).not.toMatch(/type="date"/);
     expect(dev).toContain('withFormPending');
     expect(read('apps/web/src/components/commerce/company-commerce.tsx')).toContain('<CommerceWebhooksCard');
-    expect(existsSync(path.join(ROOT, 'apps/web/src/app/company/commerce/packing-slip/page.tsx'))).toBe(true);
+    expect(existsSync(path.join(ROOT, 'apps/web/src/app/ecommerce/orders/packing-slip/page.tsx'))).toBe(true);
     const orders = read('apps/web/src/components/commerce/commerce-web-orders.tsx');
     expect(orders).toContain("actionForm('returned', 'Mark returned')");
     expect(orders).toContain('Packing slip');

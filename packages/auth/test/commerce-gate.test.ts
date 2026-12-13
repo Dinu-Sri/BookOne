@@ -16,6 +16,8 @@ describe('Commerce C1–C3 CoreGuard contracts', () => {
     expect(PERMISSION_KEYS).toContain('company.commerce.read');
     expect(PERMISSION_KEYS).toContain('company.commerce.write');
     expect(screenKeyFromHref('/company/commerce')).toBe('company.commerce');
+    expect(screenKeyFromHref('/ecommerce')).toBe('company.commerce');
+    expect(screenKeyFromHref('/ecommerce/developer')).toBe('company.commerce');
     expect(templateByKey('owner')!.grants).toContain('company.commerce.write');
     expect(templateByKey('viewer')!.grants).toContain('company.commerce.read');
     expect(templateByKey('viewer')!.grants).not.toContain('company.commerce.write');
@@ -85,9 +87,9 @@ describe('Commerce C1–C3 CoreGuard contracts', () => {
     const spec = read('apps/web/e2e/coreguard-commerce.spec.ts');
     expect(spec).toMatch(/COREGUARD_ROOT/);
     expect(spec).toMatch(/commerce-results\.json/);
-    expect(spec).toMatch(/getByRole\('heading', \{ name: 'Commerce API' \}\)/);
+    expect(spec).toMatch(/getByRole\('heading', \{ name: 'Developer API' \}\)/);
     const commerceUi = read('apps/web/src/components/commerce/company-commerce.tsx');
-    expect(commerceUi).toMatch(/Connect your website so BookOne can share stock levels and receive orders/);
+    expect(read('apps/web/src/lib/ecommerce-routes.ts')).toMatch(/Orders from your online stores/);
     expect(commerceUi).toMatch(/Map products and test sync/);
     expect(commerceUi).toMatch(/Last mapping change/);
     expect(commerceUi).toMatch(/Open Products/);

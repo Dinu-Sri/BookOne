@@ -13,21 +13,21 @@ export const metadata = { title: 'Withholding tax schedule' };
 /** Printable monthly schedule to send to the IRD with the payment. */
 export default async function WithholdingSchedulePage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { month = '' } = await searchParams;
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) redirect('/purchase/withholding');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) redirect('/tax/withholding');
   let tenant;
   let schedule;
   try {
     [tenant, schedule] = await Promise.all([getTenantInfo(), getWithholdingSchedule(month)]);
   } catch {
-    redirect(`/login?from=/purchase/withholding/schedule?month=${month}`);
+    redirect(`/login?from=/tax/withholding/schedule?month=${month}`);
   }
-  await assertScreenAccess('/purchase/withholding', 'read');
+  await assertScreenAccess('/tax/withholding', 'read');
 
   return (
     <BookOneShell active="Withholding tax" tenant={tenant}>
       <div className="workspace ux-page wht-cert wht-schedule-page">
         <div className="wht-cert-actions">
-          <FormBackLink href={`/purchase/withholding?month=${month}#schedule`} parent="Withholding tax" />
+          <FormBackLink href={`/tax/withholding?month=${month}#schedule`} parent="Withholding tax" />
         </div>
         <section className="ux-card wht-sheet" aria-label="Withholding tax schedule">
           <header className="wht-sheet-head">

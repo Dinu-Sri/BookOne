@@ -20,22 +20,24 @@ If you see a login redirect loop, clear site cookies and try again.
 | **Simple Entry** | Quick money in/out, transfer, invoice/bill (no stock) |
 | **Sales** | Quotes, orders, invoices, payments, returns, POS list |
 | **Purchase** | PO, GRN, bills, cash purchase, pay vendors, aging |
+| **Tax** | Tax overview, VAT settings, input VAT, withholding tax, tax numbers |
 | **Inventory** | Products, stock levels, ledger, transfers, adjustments |
 | **Parties** | Customers and vendors |
 | **Accounting** | Journal, transactions, accounts, reports, reconciliation |
-| **Company** | Profile, tax, sales/purchase/inventory settings, brands, locations, **Commerce API**, **AgentBridge** |
+| **E-commerce** | Online orders, catalogue, prices, payments and delivery, channels, developer API (a module the super admin can switch off) |
+| **Company** | Profile, sales/purchase/inventory settings, brands, locations, **AgentBridge** |
 | **Docs** | This documentation (`/docs`), including public **Developers & Integrations** |
 
 ## Recommended first-day setup
 
 1. **Company → Details** — legal name, currency, timezone  
-2. **Company → Tax** — TIN / VAT if needed  
-3. **Company → Sales settings** — VAT rates, credit limit enforce (optional)  
+2. **Tax → Tax numbers** and **Tax → VAT settings** — TIN, VAT registration and rates if needed  
+3. **Company → Sales settings** — numbering, credit limit enforce (optional)  
 4. **Company → Purchase settings** — approval, GRN rules, GRNI (optional)  
 5. **Company → Locations** — warehouses if multi-site  
 6. **Accounting → Accounts** — company chart, custom banks, opening balances. Default codes in the [chart of accounts](/docs/accounting/chart-of-accounts) are templates until this company maps them  
 7. **Inventory → Products** — create physical products with cost & sell price  
 8. **Parties** — at least one customer and one vendor  
-9. Optional: **Company → Commerce API** to connect a website, or **Company → AgentBridge** for supplier-invoice intake  
+9. Optional: **E-commerce → Channels** to connect a website, or **Company → AgentBridge** for supplier-invoice intake  
 
 Then try a full loop: **purchase stock → pay vendor → sales invoice → receive payment**.

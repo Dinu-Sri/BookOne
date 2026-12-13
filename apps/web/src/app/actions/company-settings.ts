@@ -395,12 +395,12 @@ export async function saveCompanyProfile(formData: FormData): Promise<void> {
 
   revalidatePath('/settings');
   revalidatePath('/company/details');
-  revalidatePath('/company/tax');
+  revalidatePath('/tax/registrations');
 }
 
 export async function saveTaxProfile(formData: FormData): Promise<void> {
   const user = await requireTenantContext();
-  await requireWriteOrRedirect('company.tax.write', '/company/tax');
+  await requireWriteOrRedirect('company.tax.write', '/tax/registrations');
   const parsed = taxProfileSchema.parse({
     tin: String(formData.get('tin') ?? ''),
     vatNumber: String(formData.get('vatNumber') ?? ''),

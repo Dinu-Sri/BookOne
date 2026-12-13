@@ -29,21 +29,18 @@ test('Commerce settings support keyboard tabs and invalidate an edited mapping p
     if (res.request().method() === 'POST') console.log('[POST response]', res.status(), res.url(), JSON.stringify(res.headers()).slice(0, 300));
   });
   await login(page, ownerEmail, ownerPassword);
-  await page.goto('/company/commerce');
-  await expect(page.getByRole('heading', { name: 'Commerce API' })).toBeVisible();
-  // v2.20.0: keys live on the Developer tab; the screen opens on Overview.
-  await page.getByRole('tab', { name: 'Developer' }).click();
+  // v2.66.0: CommerceBridge is the E-commerce menu, one screen per old tab; the old address still lands on it.
+  await page.goto('/company/commerce?tab=developer');
+  await expect(page).toHaveURL(/\/ecommerce\/developer/);
+  await expect(page.getByRole('heading', { name: 'Developer API' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Issue scoped key' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  const overview = page.getByRole('tab', { name: 'Overview' });
-  await expect(overview).toBeVisible();
-  await overview.click();
-  await overview.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Orders' })).toBeFocused();
-  await expect(page.getByRole('tabpanel', { name: 'Orders' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Orders' }).press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Products' })).toBeFocused();
-  await expect(page.getByRole('tabpanel', { name: 'Products' })).toBeVisible();
+  await page.goto('/ecommerce');
+  await expect(page.getByRole('heading', { name: 'E-commerce', exact: true })).toBeVisible();
+  await page.goto('/ecommerce/orders');
+  await expect(page.getByRole('heading', { name: 'Online orders' })).toBeVisible();
+  await page.goto('/ecommerce/catalogue');
+  await expect(page.getByRole('heading', { name: 'Online catalogue' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Apply mapping' })).toBeDisabled();
   const product = page.getByRole('combobox', { name: 'BookOne product' });
   // v2.21: "Products on this store" sits above the link form, so bring the field into view first.
@@ -72,7 +69,10 @@ test('Commerce settings support keyboard tabs and invalidate an edited mapping p
   }
   await external.fill('changed-after-preview');
   await expect(page.getByRole('button', { name: 'Apply mapping' })).toBeDisabled();
-  await page.getByRole('tab', { name: 'Products' }).press('End');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // Channels keeps two parts as tabs: Settings and Activity.
+  await page.goto('/ecommerce/channels');
+  await page.getByRole('tab', { name: 'Settings' }).press('End');
   await expect(page.getByRole('tabpanel', { name: 'Activity' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

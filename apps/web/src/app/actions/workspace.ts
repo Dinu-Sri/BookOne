@@ -58,6 +58,7 @@ export interface TenantInfo {
     assets: boolean;
     hr: boolean;
     ai: boolean;
+    ecommerce: boolean;
   };
   userEmail?: string;
   userName?: string;

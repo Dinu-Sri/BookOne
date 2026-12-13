@@ -24,4 +24,16 @@ export const NAV_ACCESS_ALIASES: Record<string, string> = {
   'Scan asset': 'Fixed assets',
   'Asset verification': 'Fixed assets',
   'Asset Settings': 'Fixed assets',
+  // Tax menu (v2.66.0): each screen keeps the permission it had where it lived before.
+  'Tax overview': 'Tax Info',
+  'VAT settings': 'Sales Settings',
+  'Tax numbers': 'Tax Info',
+  // E-commerce menu (v2.66.0): CommerceBridge's screens keep the one Commerce API permission.
+  'E-commerce overview': 'Commerce API',
+  'Online orders': 'Commerce API',
+  'Online catalogue': 'Commerce API',
+  'Online prices': 'Commerce API',
+  'Payments and delivery': 'Commerce API',
+  Channels: 'Commerce API',
+  'Developer API': 'Commerce API',
 };

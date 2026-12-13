@@ -7,11 +7,16 @@ import { db, eq, salesSettings, withTenantContext } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
 import { AttachmentRuleError, changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
 
-const schema = z.object({
+/** VAT settings live in Tax → VAT settings from v2.66.0 and are saved on their own (saveVatSettingsFromForm). */
+const vatSchema = z.object({
   vatRatePercent: z.number().min(0).max(100),
   exportVatRatePercent: z.number().min(0).max(100),
   vatRegistered: z.boolean(),
   taxInvoiceDeptCode: z.string().min(1).max(40),
+});
+
+/** Sales settings never write the VAT columns: a form without them must not switch VAT registration off. */
+const schema = z.object({
   defaultSaleChannel: z.enum(['local', 'export']),
   defaultInvoiceKind: z.enum(['commercial', 'tax_invoice']),
   enforceCreditLimit: z.boolean(),
@@ -105,10 +110,6 @@ export async function getSalesSettings(): Promise<SalesSettingsRow> {
 
 export async function saveSalesSettingsFromForm(formData: FormData): Promise<void> {
   const parsed = schema.parse({
-    vatRatePercent: Number(String(formData.get('vatRatePercent') ?? '18').replace(/[^0-9.]/g, '')) || 18,
-    exportVatRatePercent: Number(String(formData.get('exportVatRatePercent') ?? '0').replace(/[^0-9.]/g, '')) || 0,
-    vatRegistered: formData.get('vatRegistered') === 'on' || formData.get('vatRegistered') === '1',
-    taxInvoiceDeptCode: String(formData.get('taxInvoiceDeptCode') ?? '01').trim() || '01',
     defaultSaleChannel: String(formData.get('defaultSaleChannel') ?? 'local'),
     defaultInvoiceKind: String(formData.get('defaultInvoiceKind') ?? 'commercial'),
     enforceCreditLimit:
@@ -141,10 +142,6 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
 
     const values = {
       tenantId: user.tenantId,
-      vatRatePercent: parsed.vatRatePercent.toFixed(2),
-      exportVatRatePercent: parsed.exportVatRatePercent.toFixed(2),
-      vatRegistered: parsed.vatRegistered ? '1' : '0',
-      taxInvoiceDeptCode: parsed.taxInvoiceDeptCode,
       defaultSaleChannel: parsed.defaultSaleChannel,
       defaultInvoiceKind: parsed.defaultInvoiceKind,
       enforceCreditLimit: parsed.enforceCreditLimit ? '1' : '0',
@@ -165,7 +162,7 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
     if (existing) {
       await db().update(salesSettings).set(values).where(eq(salesSettings.id, existing.id));
     } else {
-      await db().insert(salesSettings).values(values);
+      await db().insert(salesSettings).values({ ...values, ...vatColumns(DEFAULTS) });
     }
     return null;
   })).catch((error) => {
@@ -177,4 +174,42 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
   revalidatePath('/company/sales');
   revalidatePath('/sales/invoices');
   redirect('/company/sales?flash=saved');
+}
+
+function vatColumns(v: Pick<SalesSettingsRow, 'vatRatePercent' | 'exportVatRatePercent' | 'vatRegistered' | 'taxInvoiceDeptCode'>) {
+  return {
+    vatRatePercent: v.vatRatePercent.toFixed(2),
+    exportVatRatePercent: v.exportVatRatePercent.toFixed(2),
+    vatRegistered: v.vatRegistered ? '1' : '0',
+    taxInvoiceDeptCode: v.taxInvoiceDeptCode,
+  };
+}
+
+/** Tax → VAT settings: writes only the four VAT columns, under the Sales settings permission they always had. */
+export async function saveVatSettingsFromForm(formData: FormData): Promise<void> {
+  const parsed = vatSchema.parse({
+    vatRatePercent: Number(String(formData.get('vatRatePercent') ?? '18').replace(/[^0-9.]/g, '')) || 18,
+    exportVatRatePercent: Number(String(formData.get('exportVatRatePercent') ?? '0').replace(/[^0-9.]/g, '')) || 0,
+    vatRegistered: formData.get('vatRegistered') === 'on' || formData.get('vatRegistered') === '1',
+    taxInvoiceDeptCode: String(formData.get('taxInvoiceDeptCode') ?? '01').trim() || '01',
+  });
+  const user = await requireTenantContext();
+  await requireWriteOrRedirect('company.sales_settings.write', '/tax/vat');
+  await withTenantContext(user.tenantId, () =>
+    db().transaction(async () => {
+      const [existing] = await db()
+        .select({ id: salesSettings.id })
+        .from(salesSettings)
+        .where(eq(salesSettings.tenantId, user.tenantId))
+        .limit(1);
+      const vat = { ...vatColumns(parsed), updatedAt: new Date() };
+      if (existing) await db().update(salesSettings).set(vat).where(eq(salesSettings.id, existing.id));
+      else await db().insert(salesSettings).values({ tenantId: user.tenantId, ...vat });
+    }),
+  );
+  const { redirect } = await import('next/navigation');
+  revalidatePath('/tax/vat');
+  revalidatePath('/company/sales');
+  revalidatePath('/sales/invoices');
+  redirect('/tax/vat?flash=saved');
 }

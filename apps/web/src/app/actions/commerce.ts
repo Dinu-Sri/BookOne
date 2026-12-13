@@ -1,5 +1,6 @@
 'use server';
 
+import { ecommercePath } from '@/lib/ecommerce-routes';
 import { revalidatePath } from 'next/cache';
 import { probeModuleWriteDetail } from '@/lib/module-access';
 import { redirect } from 'next/navigation';
@@ -49,25 +50,22 @@ function rethrowNav(error: unknown): void {
   if (digest.startsWith('NEXT_REDIRECT') || digest.startsWith('NEXT_NOT_FOUND')) throw error;
 }
 
+/** Back to the E-commerce screen that holds the tab the form came from (v2.66.0: one screen per old tab). */
 function commercePath(formData: FormData, extra: Record<string, string | undefined> = {}) {
-  const params = new URLSearchParams();
   const tab = String(formData.get('tab') ?? extra.tab ?? 'overview');
-  const connection = String(formData.get('connectionId') ?? extra.connection ?? '');
-  if (tab) params.set('tab', tab);
-  if (connection) params.set('connection', connection);
-  if (extra.saved) params.set('saved', extra.saved);
-  if (extra.err) params.set('err', extra.err);
-  if (extra.published) params.set('published', extra.published);
   const list = extra.list ?? (tab === 'prices' ? String(formData.get('priceListId') ?? '') : '');
-  if (list) params.set('list', list);
-  const order = String(formData.get('orderId') ?? extra.order ?? '');
-  if (order) params.set('order', order);
-  const query = params.toString();
-  return query ? `/company/commerce?${query}` : '/company/commerce';
+  return ecommercePath(tab, {
+    connection: String(formData.get('connectionId') ?? extra.connection ?? ''),
+    saved: extra.saved,
+    err: extra.err,
+    published: extra.published,
+    list,
+    order: String(formData.get('orderId') ?? extra.order ?? ''),
+  });
 }
 
 function finish(formData: FormData, extra: Record<string, string | undefined> = {}): never {
-  revalidatePath('/company/commerce');
+  revalidatePath('/ecommerce', 'layout');
   redirect(commercePath(formData, extra));
 }
 
@@ -97,7 +95,7 @@ export async function createCommerceConnectionFromForm(formData: FormData) {
         currency: String(formData.get('currency') ?? 'LKR'),
       }),
     );
-    revalidatePath('/company/commerce');
+    revalidatePath('/ecommerce', 'layout');
     redirect(commercePath(formData, { saved: '1', connection: row.id, tab: 'developer' }));
   } catch (e) {
     rethrowNav(e);
@@ -112,7 +110,7 @@ export async function issueCommerceCredentialFromForm(formData: FormData): Promi
     const issued = await withCommerceService(operator.tenantId, (service) =>
       service.issueCredential(operator, connectionId, parseScopes(formData.getAll('scope').map(String))),
     );
-    revalidatePath('/company/commerce');
+    revalidatePath('/ecommerce', 'layout');
     return { ok: true, token: issued.token, prefix: issued.prefix, connectionId };
   } catch (e) {
     rethrowNav(e);
@@ -127,7 +125,7 @@ export async function rotateCommerceCredentialFromForm(formData: FormData): Prom
     const issued = await withCommerceService(operator.tenantId, (service) =>
       service.rotateCredential(operator, connectionId, String(formData.get('credentialId') ?? '')),
     );
-    revalidatePath('/company/commerce');
+    revalidatePath('/ecommerce', 'layout');
     return {
       ok: true,
       token: issued.token,
@@ -659,7 +657,7 @@ export async function createCommerceWebhookFromForm(formData: FormData): Promise
     const created = await withCommerceService(operator.tenantId, (service) =>
       service.createWebhook(operator.tenantId, connectionId, { url: String(formData.get('url') ?? ''), kinds }),
     );
-    revalidatePath('/company/commerce');
+    revalidatePath('/ecommerce', 'layout');
     return { ok: true, secret: created.secret };
   } catch (e) {
     rethrowNav(e);
@@ -693,7 +691,7 @@ export async function commerceWebhookActionFromForm(formData: FormData): Promise
       }
       throw new Error('Unknown webhook action.');
     });
-    revalidatePath('/company/commerce');
+    revalidatePath('/ecommerce', 'layout');
     return { ok: true, ...out };
   } catch (e) {
     rethrowNav(e);

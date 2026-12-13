@@ -737,6 +737,8 @@ export async function adminSetTenantEntityTierFromForm(formData: FormData): Prom
           : normalizeModules(existing.modules, 'starter');
     // A change of kind or tier keeps the AI switch where the super admin left it.
     nextModules.ai = Boolean((existing.modules as { ai?: boolean } | null)?.ai) && entityKind !== 'personal' && entityKind !== 'pending';
+    // E-commerce too: a company with online stores keeps them (no stored flag = saved before v2.66.0 = on).
+    nextModules.ecommerce = normalizeModules(existing.modules, 'starter').ecommerce && entityKind !== 'personal' && entityKind !== 'pending';
 
     await db()
       .update(tenants)

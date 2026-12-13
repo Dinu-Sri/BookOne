@@ -23,7 +23,7 @@ export function DashboardControls({
   const shown = new Date(generatedAt);
   const stamp = Number.isNaN(shown.getTime())
     ? generatedAt
-    : shown.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    : shown.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Colombo' });
 
   return (
     <div className="dash-controls">

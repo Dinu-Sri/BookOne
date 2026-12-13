@@ -52,7 +52,7 @@ type Tender = 'cash' | 'card' | 'bank' | 'mixed';
 type PosMode = 'sale' | 'return';
 
 function money(n: number) {
-  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return n.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function lineTotal(l: CartLine) {
@@ -120,11 +120,13 @@ export function PosTerminal({
   const [closeNotes, setCloseNotes] = useState('');
 
   // Hardware
-  const [thermal, setThermal] = useState<ThermalStatus>(() =>
-    typeof window === 'undefined'
-      ? { supported: false, connected: false, baudRate: 9600, label: '…' }
-      : getThermalStatus(),
-  );
+  // The server cannot see the printer: both renders start from "…" and the browser fills it in after mount (React #418 on staging).
+  const [thermal, setThermal] = useState<ThermalStatus>({ supported: false, connected: false, baudRate: 9600, label: '…' });
+  const [serialSupported, setSerialSupported] = useState(false);
+  useEffect(() => {
+    setThermal(getThermalStatus());
+    setSerialSupported(isWebSerialSupported());
+  }, []);
   const [hwBusy, setHwBusy] = useState(false);
   const [openDrawerOnCash, setOpenDrawerOnCash] = useState(true);
 
@@ -1019,16 +1021,16 @@ export function PosTerminal({
       </header>
 
       <div className="pos-hw-bar">
-        <span className={`pos-hw-status ${thermal.connected ? 'ok' : isWebSerialSupported() ? 'warn' : ''}`}>
+        <span className={`pos-hw-status ${thermal.connected ? 'ok' : serialSupported ? 'warn' : ''}`}>
           Printer: {thermal.label}
         </span>
         <button
           type="button"
           className="pos-link-btn small"
-          disabled={hwBusy || !isWebSerialSupported()}
+          disabled={hwBusy || !serialSupported}
           onClick={handleConnectPrinter}
           title={
-            isWebSerialSupported()
+            serialSupported
               ? 'Connect USB thermal printer (Web Serial)'
               : 'Requires Chrome/Edge on HTTPS or localhost'
           }

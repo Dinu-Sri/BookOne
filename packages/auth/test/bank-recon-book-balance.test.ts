@@ -27,3 +27,17 @@ describe('Bank reconciliation: BookOne balance and plain wording', () => {
     expect(read('apps/web/content/docs/accounting/bank-reconciliation.mdx')).toContain('164,422.50');
   });
 });
+
+describe('Bank reconciliation: adding an entry posts to the account that was picked', () => {
+  const src = read('apps/web/src/app/actions/bank-reconciliation.ts');
+  const start = src.indexOf('async function createCaseEntry(');
+  const fn = src.slice(start, src.indexOf("const { recordEntry } = await import('@/app/actions/record-entry');", start));
+
+  it('refuses a chosen account it cannot use instead of posting to 4300 or 6800', () => {
+    const refuse = fn.indexOf('if (requested && !eligible.some((a) => a.code === requested))');
+    const fallback = fn.indexOf('pickDefaultPostingCode(');
+    expect(refuse).toBeGreaterThan(0);
+    expect(refuse).toBeLessThan(fallback);
+    expect(fn).toContain('cannot take this entry');
+  });
+});

@@ -47,7 +47,8 @@ function DateQuickAccess() {
       return new Date(view.getFullYear(), view.getMonth(), index - startOffset + 1);
     });
   }, [view]);
-  const label = today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  // Colombo time on both renders: the server runs in UTC and showed yesterday until 05:30 (React #418).
+  const label = today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo' });
   const monthLabel = view.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   useEffect(() => {

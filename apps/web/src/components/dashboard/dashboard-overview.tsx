@@ -78,8 +78,10 @@ function AgingStrip({
   title,
   widget,
   currency,
+  side,
 }: {
   title: string;
+  side: 'customer' | 'supplier';
   widget: BusinessOverview['ar'];
   currency: string;
 }) {
@@ -99,9 +101,19 @@ function AgingStrip({
               </Link>
               <span>
                 {' '}
-                of {widget.data.grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} {currency}
+                of {widget.data.grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} {currency} open
+                {side === 'customer' ? ' invoices' : ' bills'}
               </span>
             </p>
+            {Math.abs(widget.data.difference) > 0.005 ? (
+              // The open documents and the control account can differ (staging, ZZ-TEST VAT): say by how much and why.
+              <p className="dash-strip-note">
+                {side === 'customer' ? 'Receivables' : 'Payables'} in the books{' '}
+                {widget.data.controlBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}. The{' '}
+                {Math.abs(widget.data.difference).toLocaleString('en-US', { minimumFractionDigits: 2 })} difference is{' '}
+                {side === 'customer' ? 'credit notes not yet set against an invoice' : 'debit notes not yet set against a bill'}, or journals.
+              </p>
+            ) : null}
             <ol className="dash-aging-segments">
               {AGING_BUCKETS.map((bucket) => {
                 const amount = widget.data!.amounts[bucket];
@@ -246,10 +258,10 @@ export function DashboardOverview({ overview }: { overview: BusinessOverview }) 
 
       <section className="dash-summary" aria-label="Balances and exceptions">
         {overview.modules.sales ? (
-          <AgingStrip title="Customer overdue" widget={overview.ar} currency={overview.currency} />
+          <AgingStrip title="Customer overdue" side="customer" widget={overview.ar} currency={overview.currency} />
         ) : null}
         {overview.modules.purchase ? (
-          <AgingStrip title="Supplier due" widget={overview.ap} currency={overview.currency} />
+          <AgingStrip title="Supplier due" side="supplier" widget={overview.ap} currency={overview.currency} />
         ) : null}
         <div className="dash-aging-strip">
           <p className="dash-strip-title">Exceptions</p>

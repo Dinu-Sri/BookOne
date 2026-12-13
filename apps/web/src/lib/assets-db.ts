@@ -334,3 +334,30 @@ export async function assetReversalProblem(tenantId: string, transactionId: stri
   if (r.assets) return `Assets ${String(r.assets)} in Fixed assets come from this purchase. Remove them from the register first (only possible before depreciation), then undo it.`;
   return null;
 }
+
+/**
+ * What the books hold on an asset cost or accumulated depreciation account that the register does not: the books' balance
+ * (debit for cost, credit for accumulated) less the register's cost or depreciation left after disposals, as CG-F01/F02 count it.
+ */
+export async function notInRegister(tenantId: string, accountId: string, kind: 'cost' | 'accumulated'): Promise<number> {
+  const sign = kind === 'cost' ? sql`CASE WHEN jl.side = 'debit' THEN jl.amount ELSE -jl.amount END` : sql`CASE WHEN jl.side = 'credit' THEN jl.amount ELSE -jl.amount END`;
+  const register =
+    kind === 'cost'
+      ? sql`SELECT COALESCE(SUM(a.cost - COALESCE((SELECT SUM(d.cost_removed) FROM asset_disposals d WHERE d.asset_id = a.id), 0)), 0)
+              FROM assets a JOIN asset_categories c ON c.id = a.category_id
+             WHERE a.tenant_id = ${tenantId}::uuid AND c.cost_account_id = ${accountId}::uuid`
+      : sql`SELECT COALESCE(SUM(a.opening_accumulated
+                 + COALESCE((SELECT SUM(l.amount) FROM asset_depreciation_lines l WHERE l.asset_id = a.id), 0)
+                 - COALESCE((SELECT SUM(d.accumulated_removed) FROM asset_disposals d WHERE d.asset_id = a.id), 0)), 0)
+              FROM assets a JOIN asset_categories c ON c.id = a.category_id
+             WHERE a.tenant_id = ${tenantId}::uuid AND c.accumulated_account_id = ${accountId}::uuid`;
+  const [r] = await rows(sql`
+    SELECT (SELECT COALESCE(SUM(${sign}), 0)
+              FROM journal_lines jl
+              JOIN journal_entries je ON je.id = jl.journal_entry_id
+              JOIN transactions t ON t.id = je.transaction_id
+             WHERE jl.tenant_id = ${tenantId}::uuid AND jl.account_id = ${accountId}::uuid
+               AND jl.voided_at IS NULL AND je.voided_at IS NULL AND t.voided_at IS NULL)
+         - (${register}) AS room`);
+  return n(r?.room);
+}

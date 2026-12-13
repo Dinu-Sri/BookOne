@@ -169,6 +169,8 @@ export function DepositChequeForm({
   });
   const chosen = Math.round(Object.values(amounts).reduce((t, v) => t + (money(v) || 0), 0) * 100) / 100;
   const tooEarly = date < cheque.chequeDate;
+  // After the deposit the page takes a moment to come back; until then the form must not look as if nothing happened.
+  const [deposited, setDeposited] = useState(false);
 
   function save(e: React.FormEvent) {
     e.preventDefault();
@@ -183,10 +185,25 @@ export function DepositChequeForm({
       });
       if (r.ok) {
         pushStatusToast({ kind: 'success', message: `Cheque ${cheque.chequeNumber} deposited and the receipt recorded.` });
+        setDeposited(true);
         router.refresh();
       }
       return r;
     });
+  }
+
+  if (deposited) {
+    return (
+      <div className="ux-card" role="status" aria-label="Deposit cheque">
+        <div className="ux-card-head">
+          <h2>Deposited</h2>
+          <span>Updating this page…</span>
+        </div>
+        <div className="ux-card-body">
+          <p>Cheque {cheque.chequeNumber} is deposited and the receipt is recorded.</p>
+        </div>
+      </div>
+    );
   }
 
   return (

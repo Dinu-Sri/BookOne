@@ -118,6 +118,18 @@ describe.skipIf(!runPg)('adding several assets at once', () => {
     expect(await findings()).toEqual([]);
   });
 
+  it('refuses "already in the opening balances" when the books do not hold it, and registers nothing', async () => {
+    // The laptops above posted 100 to the cost account and registered 100, so nothing is left for another asset.
+    const r = await (await actions('assets')).addOpeningAsset!({
+      categoryId: await category('Computers and IT equipment'), name: 'Not in books', acquiredOn: '2026-01-15', cost: 50, alreadyInBooks: true, operationKey: key(),
+    } as never);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).toContain('LKR 0.00');
+    expect(JSON.stringify(r)).toContain('No: post it against equity');
+    expect(await registered('Not in books')).toEqual([]);
+    expect(await findings()).toEqual([]);
+  });
+
   it('refuses more copies than the cost can share', async () => {
     const r = await (await actions('assets')).addOpeningAsset!({
       categoryId: await category('Computers and IT equipment'), name: 'Cheap thing', copies: 5, acquiredOn: '2026-01-15', cost: 0.03, alreadyInBooks: true, operationKey: key(),

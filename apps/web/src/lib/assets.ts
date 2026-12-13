@@ -230,3 +230,26 @@ export function splitAmount(total: number, n: number): number[] {
   const extra = cents - base * n;
   return Array.from({ length: n }, (_, i) => (base + (i < extra ? 1 : 0)) / 100);
 }
+
+/**
+ * An asset registered as "already in the opening balances" posts nothing, so the books must already hold it: the asset
+ * account's balance not yet in the register has to cover its cost, and likewise its depreciation to date on the accumulated
+ * depreciation account. Otherwise the register and the books disagree from the first day (CG-F01, CG-F02). Amounts in rupees.
+ */
+export function openingInBooksProblem(input: {
+  cost: number;
+  accumulated: number;
+  costAccount: { code: string; notInRegister: number };
+  accumulatedAccount?: { code: string; notInRegister: number } | null;
+}): string | null {
+  const cents = (v: number) => Math.round(v * 100);
+  const money = (v: number) => `LKR ${(cents(v) / 100).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const choose = 'Enter the opening balances first, or choose "No: post it against equity".';
+  if (cents(input.cost) > cents(input.costAccount.notInRegister)) {
+    return `The books hold ${money(Math.max(0, input.costAccount.notInRegister))} on account ${input.costAccount.code} that is not in the register yet, less than this cost of ${money(input.cost)}. ${choose}`;
+  }
+  if (input.accumulated > 0 && input.accumulatedAccount && cents(input.accumulated) > cents(input.accumulatedAccount.notInRegister)) {
+    return `The books hold ${money(Math.max(0, input.accumulatedAccount.notInRegister))} of depreciation on account ${input.accumulatedAccount.code} that is not in the register yet, less than this depreciation to date of ${money(input.accumulated)}. ${choose}`;
+  }
+  return null;
+}

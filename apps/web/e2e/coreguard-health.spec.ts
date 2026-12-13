@@ -72,8 +72,8 @@ test('a super admin follows a finding: red, acknowledged and still red, rechecke
   await page.getByRole('tab', { name: /Companies/ }).click();
 
   await row.getByRole('link').click();
-  await expect(page.getByRole('region', { name: 'Customers & suppliers' })).toContainText('LKR 50.00');
-  await page.getByRole('region', { name: 'Customers & suppliers' }).getByRole('link').click();
+  await expect(page.getByRole('region', { name: 'Customers, suppliers and assets' })).toContainText('LKR 50.00');
+  await page.getByRole('region', { name: 'Customers, suppliers and assets' }).getByRole('link').click();
 
   await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.getByText('Write who is looking at it, or what you found.').first()).toBeVisible();

@@ -47,7 +47,7 @@ export const severityWord = (severity: string) => SEVERITY[severity as CheckSeve
 export const AREAS: ReadonlyArray<{ key: CheckArea; label: string }> = [
   { key: 'ledger', label: 'Ledger' },
   { key: 'statements', label: 'Statements' },
-  { key: 'subledgers', label: 'Customers & suppliers' },
+  { key: 'subledgers', label: 'Customers, suppliers and assets' },
   { key: 'inventory', label: 'Stock' },
   { key: 'tax', label: 'Tax' },
   { key: 'platform', label: 'System' },

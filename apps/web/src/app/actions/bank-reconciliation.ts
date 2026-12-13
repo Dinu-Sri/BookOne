@@ -2376,6 +2376,11 @@ export async function createCaseEntry(input: {
     const posting = await withTenantContext(user.tenantId, () => loadReconPostingAccounts(user.tenantId));
     const eligible = isIn ? posting.income : posting.expenses;
     const requested = (isIn ? input.incomeCode : input.expenseCode)?.trim().slice(0, 20);
+    // A chosen account that is not an income (money in) or expense (money out) account is refused, never swapped silently
+    // for 4300 or 6800: the entry would land on an account nobody picked.
+    if (requested && !eligible.some((a) => a.code === requested)) {
+      throw new Error(`Account ${requested} cannot take this entry. Pick ${isIn ? 'an income' : 'an expense'} account from this company chart.`);
+    }
     const catCode =
       requested && eligible.some((a) => a.code === requested)
         ? requested

@@ -48,7 +48,7 @@ Nothing new is posted: the purchase is already in the books. One purchase can be
 
 Open **Fixed assets → Add asset** and, under **Asset owned before BookOne**, give its cost, the date it was bought, its **depreciation to date** and the month that depreciation covers. BookOne depreciates the months after that. **Save and add another** keeps the category, dates and choices so the next asset needs only its name and cost.
 
-- **Already in the opening balances? Yes**: nothing is posted; the asset is only registered.
+- **Already in the opening balances? Yes**: nothing is posted; the asset is only registered. BookOne first checks that the books hold it: the asset account must have at least its cost that is not in the register yet (and the accumulated depreciation account its depreciation to date). If not, enter the opening balances first, or choose No.
 - **No**: BookOne posts Dr cost account, Cr accumulated depreciation, Cr owner's equity.
 
 ## 4. Run depreciation each month

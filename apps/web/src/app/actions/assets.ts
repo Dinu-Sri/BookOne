@@ -11,13 +11,14 @@ import { accounts, and, db, eq, isNull, sql, withTenantContext } from '@bookone/
 import { childKey, postOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
 import { depreciationBrands } from '@/lib/asset-tracking';
-import { planStandardAssetSetup, addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, splitAmount, type AssetMethod } from '@/lib/assets';
+import { planStandardAssetSetup, addMonths, assetNow, assetTag, depreciationFor, depreciationStart, disposalLines, disposalSplit, monthEnd, monthsToRun, openingInBooksProblem, splitAmount, type AssetMethod } from '@/lib/assets';
 import {
   assetCategories,
   assetRows,
   assetSettings,
   depreciationPlan,
   purchasesToAdd,
+  notInRegister,
   rows,
   type AssetCategory,
   type AssetRow,
@@ -468,6 +469,18 @@ export async function addOpeningAsset(input: z.input<typeof openingSchema>): Pro
         const startMonth = depreciationStart(o.acquiredOn, settings.depreciationStart);
         const through = o.depreciatedThrough && o.depreciatedThrough >= startMonth ? o.depreciatedThrough : null;
         if (o.accumulated > 0 && !category.accumulated) throw new Error('This category has no accumulated depreciation account.');
+        if (o.alreadyInBooks) {
+          const problem = openingInBooksProblem({
+            cost: o.cost,
+            accumulated: o.accumulated,
+            costAccount: { code: category.cost.code, notInRegister: await notInRegister(user.tenantId, category.cost.id, 'cost') },
+            accumulatedAccount:
+              o.accumulated > 0 && category.accumulated
+                ? { code: category.accumulated.code, notInRegister: await notInRegister(user.tenantId, category.accumulated.id, 'accumulated') }
+                : null,
+          });
+          if (problem) throw new Error(problem);
+        }
         let transactionId: string | null = null;
         if (!o.alreadyInBooks) {
           const entryDate = o.entryDate ?? o.acquiredOn;

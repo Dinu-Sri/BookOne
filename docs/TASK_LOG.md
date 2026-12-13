@@ -1,3 +1,7 @@
+## 2026-12-13 — Loose ends from the staging checks (v2.64.4)
+
+v2.64.3 checked on staging (the dock clears the rows beside the AI panel). v2.64.4: an asset "already in the opening balances" is refused unless the books hold it (the cause of ZZ-TEST VAT's six CG-F01/F02 findings); the health group reads "Customers, suppliers and assets"; the dashboard aging says "open invoices" and explains a gap to the 1300 balance, and credit POS sales count as open items; React #418 fixed (POS printer status after mount, Colombo time for the dashboard stamp and header date); the cheque deposit form gives way to "Deposited" at once; a reconciliation entry on an account it cannot use is refused instead of moved to 4300/6800. Balance-sheet accounts for reconciliation entries and the agent need their own design. CHG-20261213-staging-loose-ends.
+
 ## 2026-12-13 — v2.64.2 checked on staging; dock no longer covers rows (v2.64.3)
 
 Staging v2.64.2 · 85e9593: the returned cheque and CHQ-RTN-0001 both read −12,500; Refresh rebuilt the suggestions (matched 6, including the customer advance); a recheck on the v2.64.2 worker found nothing for CG-L15. v2.64.3: beside the docked AI panel at 1366 the stacked workbench kept its full-window height (the container rule was less specific than the height rule), so the action dock covered the last BookOne rows; the container rule now uses the same selector. CHG-20261213-recon-ledger-sign.

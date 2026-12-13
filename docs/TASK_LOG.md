@@ -1,3 +1,7 @@
+## 2026-12-13 — v2.64.1 CI failure fixed (v2.64.2)
+
+v2.64.2: the Docker image workflow failed on coreguard-bank-recon: the new ledger subquery was ambiguous in selects from transactions alone (Drizzle leaves their columns unqualified), so opening a reconciliation, Refresh and the import's candidates failed. The subquery now uses its own aliases and names "transactions"."id"; new test bank-ledger-sign.test.ts; the browser test reproduced and passed locally. CHG-20261213-recon-ledger-sign.
+
 ## 2026-12-13 — v2.64.0 checked on staging; reconciliation reads the bank's ledger (v2.64.1)
 
 v2.64.1: v2.64.0 checked on staging with the live model (Ask the books figures match the reports; the agent on a 10-line ZZ-TEST statement made 5 sensible suggestions; add-entry, Not right, Tasks tab and AI Settings work). Found: a dishonoured cheque (an invoice_bill row marked money_in against the bank, ledger Cr bank) showed as money in, so the cheque deposit was offered as its match and could have been confirmed. The workbench, statement import and agent now sign BookOne entries from their ledger lines on the bank; new CoreGuard check CG-L15 (high) finds a confirmed match the ledger does not support (CoreGuard 2.20.0). Also: the workbench fits beside the docked AI panel (header wraps, stacks below 900px of its own width), and the Tasks card says Run AI again after a run. CHG-20261213-recon-ledger-sign.

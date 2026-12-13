@@ -1,6 +1,6 @@
-## 2026-12-13 — Reconciliation reads the bank's ledger (v2.64.1)
+## 2026-12-13 — Reconciliation reads the bank's ledger (v2.64.1, v2.64.2)
 
-v2.64.0 checked on staging with the live model; the agent works. Fixed in v2.64.1: dishonoured cheques showed as money in on the reconciliation (now read from the ledger, CoreGuard CG-L15), and the workbench was covered by the docked AI panel at 1366. After deploy: on ZZ-TEST v2.46 VAT's December reconciliation, CHQ-RTN-0001 shows −12,500 beside the returned cheque line; Control Room health shows CG-L15 clean. Open: a Refresh did not add new BookOne entries to an existing reconciliation locally (to look into); the receivables figures on the ZZ-TEST VAT dashboard differ (57.3K, overdue 58,250, customer balance 59,250); staging hydration error #418 on the dashboard and POS. Next: items 5, 6 and 8.
+v2.64.0 checked on staging with the live model; the agent works. Fixed in v2.64.1: dishonoured cheques showed as money in on the reconciliation (now read from the ledger, CoreGuard CG-L15), and the workbench was covered by the docked AI panel at 1366. After deploy: on ZZ-TEST v2.46 VAT's December reconciliation, CHQ-RTN-0001 shows −12,500 beside the returned cheque line; Control Room health shows CG-L15 clean. v2.64.2 fixes the v2.64.1 CI failure (an ambiguous column in the new ledger query; it also stopped Refresh). Open: the receivables figures on the ZZ-TEST VAT dashboard differ (57.3K, overdue 58,250, customer balance 59,250); staging hydration error #418 on the dashboard and POS. Next: items 5, 6 and 8.
 
 ## 2026-12-12 — Reconciliation agent built (v2.64.0, AI Release B)
 

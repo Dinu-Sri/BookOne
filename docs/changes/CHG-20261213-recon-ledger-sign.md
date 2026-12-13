@@ -1,4 +1,4 @@
-# CHG-20261213-recon-ledger-sign — Reconciliation reads the bank's ledger; workbench beside the AI panel (v2.64.1)
+# CHG-20261213-recon-ledger-sign — Reconciliation reads the bank's ledger; workbench beside the AI panel (v2.64.1, v2.64.2)
 
 Status: implemented and checked locally (unit, detector and registry tests; the dev app against `bookone_pilot`). Found while checking v2.64.0 on staging.
 
@@ -23,9 +23,15 @@ Pilot database, read before the fix: besides cheque returns, two POS sales and o
 
 ## Checked locally (bookone_pilot)
 
-A cheque recorded, deposited to 1100 against a new invoice and marked returned: `CHQ-RTN-0001` is `money_in` 4,500 with ledger −4,500 on 1100. The candidate query for the December reconciliation now gives −4,500 for it and the same figures as before for every other entry. The workbench (compare and case list) and Refresh ran the new queries without errors. Not checked here: the returned cheque on the board (the local Refresh did not add new BookOne entries to an existing reconciliation; behaviour unchanged by this change); recheck on staging, where the ZZ-TEST reconciliation already shows CHQ-RTN-0001.
+A cheque recorded, deposited to 1100 against a new invoice and marked returned: `CHQ-RTN-0001` is `money_in` 4,500 with ledger −4,500 on 1100. The candidate query for the December reconciliation now gives −4,500 for it and the same figures as before for every other entry. The workbench (compare and case list) loaded. Wrong in v2.64.1: Refresh did not add the new entries, which was the v2.64.2 failure below, not old behaviour.
 
 Tests: CG-L15 detector (2 cases) and registry; `ai-reconcile.test.ts` 15 (ledger sign for the agent and the workbench helper).
+
+## v2.64.2 — the CI failure on v2.64.1
+
+The Docker image workflow failed on `e2e/coreguard-bank-recon.spec.ts`: the reconciliation page showed `Failed query: … WHERE "transaction_id" = "id" …` instead of the board. In a select from `transactions` alone (no join) Drizzle writes that table's columns without its name, so the ledger subquery's `id`, `voided_at`, `amount` and `side` were ambiguous and Postgres rejected the book candidates query (opening a reconciliation, Refresh, the statement import's candidates). Selects with a join qualified their columns, which is why the case list and compare query had worked locally.
+
+Fix: `bankLedgerNet` writes its subquery with its own aliases and names the outer `"transactions"."id"`. Regression test `packages/auth/test/bank-ledger-sign.test.ts` renders the query from `transactions` alone and requires every column qualified (fails on v2.64.1, passes now). Reproduced and rechecked with the pilot's browser test run locally (restricted app login, production build).
 
 ## CoreGuard impact (required)
 

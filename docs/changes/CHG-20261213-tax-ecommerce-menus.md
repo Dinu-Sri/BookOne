@@ -60,6 +60,7 @@ Shared consumers: nav suites, visibility filter, access aliases, permission cata
 ## CoreGuard impact (required)
 
 - No posting, ledger, stock, period or tax arithmetic changed; no migration. No rule, check or guard added.
+- Existing checks and guards that cover the touched files, unchanged and still in force: withholding tax **G16** and **CG-T03** (`actions/withholding.ts`); input VAT **G20**, **CG-T04** and **CG-T05** (`actions/input-vat.ts`); output VAT **CG-T01** (VAT registration and rate, now saved from Tax → VAT settings); stock quantity **G06** (web orders posted through CommerceBridge, `actions/commerce.ts`). None of their inputs changed: only page addresses, return addresses and revalidation.
 - Financial-surface files touched, addresses only: `actions/commerce.ts` (return address and revalidation through `ecommercePath`), `actions/input-vat.ts` and `actions/withholding.ts` (revalidate `/tax/...`), `actions/workspace.ts` (the tenant modules type gains `ecommerce`).
 - VAT registration (a tax setting) now has its own save: the Postgres test `vat-settings-split-postgres` proves each form writes only its own columns and that an old open Sales settings form sending VAT fields changes nothing.
 - The CoreGuard commerce browser spec follows the new screens (old address → Developer API redirect, headings, Channels tabs, 390px width).

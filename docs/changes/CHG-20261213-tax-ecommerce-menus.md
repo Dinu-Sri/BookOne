@@ -3,7 +3,7 @@
 Status: implemented and checked locally (unit, Postgres and route tests; the dev app at 1920, 1366×768 and tablet 768×1024). Not yet on staging.
 
 - Author/agent and date: Claude (Opus 5.5), 2026-12-13. Owner instruction (2026-12-13): "Start R1". Design: docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md, release R1 (Tax menu and E-commerce module: moves, redirects, CommerceBridge split into screens, `ecommerce` module switch, no change to posting).
-- Product version: 2.65.1 → 2.66.0. CoreGuard unchanged (no rule, check or guard added; see CoreGuard impact).
+- Product version: 2.65.1 → 2.66.0; 2.66.1 for the phone-width fix found by CI. CoreGuard unchanged (no rule, check or guard added; see CoreGuard impact).
 - QA repository: no rule or case changed; external UX/UXW/WB refs: none; pinned QA revision unchanged. The CoreGuard commerce browser spec (`apps/web/e2e/coreguard-commerce.spec.ts`) and the custom-bank viewer spec now open the E-commerce screens.
 
 ## What it does
@@ -74,3 +74,7 @@ Shared consumers: nav suites, visibility filter, access aliases, permission cata
 ## After deploy (staging)
 
 On a test company: Tax menu shows five screens; VAT settings saves and Sales settings save leaves VAT as it was; old `/purchase/withholding` and `/company/tax` links land on the Tax screens; E-commerce menu shows seven screens; `/company/commerce?tab=prices` lands on Online prices; packing slip prints from Online orders.
+
+## v2.66.1 — CI finding fixed
+
+The Docker web image run for v2.66.0 failed in the CoreGuard browser test `coreguard-commerce.spec.ts`: at 390px Online catalogue laid out 610px wide (`scrollWidth` 610, limit 390). The old test only measured the width on the Activity tab; the rewritten one measures it on the catalogue, which exposed an overflow the Products tab already had on phones. The cause: `.commerce-card` is a grid with no column template, so its column grew to the product table's 560px `min-width` and the table's own scroll box was never used. `.commerce-card` now has `grid-template-columns: minmax(0, 1fr)`. The same check found Tax → VAT settings 502px wide at 390: the shared settings rows (`.ux-rows`, also used by Sales settings and every settings screen) had the same unbounded column, grown to a dropdown's one-line value in the VAT on shared costs card. `.ux-rows` gets the same column; at wider sizes nothing changes, and a long dropdown value now ends in an ellipsis. Checked in the dev app at 390×844: Online catalogue, the other E-commerce screens and the Tax screens no longer scroll sideways (wide tables scroll inside their own box).

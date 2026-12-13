@@ -289,6 +289,8 @@ export function screenKeyFromHref(href: string): string | null {
   if (path.startsWith('/sales/cheques') || path.startsWith('/sales/debit-notes')) return 'sales.payments';
   // Withholding tax is kept when suppliers are paid and paid to the IRD from the same job.
   if (path.startsWith('/purchase/withholding')) return 'purchase.payments';
+  // Input VAT on shared costs is read with Purchases; the year-end adjustment also needs Sales settings.
+  if (path.startsWith('/purchase/input-vat')) return 'purchase.bills';
   // Loyalty points are a promotion like discounts; saving settings, adjusting and expiring points also need Sales settings.
   if (path.startsWith('/sales/loyalty')) return 'sales.discounts';
   // The Fixed assets menu and its company settings share one permission.
@@ -315,6 +317,7 @@ export function navHrefToPermissionPrefix(href: string, label?: string): string 
   if (label === 'Advances') return 'accounting.accounts';
   if (label === 'Cheques') return 'sales.payments';
   if (label === 'Withholding tax') return 'purchase.payments';
+  if (label === 'Input VAT') return 'purchase.bills';
   if (label === 'Loyalty points') return 'sales.discounts';
   if (['Asset register', 'Add asset', 'Depreciation', 'Disposals', 'Asset categories', 'Areas and departments', 'Scan asset', 'Asset Settings', 'Asset verification'].includes(label ?? '')) return 'assets.register';
   return screenKeyFromHref(href);

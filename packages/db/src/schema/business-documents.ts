@@ -66,6 +66,8 @@ export const businessDocuments = pgTable('business_documents', {
   posMode: varchar('pos_mode', { length: 20 }),
   sourcePosSaleId: uuid('source_pos_sale_id'),
   postedAt: timestamp('posted_at', { withTimezone: true }),
+  /** Input VAT apportionment (083): taxable | exempt | common; fixed once posted (guard G20). */
+  inputVatUse: varchar('input_vat_use', { length: 10 }).notNull().default('taxable'),
   printStyleId: uuid('print_style_id'),
   printStyleSnapshot: text('print_style_snapshot'),
   publicToken: varchar('public_token', { length: 40 }),

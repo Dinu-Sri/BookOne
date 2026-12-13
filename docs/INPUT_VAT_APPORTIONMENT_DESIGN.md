@@ -1,6 +1,6 @@
 # Input VAT apportionment (roadmap item 5)
 
-> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
+> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: built in v2.65.0 (CoreGuard 2.21.0; docs/changes/CHG-20261213-input-vat-apportionment.md, which lists where the build differs). Decisions taken 2026-12-11 (section 12).
 > Golden: GC-011 E05a, E05b, E14, E18 (rule SM-02, CA-Q2); GC-012 E06a, E06b, E12, E18 (rule PR-03, CA-Q3). Both answer keys are drafts pending the chartered accountant.
 
 ## 1. What it is

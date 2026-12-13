@@ -44,6 +44,8 @@ export type VatReportSummary = {
   outputCredit: number;
   inputDebit: number;
   inputCredit: number;
+  /** Input VAT not claimable (exempt or shared-use purchases), added to cost; from the apportionment rows, not a VAT account. */
+  notClaimable: number;
   correspondence: VatReportLedgerLine[];
   disclaimer: string;
 };
@@ -59,6 +61,7 @@ function rowFor(rows: VatReportBalanceRow[], code: string): VatReportBalanceRow 
 export function composeVatSummary(args: {
   periodBalances: VatReportBalanceRow[];
   correspondence?: VatReportLedgerLine[];
+  notClaimable?: number;
 }): VatReportSummary {
   const output = rowFor(args.periodBalances, OUTPUT_VAT_ACCOUNT_CODE);
   const input = rowFor(args.periodBalances, INPUT_VAT_ACCOUNT_CODE);
@@ -80,6 +83,7 @@ export function composeVatSummary(args: {
     outputCredit,
     inputDebit,
     inputCredit,
+    notClaimable: round2(args.notClaimable ?? 0),
     correspondence,
     disclaimer: VAT_REPORT_DISCLAIMER,
   };
@@ -95,6 +99,7 @@ export function vatReportCsv(summary: VatReportSummary, periodLabel: string): st
     `Output VAT 2200,${summary.outputDebit.toFixed(2)},${summary.outputCredit.toFixed(2)},${summary.outputVat.toFixed(2)}`,
     `Input VAT 2300,${summary.inputDebit.toFixed(2)},${summary.inputCredit.toFixed(2)},${summary.inputVat.toFixed(2)}`,
     `Net payable (output − input),,,${summary.netPayable.toFixed(2)}`,
+    ...(summary.notClaimable ? [`Input tax not claimable (added to cost),,,${summary.notClaimable.toFixed(2)}`] : []),
     '',
     'Date,Party,Account,Side,Amount,Memo',
     ...summary.correspondence.map(

@@ -36,6 +36,7 @@ export const STEP2_MIGRATIONS = [
   '079_asset_tracking.sql',
   '080_stocktake_undo.sql',
   '082_asset_verification.sql',
+  '083_input_vat_apportionment.sql',
   '085_loyalty_points.sql',
   '087_ai_agents.sql',
   '088_ai_reconcile.sql',

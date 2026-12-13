@@ -39,6 +39,14 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
   const entries = new Map<string, string>();
   const product = (sku: string) => company.products.find((p) => p.sku === sku)!;
   /** Loyalty points (GC-011): what one point pays, in cents, from the key's events; 100 when the key gives none. */
+  /** Input VAT apportionment from the key's claims: null when every purchase claims all its VAT. */
+  const apportionment = ((): { method: 'fixed' | 'month_to_date'; percent: number | null } | null => {
+    const fractions = golden.scenario.events.map((e) => String(e.inputs?.inputVatClaim ?? '')).filter((c) => /^\d+\/\d+$/.test(c));
+    const none = golden.scenario.events.some((e) => e.inputs?.inputVatClaim === 'none');
+    if (fractions.length === 0 && !none) return null;
+    const hundredths = fractions.length > 0 && fractions.every((c) => c.endsWith('/100')) && new Set(fractions).size === 1;
+    return hundredths ? { method: 'fixed', percent: Number(fractions[0]!.split('/')[0]) } : { method: fractions.length ? 'month_to_date' : 'fixed', percent: fractions.length ? null : 0 };
+  })();
   const pointValueCents = () => Number(golden.scenario.events.find((e) => e.type === 'loyalty_points_issued')?.inputs.pointValue ?? 100);
 
   const result = (r: any): DriverResult => ((r?.ok ?? r?.success) ? done : refused(String(r?.error ?? JSON.stringify(r))));
@@ -122,12 +130,18 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
   const purchase = (e: GoldenEvent, documentType: 'purchase' | 'cash_purchase' | 'goods_receipt') => {
     const i = e.inputs;
     const goods = (i.lines as Inputs[]).filter((l) => !l.charge);
-    const taxed = documentType !== 'goods_receipt' && company.vatRegistered && i.inputVatClaim !== 'none' && goods.every((l) => (l.vatCategory ?? 'std') === 'std');
+    // Input VAT apportionment (design section 8): full → taxable, none → exempt (VAT added to cost), a fraction → common. The fraction
+    // itself is never passed: BookOne reaches it from the month's sales or the provisional ratio.
+    const apportioned = apportionment !== null && (i.inputVatClaim === 'none' || /^\d+\/\d+$/.test(String(i.inputVatClaim ?? '')));
+    const inputVatUse = i.inputVatClaim === 'none' ? 'exempt' : /^\d+\/\d+$/.test(String(i.inputVatClaim ?? '')) ? 'common' : 'taxable';
+    const taxed =
+      documentType !== 'goods_receipt' && company.vatRegistered && (i.inputVatClaim !== 'none' || apportioned) && goods.every((l) => (l.vatCategory ?? 'std') === 'std');
     const charges = (i.lines as Inputs[]).filter((l) => l.charge).reduce((s, l) => s + l.amount, 0);
     return commercial(i.document, {
       ...header(e, documentType),
       supplierInvoiceNumber: i.supplierInvoice ?? i.document,
       invoiceKind: taxed ? 'tax_invoice' : 'commercial',
+      ...(taxed && apportioned ? { inputVatUse } : {}),
       ...(i.paidFrom ? { paymentAccountCode: i.paidFrom } : {}),
       ...(i.grn ? { sourceDocumentId: doc(i.grn).id } : {}),
       ...(charges ? { freightAmount: rupees(charges) } : {}),
@@ -583,6 +597,15 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           expiryMonths: 12, minRedeemPoints: 0, vatOnPoints: 'full_price', liabilityAccountCode: LOYALTY_LIABILITY, deferralAccountCode: '4070',
         } as never);
         if (!r.ok) throw new Error(`Loyalty settings: ${r.error}`);
+      }
+      // Input VAT apportionment (GC-011 rule SM-02, GC-012 rule PR-03): a fixed provisional ratio when every key fraction is
+      // n/100 (GC-012, 40 %), otherwise the month's sales so far (GC-011). Blocked VAT goes on the cost line, as both keys do.
+      if (apportionment) {
+        const r = await (await actions('input-vat')).saveInputVatSettings!({
+          enabled: true, ratioMethod: apportionment.method, provisionalRatioPercent: apportionment.percent, deMinimis: 0,
+          blockedTo: 'cost', blockedAccountCode: null, adjustmentAccountCode: '6970',
+        } as never);
+        if (!r.ok) throw new Error(`Input VAT settings: ${r.error}`);
       }
       const opened = new Set(golden.scenario.events.filter((e) => e.type === 'opening_stock').map((e) => e.inputs.product));
       for (const p of company.products) {

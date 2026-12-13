@@ -374,6 +374,12 @@ function VatSummaryPanel({ summary, periodLabel }: { summary: VatReportSummary; 
           <dt>VAT to pay (output − input) </dt>
           <dd>{formatLKR(summary.netPayable)}</dd>
         </div>
+        {summary.notClaimable ? (
+          <div>
+            <dt>Input tax not claimable (added to cost) </dt>
+            <dd>{formatLKR(summary.notClaimable)}</dd>
+          </div>
+        ) : null}
       </dl>
       <p className="rp-muted">
         {summary.disclaimer}{' '}

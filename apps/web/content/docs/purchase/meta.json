@@ -6,6 +6,7 @@
     "grn",
     "pay-vendor",
     "withholding-tax",
+    "input-vat-apportionment",
     "cash-purchase"
   ]
 }

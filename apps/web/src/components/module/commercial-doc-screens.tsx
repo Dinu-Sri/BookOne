@@ -31,6 +31,8 @@ import {
 } from '@/components/module/document-lines-editor';
 import type { ProductPick } from '@/components/module/product-add-search';
 import { PurchaseVatFields } from '@/components/purchase/purchase-vat-fields';
+import { InputVatUseField, type InputVatUse } from '@/components/purchase/input-vat-use-field';
+import type { InputVatFormInfo } from '@/app/actions/input-vat';
 import { formatLKR, StatusBadge, todayString } from '@/components/module/list-page';
 import {
   BrandLocationFields,
@@ -212,6 +214,7 @@ export function CommercialDocNewForm({
   defaultExpenseAccount,
   brands,
   locations,
+  inputVat,
 }: {
   backHref: string;
   backLabel: string;
@@ -263,8 +266,11 @@ export function CommercialDocNewForm({
   defaultExpenseAccount?: string;
   brands?: BrandOption[];
   locations?: LocationOption[];
+  /** Input VAT apportionment: when on, the bill must say what its VAT is for. */
+  inputVat?: InputVatFormInfo;
 }) {
   const [lines, setLines] = useState<DocLineState[]>(initialLines ?? []);
+  const [inputVatUse, setInputVatUse] = useState<InputVatUse>('');
   const [catalog, setCatalog] = useState<ProductPick[]>(initialProducts);
   const [detailsCollapsed, setDetailsCollapsed] = useState(false);
   const [pinDetailsExpanded, setPinDetailsExpanded] = useState(false);
@@ -703,6 +709,16 @@ export function CommercialDocNewForm({
                   <p className="field-help">A fixed asset: after saving, add it under Fixed assets → Add asset so it is depreciated.</p>
                 ) : null}
               </div>
+            ) : null}
+            {/* Input VAT apportionment: a full row at the end of the header, beside the cost it adds to. */}
+            {showPurchaseVat && inputVat?.enabled && computed.postsVat && ['cash_purchase', 'vendor_bill', 'purchase'].includes(documentType) ? (
+              <InputVatUseField
+                info={inputVat}
+                value={inputVatUse}
+                onChange={setInputVatUse}
+                vatAmount={computed.vatAmount}
+                costLabel={expenseAccounts?.find((a) => a.code === expenseCode)?.name ?? 'the cost'}
+              />
             ) : null}
           </div>
 

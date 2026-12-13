@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.21.0
+
+- Guard G20 (migration `083_input_vat_apportionment.sql`, docs/INPUT_VAT_APPORTIONMENT_DESIGN.md, roadmap item 5): input VAT apportionment keeps its record. An apportionment row (one per apportioned purchase entry) is never deleted and changes only to record its undo, once, by an entry of the same company; its ratio is a share (0 ≤ num ≤ den, den > 0); claimable + blocked = VAT; exempt claims nothing, de-minimis claims all, otherwise claimable is the half-up share (`coreguard.half_up_share`); it names the company's document with the same use and its entry (`trg_g20_apportionments`). A year-end adjustment is never deleted, changes only to record its undo once, and is the year's common VAT at the year's share, half up, less what was claimed (`trg_g20_true_ups`). What a posted purchase's VAT is for (`business_documents.input_vat_use`) cannot change (`trg_g20_document_use`).
+- New tables `input_vat_settings`, `input_vat_apportionments`, `input_vat_true_ups` with row-level security; `business_documents.input_vat_use` (taxable, exempt, common; default taxable, so nothing posted before changes).
+- New checks (revision 1, area `tax`): CG-T04 (high) a posted exempt or shared-use purchase without its apportionment row, a row whose document is not posted that way, or an entry whose input VAT is not the row's claimable amount; CG-T05 (high) a live year-end adjustment that does not agree with the year's rows or is not posted as input VAT against the adjustment account.
+- CG-T02 revision 2: the document side of an apportioned purchase is its tax less the blocked VAT (the blocked part is in the cost, not in input VAT).
+- Financial surface: `apps/web/src/lib/input-vat-db.ts`, `apps/web/src/app/actions/input-vat.ts` (83 entries).
+
 ## 2.20.0
 
 - New check CG-L15 (high, area `ledger`, revision 1): a confirmed reconciliation case (`match_1_1`, `group_match`, `transfer`, `create_entry`) whose bank lines do not add up to the ledger's movement on the session's bank account for its BookOne entries (linked entries and the entry it added). Found on staging (v2.64.0): a dishonoured cheque (`CHQ-RTN`, an `invoice_bill` row marked `money_in` against the bank, ledger Cr bank) was shown as money in, so the workbench offered the cheque deposit as its match and would have confirmed it. Two detector cases; the test schema gains the statement-line and case-link tables.

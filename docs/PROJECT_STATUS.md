@@ -1,3 +1,7 @@
+## 2026-12-13 — Input VAT on shared costs (v2.65.0)
+
+Roadmap item 5 is built: a company with taxable and exempt sales claims only the taxable share of VAT on shared costs (fixed provisional ratio by default, or the month's sales), exempt-use VAT goes to cost, and a year-end adjustment corrects the year to its actual share. CoreGuard 2.21.0 (G20, CG-T04, CG-T05, CG-T02 rev 2). Golden: 12/12 companies pass with the eight apportionment events running. Staging check pending. Stock items with shared VAT are refused for now (later item).
+
 ## 2026-12-13 — Loose ends from the staging checks (v2.64.4)
 
 v2.64.3 checked on staging. v2.64.4 clears the loose ends: opening assets must be in the books before "register it only" (the ZZ-TEST VAT asset findings are test data and stay), the health group covers assets, the dashboard explains the gap between open invoices and the 1300 balance, React #418 on the dashboard and POS, the cheque deposit form, and a silent account swap in reconciliation entries. Check on staging after deploy (see the CHG). Open: balance-sheet accounts for reconciliation entries and the agent (needs a design and its own posting type). Next: item 5, input VAT apportionment.

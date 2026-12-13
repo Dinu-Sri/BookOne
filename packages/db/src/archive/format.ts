@@ -202,6 +202,10 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'loyalty_settings',
   'loyalty_entries',
   'loyalty_consumptions',
+  // Input VAT apportionment (migration 083): settings, one row per apportioned purchase, year-end adjustments.
+  'input_vat_settings',
+  'input_vat_apportionments',
+  'input_vat_true_ups',
   // Built-in AI settings (migration 087).
   'ai_settings',
 ] as const;
@@ -333,6 +337,10 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'loyalty_settings',
   'loyalty_entries',
   'loyalty_consumptions',
+  // Input VAT apportionment (migration 083): settings, one row per apportioned purchase, year-end adjustments.
+  'input_vat_settings',
+  'input_vat_apportionments',
+  'input_vat_true_ups',
   // Built-in AI settings (migration 087).
   'ai_settings',
 ] as const;
@@ -363,6 +371,10 @@ export const ARCHIVE_SQL_TABLES = [
   'loyalty_settings',
   'loyalty_entries',
   'loyalty_consumptions',
+  // Input VAT apportionment (migration 083): settings, one row per apportioned purchase, year-end adjustments.
+  'input_vat_settings',
+  'input_vat_apportionments',
+  'input_vat_true_ups',
   // Built-in AI settings (migration 087).
   'ai_settings',
 ] as const;

@@ -576,8 +576,10 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-I07 | A stock movement at a location written while a stocktake held it (movement `created_at` inside a hold interval); for the stock with no location, a movement with both ends empty | high | stocktake |
 | CG-I08 | A posted stocktake whose documents differ from its accepted count: the difference document ≠ good + damaged − expected, the move to quarantine ≠ damaged, or a write-down cost ≠ the cost of the lots it issued; revision 2: an undone stocktake whose undo documents do not move every posted quantity back, or whose entry is not reversed | high | stocktake |
 | CG-T01 | Output VAT control movement per month ≠ tax on posted sales documents − returns − payments to the tax authority | high | 11 |
-| CG-T02 | Input VAT control movement per month ≠ tax on posted purchase documents − returns − recoveries | high | 11 |
+| CG-T02 | Input VAT control movement per month ≠ tax on posted purchase documents − returns − recoveries; revision 2: an apportioned purchase counts its tax less the blocked VAT | high | 11 |
 | CG-T03 | Withholding tax register ≠ books: a deduction of a live payment whose entry does not credit the withholding account by the tax kept, or does not debit the full bill amount; an IRD payment that does not debit the withholding account by the tax it paid; a supplier payment that credits the withholding account without a deduction | high | withholding |
+| CG-T04 | A posted purchase whose VAT is for exempt or shared use with no apportionment row; a row whose document is not posted with that use; an entry whose input VAT is not the row's claimable amount (credited back on a return) | high | input VAT apportionment |
+| CG-T05 | A live year-end input VAT adjustment whose common VAT or amount claimed differs from the year's apportionment rows, or whose entry is not input VAT against the adjustment account by its amount | high | input VAT apportionment |
 | CG-F01 | Asset register cost (less disposals) ≠ the balance of each category cost account | critical | assets |
 | CG-F02 | Register accumulated depreciation (opening + runs − disposals) ≠ each accumulated depreciation account | critical | assets |
 | CG-F03 | Depreciation after disposal, after the useful life, or below the residual value | high | assets |

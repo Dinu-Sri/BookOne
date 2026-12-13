@@ -7,6 +7,7 @@ import { listPartyOptions } from '@/app/actions/parties';
 import { getSalesSettings } from '@/app/actions/sales-settings';
 import { getPurchaseSettings } from '@/app/actions/purchase-settings';
 import { getCompanySettingsData } from '@/app/actions/company-settings';
+import { getInputVatFormInfo, type InputVatFormInfo } from '@/app/actions/input-vat';
 import { currentDimensionScope } from '@/lib/dimension-scope';
 import { inDimensionScope } from '@bookone/auth';
 
@@ -19,7 +20,7 @@ export async function requireTenant() {
 }
 
 export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'customer') {
-  const [products, discounts, options, partyOptions, salesSettings, purchaseSettings, company] =
+  const [products, discounts, options, partyOptions, salesSettings, purchaseSettings, company, inputVat] =
     await Promise.all([
       listProducts().catch(() => []),
       listActiveDiscounts().catch(() => []),
@@ -47,6 +48,9 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
         defaultExpenseAccount: '6800',
       })),
       getCompanySettingsData().catch(() => null),
+      partyRole === 'vendor'
+        ? getInputVatFormInfo().catch((): InputVatFormInfo => ({ enabled: false, ratio: null, ratioProblem: null }))
+        : Promise.resolve<InputVatFormInfo>({ enabled: false, ratio: null, ratioProblem: null }),
     ]);
   const scope = await currentDimensionScope().catch(() => ({ locationIds: null, brandIds: null }));
   return {
@@ -71,6 +75,7 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
     defaultSaleChannel: salesSettings.defaultSaleChannel,
     defaultInvoiceKind: salesSettings.defaultInvoiceKind,
     purchaseSettings,
+    inputVat,
     brands: (company?.brands ?? [])
       .filter((b) => inDimensionScope(scope, { brandId: b.id }))
       .map((b) => ({

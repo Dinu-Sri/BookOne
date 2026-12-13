@@ -1,3 +1,7 @@
+## 2026-12-13 — Input VAT on shared costs (v2.65.0, roadmap item 5)
+
+Built item 5 from docs/INPUT_VAT_APPORTIONMENT_DESIGN.md: settings (Company → Sales settings), "VAT on this bill is for" on cash purchases and bills, posting with the claim row in the same transaction, returns at the bill's share, undo, Purchase → Input VAT with the year-end adjustment, the VAT summary line and AgentBridge `list_input_vat`. CoreGuard 2.21.0: migration 083, guard G20, CG-T04, CG-T05, CG-T02 revision 2. Golden: GC-011 and GC-012's eight apportionment events now run; all 12 companies pass. Checked in the dev app at three sizes; six layout findings fixed. Record: docs/changes/CHG-20261213-input-vat-apportionment.md.
+
 ## 2026-12-13 — Loose ends from the staging checks (v2.64.4)
 
 v2.64.3 checked on staging (the dock clears the rows beside the AI panel). v2.64.4: an asset "already in the opening balances" is refused unless the books hold it (the cause of ZZ-TEST VAT's six CG-F01/F02 findings); the health group reads "Customers, suppliers and assets"; the dashboard aging says "open invoices" and explains a gap to the 1300 balance, and credit POS sales count as open items; React #418 fixed (POS printer status after mount, Colombo time for the dashboard stamp and header date); the cheque deposit form gives way to "Deposited" at once; a reconciliation entry on an account it cannot use is refused instead of moved to 4300/6800. Balance-sheet accounts for reconciliation entries and the agent need their own design. CHG-20261213-staging-loose-ends.

@@ -1,0 +1,83 @@
+---
+title: Input VAT on shared costs
+description: Claim only the taxable share of VAT on costs that serve both taxable and exempt sales, and correct it to the year's actual share at year end.
+---
+
+# Input VAT on shared costs
+
+A company that sells both **taxable** goods (VAT charged) and **exempt** goods (no VAT, for example rice, fresh vegetables or residential land) may not claim all the VAT it pays on purchases:
+
+- VAT on a cost used **only for taxable sales** is claimed in full.
+- VAT on a cost used **only for exempt sales** is not claimed. It is part of the cost.
+- VAT on a cost used **for both** (shop rent, electricity, an accountant's fee) is claimed in the share **taxable sales ÷ all sales**. The rest is part of the cost.
+
+BookOne does this when **VAT on shared costs** is on. Your accountant confirms the method and which sales count.
+
+## 1. Turn it on
+
+Open **Company → Sales settings** (the company must be VAT registered) and find **VAT on shared costs**:
+
+| Setting | What it means | Default |
+|---|---|---|
+| **We make both taxable and exempt sales** | Turns it on. Off: every purchase claims all its VAT, as before | Off |
+| **Taxable share of shared costs** | **A fixed provisional ratio** (one % all year, corrected at year end) or **This month's sales so far** (taxable sales of the month up to the bill date over all sales) | A fixed provisional ratio |
+| **Provisional ratio of taxable sales %** | e.g. 40. Used with the fixed ratio, and by the monthly one while the month has no sales yet | — |
+| **Claim all below (LKR a month)** | While the month's VAT on shared costs stays below this amount, all of it is claimed. 0 is off | 0 |
+| **VAT that is not claimed → Put it on** | **The cost it was paid on** (the rent, the repair) or **A separate expense account** | The cost it was paid on |
+| **Year-end adjustment account** | Where the year-end correction goes | 6970 Input VAT apportionment adjustment (created on first use) |
+
+You need the **Sales settings** permission. A change applies to purchases entered from then on; nothing already posted changes.
+
+## 2. Say what each purchase is for
+
+With it on, **Purchase → Cash purchase** and **Purchase → Purchases** (bills) ask **VAT on this bill is for** when the purchase claims VAT:
+
+- **Taxable sales**: all the VAT is claimed.
+- **Exempt sales**: none is claimed; it is added to the cost.
+- **Both**: the taxable share is claimed; the rest is added to the cost.
+
+There is no default: you choose each time. With **Both**, a line beside the field shows the share and what will be claimed, for example *Claim 7,200.00 of 18,000.00 (Provisional ratio 40.00%). 10,800.00 is added to Rent Expense.*
+
+A purchase with **stock items** must be **Taxable sales** for now (enter shared costs on their own bill). Imports are not split.
+
+### What posts
+
+Rent of 100,000.00 + VAT 18,000.00, paid in cash, shared, at 40 %:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 6100 Rent | 110,800.00 | |
+| 2300 Input VAT | 7,200.00 | |
+| 1000 Cash | | 118,000.00 |
+
+The same purchase for exempt sales debits 6100 with 118,000.00 and posts nothing to 2300. With **a separate expense account** chosen, the 10,800.00 goes there instead of 6100.
+
+A **purchase return** takes VAT back at the share its bill claimed. **Undo** on the Journal undoes the claim with the purchase; once posted, a claim cannot be changed in any other way (CoreGuard guard G20).
+
+## 3. Purchase → Input VAT
+
+The screen has four tabs:
+
+- **Months**: per month the VAT on exempt and shared purchases, what was claimed and what was added to cost.
+- **Documents**: each such purchase with its use, ratio and amounts, 10 a page, filtered by month and use. Undone purchases are marked.
+- **Year-end adjustment**: see below.
+- **What it posts**: the entries above.
+
+The head shows the year's share of taxable sales so far, what was claimed and what was added to cost. Pick another financial year at the top.
+
+## 4. Year-end adjustment
+
+During the year the claim uses a provisional or monthly share. After the last day of the financial year, BookOne works out the **actual share** of the whole year and the VAT on shared costs that may be claimed at it:
+
+- **Claim more** when the year's share was higher: Dr 2300 Input VAT, Cr the adjustment account.
+- **Give back** when it was lower: Dr the adjustment account, Cr 2300 Input VAT.
+
+Open the **Year-end adjustment** tab, check the statement (taxable sales, all sales, actual share, claimed, may be claimed, adjustment) and click **Post adjustment**. It is dated the last day of the year, so post it before that month is locked. It is posted once a year; to post it again, undo its entry on the Journal first.
+
+## 5. VAT summary
+
+**Reports → VAT summary** shows a line **Input tax not claimable (added to cost)** for the period when there is any. It is not part of *VAT to pay*: it is already in your costs. The CSV export includes it.
+
+## Assistants
+
+Connected assistants can read the months, documents and adjustments with the `list_input_vat` tool. No tool posts a purchase, changes the ratio or posts the adjustment.

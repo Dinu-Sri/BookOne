@@ -947,6 +947,11 @@ export async function getReports(period?: string): Promise<ReportsData> {
   const moneyIn = cashMovement.moneyIn;
   const moneyOut = cashMovement.moneyOut;
   const generalLedger = await listJournalEntries(period);
+  // Input VAT apportionment: VAT on exempt and shared-use purchases that was added to cost (migration 083).
+  const notClaimable = await withTenantContext(user.tenantId, async () => {
+    const { notClaimableBetween } = await import('@/lib/input-vat-db');
+    return notClaimableBetween(user.tenantId, bounds.from ?? '0000-01-01', bounds.to ?? '9999-12-31');
+  }).catch(() => 0);
   const vatCorrespondence = generalLedger.flatMap((entry) =>
     entry.lines.map((line) => ({
       date: entry.entryDate,
@@ -981,6 +986,7 @@ export async function getReports(period?: string): Promise<ReportsData> {
         balance: row.balance,
       })),
       correspondence: vatCorrespondence,
+      notClaimable,
     }),
   };
 }

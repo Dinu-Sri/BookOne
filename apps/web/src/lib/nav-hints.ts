@@ -54,6 +54,7 @@ export const NAV_HINTS: Record<string, string> = {
   'Import Purchases': 'Goods brought in from abroad.',
   'Purchase Returns': 'Goods you sent back to suppliers.',
   'Pay Vendors': 'Record money you paid suppliers.',
+  'Input VAT': 'VAT on shared costs: what was claimed, what was added to cost, and the year-end adjustment.',
   'Withholding tax': 'Tax kept from supplier payments, certificates and payments to the IRD.',
   'AP Aging': 'Who you owe, and for how long.',
   Suppliers: 'Your suppliers list.',

@@ -300,12 +300,14 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
       const { withholdingReversalProblem } = await import('@/lib/withholding-db');
       const { assetReversalProblem } = await import('@/lib/assets-db');
       const { loyaltyReversalProblem } = await import('@/lib/loyalty-db');
+      const { inputVatReversalProblem, markInputVatReversed } = await import('@/lib/input-vat-db');
       const problem =
         (await withholdingReversalProblem(user.tenantId, transactionId)) ??
         (await assetReversalProblem(user.tenantId, transactionId)) ??
-        (await loyaltyReversalProblem(user.tenantId, transactionId));
+        (await loyaltyReversalProblem(user.tenantId, transactionId)) ??
+        (await inputVatReversalProblem(user.tenantId, transactionId));
       if (problem) throw new Error(problem);
-      return reverseOperation({
+      const reversal = await reverseOperation({
         tenantId: user.tenantId,
         userId: user.id,
         operationKey: String(formData.get('idempotencyKey') ?? ''),
@@ -313,6 +315,9 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
         date: reversalDate,
         reason: 'Created reversing entry without editing the original transaction.',
       });
+      // An apportioned purchase or a year-end VAT adjustment records its undo in the same transaction (guard G20, CG-T04).
+      await markInputVatReversed(user.tenantId, transactionId, reversal.transactionId);
+      return reversal;
     });
 
     revalidatePath('/transactions');

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { must, postingSql, type Company } from '../clean-company';
 import { detector } from '../detector';
 import type { Harness } from '../pg-harness';
+import { commonBill, vatAccounts } from './input-vat-plant';
 
 async function bill(h: Harness, c: Company, tax: number) {
   const vat = randomUUID();
@@ -14,5 +15,7 @@ async function bill(h: Harness, c: Company, tax: number) {
 
 detector('CG-T02', [
   { name: 'accepts a bill whose tax is in the ledger', plant: (h, c) => bill(h, c, 18), expect: () => [] },
+  { name: 'revision 2: accepts a shared-cost bill that claims only its share', plant: async (h, c) => void (await commonBill(h, await vatAccounts(h, c))), expect: () => [] },
+  { name: 'revision 2: finds a shared-cost bill that claims all its VAT', plant: async (h, c) => void (await commonBill(h, await vatAccounts(h, c), { claimInEntry: '18.00' })), expect: () => [{ subject: { month: '2026-03' }, difference: '1080' }] },
   { name: 'finds a bill tax that is not in the ledger', plant: (h, c) => bill(h, c, 20), expect: () => [{ subject: { month: '2026-03' }, difference: '-200' }] },
 ]);

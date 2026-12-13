@@ -20,6 +20,8 @@ import {
   TextRow,
 } from '@/components/settings/settings-kit';
 import { ThirdPartySettingsRows } from '@/components/settings/third-party-settings-rows';
+import { InputVatSettingsCard } from '@/components/settings/input-vat-settings-card';
+import { getInputVatSettingsForPage } from '@/app/actions/input-vat';
 import { formatDocumentNumber } from '@/lib/document-number';
 import { jobCanWrite } from '@/lib/access';
 import { sectorNeedsAttachment } from '@/lib/third-party-rules';
@@ -54,6 +56,7 @@ export default async function CompanySalesSettingsPage() {
   let registers;
   let sector: string | null = null;
   let locationOptions: { id: string; name: string; code: string | null }[] = [];
+  let inputVat: Awaited<ReturnType<typeof getInputVatSettingsForPage>> | null = null;
   try {
     [tenant, settings, registers] = await Promise.all([
       getTenantInfo(),
@@ -61,6 +64,7 @@ export default async function CompanySalesSettingsPage() {
       listPosRegisters(),
     ]);
     const company = await getCompanySettingsData().catch(() => null);
+    inputVat = await getInputVatSettingsForPage().catch(() => null);
     sector = company?.profile?.businessSector ?? null;
     locationOptions = (company?.locations ?? []).map((l) => ({
       id: l.id,
@@ -186,6 +190,10 @@ export default async function CompanySalesSettingsPage() {
                 <SelectRow name="quoteReset" label="Start again at 1" defaultValue={settings.quoteReset} options={RESET_OPTIONS} />
               </SettingsSection>
             </SettingsForm>
+
+            {settings.vatRegistered && inputVat ? (
+              <InputVatSettingsCard settings={inputVat.settings} expenseAccounts={inputVat.expenseAccounts} readOnly={!canWrite} />
+            ) : null}
 
             <section className="ux-card" id="pos-registers" aria-labelledby="pos-registers-title">
               <header className="ux-card-head">

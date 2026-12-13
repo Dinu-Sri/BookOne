@@ -5,9 +5,9 @@ import { vatSql } from './shared';
 
 export const CG_T02 = defineCheck({
   id: 'CG-T02',
-  revision: 1,
+  revision: 2,
   title: 'Input VAT differs from the purchase documents',
-  explain: 'The input VAT posted in a month is not the VAT on the purchase documents of that month, so the VAT return would be wrong.',
+  explain: 'The input VAT posted in a month is not the VAT claimed on the purchase documents of that month (their VAT less any part that could not be claimed and was added to the cost), so the VAT return would be wrong.',
   remediation: 'Compare the VAT account of that month with its purchase documents; look for a VAT entry made by hand.',
   area: 'tax',
   severity: 'high',

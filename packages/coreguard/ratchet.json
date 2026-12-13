@@ -1,5 +1,5 @@
 {
-  "checks": 62,
+  "checks": 64,
   "severities": {
     "CG-A01": "critical",
     "CG-A02": "critical",
@@ -60,6 +60,8 @@
     "CG-T01": "high",
     "CG-T02": "high",
     "CG-T03": "high",
+    "CG-T04": "high",
+    "CG-T05": "high",
     "CG-X01": "critical",
     "CG-X02": "high",
     "CG-X03": "warning"
@@ -85,6 +87,7 @@
     "G17",
     "G18",
     "G19",
+    "G20",
     "G22",
     "G24"
   ],
@@ -120,5 +123,5 @@
   ],
   "propertyRunsCi": 200,
   "mutationScore": null,
-  "financialSurfaceEntries": 81
+  "financialSurfaceEntries": 83
 }

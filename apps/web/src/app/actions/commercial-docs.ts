@@ -59,7 +59,8 @@ import {
   DISCOUNTS_ALLOWED_ACCOUNT,
 } from '@bookone/accounting';
 import { childKey, postOperation, allocate, recordMovements, type OperationKind } from '@bookone/ledger-core';
-import type { LoyaltySettings } from '@bookone/accounting';
+import { applyInputVatApportionment, type LoyaltySettings } from '@bookone/accounting';
+import { planApportionment, recordApportionment, type ApportionmentPlan } from '@/lib/input-vat-db';
 import {
   earnOnSale,
   ensureLoyaltyAccounts,
@@ -194,6 +195,8 @@ const createSchema = z.object({
   sourceDocumentId: z.string().uuid().optional().nullable(),
   sourceOrderIds: z.array(z.string().uuid()).optional(),
   paymentAccountCode: z.string().max(20).optional(), // POS / cash invoice / cash purchase
+  /** Input VAT apportionment (migration 083): what the VAT on a purchase is for. Absent = taxable (claim all). */
+  inputVatUse: z.enum(['taxable', 'exempt', 'common']).optional(),
   /** A counter sale paid in more than one way: these parts go to their own accounts, the rest to paymentAccountCode. */
   otherPayments: z.array(z.object({ accountCode: z.string().max(20), amount: z.number().positive() })).max(5).optional(),
   /** POS: loyalty points paying part of the sale (docs/LOYALTY_POINTS_DESIGN.md). */
@@ -1741,6 +1744,7 @@ export async function createCommercialDocumentWithUser(
         vatRate: string | number | null;
         invoiceKind: string | null;
         saleChannel: string | null;
+        transactionId: string | null;
       } | null = null;
       let linkedSourceLines: LinkedSourceLine[] = [];
       let linkedPrior = {
@@ -1766,6 +1770,7 @@ export async function createCommercialDocumentWithUser(
             vatRate: businessDocuments.vatRate,
             invoiceKind: businessDocuments.invoiceKind,
             saleChannel: businessDocuments.saleChannel,
+            transactionId: businessDocuments.transactionId,
           })
           .from(businessDocuments)
           .where(
@@ -2123,6 +2128,9 @@ export async function createCommercialDocumentWithUser(
       // May be adjusted when sales return reverses VAT
       let docTaxTotal = vatTotal;
       let docTotal = total;
+      // Input VAT apportionment (docs/INPUT_VAT_APPORTIONMENT_DESIGN.md): the claim this purchase is posted with, if not all of it.
+      let vatPlan: ApportionmentPlan | null = null;
+      let docInputVatUse: 'taxable' | 'exempt' | 'common' = parsed.documentType === 'purchase_return' ? 'taxable' : (parsed.inputVatUse ?? 'taxable');
       const documentAudit = () => ({
         tableName: 'business_documents',
         recordId: documentId,
@@ -2464,6 +2472,33 @@ export async function createCommercialDocumentWithUser(
           amountInWords = amountInWordsLkr(built.grandTotal);
         }
 
+        // Exempt or shared use claims only part of the VAT; the rest goes on the cost lines. Worked out here, in the posting
+        // transaction, from the month's sales so far or the fixed ratio; a purchase return follows its original (CG-T04, G20).
+        const isPurchasePosting =
+          !postGrni && (parsed.documentType === 'cash_purchase' || parsed.documentType === 'purchase_return' || isPurchaseBillType(parsed.documentType));
+        if (isPurchasePosting && postingLines && postingLines.length > 0) {
+          const vatOnEntry = Math.round(postingLines.filter((l) => l.accountCode === '2300').reduce((t, l) => t + l.amount, 0) * 100) / 100;
+          vatPlan = await planApportionment({
+            tenantId: user.tenantId,
+            use: docInputVatUse,
+            documentType: parsed.documentType,
+            vatAmount: vatOnEntry,
+            stdNet: Math.round((supplyExVat + (parsed.documentType === 'purchase_return' ? 0 : chargesWithVat)) * 100) / 100,
+            issueDate: parsed.issueDate,
+            hasStock: parsed.documentType === 'import_purchase' || enriched.some((l) => isPhysicalProduct(l.productType)),
+            source: linkedSource ? { documentId: linkedSource.id, transactionId: linkedSource.transactionId } : null,
+          });
+          if (vatPlan) {
+            postingLines = applyInputVatApportionment(postingLines, {
+              vatAccountCode: '2300',
+              claimableCents: vatPlan.claimable,
+              blockedCents: vatPlan.blocked,
+              blockedAccountCode: vatPlan.blockedAccountCode,
+            });
+            docInputVatUse = vatPlan.use;
+          }
+        }
+
         // Resolve account ids and write journal (skip empty GRN with zero inventory value)
         if (postingLines && postingLines.length > 0) {
           const accountMap = new Map<string, { id: string; code: string; name: string }>();
@@ -2599,6 +2634,7 @@ export async function createCommercialDocumentWithUser(
           (isPosSale ? 'sale' : parsed.documentType === 'sales_return' ? 'return' : null),
         sourcePosSaleId: parsed.sourcePosSaleId ?? null,
         postedAt,
+        inputVatUse: docInputVatUse,
       };
 
       let document: { id: string };
@@ -2630,6 +2666,9 @@ export async function createCommercialDocumentWithUser(
           .returning({ id: businessDocuments.id });
         if (!inserted) throw new Error('Could not create document.');
         document = inserted;
+      }
+      if (vatPlan && transactionId) {
+        await recordApportionment({ tenantId: user.tenantId, userId: user.id, documentId: document.id, transactionId, issueDate: parsed.issueDate, plan: vatPlan });
       }
 
       // Multi sales-order → invoice links
@@ -3132,6 +3171,13 @@ export async function createCommercialDocumentFromForm(
     partyName = 'Walk-in';
   }
 
+  // Input VAT apportionment: when the form asks what the VAT is for, an answer is required (nothing is defaulted silently).
+  const inputVatRaw = String(formData.get('inputVatUse') ?? '');
+  const inputVatUse = inputVatRaw === 'taxable' || inputVatRaw === 'exempt' || inputVatRaw === 'common' ? inputVatRaw : undefined;
+  if (formData.get('inputVatAsked') === '1' && !inputVatUse) {
+    return { ok: false, error: 'Choose what the VAT on this bill is for.' };
+  }
+
   const sourceOrderIds = formData
     .getAll('sourceOrderIds')
     .map(String)
@@ -3155,6 +3201,7 @@ export async function createCommercialDocumentFromForm(
     paymentAccountCode: String(formData.get('paymentAccountCode') ?? '') || undefined,
     saleChannel: (String(formData.get('saleChannel') ?? 'local') as 'local' | 'export') || 'local',
     invoiceKind: (String(formData.get('invoiceKind') ?? 'commercial') as 'commercial' | 'tax_invoice') || 'commercial',
+    inputVatUse,
     placeOfSupply: String(formData.get('placeOfSupply') ?? ''),
     paymentMode: String(formData.get('paymentMode') ?? ''),
     supplierInvoiceNumber: String(formData.get('supplierInvoiceNumber') ?? ''),
@@ -4552,7 +4599,7 @@ export async function approvePurchaseDocument(
         );
       }
 
-      const postingLines = onInventoryAccounts(buildVendorBillPosting({
+      let postingLines = onInventoryAccounts(buildVendorBillPosting({
         total: supplyExVat,
         expenseAccountCode: expenseCode,
         memo: doc.documentNumber,
@@ -4565,6 +4612,24 @@ export async function approvePurchaseDocument(
         grniClearAmount,
         priceToCogs: settledGoods.toCogs,
       }), goodsShares(enriched, enriched.map((l, i) => (isPhysicalProduct(l.productType) ? purchaseCosts[i]!.value - settledGoods.settled[i]! : scaledBuckets[i]!.amount))));
+      // The VAT use chosen when the bill was entered is applied when it posts (input VAT apportionment, migration 083).
+      const vatPlan = await planApportionment({
+        tenantId: user.tenantId,
+        use: doc.inputVatUse === 'exempt' || doc.inputVatUse === 'common' ? doc.inputVatUse : 'taxable',
+        documentType: doc.documentType,
+        vatAmount: Math.round(postingLines.filter((l) => l.accountCode === '2300').reduce((t, l) => t + l.amount, 0) * 100) / 100,
+        stdNet: supplyExVat,
+        issueDate: doc.issueDate,
+        hasStock: forceInventory,
+      });
+      if (vatPlan) {
+        postingLines = applyInputVatApportionment(postingLines, {
+          vatAccountCode: '2300',
+          claimableCents: vatPlan.claimable,
+          blockedCents: vatPlan.blocked,
+          blockedAccountCode: vatPlan.blockedAccountCode,
+        });
+      }
 
       const accountMap = new Map<string, { id: string; code: string; name: string }>();
       for (const pl of postingLines) {
@@ -4612,6 +4677,9 @@ export async function approvePurchaseDocument(
           notes: 'Approved pending purchase bill — GL posted.',
         },
       });
+      if (vatPlan) {
+        await recordApportionment({ tenantId: user.tenantId, userId: user.id, documentId: doc.id, transactionId: posted.transactionId, issueDate: doc.issueDate, plan: vatPlan });
+      }
 
       for (const [index, line] of enriched.entries()) {
         if (!line.productId || !isPhysicalProduct(line.productType)) continue;

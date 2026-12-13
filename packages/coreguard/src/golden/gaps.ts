@@ -17,4 +17,4 @@ export const AFTER: Readonly<Record<string, Readonly<Record<string, string>>>> =
 };
 
 /** The `requiresModule` names of the answer keys that BookOne has built. Their events are entered like any other. */
-export const BUILT_MODULES: ReadonlySet<string> = new Set(['loyalty points']);
+export const BUILT_MODULES: ReadonlySet<string> = new Set(['loyalty points', 'input VAT apportionment']);

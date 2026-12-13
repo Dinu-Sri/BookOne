@@ -13093,3 +13093,20 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 @media (max-width: 820px) { .ai-settings-grid { grid-template-columns: 1fr; } }
 .ai-settings .ux-card-head { flex-wrap: wrap; row-gap: 2px; }
 .ai-settings .ux-card-head h2 { white-space: nowrap; }
+
+/* Input VAT apportionment (v2.65.0): the purchase-form statement, Purchase → Input VAT and its year-end adjustment. */
+.input-vat-use { grid-column: 1 / -1; container-type: inline-size; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: flex-start; }
+.input-vat-use > .select-field { flex: 0 0 260px; min-width: 0; }
+.input-vat-use-statement { flex: 1 1 0; min-width: 0; margin: 22px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--surface-soft, #f6f8fb); color: var(--ink); font-size: 13px; line-height: 1.45; }
+/* Narrow forms (tablet, two-column header): the statement goes under the field at full width. */
+@container (max-width: 560px) { .input-vat-use > .select-field, .input-vat-use-statement { flex: 1 1 100%; } .input-vat-use-statement { margin-top: 0; } }
+.ivat-statement { margin: 0 16px 12px; max-width: 640px; }
+.ivat-msg { margin: 0 16px 12px; }
+.ivat-table th.num, .ivat-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ivat-table td { white-space: nowrap; }
+.ivat-table td.ivat-wrap { white-space: normal; }
+.ivat-table tr.is-muted td { color: var(--ink-soft); }
+.table.ivat-compact { min-width: 0; }
+.ux-filter-row { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 0; }
+.ux-filter-row .select-field { min-width: 200px; flex: 0 1 240px; }
+.set-notice { margin: 8px 0 0; color: var(--ink-soft); font-size: 13px; }

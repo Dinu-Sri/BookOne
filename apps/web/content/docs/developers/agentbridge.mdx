@@ -116,6 +116,14 @@ No tool keeps tax, changes a supplier's rate or pays the IRD: tax is kept by a p
 
 No tool earns, spends, expires or corrects points: they are earned and spent at the till, and a person expires or corrects them on **Sales → Loyalty points**. Use them to answer "which customers have points expiring this month?" or "does the points liability match the books?".
 
+## Input VAT on shared costs (read only)
+
+| Tool | Capability | Result |
+|------|------------|--------|
+| `list_input_vat` | `read` | `settings` (`enabled`, `ratioMethod`, `provisionalRatioBp`, `deMinimisMinor`, `blockedTo`, `adjustmentAccountCode`); `months`: per month `documents`, `vatMinor`, `claimedMinor`, `notClaimedMinor`; `documents`: each exempt or shared-use purchase with `document`, `documentType`, `date`, `supplier`, `use` (`exempt` or `common`), `ratio` (`num`, `den`, `basis`), `vatMinor`, `claimedMinor`, `notClaimedMinor`, `undone` (returns negative); `yearEndAdjustments`. Optional `month` (YYYY-MM) |
+
+No tool posts a purchase, changes the ratio or posts the year-end adjustment: the claim is made when a person posts each purchase, and a person posts the adjustment on **Purchase → Input VAT**.
+
 ## Confirm health
 
 `get_capabilities` returns flags, scopes, and the **filtered** tool list for this actor. If mapping tools are absent, the connection does not have the extra grant.

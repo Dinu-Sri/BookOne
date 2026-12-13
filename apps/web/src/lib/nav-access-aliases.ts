@@ -12,6 +12,7 @@ export const NAV_ACCESS_ALIASES: Record<string, string> = {
   Advances: 'Accounts',
   Cheques: 'Receive Payments',
   'Withholding tax': 'Pay Vendors',
+  'Input VAT': 'Purchases',
   'Loyalty points': 'Discounts',
   'Print designs': 'Document styles',
   'Asset register': 'Fixed assets',

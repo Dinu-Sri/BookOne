@@ -333,6 +333,11 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     },
   },
   loyalty_liability: { type: 'object', additionalProperties: false, properties: {} },
+  list_input_vat: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' } },
+  },
   list_withholding: {
     type: 'object',
     additionalProperties: false,

@@ -80,6 +80,11 @@ export type LoyaltyPort = {
   liability(tenantId: string): Promise<unknown>;
 };
 
+/** Input VAT apportionment (docs/INPUT_VAT_APPORTIONMENT_DESIGN.md section 9): read only. */
+export type InputVatPort = {
+  list(tenantId: string, filter: { month?: string }): Promise<unknown>;
+};
+
 export type ChequePort = {
   list(tenantId: string, filter: { status?: string; dueWithinDays?: number }): Promise<unknown>;
   summary(tenantId: string): Promise<unknown>;
@@ -182,6 +187,7 @@ export type AgentBridgeDeps = {
   withholding?: WithholdingPort;
   assets?: AssetPort;
   loyalty?: LoyaltyPort;
+  inputVat?: InputVatPort;
   stocktakes?: StocktakePort;
   policyFor(tenantId: string): Promise<CompanyPolicy>;
   now?: () => number;
@@ -332,6 +338,16 @@ export class AgentBridgeService {
     const port = this.deps.loyalty;
     if (!port) return fail('FEATURE_DISABLED', 'Loyalty points are not wired on this runtime.');
     return port.liability(next.tenantId);
+  }
+
+  /** Input VAT on shared costs by month and document. Read only: no tool posts a purchase, changes the ratio or posts the year-end adjustment. */
+  async listInputVat(actor: Actor, filter: { month?: string }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.inputVat;
+    if (!port) return fail('FEATURE_DISABLED', 'Input VAT is not wired on this runtime.');
+    if (filter.month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month)) return fail('INVALID_ARGUMENT', 'month must be YYYY-MM.');
+    return port.list(next.tenantId, filter);
   }
 
   /** Asset verification rounds (docs/ASSETS_MODULE_DESIGN.md 13.8). Read only: a person counts, decides and closes in BookOne. */
@@ -1487,6 +1503,7 @@ export const TOOL_NAMES = [
   'list_asset_verifications',
   'list_loyalty_points',
   'loyalty_liability',
+  'list_input_vat',
 ] as const;
 
 export const COMMERCE_READ_TOOL_NAMES = [

@@ -849,6 +849,9 @@ describe('backup covers cheques, withholding, stocktakes and fixed assets (v2.58
     'loyalty_settings',
     'loyalty_entries',
     'loyalty_consumptions',
+    'input_vat_settings',
+    'input_vat_apportionments',
+    'input_vat_true_ups',
   ];
 
   it('dumps and restores every table of the four modules, parents first', async () => {

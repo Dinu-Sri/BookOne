@@ -122,6 +122,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Purchase Returns', icon: BookOpenCheck, href: '/purchase/returns' },
       { label: 'Pay Vendors', icon: Landmark, href: '/purchase/payments' },
       { label: 'Withholding tax', icon: Percent, href: '/purchase/withholding' },
+      { label: 'Input VAT', icon: Percent, href: '/purchase/input-vat' },
       { label: 'AP Aging', icon: CalendarDays, href: '/purchase/aging' },
       { label: 'Suppliers', icon: Building2, href: '/purchase/suppliers' },
     ],

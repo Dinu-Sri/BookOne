@@ -140,6 +140,17 @@ export {
 } from './engine/purchase-vat';
 export type { PurchasePreviewTotals } from './engine/purchase-vat';
 export {
+  apportionInputVat,
+  applyInputVatApportionment,
+  claimableNet,
+  ratioForPosting,
+  spreadBlocked,
+  trueUpInputVat,
+  NO_RATIO_MESSAGE,
+  NO_PROVISIONAL_RATIO_MESSAGE,
+} from './engine/input-vat-apportionment';
+export type { InputVatUse, RatioMethod, RatioBasis } from './engine/input-vat-apportionment';
+export {
   OUTPUT_VAT_ACCOUNT_CODE,
   INPUT_VAT_ACCOUNT_CODE,
   VAT_REPORT_DISCLAIMER,

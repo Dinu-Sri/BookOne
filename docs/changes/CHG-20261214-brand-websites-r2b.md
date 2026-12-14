@@ -48,7 +48,7 @@ No new rule: making and editing a website moves no money, stock or tax. The rule
 - **Channels and keys:**
   - `CommerceService.createConnection` now refuses kind `bookone_site`, so a website channel is only made with its website;
   - `issueCredential` refuses a Commerce key for a `bookone_site` channel. The website talks to BookOne through the Storefront API (R2c).
-- **Financial surface:** unchanged. `apps/web/src/lib/storefront-sites.ts` and the website actions write only website rows and the channel row; posting stays in `commerce-runtime.ts`.
+- **Financial surface:** no entry added (still 84). Five changed files are on it because the whole of `packages/commerce/**` is: `index.ts`, `service.ts` (the two refusals), `types.ts`, `site-builder.ts` (pure rules, no posting) and its test. `apps/web/src/lib/storefront-sites.ts` and the website actions write only website rows and the channel row; posting stays in `commerce-runtime.ts`.
 
 ## Tests
 
@@ -141,4 +141,4 @@ At every size, no element runs past the right edge (checked with a script); the 
 - **Second full run:** 11 of 11 packages pass. accounting 402, agent-bridge 194, ai 22, auth 478 + 141 skipped, commerce 113, coreguard 91 + 444 skipped, coreguard-worker 14 + 16 skipped, db 7, ledger-core 10 + 13 skipped, print-design 25, statement-import 48.
 - Commerce on its own: 113/113 (97 before plus 16 new). `commerce-gate.test.ts`: 5/5.
 - **Not run again:** the CoreGuard Postgres suite and the auth Postgres suite. No migration, guard or posting code changed since R2a, where they passed (535/535 CoreGuard).
-- Gate: see below.
+- Gate `13ff749..300bc76`: 31 files changed, 5 on the financial surface (84 entries), CI-1 to CI-12 passed.

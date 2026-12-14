@@ -166,6 +166,21 @@ describe('UI-NAV-01 documentation link and theme isolation', () => {
     expect(boundary).toContain('if (!html.classList.contains(cls)) html.classList.add(cls)');
     expect(boundary).toContain("root.classList.contains('dark') !== dark");
     expect(boundary).toContain("root.getAttribute('data-theme') !== theme");
+    // Help pages use the BookOne design system (v2.66.2): app tokens, one light theme, the logo.
+    expect(css).toContain('--color-fd-primary: var(--brand);');
+    expect(css).toContain('--color-fd-background: var(--bg);');
+    expect(css).toContain('--color-fd-border: var(--line);');
+    expect(css).toContain('html:has(#bookone-docs)');
+    expect(css).toContain('#bookone-docs .prose > h1:first-child');
+    // The html rule only sets --color-fd-* variables, never a style the business tab could see.
+    const htmlBlock = css.slice(css.indexOf('html:has(#bookone-docs) {'));
+    const decls = htmlBlock.slice(htmlBlock.indexOf('{') + 1, htmlBlock.indexOf('}')).split(';').map((d) => d.trim()).filter(Boolean);
+    expect(decls.length).toBeGreaterThan(10);
+    expect(decls.every((d) => d.startsWith('--color-fd-'))).toBe(true);
+    expect(layout).toContain("forcedTheme: 'light'");
+    const shared = readRepo('apps/web/src/lib/layout.shared.tsx');
+    expect(shared).toContain('themeSwitch: { enabled: false }');
+    expect(shared).toContain('src="/logo.webp"');
     const docsSpec = readRepo('apps/web/e2e/ui-nav-01-docs.spec.ts');
     expect(docsSpec).toContain("name: 'Developers & Integrations'");
     expect(docsSpec).toContain("name: 'Custom Website API'");

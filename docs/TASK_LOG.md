@@ -1,3 +1,7 @@
+## 2026-12-14 — v2.66.2 help pages in the BookOne design system
+
+The in-app help (`/docs`) now uses the app's colours, Inter, the logo, the app's menu, page-title and list-table styles, and one light theme (the dark switch is gone). The title no longer shows twice on every page. Checked at 1920, 1366×768, tablet and 390px phone. CHG-20261214-help-pages-design.md.
+
 ## 2026-12-14 — v2.66.1 checked on staging (Tax menu and E-commerce module)
 
 On ZZ-TEST v2.46 VAT: the Tax and E-commerce menus show as designed; the Tax overview matches the VAT summary (18,000 / 1,710 / 16,290); saving Sales settings left VAT registration, rate and the shared-costs setting untouched (edit lock set to 1 and back to 0); every old address lands on its new screen; all existing companies kept E-commerce on; 14 screens clean at 1920, 1366×768, tablet and 390px phone. No findings. CHG-20261213-tax-ecommerce-menus.md.

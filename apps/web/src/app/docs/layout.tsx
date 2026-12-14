@@ -13,6 +13,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         theme={{
           enabled: true,
           defaultTheme: 'light',
+          forcedTheme: 'light',
           enableSystem: false,
           enableColorScheme: false,
           attribute: 'class',

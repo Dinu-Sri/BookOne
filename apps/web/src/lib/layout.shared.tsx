@@ -13,13 +13,15 @@ export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
       title: (
-        <>
-          <span className="font-semibold">BookOne</span>
-          <span className="text-fd-muted-foreground font-normal"> Docs</span>
-        </>
+        <span className="docs-brand">
+          <img src="/logo.webp" alt="BookOne" width={284} height={73} />
+          <span>Help</span>
+        </span>
       ),
       url: '/docs',
     },
+    // The app has one light theme; the help pages match it.
+    themeSwitch: { enabled: false },
     links: [
       {
         text: 'Open app',

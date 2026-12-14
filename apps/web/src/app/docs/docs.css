@@ -61,3 +61,264 @@
 #bookone-docs select {
   font: inherit;
 }
+
+/*
+  BookOne design system for the help pages (docs/UI_DESIGN_RULEBOOK.md,
+  CHG-20261214-help-pages-design).
+  Fumadocs colours map to the app's tokens from globals.css. Set on html while
+  the docs are open so the search dialog (portalled to body) matches too; the
+  business tab never uses --color-fd-*.
+*/
+html:has(#bookone-docs) {
+  --color-fd-background: var(--bg);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--surface-muted);
+  --color-fd-muted-foreground: var(--ink-muted);
+  --color-fd-popover: var(--surface);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--line);
+  --color-fd-primary: var(--brand);
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: var(--surface-muted);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--brand-soft);
+  --color-fd-accent-foreground: var(--brand-ink);
+  --color-fd-ring: var(--brand);
+  --color-fd-info: var(--info);
+  --color-fd-success: var(--success);
+  --color-fd-warning: var(--warning);
+  --color-fd-error: var(--danger);
+}
+
+#bookone-docs {
+  font-family: var(--font-sans);
+}
+
+#bookone-docs .docs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#bookone-docs .docs-brand img {
+  width: 118px;
+  height: 30px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+#bookone-docs .docs-brand span {
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Sidebar: the app's menu (white panel, uppercase sections, blue active item). */
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) {
+  background: var(--surface);
+}
+
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) a,
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) [data-state] > button {
+  min-height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) a:hover,
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) [data-state] > button:hover {
+  background: var(--surface-muted);
+  color: var(--brand-ink);
+}
+
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active='true'] {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 750;
+}
+
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) [data-state] > button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+#bookone-docs :is(#nd-sidebar, #nd-sidebar-mobile) [data-state='open'] > button {
+  color: var(--brand-ink);
+}
+
+/* Page: the app's page head (22px title, muted lead). */
+#bookone-docs #nd-page article > h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+#bookone-docs #nd-page article > h1 + p {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Every page repeats its title as the first heading; show it once. */
+#bookone-docs .prose > h1:first-child {
+  display: none;
+}
+
+#bookone-docs .prose {
+  --tw-prose-body: var(--ink);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-links: var(--brand);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-quotes: var(--ink-muted);
+  --tw-prose-quote-borders: var(--brand);
+  --tw-prose-counters: var(--ink-muted);
+  --tw-prose-bullets: var(--ink-soft);
+  --tw-prose-hr: var(--line);
+  --tw-prose-th-borders: var(--line);
+  --tw-prose-td-borders: var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+#bookone-docs .prose :where(h2) {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+#bookone-docs .prose :where(h3) {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+#bookone-docs .prose :where(a):not(:where(.not-prose *)) {
+  color: var(--brand);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+#bookone-docs .prose :where(a):not(:where(.not-prose *)):hover {
+  color: var(--brand-strong);
+  text-decoration: underline;
+}
+
+/* Heading anchors keep the heading colour. */
+#bookone-docs .prose :where(h2, h3, h4) a,
+#bookone-docs .prose :where(h2, h3, h4) a:hover {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+#bookone-docs .prose :where(code):not(:where(pre *)) {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--brand-ink);
+  font-size: 0.86em;
+}
+
+/* Notes in a quote: the app's info notice instead of italic grey. */
+#bookone-docs .prose :where(blockquote) {
+  margin: 16px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--radius-md);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-style: normal;
+  font-weight: 500;
+}
+
+#bookone-docs .prose :where(blockquote) p::before,
+#bookone-docs .prose :where(blockquote) p::after {
+  content: none;
+}
+
+#bookone-docs .prose :where(blockquote) p {
+  margin: 0;
+}
+
+/* Tables: the app's list table (white card, small uppercase headers). */
+#bookone-docs .prose :where(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: 13px;
+}
+
+#bookone-docs .prose :where(th) {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 850;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+#bookone-docs .prose :where(td) {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  vertical-align: top;
+}
+
+#bookone-docs .prose :where(tbody tr:last-child td) {
+  border-bottom: 0;
+}
+
+#bookone-docs .prose :where(th, td) {
+  border-inline: 0;
+}
+
+/* On this page */
+#bookone-docs #nd-toc a {
+  font-size: 13px;
+}
+
+#bookone-docs #nd-toc a[data-active='true'] {
+  color: var(--brand);
+  font-weight: 650;
+}
+
+/*
+  Button reset for the docs only (no Tailwind preflight here, see the top).
+  In the base layer so Fumadocs utilities (bg-*, border) still win.
+*/
+@layer base {
+  #bookone-docs button {
+    border: 0 solid var(--line);
+    background-color: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+}

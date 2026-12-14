@@ -1,3 +1,7 @@
+## 2026-12-14 — v2.66.1 checked on staging (Tax menu and E-commerce module)
+
+On ZZ-TEST v2.46 VAT: the Tax and E-commerce menus show as designed; the Tax overview matches the VAT summary (18,000 / 1,710 / 16,290); saving Sales settings left VAT registration, rate and the shared-costs setting untouched (edit lock set to 1 and back to 0); every old address lands on its new screen; all existing companies kept E-commerce on; 14 screens clean at 1920, 1366×768, tablet and 390px phone. No findings. CHG-20261213-tax-ecommerce-menus.md.
+
 ## 2026-12-13 — Phone-width fix for Online catalogue (v2.66.1)
 
 The v2.66.0 Docker image run failed in the CoreGuard commerce browser test: at 390px Online catalogue was 610px wide. Not new: the Products tab already overflowed on phones; the rewritten test now measures that screen. A grid column on the commerce cards grew to the product table's minimum width; it is now capped (`minmax(0, 1fr)`) so the table scrolls inside its box. The shared settings rows had the same fault (Tax → VAT settings was 502px wide at 390) and get the same cap. CHG-20261213-tax-ecommerce-menus.md.

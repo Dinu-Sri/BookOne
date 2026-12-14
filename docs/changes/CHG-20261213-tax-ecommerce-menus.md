@@ -1,6 +1,6 @@
 # CHG-20261213-tax-ecommerce-menus — Tax menu and E-commerce module (item 11, release R1)
 
-Status: implemented and checked locally (unit, Postgres and route tests; the dev app at 1920, 1366×768 and tablet 768×1024). Not yet on staging.
+Status: implemented and checked locally (unit, Postgres and route tests; the dev app at 1920, 1366×768 and tablet 768×1024); checked on staging in v2.66.1 (results below).
 
 - Author/agent and date: Claude (Opus 5.5), 2026-12-13. Owner instruction (2026-12-13): "Start R1". Design: docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md, release R1 (Tax menu and E-commerce module: moves, redirects, CommerceBridge split into screens, `ecommerce` module switch, no change to posting).
 - Product version: 2.65.1 → 2.66.0; 2.66.1 for the phone-width fix found by CI. CoreGuard unchanged (no rule, check or guard added; see CoreGuard impact).
@@ -53,7 +53,7 @@ Not changed: at 768 the Input VAT tab strip scrolls sideways to reach "What it p
 - [x] Registry controls only: `SwitchRow`/`TextRow` (TextField), `SettingsForm` submit (`withFormPending`), `Badge`; no native select or date input added
 - [x] E-commerce screens reuse the CommerceBridge component unchanged inside; back link (FormBackLink via FormShell) goes to the E-commerce overview, or Dashboard from the overview
 - [x] Checked at 1920, 1366×768 and tablet 768×1024
-- [ ] Rechecked on staging after the image is published
+- [x] Rechecked on staging, v2.66.1 (1920, 1366×768, 768×1024, 390×844)
 
 Shared consumers: nav suites, visibility filter, access aliases, permission catalogue (`screenKeyFromHref`, `navHrefToPermissionPrefix`, SCREEN_DEFS addresses), Company tabs, platform modules (Control Room modules table and company form, `setCompanyModule`, kind/tier change), entity-kind module defaults, workspace tenant info type, Sales settings page and action, input VAT settings card, CommerceBridge component and actions, packing slip, CoreGuard browser specs, help docs.
 
@@ -78,3 +78,16 @@ On a test company: Tax menu shows five screens; VAT settings saves and Sales set
 ## v2.66.1 — CI finding fixed
 
 The Docker web image run for v2.66.0 failed in the CoreGuard browser test `coreguard-commerce.spec.ts`: at 390px Online catalogue laid out 610px wide (`scrollWidth` 610, limit 390). The old test only measured the width on the Activity tab; the rewritten one measures it on the catalogue, which exposed an overflow the Products tab already had on phones. The cause: `.commerce-card` is a grid with no column template, so its column grew to the product table's 560px `min-width` and the table's own scroll box was never used. `.commerce-card` now has `grid-template-columns: minmax(0, 1fr)`. The same check found Tax → VAT settings 502px wide at 390: the shared settings rows (`.ux-rows`, also used by Sales settings and every settings screen) had the same unbounded column, grown to a dropdown's one-line value in the VAT on shared costs card. `.ux-rows` gets the same column; at wider sizes nothing changes, and a long dropdown value now ends in an ellipsis. Checked in the dev app at 390×844: Online catalogue, the other E-commerce screens and the Tax screens no longer scroll sideways (wide tables scroll inside their own box).
+
+### Checked on staging, v2.66.1 · f9ef388 (ZZ-TEST v2.46 VAT, 2026-12-14)
+
+- Version shown in the sidebar: v2.66.1 · f9ef388.
+- Menu: Tax (Tax overview, VAT settings, Input VAT, Withholding tax, Tax numbers) and E-commerce (seven screens). Nothing in the menu links to an old address; Purchase no longer lists Input VAT or Withholding tax.
+- Tax overview: "VAT registered · VAT 18%"; output VAT 18,000.00, input VAT 1,710.00, VAT to pay 16,290.00, the same as Reports → VAT summary for Dec 2026; withholding tax to pay 0.00.
+- VAT settings showed the saved values (registered, 18 %, export 0 %, department code 01; VAT on shared costs on, fixed 40 %, cost line, 6970).
+- **VAT and Sales settings save apart:** Sales settings has no VAT fields and shows the "moved to Tax → VAT settings" line. Saved Sales settings with edit lock 1 day; after a reload the lock read 1 and VAT settings still read registered, 18 %, 01, shared costs 40 %. Put the lock back to 0 and saved; it reads 0.
+- Old addresses: `/purchase/withholding` → Withholding tax, `/purchase/input-vat` → Input VAT, `/company/tax` → Tax numbers, `/company/commerce` → E-commerce, `?tab=prices` → Online prices, `?tab=activity` → Channels (Activity). `/tax/withholding/schedule` without a month opens the register, as it did at its old address.
+- E-commerce: all seven screens open with their title, page title and back link "E-commerce". This company has no store, so each shows the "Connect your first store" steps; no connection was created on staging.
+- Control Room → Modules: an E-commerce column, on for all eight companies (all saved before v2.66.0); Tax listed as a core module.
+- Layout: the 14 screens (Tax, Sales settings, E-commerce, Control Room → Modules) at 1920×1080, 1366×768, 768×1024 and 390×844: no sideways scroll, nothing past the content edge, no overlapping buttons (the only report was Sales settings' sticky save bar over a row mid-scroll, as designed).
+- Left on staging: nothing changed except the edit-lock save and its revert on ZZ-TEST v2.46 VAT.

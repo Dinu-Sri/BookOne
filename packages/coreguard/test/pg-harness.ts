@@ -40,6 +40,7 @@ export const STEP2_MIGRATIONS = [
   '085_loyalty_points.sql',
   '087_ai_agents.sql',
   '088_ai_reconcile.sql',
+  '089_brand_websites.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';
@@ -117,6 +118,7 @@ export async function createHarness(suite: string, extraFixtures: readonly strin
   try {
     await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/base_real.sql'), 'utf8'));
     await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/inventory_base.sql'), 'utf8'));
+    await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/commerce_base.sql'), 'utf8'));
     for (const file of extraFixtures) {
       await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures', file), 'utf8'));
     }

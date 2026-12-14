@@ -95,6 +95,7 @@ function connectionFrom(row: typeof commerceConnections.$inferSelect): Connectio
     kind: row.kind as ConnectionKind,
     environment: row.environment as CommerceEnvironment,
     locationId: row.locationId,
+    brandId: row.brandId ?? null,
     currency: row.currency,
     postingMode: row.postingMode as PostingMode,
     inboundPaused: isOn(row.inboundPaused),

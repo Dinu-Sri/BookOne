@@ -13,4 +13,6 @@ export * from './catalog';
 export * from './pricing';
 export * from './webhooks';
 export * from './order-view';
+export * from './storefront-quote';
+export * from './site-names';
 export { PostgresCommerceStore } from './pg-store';

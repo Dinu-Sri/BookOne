@@ -52,6 +52,7 @@ export const AREAS: ReadonlyArray<{ key: CheckArea; label: string }> = [
   { key: 'tax', label: 'Tax' },
   { key: 'platform', label: 'System' },
   { key: 'agents', label: 'AI agents' },
+  { key: 'commerce', label: 'Online sales' },
 ];
 
 /** What each database guard refuses. */
@@ -76,6 +77,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G20: 'Input VAT claim changed or not at its ratio',
   G22: 'Loyalty points changed, used twice or expired early',
   G24: 'AI record changed, an AI role given an unapproved model, or an AI suggestion confirmed without a person',
+  G25: "Website or channel off its brand, an address changed, or an order's price quote changed",
   G18: "Fixed asset place, history, label code or signature changed, or another company's place",
   G11: 'Payments for someone else without payer, reason and reference',
 };

@@ -1,7 +1,7 @@
 import { pgTable, uuid, varchar, timestamp, text, jsonb, bigint, integer, primaryKey } from 'drizzle-orm/pg-core';
 import { tenants } from './tenants';
 import { users } from './users';
-import { locations } from './company-settings';
+import { brands, locations } from './company-settings';
 import { inventoryProducts } from './inventory';
 
 export const commerceConnections = pgTable('commerce_connections', {
@@ -16,6 +16,8 @@ export const commerceConnections = pgTable('commerce_connections', {
   kind: varchar('kind', { length: 40 }).notNull(),
   environment: varchar('environment', { length: 20 }).notNull(),
   locationId: uuid('location_id').references(() => locations.id),
+  /** The brand this channel sells for (migration 089). Set before its first posted order; its location is that brand's (G25). */
+  brandId: uuid('brand_id').references(() => brands.id),
   currency: varchar('currency', { length: 5 }).notNull().default('LKR'),
   postingMode: varchar('posting_mode', { length: 20 }).notNull().default('preview'),
   inboundPaused: varchar('inbound_paused', { length: 1 }).notNull().default('0'),
@@ -96,6 +98,8 @@ export const commerceOrders = pgTable('commerce_orders', {
   total: varchar('total', { length: 32 }).notNull(),
   payloadHash: varchar('payload_hash', { length: 64 }).notNull(),
   snapshotJson: jsonb('snapshot_json').notNull(),
+  /** BookOne's price quote for a website order (migration 089). Written once (G25); CG-C01 holds the invoice to it. */
+  quoteJson: jsonb('quote_json'),
   sourceVersion: varchar('source_version', { length: 80 }),
   sourceTimezone: varchar('source_timezone', { length: 80 }),
   placedAt: timestamp('placed_at', { withTimezone: true }).notNull(),

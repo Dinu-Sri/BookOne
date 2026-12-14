@@ -356,6 +356,8 @@ Written and tested before the code:
 | **R3** | The brand's own domain through Cloudflare for SaaS | none new |
 | **R4** | Card gateways (PayHere first), with item 8 settlement | item 8's G23, CG-A18, CG-A19 |
 
+R2 ships in four parts (owner: "start the R2", 2026-12-14): **R2a** migration 089, G25, CG-C01, CG-C02, the price quote (`packages/commerce/src/storefront-quote.ts`), reserved site names (`site-names.ts`) and the channel's brand on web-order invoices (v2.67.0); **R2b** the Websites screens; **R2c** the Storefront API, checkout and staff confirmation; **R2d** `apps/storefront` with template 1 and the `__Host-` cookie, before the first shop goes live. CG-C01 cannot compare a quote with the price list as it stood at the time, because price list items are changed in place; it checks the list and its products, and the quote is written once (CHG-20261214-brand-websites-r2a.md).
+
 Each release follows the definition of done in `ROADMAP_REMAINING.md`.
 
 **Owner infrastructure checklist, before R2 goes to production:**

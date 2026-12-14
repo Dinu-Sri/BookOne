@@ -92,6 +92,10 @@ export const ARCHIVE_EXCLUDED_TABLES = [
   'platform_ai_settings',
   'platform_ai_providers',
   'platform_ai_models',
+  // Brand websites (089): like the CommerceBridge channels they stand on, they stay with the original company. A site name
+  // and a live address are unique across BookOne, so a restored copy could not take them; the restored company sets up its own.
+  'storefront_sites',
+  'storefront_site_hosts',
 ] as const;
 
 export const ARCHIVE_DATA_TABLE_NAMES = [

@@ -55,6 +55,8 @@ export type CommerceActor = {
   credentialId: string;
   userId: string;
   locationId: string | null;
+  /** The channel's brand (migration 089): its invoices carry it (CG-C02). */
+  brandId?: string | null;
   currency: string;
   environment: CommerceEnvironment;
   kind: ConnectionKind;
@@ -380,6 +382,8 @@ export type ConnectionRow = {
   kind: ConnectionKind;
   environment: CommerceEnvironment;
   locationId: string | null;
+  /** The brand this channel sells for (migration 089; G25 keeps its location that brand's). */
+  brandId?: string | null;
   currency: string;
   postingMode: PostingMode;
   inboundPaused: boolean;

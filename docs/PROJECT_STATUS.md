@@ -1,3 +1,13 @@
+## 2026-12-14 — Brand websites R2a: data, CoreGuard rules, price quote (v2.67.0, item 11)
+
+Owner: "start the R2". R2 ships in four parts (R2a data and rules, R2b Websites screens, R2c Storefront API and checkout, R2d the shop app and the `__Host-` cookie). R2a:
+- Migration 089: websites and their addresses, a brand on each channel, a price quote on each order.
+- Guard G25: a channel and its website stay on their brand, the brand is set before the first posted order, addresses keep their host, and a quote is written once.
+- New checks CG-C01 (a website invoice must match its quote) and CG-C02 (a channel's invoices carry its brand); CoreGuard 2.22.0.
+- The server-side price quote and the reserved website names in `packages/commerce`.
+- Web-order invoices carry the channel's brand.
+No screen changes. CHG-20261214-brand-websites-r2a.md.
+
 ## 2026-12-14 — v2.66.2 help pages in the BookOne design system
 
 The in-app help (`/docs`) now uses the app's colours, Inter, the logo, the app's menu, page-title and list-table styles, and one light theme (the dark switch is gone). The title no longer shows twice on every page. Checked at 1920, 1366×768, tablet and 390px phone. CHG-20261214-help-pages-design.md.

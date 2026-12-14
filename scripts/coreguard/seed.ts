@@ -244,6 +244,9 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         if (commerceTable[0]?.t) {
           // Newer commerce tables (WP0-WP7); some may not exist on older databases.
           for (const table of [
+            // Brand websites (migration 089) before the channels they stand on; G25 lets the maintenance login delete them.
+            'storefront_site_hosts',
+            'storefront_sites',
             'commerce_api_calls',
             'commerce_webhook_deliveries',
             'commerce_webhooks',

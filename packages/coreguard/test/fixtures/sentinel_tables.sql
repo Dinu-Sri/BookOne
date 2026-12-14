@@ -26,6 +26,8 @@ ALTER TABLE party_advance_allocations ADD COLUMN vat_amount numeric(18,2) NOT NU
 ALTER TABLE business_document_lines ADD COLUMN product_id uuid;
 ALTER TABLE business_document_lines ADD COLUMN quantity numeric(18,4) NOT NULL DEFAULT 1;
 ALTER TABLE business_document_lines ADD COLUMN unit_cost numeric(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE business_document_lines ADD COLUMN unit_price numeric(18,2);                    -- CG-C01 (migration 089)
+ALTER TABLE business_document_lines ADD COLUMN discount_amount numeric(18,2) NOT NULL DEFAULT 0;
 ALTER TABLE inventory_cost_layers ADD COLUMN source_type varchar(40);
 CREATE TABLE opening_balance_runs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, status varchar(20) NOT NULL DEFAULT 'posted',
   debit_total numeric(18,2) NOT NULL DEFAULT 0, credit_total numeric(18,2) NOT NULL DEFAULT 0, source_transaction_id uuid, source_journal_id uuid, voided_at timestamptz);

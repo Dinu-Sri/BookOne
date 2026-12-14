@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { vatOn } from '../../accounting/src/money';
+import {
+  centsText,
+  deliveryFeeCents,
+  moneyCents,
+  priceWithVat,
+  quoteOrder,
+  sameTotal,
+  vatCents,
+  type DeliveryRule,
+  type QuoteInput,
+  type QuoteProduct,
+} from '../src/storefront-quote';
+import type { PriceEntry, PriceListRaw } from '../src/pricing';
+
+/** Website price quote (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.5): the rules CG-C01 holds every website invoice to. */
+const NOW = Date.parse('2026-12-14T10:00:00+05:30');
+const product = (id: string, sellPrice: string, name = id): QuoteProduct => ({ id, sku: id.toUpperCase(), name, sellPrice, updatedAt: '2026-12-01T00:00:00Z' });
+const entry = (productId: string, o: Partial<PriceEntry> = {}): PriceEntry => ({
+  productId,
+  price: null,
+  compareAtPrice: null,
+  salePrice: null,
+  saleStartsAt: null,
+  saleEndsAt: null,
+  tiers: [],
+  updatedAt: '2026-12-01T00:00:00Z',
+  ...o,
+});
+const list = (...entries: PriceEntry[]): PriceListRaw => ({
+  id: 'list-web',
+  name: 'Web',
+  currency: 'LKR',
+  customerGroup: null,
+  entries: new Map(entries.map((e) => [e.productId, e])),
+  updatedAt: '2026-12-01T00:00:00Z',
+});
+const FLAT: DeliveryRule = { id: 'flat', kind: 'flat', label: 'Courier', fee: '350' };
+const FREE: DeliveryRule = { id: 'free', kind: 'free_above', label: 'Courier', fee: '400', freeFrom: '5000' };
+const DISTRICT: DeliveryRule = { id: 'district', kind: 'by_district', label: 'Courier', fees: { Colombo: '250', Gampaha: '300' }, otherFee: null };
+const PICKUP: DeliveryRule = { id: 'pickup', kind: 'pickup', label: 'Pick up at the shop', locationId: 'loc-a' };
+
+function input(o: Partial<QuoteInput> = {}): QuoteInput {
+  return {
+    currency: 'LKR',
+    priceList: list(entry('phone', { price: '1000.00' })),
+    vat: { registered: true, ratePercent: 18 },
+    products: new Map([
+      ['phone', product('phone', '1200.00', 'Phone')],
+      ['case', product('case', '499.99', 'Case')],
+    ]),
+    lines: [{ productId: 'phone', quantity: 2 }],
+    rules: [FLAT, FREE, DISTRICT, PICKUP],
+    delivery: { ruleId: 'flat' },
+    now: NOW,
+    ...o,
+  };
+}
+
+function quote(o: Partial<QuoteInput> = {}) {
+  const r = quoteOrder(input(o));
+  if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+  return r.quote;
+}
+
+describe('website price quote', () => {
+  it('prices from the price list, adds VAT on the goods and the delivery fee without VAT (the detector order)', () => {
+    expect(quote()).toEqual({
+      version: 1,
+      currency: 'LKR',
+      priceListId: 'list-web',
+      lines: [{ productId: 'phone', sku: 'PHONE', name: 'Phone', quantity: '2', unitPrice: '1000.00', discount: '0.00', lineTotal: '2000.00', source: 'price_list' }],
+      subtotal: '2000.00',
+      discount: '0.00',
+      deliveryRuleId: 'flat',
+      district: null,
+      deliveryFee: '350.00',
+      vatRatePercent: '18',
+      vat: '360.00',
+      total: '2710.00',
+    });
+  });
+
+  it('uses the sell price for a product the list does not carry, and says so', () => {
+    const q = quote({ lines: [{ productId: 'case', quantity: 3 }] });
+    expect(q.lines[0]).toMatchObject({ unitPrice: '499.99', lineTotal: '1499.97', source: 'sell_price' });
+    // VAT 18 % of 1,499.97 = 269.9946 → 269.99
+    expect(q.vat).toBe('269.99');
+    expect(q.total).toBe('2119.96');
+  });
+
+  it('uses the sell price everywhere without a price list', () => {
+    const q = quote({ priceList: null });
+    expect(q.priceListId).toBeNull();
+    expect(q.lines[0]).toMatchObject({ unitPrice: '1200.00', source: 'sell_price' });
+  });
+
+  it('takes an active sale and the best quantity tier, never a sale that has ended', () => {
+    const sale = list(entry('phone', { price: '1000.00', salePrice: '900.00', saleEndsAt: '2026-12-31T00:00:00Z', tiers: [{ minQty: '2', price: '850.00' }] }));
+    expect(quote({ priceList: sale }).lines[0]!.unitPrice).toBe('850.00');
+    expect(quote({ priceList: sale, lines: [{ productId: 'phone', quantity: 1 }] }).lines[0]!.unitPrice).toBe('900.00');
+    const ended = list(entry('phone', { price: '1000.00', salePrice: '900.00', saleEndsAt: '2026-12-01T00:00:00Z' }));
+    expect(quote({ priceList: ended, lines: [{ productId: 'phone', quantity: 1 }] }).lines[0]!.unitPrice).toBe('1000.00');
+  });
+
+  it('charges no VAT for a company not registered for VAT', () => {
+    const q = quote({ vat: { registered: false, ratePercent: 18 } });
+    expect(q).toMatchObject({ vatRatePercent: '0', vat: '0.00', total: '2350.00' });
+  });
+
+  it('adds up repeated products into one line', () => {
+    const q = quote({ lines: [{ productId: 'phone', quantity: 1 }, { productId: 'phone', quantity: 2 }] });
+    expect(q.lines).toHaveLength(1);
+    expect(q.lines[0]!.quantity).toBe('3');
+  });
+
+  describe('delivery rules', () => {
+    it('free above an amount: the fee below it, nothing from it', () => {
+      expect(quote({ delivery: { ruleId: 'free' } }).deliveryFee).toBe('400.00');
+      expect(quote({ delivery: { ruleId: 'free' }, lines: [{ productId: 'phone', quantity: 5 }] }).deliveryFee).toBe('0.00');
+    });
+    it('by district, matched without regard to case, and refused where it does not deliver', () => {
+      expect(quote({ delivery: { ruleId: 'district', district: 'colombo' } }).deliveryFee).toBe('250.00');
+      const r = quoteOrder(input({ delivery: { ruleId: 'district', district: 'Jaffna' } }));
+      expect(r).toEqual({ ok: false, code: 'NO_DELIVERY', message: 'This shop does not deliver to Jaffna.' });
+      expect(deliveryFeeCents({ ...DISTRICT, otherFee: '600' }, 0, 'Jaffna')).toBe(60000);
+    });
+    it('pickup costs nothing; an unknown rule is refused', () => {
+      expect(quote({ delivery: { ruleId: 'pickup' } }).deliveryFee).toBe('0.00');
+      expect(quoteOrder(input({ delivery: { ruleId: 'drone' } }))).toMatchObject({ ok: false, code: 'NO_DELIVERY' });
+    });
+  });
+
+  it('refuses an empty cart, a bad quantity, too much of one product and a product not on the channel', () => {
+    expect(quoteOrder(input({ lines: [] }))).toMatchObject({ ok: false, code: 'EMPTY' });
+    expect(quoteOrder(input({ lines: [{ productId: 'phone', quantity: 0 }] }))).toMatchObject({ ok: false, code: 'BAD_QUANTITY' });
+    expect(quoteOrder(input({ lines: [{ productId: 'phone', quantity: 1.5 }] }))).toMatchObject({ ok: false, code: 'BAD_QUANTITY' });
+    expect(quoteOrder(input({ lines: [{ productId: 'phone', quantity: 1000 }] }))).toMatchObject({ ok: false, code: 'BAD_QUANTITY' });
+    expect(quoteOrder(input({ lines: [{ productId: 'laptop', quantity: 1 }] }))).toMatchObject({ ok: false, code: 'NOT_ON_CHANNEL' });
+  });
+
+  it('adds up the way CG-C01 checks it: line = quantity × price; total = lines − discount + delivery + VAT', () => {
+    for (const [phone, cases, ruleId] of [[1, 0, 'flat'], [3, 7, 'free'], [2, 1, 'pickup'], [9, 13, 'district']] as const) {
+      const lines = [
+        { productId: 'phone', quantity: phone },
+        ...(cases ? [{ productId: 'case', quantity: cases }] : []),
+      ];
+      const q = quote({ lines, delivery: { ruleId, district: 'Gampaha' } });
+      const c = (v: string) => moneyCents(v)!;
+      for (const l of q.lines) expect(c(l.lineTotal)).toBe(Number(l.quantity) * c(l.unitPrice) - c(l.discount));
+      expect(c(q.subtotal)).toBe(q.lines.reduce((t, l) => t + c(l.lineTotal), 0));
+      expect(c(q.total)).toBe(c(q.subtotal) - c(q.discount) + c(q.deliveryFee) + c(q.vat));
+    }
+  });
+
+  it('works out VAT exactly as a BookOne sales invoice does (@bookone/accounting vatOn)', () => {
+    for (let cents = 0; cents <= 300000; cents += 37) {
+      for (const rate of [18, 15, 8, 2.5]) {
+        expect(centsText(vatCents(cents, rate)), `${cents} at ${rate}`).toBe(vatOn(cents / 100, rate).toFixed(2));
+      }
+    }
+  });
+
+  it('agrees with a browser total only to the cent', () => {
+    const q = quote();
+    expect(sameTotal('2710', q)).toBe(true);
+    expect(sameTotal('2710.00', q)).toBe(true);
+    expect(sameTotal('2710.01', q)).toBe(false);
+    expect(sameTotal('2,710.00', q)).toBe(false);
+    expect(sameTotal(undefined, q)).toBe(false);
+  });
+
+  it('shows a price with its VAT for the shop', () => {
+    expect(priceWithVat('1000.00', { registered: true, ratePercent: 18 })).toBe('1180.00');
+    expect(priceWithVat('499.99', { registered: true, ratePercent: 18 })).toBe('589.99');
+    expect(priceWithVat('499.99', { registered: false, ratePercent: 18 })).toBe('499.99');
+  });
+
+  it('reads money strings in exact cents', () => {
+    expect(moneyCents('1000')).toBe(100000);
+    expect(moneyCents('0.5')).toBe(50);
+    expect(moneyCents('12.345')).toBeNull();
+    expect(moneyCents('-1')).toBeNull();
+    expect(centsText(5)).toBe('0.05');
+  });
+});

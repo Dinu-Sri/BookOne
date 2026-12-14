@@ -64,6 +64,11 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g20_apportionments', 'input_vat_apportionments', '083'),
   t('cg_g20_true_ups', 'input_vat_true_ups', '083'),
   t('cg_g20_document_use', 'business_documents', '083'),
+  t('cg_g25_connections', 'commerce_connections', '089'),
+  t('cg_g25_locations', 'locations', '089'),
+  t('cg_g25_sites', 'storefront_sites', '089'),
+  t('cg_g25_hosts', 'storefront_site_hosts', '089'),
+  t('cg_g25_order_quote', 'commerce_orders', '089'),
   t('cg_g22_entries', 'loyalty_entries', '085'),
   t('cg_g22_consumptions', 'loyalty_consumptions', '085'),
   t('cg_g24_platform_roles', 'platform_ai_settings', '087'),
@@ -146,6 +151,11 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g24_usage', '087'),
   f('trg_g24_ai_cases', '088'),
   f('trg_g24_run_links', '088'),
+  f('trg_g25_connections', '089'),
+  f('trg_g25_locations', '089'),
+  f('trg_g25_sites', '089'),
+  f('trg_g25_hosts', '089'),
+  f('trg_g25_order_quote', '089'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

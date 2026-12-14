@@ -39,6 +39,8 @@ async function postingPort(): Promise<PostingPort> {
           // WP5: ship-to, delivery, coupons and the customer note print on the invoice.
           notes: invoiceNotes(input.order),
           locationId: input.locationId,
+          // The channel's brand (migration 089). Its location is that brand's (G25), so CG-C02 holds.
+          brandId: input.actor.brandId ?? null,
           saleChannel: 'local',
           invoiceKind: decision.kind,
           headerDiscount: input.headerDiscount ?? 0,

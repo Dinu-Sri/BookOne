@@ -22,5 +22,6 @@ export default defineConfig({
   // loyalty_*: loyalty points settings, register and consumptions (085), SQL-only so guard G22 comes with the tables.
   // ai_*, platform_ai_*: the built-in AI (087), SQL-only so guard G24 comes with the tables.
   // bank_reconciliation_rules: saved narration rules (088), SQL-only with the reconciliation agent (ai_recon_shadow is under ai_*).
-  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*', '!stocktake_schedules', '!stocktake_campaigns', '!input_vat_*', '!loyalty_*', '!ai_*', '!platform_ai_*', '!bank_reconciliation_rules'],
+  // storefront_*: brand websites and their addresses (089), SQL-only so guard G25 comes with the tables.
+  tablesFilter: ['*', '!auth_*', '!ledger_operations', '!assets', '!asset_*', '!stocktake_schedules', '!stocktake_campaigns', '!input_vat_*', '!loyalty_*', '!ai_*', '!platform_ai_*', '!bank_reconciliation_rules', '!storefront_*'],
 });

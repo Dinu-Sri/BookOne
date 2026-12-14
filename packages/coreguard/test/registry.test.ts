@@ -89,6 +89,8 @@ const GUIDE: Record<string, string> = {
   'CG-X01': 'critical',
   'CG-X02': 'high',
   'CG-X03': 'warning',
+  'CG-C01': 'high',
+  'CG-C02': 'high',
 };
 
 const detectorIds = readdirSync(path.join(__dirname, 'detectors'))
@@ -148,7 +150,7 @@ describe('version, lock and ratchet', () => {
       checks: REGISTRY.length,
       severities: GUIDE,
       tolerancesCents: {},
-      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G14', 'G15', 'G16', 'G17', 'G18', 'G19', 'G20', 'G22', 'G24'],
+      guards: ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G14', 'G15', 'G16', 'G17', 'G18', 'G19', 'G20', 'G22', 'G24', 'G25'],
       ledgerWriterFiles: writers.length,
       // The companies without a difference that has no waiver.
       goldenScenarios: goldenCodes().filter((code) => !GOLDEN_GAPS.some((g) => g.code === code && !g.waiver)),

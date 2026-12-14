@@ -79,6 +79,7 @@ Written first and failed before the code: the G25, CG-C01 and CG-C02 tests stopp
   Re-run one at a time:
   - app-login 7/7;
   - platform-paths 9/9 tests passed, but its clean-up hook (`closePlatformDb` and pilot clean-up) went over its 10-second limit on this machine;
-  - P05 was still running at push time (owner asked to push).
+  - P05 at 200 runs timed out again at its 20-minute limit (`max(900 s, runs × 6 s)`). It does not touch R2a code: it posts ordinary sales and purchases through `createCommercialDocument`.
+  - P05 alone at 40 runs (`COREGUARD_PROPERTY_RUNS=40`) passed in 271 s, about 6.8 s a run, so 200 runs need about 23 minutes on this machine. The property holds; the limit is a timing limit of this machine. P05 had always been skipped in earlier local runs, so there is no earlier local time to compare with.
 - Schema push and migration 089 applied to the local test database (`init-db`: "Applied 089_brand_websites.sql").
 - CoreGuard gate 5e073c2..4e29bf7 (the release commit): 46 files changed, 30 on the financial surface (84 entries); CI-1 to CI-12 passed.

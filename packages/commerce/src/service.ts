@@ -40,7 +40,7 @@ import type {
 } from './types';
 import { fail, validateEvent, validateOrderInput } from './validate';
 import { normalizePaymentSettings, paymentMethodKey, resolvePaymentAccount, withSeenMethod } from './payments';
-import { DEFAULT_COMMIT_STOCK_METHODS, UNPAID_METHOD, type PaymentSettings } from './types';
+import { CONNECTABLE_KINDS, DEFAULT_COMMIT_STOCK_METHODS, UNPAID_METHOD, type PaymentSettings } from './types';
 import { EMPTY_FULFILMENT, normalizeFulfilment, trackingUrlFor } from './fulfilment';
 import { channelPrice, unitPriceFor } from './pricing';
 import type { PriceEntryInput } from './store';
@@ -101,6 +101,9 @@ export class CommerceService {
   ) {
     this.assertWrite(operator);
     if (!input.name?.trim()) fail('VALIDATION', 'Connection name is required.');
+    if (!(CONNECTABLE_KINDS as readonly string[]).includes(input.kind)) {
+      fail('VALIDATION', 'Choose WooCommerce or Custom website. A BookOne website is made in E-commerce → Websites.');
+    }
     const row: ConnectionRow = {
       id: randomUUID(),
       tenantId: operator.tenantId,
@@ -168,6 +171,8 @@ export class CommerceService {
   async issueCredential(operator: OperatorActor, connectionId: string, scopes?: CommerceScope[]) {
     this.assertWrite(operator);
     const connection = await this.requireConnection(operator.tenantId, connectionId);
+    // A BookOne website talks to BookOne through the Storefront API, never with a Commerce key (R2b).
+    if (connection.kind === 'bookone_site') fail('VALIDATION', 'A BookOne website needs no API key. Manage it in E-commerce → Websites.');
     const issued = issueToken(connection.environment);
     const granted = scopes && scopes.length ? scopes : defaultScopes();
     const row: CredentialRow = {

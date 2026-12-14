@@ -131,4 +131,24 @@ describe('Commerce C1–C3 CoreGuard contracts', () => {
     const pack = read('scripts/commerce/package-plugin.mjs');
     expect(pack).toMatch(/bookone-commerce-1\.2\.0\.zip/);
   });
+  it('keeps E-commerce → Websites on the one Commerce API permission, with writes checked and audited (R2b)', () => {
+    expect(screenKeyFromHref('/ecommerce/websites')).toBe('company.commerce');
+    expect(screenKeyFromHref('/ecommerce/websites/new')).toBe('company.commerce');
+    expect(read('apps/web/src/lib/nav-access-aliases.ts')).toMatch(/Websites: 'Commerce API'/);
+    expect(read('apps/web/src/lib/nav-suites.ts')).toMatch(/label: 'Websites', icon: Globe, href: '\/ecommerce\/websites'/);
+    const actions = read('apps/web/src/app/actions/websites.ts');
+    expect(actions).toMatch(/accessByLabel\?\.\['Commerce API'\]/);
+    expect(actions).toMatch(/jobCanWrite\(tenant, 'Commerce API'\)/);
+    expect(actions).toMatch(/modules\?\.ecommerce === false/);
+    // Every write locks the website row and leaves an audit entry; publishing needs the checklist.
+    expect(actions).toMatch(/lockWebsite\(/);
+    expect(actions.match(/auditWebsite\(/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(actions).toMatch(/publishChecklist\(/);
+    const data = read('apps/web/src/lib/storefront-sites.ts');
+    expect(data).toMatch(/'bookone_site'/);
+    expect(data).toMatch(/STOREFRONT_PUBLIC === '1'/);
+    expect(data).not.toMatch(/journal|ledger_entries|stock_movements/);
+    // A website channel never gets a Commerce key.
+    expect(read('packages/commerce/src/service.ts')).toMatch(/A BookOne website needs no API key/);
+  });
 });

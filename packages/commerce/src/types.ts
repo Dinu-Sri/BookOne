@@ -3,7 +3,9 @@ export const COMMERCE_PLUGIN_VERSION = '1.2.0';
 export const COMMERCE_SCOPES = ['catalog', 'inventory', 'order', 'lifecycle'] as const;
 export type CommerceScope = (typeof COMMERCE_SCOPES)[number];
 
-export const CONNECTION_KINDS = ['woocommerce', 'custom_website'] as const;
+export const CONNECTION_KINDS = ['woocommerce', 'custom_website', 'bookone_site'] as const;
+/** Channels a person connects in E-commerce → Channels. A BookOne website (`bookone_site`, migration 089) is made in E-commerce → Websites. */
+export const CONNECTABLE_KINDS = ['woocommerce', 'custom_website'] as const;
 export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
 
 export const ENVIRONMENTS = ['sandbox', 'live'] as const;

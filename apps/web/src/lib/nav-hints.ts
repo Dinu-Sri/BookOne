@@ -84,6 +84,7 @@ export const NAV_HINTS: Record<string, string> = {
   'E-commerce': 'Your online stores: orders, catalogue, prices and connections.',
   'E-commerce overview': 'What your online stores need from you next.',
   'Online orders': 'Orders from your online stores.',
+  Websites: 'Shops for your brands, made from a BookOne template.',
   'Online catalogue': 'Which products each online store sells.',
   'Online prices': 'The prices each online store sells at.',
   'Payments and delivery': 'Where online payments settle, and delivery.',

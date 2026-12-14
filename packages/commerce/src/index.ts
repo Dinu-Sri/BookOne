@@ -15,4 +15,5 @@ export * from './webhooks';
 export * from './order-view';
 export * from './storefront-quote';
 export * from './site-names';
+export * from './site-builder';
 export { PostgresCommerceStore } from './pg-store';

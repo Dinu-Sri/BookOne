@@ -31,6 +31,7 @@ export const NAV_ACCESS_ALIASES: Record<string, string> = {
   // E-commerce menu (v2.66.0): CommerceBridge's screens keep the one Commerce API permission.
   'E-commerce overview': 'Commerce API',
   'Online orders': 'Commerce API',
+  Websites: 'Commerce API',
   'Online catalogue': 'Commerce API',
   'Online prices': 'Commerce API',
   'Payments and delivery': 'Commerce API',

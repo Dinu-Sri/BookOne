@@ -80,7 +80,10 @@ describe('E-commerce module', () => {
     expect(MODULE_KEYS).toContain('ecommerce');
     expect(suiteModuleKey('ecommerce')).toBe('ecommerce');
     expect(labels('company')).not.toContain('Commerce API');
-    expect(suite('ecommerce').items.map((i) => i.href)).toEqual(Object.values(ECOMMERCE_SCREENS).map((s) => s.path));
+    // Every CommerceBridge screen, plus Websites (R2b, its own screens) after Online orders.
+    const paths = Object.values(ECOMMERCE_SCREENS).map((s) => s.path);
+    paths.splice(paths.indexOf('/ecommerce/orders') + 1, 0, '/ecommerce/websites');
+    expect(suite('ecommerce').items.map((i) => i.href)).toEqual(paths);
     for (const item of suite('ecommerce').items) {
       expect(NAV_ACCESS_ALIASES[item.label], item.label).toBe('Commerce API');
       expect(screenKeyFromHref(item.href!), item.href).toBe('company.commerce');

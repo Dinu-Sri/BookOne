@@ -15,6 +15,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileText,
+  Globe,
   Globe2,
   History,
   Landmark,
@@ -180,6 +181,7 @@ export const NAV_SUITES: NavSuite[] = [
     items: [
       { label: 'E-commerce overview', icon: LayoutDashboard, href: '/ecommerce' },
       { label: 'Online orders', icon: ClipboardList, href: '/ecommerce/orders' },
+      { label: 'Websites', icon: Globe, href: '/ecommerce/websites' },
       { label: 'Online catalogue', icon: Package, href: '/ecommerce/catalogue' },
       { label: 'Online prices', icon: Tags, href: '/ecommerce/prices' },
       { label: 'Payments and delivery', icon: Truck, href: '/ecommerce/payments' },

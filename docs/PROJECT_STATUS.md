@@ -1,3 +1,14 @@
+## 2026-12-14 — Brand websites R2b: the Websites screens (v2.68.0, item 11)
+
+Owner: "Start R2b". New **E-commerce → Websites**:
+- **List:** one row per website (brand, address, status, products), 10 a page, with search, status filter and sort.
+- **New website:** brand, template (Mobile Shop), website name checked as you type, and stock location. It makes a draft website with its own BookOne website channel (orders wait for staff) and its `{name}.bookone.lk` address, in one transaction.
+- **Site editor:** Design (settings form drawn from the template, with a phone and computer preview), Pages (with starting text), Delivery and payment (four kinds of delivery choice; cash on delivery and bank transfer), Products, Domains, Publish (checklist; Publish, Pause, Open again, Close).
+- **Not open yet:** Publish stays off until `STOREFRONT_PUBLIC=1`, which comes with the shop app (R2d).
+- **Channels:** a website channel cannot be made in Channels and never gets a Commerce API key.
+- **Rules:** template, page, delivery and status rules live in `packages/commerce/src/site-builder.ts`.
+No new money rule: G25 and CG-C02 (R2a) cover what it writes. CHG-20261214-brand-websites-r2b.md.
+
 ## 2026-12-14 — Brand websites R2a: data, CoreGuard rules, price quote (v2.67.0, item 11)
 
 Owner: "start the R2". R2 ships in four parts (R2a data and rules, R2b Websites screens, R2c Storefront API and checkout, R2d the shop app and the `__Host-` cookie). R2a:

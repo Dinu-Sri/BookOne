@@ -1,0 +1,71 @@
+---
+title: Websites
+description: Make a shop for one of your brands from a BookOne template - design, pages, delivery and payment, products, and publishing.
+---
+
+# Websites
+
+**E-commerce → Websites** is where you make a shop for one of your brands. You start from a BookOne template, so you don't need a web developer or a hosting account. Each website sells for **one brand**. It uses that brand's name, its stock locations and its invoices.
+
+## Before you start
+
+- **A brand with a location.** Add the brand in **Company → Brands**, then give it at least one location in **Company → Locations**. A website takes stock only from a location of its brand.
+- **Inventory** is part of your plan. A website sells stock.
+- Your job needs **Commerce API** write access. This is the same permission every E-commerce screen uses. A Viewer can open Websites but can't change anything.
+
+## Make a website
+
+Choose **New website**. The form has four named steps:
+
+1. **Brand**: a brand that doesn't have an open website yet. A brand has one website at a time.
+2. **Template**: the first template is **Mobile Shop**. It has a bottom menu, big buttons, a sticky cart and a WhatsApp button. You can change the template later.
+3. **Website name**: this becomes the shop's address, `{name}.bookone.lk`. Use 3 to 40 lower-case letters, numbers and hyphens. The form checks the name as you type. Some names are kept for BookOne, and a name another company already uses is taken.
+4. **Stock location**: the location of the brand that orders take stock from.
+
+**Make draft website** creates the website as a **draft**. Nobody can see a draft.
+
+## The site editor
+
+Open a website from the list. Its tabs are:
+
+| Tab | What you do there |
+|-----|-------------------|
+| **Design** | Shop name, template, colours, font, the top of the home page, which sections show, the WhatsApp number and the footer. The preview on the right shows a phone or a computer. |
+| **Pages** | Contact phone, email and address. Pages for About us, Delivery, Returns and refunds, Privacy, and Terms of sale. **Fill empty pages with starting text** gives you text to edit. It is a starting point, not legal advice. |
+| **Delivery and payment** | The stock location, up to 10 delivery choices, cash on delivery and bank transfer. A delivery choice can be one fee everywhere, free above an amount, a fee by district, or pick up at a shop. For bank transfer, customers see the brand's bank details from Company → Brands. |
+| **Products** | How many products are on sale, with links to **Online catalogue** (choose products), **Online prices** and **Online orders** for this website. |
+| **Domains** | The website's address. Your own domain (for example `shop.yourbrand.lk`) comes in a later release. |
+| **Publish** | The checklist, and **Publish**, **Pause**, **Open again** or **Close website**. |
+
+## Publishing
+
+A website can be published when:
+
+- at least one product is on sale;
+- orders take stock from a location of the brand;
+- the Delivery, Returns and refunds, Privacy and Terms of sale pages are written;
+- a contact phone number is given;
+- there is at least one delivery choice and one way to pay;
+- if bank transfer is on, the brand's bank details are filled in.
+
+**Shops are not open yet.** You can make and finish a website now. Publish turns on when BookOne opens shops in the next release. The checklist says so.
+
+## When an order arrives
+
+An order from a website waits in **Online orders** for your staff to confirm it. Nothing is posted to the books or taken from stock until then. The invoice carries the website's brand.
+
+## Pause and close
+
+- **Pause** shows customers a closed sign, and they can't order. **Open again** reopens the website.
+- **Close website** ends the website for good. Its address and name are released, and the brand can have a new website. Orders already placed stay in Online orders. A closed website can't be opened again. BookOne keeps it for history.
+
+## Rules BookOne keeps
+
+The database refuses (CoreGuard **G25**):
+
+- a website on a channel of another brand or company;
+- a website without a stock location, or a location of another brand;
+- a second open website for a brand, or a name or address already in use;
+- moving a website to another brand or channel, or reopening a closed website.
+
+Each invoice from the website's orders is checked to belong to its brand (**CG-C02**).

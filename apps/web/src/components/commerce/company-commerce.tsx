@@ -161,7 +161,7 @@ const ENTITY_LABELS: Record<string, string> = {
 };
 
 function kindLabel(kind: string) {
-  return kind === 'woocommerce' ? 'WooCommerce' : 'Custom website';
+  return kind === 'woocommerce' ? 'WooCommerce' : kind === 'bookone_site' ? 'BookOne website' : 'Custom website';
 }
 
 function modeLabel(mode: string) {
@@ -387,7 +387,8 @@ export function CompanyCommerce(props: {
         label: 'Open Channels',
       };
     }
-    if (!hasActiveKey) {
+    // A BookOne website (R2b) talks to BookOne through the Storefront API and has no Commerce key.
+    if (!hasActiveKey && selected.kind !== 'bookone_site') {
       return {
         title: 'Connect your website',
         detail:
@@ -963,7 +964,16 @@ export function CompanyCommerce(props: {
                   </div>
                 ) : null}
 
-                {tab === 'developer' && selected ? (
+                {tab === 'developer' && selected?.kind === 'bookone_site' ? (
+                  <div className="party-tab-panel" id="commerce-panel-developer">
+                    <p className="ux-empty">
+                      This channel is a BookOne website. It needs no API key; change it in{' '}
+                      <a href="/ecommerce/websites">E-commerce → Websites</a>.
+                    </p>
+                  </div>
+                ) : null}
+
+                {tab === 'developer' && selected && selected.kind !== 'bookone_site' ? (
                   <div
                     className="party-tab-panel"
                     role={multiTab ? 'tabpanel' : undefined}

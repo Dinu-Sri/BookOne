@@ -1,0 +1,202 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { requireTenantContext } from '@bookone/auth';
+import { db, withTenantContext } from '@bookone/db';
+import {
+  checkSiteName,
+  nextStatus,
+  publishChecklist,
+  siteHost,
+  siteTemplate,
+  switchTemplate,
+  validateDelivery,
+  validatePages,
+  validateSettings,
+  type FieldErrors,
+  type SiteAction,
+} from '@bookone/commerce';
+import { getTenantInfo } from '@/app/actions/workspace';
+import { jobCanWrite } from '@/lib/access';
+import { userMessageForError } from '@/lib/coreguard-errors';
+import { probeModuleWriteDetail } from '@/lib/module-access';
+import {
+  auditWebsite,
+  getWebsite,
+  insertWebsite,
+  lockWebsite,
+  siteNameTaken,
+  storefrontBaseDomain,
+  storefrontShopsOpen,
+  updateWebsiteDelivery,
+  updateWebsiteDesign,
+  updateWebsitePages,
+  updateWebsiteStatus,
+  websiteBrandChoices,
+} from '@/lib/storefront-sites';
+
+/**
+ * E-commerce → Websites (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md sections 5, 8, 9; release R2b). Every screen and action uses the
+ * one Commerce API permission, like the rest of E-commerce. A website moves no money or stock by itself; G25 checks each write.
+ */
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; fields?: FieldErrors; problems?: string[] };
+
+const NO_WRITE = 'Your job can view websites but not change them. Ask the owner for Commerce API write access.';
+
+async function websiteUser(need: 'read' | 'write') {
+  const user = await requireTenantContext();
+  const tenant = await getTenantInfo();
+  const level = tenant.accessByLabel?.['Commerce API'] ?? 'none';
+  if (level === 'none') throw new Error('Your job cannot open E-commerce.');
+  if (tenant.modules?.ecommerce === false) throw new Error('E-commerce is switched off for this company.');
+  if (need === 'write') {
+    if (!jobCanWrite(tenant, 'Commerce API')) throw new Error(NO_WRITE);
+    const inventory = await probeModuleWriteDetail('inventory');
+    if (inventory.reason === 'module_off' || inventory.reason === 'tier') {
+      throw new Error('A website sells stock, so it needs Inventory, which is not part of this company’s plan.');
+    }
+  }
+  return user;
+}
+
+function refresh(id?: string) {
+  revalidatePath('/ecommerce', 'layout');
+  if (id) revalidatePath(`/ecommerce/websites/${id}`);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type NameCheck = { ok: true; name: string; host: string } | { ok: false; message: string };
+
+/** The live check under the website name field: shape, reserved names, then names other companies have. */
+export async function checkWebsiteName(typed: string): Promise<NameCheck> {
+  try {
+    await websiteUser('read');
+    const shape = checkSiteName(typed);
+    if (!shape.ok) return { ok: false, message: shape.message };
+    if (await siteNameTaken(shape.name)) return { ok: false, message: `${shape.name} is taken. Try another name, for example with your town.` };
+    return { ok: true, name: shape.name, host: siteHost(shape.name, storefrontBaseDomain()) };
+  } catch (e) {
+    return { ok: false, message: userMessageForError(e, 'Could not check the name. Try again.') };
+  }
+}
+
+export async function createWebsite(input: { brandId: string; templateId: string; siteName: string; locationId: string }): Promise<Result<{ id: string; host: string }>> {
+  try {
+    const user = await websiteUser('write');
+    const fields: FieldErrors = {};
+    if (!UUID.test(input.brandId)) fields.brandId = 'Choose the brand this website sells for.';
+    if (!siteTemplate(input.templateId)) fields.templateId = 'Choose a template.';
+    const name = checkSiteName(input.siteName);
+    if (!name.ok) fields.siteName = name.message;
+    if (!UUID.test(input.locationId)) fields.locationId = 'Choose the location orders take stock from.';
+    if (Object.keys(fields).length) return { ok: false, error: 'Check the marked fields.', fields };
+    const siteName = (name as { name: string }).name;
+
+    return await withTenantContext(user.tenantId, () =>
+      db().transaction(async (): Promise<Result<{ id: string; host: string }>> => {
+        const brand = (await websiteBrandChoices(user.tenantId)).find((b) => b.id === input.brandId);
+        if (!brand) return { ok: false, error: 'That brand was not found. Choose another.', fields: { brandId: 'Choose a brand from the list.' } };
+        if (brand.openSite) return { ok: false, error: `${brand.name} already has a website (${brand.openSite}). Close it first to make another.`, fields: { brandId: 'This brand already has a website.' } };
+        if (!brand.locations.some((l) => l.id === input.locationId)) {
+          return { ok: false, error: `Choose a location of ${brand.name}.`, fields: { locationId: `Choose a location of ${brand.name}.` } };
+        }
+        if (await siteNameTaken(siteName)) return { ok: false, error: `${siteName} is taken.`, fields: { siteName: `${siteName} is taken. Try another name.` } };
+        const made = await insertWebsite(user.tenantId, user.id, { brandId: brand.id, templateId: input.templateId, siteName, displayName: brand.name, locationId: input.locationId });
+        await auditWebsite(user.tenantId, user.id, made.id, 'INSERT', { brandId: brand.id, siteName, templateId: input.templateId, locationId: input.locationId }, `Website ${made.host} made as a draft`);
+        return { ok: true, ...made };
+      }),
+    ).then((r) => {
+      if (r.ok) refresh(r.id);
+      return r;
+    });
+  } catch (e) {
+    return { ok: false, error: userMessageForError(e, 'Could not make the website.') };
+  }
+}
+
+async function onSite<T extends object>(id: string, note: string, fn: (ctx: { tenantId: string; userId: string; site: NonNullable<Awaited<ReturnType<typeof lockWebsite>>> }) => Promise<Result<T>>): Promise<Result<T>> {
+  try {
+    if (!UUID.test(id)) return { ok: false, error: 'That website was not found.' };
+    const user = await websiteUser('write');
+    const r = await withTenantContext(user.tenantId, () =>
+      db().transaction(async (): Promise<Result<T>> => {
+        const site = await lockWebsite(user.tenantId, id);
+        if (!site) return { ok: false, error: 'That website was not found.' };
+        if (site.status === 'closed') return { ok: false, error: 'This website is closed. Make a new one to sell online again.' };
+        return fn({ tenantId: user.tenantId, userId: user.id, site });
+      }),
+    );
+    if (r.ok) refresh(id);
+    return r;
+  } catch (e) {
+    return { ok: false, error: userMessageForError(e, `Could not ${note}.`) };
+  }
+}
+
+export async function saveWebsiteDesign(id: string, input: { templateId: string; displayName: string; settings: Record<string, unknown> }) {
+  return onSite<object>(id, 'save the design', async ({ tenantId, userId, site }) => {
+    const displayName = input.displayName.trim();
+    if (!displayName || displayName.length > 120 || /[<>]/.test(displayName)) {
+      return { ok: false, error: 'Check the marked fields.', fields: { displayName: 'A shop name of 1 to 120 characters.' } };
+    }
+    const settings = input.templateId === site.templateId ? input.settings : switchTemplate(input.templateId, input.settings as Record<string, string | number | boolean>);
+    const checked = validateSettings(input.templateId, settings);
+    if (!checked.ok) return { ok: false, error: 'Check the marked fields.', fields: checked.errors };
+    await updateWebsiteDesign(id, input.templateId, displayName, checked.settings);
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { templateId: input.templateId, displayName, settings: checked.settings }, 'Website design saved');
+    return { ok: true };
+  });
+}
+
+export async function saveWebsitePages(id: string, input: Record<string, unknown>) {
+  return onSite<object>(id, 'save the pages', async ({ tenantId, userId }) => {
+    const checked = validatePages(input);
+    if (!checked.ok) return { ok: false, error: 'Check the marked fields.', fields: checked.errors };
+    await updateWebsitePages(id, checked.pages);
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { pages: Object.keys(checked.pages) }, 'Website pages saved');
+    return { ok: true };
+  });
+}
+
+export async function saveWebsiteDelivery(id: string, input: { rules: unknown; cod: boolean; bankTransfer: boolean; locationId: string }) {
+  return onSite<object>(id, 'save delivery and payment', async ({ tenantId, userId, site }) => {
+    const detail = await getWebsite(tenantId, id);
+    const locations = (detail?.brandLocations ?? []).map((l) => l.id);
+    if (!locations.includes(input.locationId)) return { ok: false, error: `Choose a location of ${detail?.brand.name ?? 'the brand'} for stock.`, fields: { locationId: 'Choose a location of this brand.' } };
+    const checked = validateDelivery(input, locations);
+    if (!checked.ok) return { ok: false, error: checked.errors[0] ?? 'Check the delivery choices.', problems: checked.errors };
+    await updateWebsiteDelivery(id, site.connectionId, checked.delivery, input.locationId);
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { delivery: checked.delivery, locationId: input.locationId }, 'Website delivery and payment saved');
+    return { ok: true };
+  });
+}
+
+const ACTION_WORDS: Record<SiteAction, string> = { publish: 'published', pause: 'paused', resume: 'opened again', close: 'closed' };
+
+export async function changeWebsiteStatus(id: string, action: SiteAction): Promise<Result<{ status: string }>> {
+  return onSite<{ status: string }>(id, 'change the website', async ({ tenantId, userId, site }) => {
+    const to = nextStatus(site.status, action);
+    if (!to) return { ok: false, error: `A ${site.status} website cannot be ${ACTION_WORDS[action]}.` };
+    if (action === 'publish' || action === 'resume') {
+      const detail = await getWebsite(tenantId, id);
+      if (!detail) return { ok: false, error: 'That website was not found.' };
+      const check = publishChecklist({
+        productCount: detail.products,
+        hasLocation: Boolean(detail.connection.locationId),
+        pages: detail.pages,
+        delivery: detail.delivery,
+        brandBankDetails: detail.brand.bankDetails,
+        shopsOpen: storefrontShopsOpen(),
+      });
+      if (!check.ready) {
+        const missing = check.items.filter((i) => !i.done);
+        return { ok: false, error: `Not ready yet: ${missing.map((i) => i.label.toLowerCase()).join('; ')}.`, problems: missing.map((i) => i.fix) };
+      }
+    }
+    await updateWebsiteStatus(id, site.connectionId, to);
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { from: site.status, to }, `Website ${ACTION_WORDS[action]}`);
+    return { ok: true, status: to };
+  });
+}

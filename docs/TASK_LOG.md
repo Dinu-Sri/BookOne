@@ -8,6 +8,15 @@ Owner: "start the R2". R2 ships in four parts (R2a data and rules, R2b Websites 
 - Web-order invoices carry the channel's brand.
 No screen changes. CHG-20261214-brand-websites-r2a.md.
 
+## 2026-12-14 — Partner programme design (roadmap item 12)
+
+Owner: "pls implement detailed design doc for this". docs/PARTNER_PROGRAMME_DESIGN.md.
+- **Roles:** referrers earn commission for as long as the customer pays (D1); support partners and resellers, both models (D2); a services marketplace where customers pay partner firms directly and BookOne never holds money (D3, agent model); partner staff do not count against a company's user limit (D4).
+- **Foundations:** platform billing (today `tenants.plan` is only a label), two-factor sign-in, email notifications, the partner registry, and access grants that replace "impersonate for support".
+- **Reserved:** migrations 090–094, guards G26–G28, checks CG-R01–R08, golden company GC-014.
+- **Releases:** P0–P5.
+- **Compliance:** single-level commission only (Banking Act section 83C), data processing agreements (PDPA 2022), and confirmation by BookOne's lawyer and accounting partners before P1.
+
 ## 2026-12-14 — v2.66.2 help pages in the BookOne design system
 
 The in-app help (`/docs`) now uses the app's colours, Inter, the logo, the app's menu, page-title and list-table styles, and one light theme (the dark switch is gone). The title no longer shows twice on every page. Checked at 1920, 1366×768, tablet and 390px phone. CHG-20261214-help-pages-design.md.

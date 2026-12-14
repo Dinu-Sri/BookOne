@@ -81,4 +81,4 @@ Written first and failed before the code: the G25, CG-C01 and CG-C02 tests stopp
   - platform-paths 9/9 tests passed, but its clean-up hook (`closePlatformDb` and pilot clean-up) went over its 10-second limit on this machine;
   - P05 was still running at push time (owner asked to push).
 - Schema push and migration 089 applied to the local test database (`init-db`: "Applied 089_brand_websites.sql").
-- CoreGuard gate vs 5e073c2: run on the release commit; result in the follow-up docs commit.
+- CoreGuard gate 5e073c2..4e29bf7 (the release commit): 46 files changed, 30 on the financial surface (84 entries); CI-1 to CI-12 passed.

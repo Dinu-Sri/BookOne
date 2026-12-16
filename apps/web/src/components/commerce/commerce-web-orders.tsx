@@ -48,6 +48,13 @@ type Filter = 'all' | 'action' | 'payment' | 'dispatch' | 'dispatched' | 'done' 
 
 const PAGE = 10;
 
+/** A website order nobody has confirmed yet (SITE_WAITING_REASON in @bookone/commerce, which a client file can't import). */
+const waiting = (o: WebOrderView, website: boolean) =>
+  website && o.status === 'needs_review' && !o.documentNumber && (o.reviewReason ?? '').startsWith('Waiting for confirmation');
+
+/** The status words: a website order waiting for staff is "To confirm", not a problem to review. */
+const statusText = (o: WebOrderView, website: boolean) => (waiting(o, website) ? 'To confirm' : (STATUS_LABEL[o.status] ?? o.status));
+
 const STATUS_LABEL: Record<string, string> = {
   received: 'Received',
   needs_review: 'Needs review',
@@ -88,12 +95,13 @@ function shipped(o: WebOrderView) {
   return ['shipped', 'out_for_delivery', 'delivered', 'returned'].includes(o.fulfilment.status);
 }
 
-function matches(o: WebOrderView, filter: Filter): boolean {
+function matches(o: WebOrderView, filter: Filter, website = false): boolean {
   switch (filter) {
     case 'action':
       return o.status === 'needs_review' || (!closed(o) && o.fulfilment.status === 'unfulfilled');
     case 'payment':
-      return !closed(o) && o.paymentStatus !== 'paid';
+      // A website order's money is followed in receivables (Sales → Receive Payments), not here.
+      return !website && !closed(o) && o.paymentStatus !== 'paid';
     case 'dispatch':
       return !closed(o) && !shipped(o) && o.status !== 'needs_review';
     case 'dispatched':
@@ -107,14 +115,15 @@ function matches(o: WebOrderView, filter: Filter): boolean {
   }
 }
 
-/** What staff should do next, in words. */
-export function nextStepFor(o: WebOrderView): string {
+/** What staff should do next, in words. A BookOne website's order is confirmed (which posts it) rather than retried. */
+export function nextStepFor(o: WebOrderView, website = false): string {
+  if (website && o.status === 'needs_review' && !o.documentNumber) return 'Confirm the order';
   if (o.status === 'needs_review') return 'Check the reason, then retry';
   if (closed(o)) return '—';
   if (o.fulfilment.status === 'unfulfilled') return 'Confirm the order';
   if (!shipped(o)) return o.paymentStatus === 'paid' ? 'Dispatch' : 'Dispatch (collect payment on delivery)';
   if (o.fulfilment.status !== 'delivered') return 'Mark delivered when it arrives';
-  if (o.paymentStatus !== 'paid') return 'Mark paid when the money arrives';
+  if (!website && o.paymentStatus !== 'paid') return 'Mark paid when the money arrives';
   return '—';
 }
 
@@ -136,12 +145,15 @@ export function CommerceWebOrders({
   orders,
   couriers,
   initialOrderId,
+  website = false,
 }: {
   connectionId: string;
   canWrite: boolean;
   orders: WebOrderView[];
   couriers: Array<{ name: string; trackingUrlTemplate: string | null }>;
   initialOrderId?: string;
+  /** The channel is a BookOne website (R2c): orders post when confirmed and are paid through receivables. */
+  website?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -152,25 +164,25 @@ export function CommerceWebOrders({
 
   const counts = useMemo(
     () => ({
-      action: orders.filter((o) => matches(o, 'action')).length,
-      payment: orders.filter((o) => matches(o, 'payment')).length,
-      dispatch: orders.filter((o) => matches(o, 'dispatch')).length,
+      action: orders.filter((o) => matches(o, 'action', website)).length,
+      payment: orders.filter((o) => matches(o, 'payment', website)).length,
+      dispatch: orders.filter((o) => matches(o, 'dispatch', website)).length,
     }),
-    [orders],
+    [orders, website],
   );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return orders.filter(
       (o) =>
-        matches(o, filter) &&
+        matches(o, filter, website) &&
         (!q ||
           [o.displayNumber, o.externalId, o.customerName, o.customerPhone ?? '', o.documentNumber ?? '']
             .join(' ')
             .toLowerCase()
             .includes(q)),
     );
-  }, [orders, filter, query]);
+  }, [orders, filter, query, website]);
 
   const open = orders.find((o) => o.id === openId) ?? null;
 
@@ -205,12 +217,13 @@ export function CommerceWebOrders({
       <section className="commerce-card commerce-orders-list">
         <h2 className="commerce-section-title">Web orders</h2>
         <p className="field-help">
-          Every order your website sends appears here. Pick an order to see its items and what to do next. Orders paid by a
-          method ticked under Settings → Hold stock keep their items aside so they are not sold twice.
+          {website
+            ? 'Every order from this website appears here, with its stock already held. Confirm an order to post its invoice; the money is recorded in Sales → Receive Payments.'
+            : 'Every order your website sends appears here. Pick an order to see its items and what to do next. Orders paid by a method ticked under Settings → Hold stock keep their items aside so they are not sold twice.'}
         </p>
         <p className="commerce-badges">
           <Badge tone={counts.action ? 'warning' : 'neutral'}>{counts.action} need action</Badge>
-          <Badge tone={counts.payment ? 'info' : 'neutral'}>{counts.payment} awaiting payment</Badge>
+          {website ? null : <Badge tone={counts.payment ? 'info' : 'neutral'}>{counts.payment} awaiting payment</Badge>}
           <Badge tone={counts.dispatch ? 'info' : 'neutral'}>{counts.dispatch} to dispatch</Badge>
         </p>
         <div className="party-toolbar">
@@ -282,12 +295,10 @@ export function CommerceWebOrders({
                       </Badge>
                     </td>
                     <td>
-                      <Badge tone={o.status === 'needs_review' ? 'warning' : closed(o) ? 'neutral' : 'info'}>
-                        {STATUS_LABEL[o.status] ?? o.status}
-                      </Badge>{' '}
+                      <Badge tone={o.status === 'needs_review' ? 'warning' : closed(o) ? 'neutral' : 'info'}>{statusText(o, website)}</Badge>{' '}
                       {FULFIL_LABEL[o.fulfilment.status] ?? o.fulfilment.status}
                     </td>
-                    <td>{nextStepFor(o)}</td>
+                    <td>{nextStepFor(o, website)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -307,7 +318,7 @@ export function CommerceWebOrders({
             Order {open.displayNumber}
           </h2>
           {open.reviewReason ? (
-            <p className={open.status === 'needs_review' ? 'form-error' : 'field-help'} role="status">
+            <p className={open.status === 'needs_review' && !waiting(open, website) ? 'form-error' : 'field-help'} role="status">
               {open.reviewReason.replace('Inventory is not committed.', 'Stock is not held for it yet.')}
             </p>
           ) : null}
@@ -393,7 +404,7 @@ export function CommerceWebOrders({
             <div>
               <dt>Status</dt>
               <dd>
-                {STATUS_LABEL[open.status] ?? open.status} · {FULFIL_LABEL[open.fulfilment.status] ?? open.fulfilment.status}
+                {statusText(open, website)} · {FULFIL_LABEL[open.fulfilment.status] ?? open.fulfilment.status}
               </dd>
             </div>
             <div>
@@ -450,7 +461,10 @@ export function CommerceWebOrders({
           {canWrite ? (
             <div className="commerce-panel-stack">
               <div className="commerce-inline-actions">
-                {open.status === 'needs_review' ? (
+                {website && open.status === 'needs_review' && !open.documentNumber && !closed(open)
+                  ? actionForm('confirm', 'Confirm and post invoice', 'primary')
+                  : null}
+                {!website && open.status === 'needs_review' ? (
                   <form action={retryCommerceReviewFromForm}>
                     <input type="hidden" name="connectionId" value={connectionId} />
                     <input type="hidden" name="orderId" value={open.id} />
@@ -460,8 +474,10 @@ export function CommerceWebOrders({
                     </Button>
                   </form>
                 ) : null}
-                {!closed(open) && open.fulfilment.status === 'unfulfilled' ? actionForm('confirm', 'Confirm order', 'primary') : null}
-                {!closed(open) && open.paymentStatus !== 'paid' ? actionForm('paid', 'Mark paid') : null}
+                {!closed(open) && open.fulfilment.status === 'unfulfilled' && !(website && open.status === 'needs_review')
+                  ? actionForm('confirm', 'Confirm order', 'primary')
+                  : null}
+                {!website && !closed(open) && open.paymentStatus !== 'paid' ? actionForm('paid', 'Mark paid') : null}
                 {open.fulfilment.status === 'shipped' || open.fulfilment.status === 'out_for_delivery'
                   ? actionForm('delivered', 'Mark delivered', 'primary')
                   : null}
@@ -490,6 +506,13 @@ export function CommerceWebOrders({
                   </>
                 ) : null}
               </div>
+
+              {website && open.documentNumber && !closed(open) ? (
+                <p className="field-help">
+                  Invoice {open.documentNumber} is open in receivables. When the courier or the bank pays, record it in{' '}
+                  <a href="/sales/payments">Sales → Receive Payments</a>.
+                </p>
+              ) : null}
 
               {!closed(open) && !shipped(open) && open.status !== 'needs_review' ? (
                 <form action={webOrderActionFromForm} className="form-grid">

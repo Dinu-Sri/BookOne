@@ -7,6 +7,7 @@ import {
   emptyDelivery,
   emptyPages,
   siteHost,
+  withDeliveryDefaults,
   siteTemplate,
   type SiteDelivery,
   type SitePages,
@@ -143,11 +144,10 @@ export type WebsiteDetail = {
   products: number;
 };
 
-/** Older rows (and the column default) keep only the rules list; read both shapes. */
-function deliveryFrom(raw: unknown): SiteDelivery {
+/** Older rows (and the column default) keep only the rules list; read both shapes, with the R2c settings' defaults. */
+export function deliveryFrom(raw: unknown): SiteDelivery {
   if (Array.isArray(raw)) return { ...emptyDelivery(), rules: raw as SiteDelivery['rules'] };
-  const o = (raw ?? {}) as Partial<SiteDelivery>;
-  return { rules: Array.isArray(o.rules) ? o.rules : [], cod: o.cod ?? true, bankTransfer: o.bankTransfer ?? false };
+  return withDeliveryDefaults((raw ?? {}) as Partial<SiteDelivery>);
 }
 
 export async function getWebsite(tenantId: string, id: string): Promise<WebsiteDetail | null> {
@@ -188,6 +188,12 @@ export async function getWebsite(tenantId: string, id: string): Promise<WebsiteD
     hosts: hosts.map((h) => ({ id: String(h.id), host: String(h.host), kind: String(h.kind) as WebsiteHost['kind'], primary: Boolean(h.is_primary), status: String(h.status) })),
     products: Number(r.products ?? 0),
   };
+}
+
+/** Each website channel's hold time for orders waiting for confirmation (R2c), by channel id. */
+export async function siteHoldHoursByConnection(tenantId: string): Promise<Map<string, number>> {
+  const list = await rows(sql`SELECT connection_id, delivery_rules FROM storefront_sites WHERE tenant_id = ${tenantId}::uuid AND voided_at IS NULL`);
+  return new Map(list.map((r) => [String(r.connection_id), deliveryFrom(r.delivery_rules).holdHours]));
 }
 
 /** Locks the website row for a change, so two people saving at once apply one after the other. */

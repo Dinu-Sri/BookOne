@@ -1,0 +1,55 @@
+---
+title: Online orders
+description: Confirm, dispatch and finish orders from your online shops, and receive the money for cash on delivery and bank transfer.
+---
+
+# Online orders
+
+**E-commerce → Online orders** lists the orders from each shop: a BookOne website, a WooCommerce shop or your own website. Choose the shop at the top, then open an order to work on it.
+
+The **Show** filter picks what needs you: **Need action**, **Awaiting payment**, **To dispatch**, **Dispatched**, **Delivered**, and **Cancelled or refunded**. Website orders don't appear under Awaiting payment: their money is followed in receivables.
+
+## Orders from a BookOne website
+
+An order from a [BookOne website](/docs/ecommerce/websites) arrives priced by BookOne, with its stock already held. Its number looks like `LANKATEA-261215-0001`: the website's code, the day, and a count for that day.
+
+### 1. Confirm the order
+
+A new order shows **Waiting for confirmation**. Check it: is the phone number real? Does the address make sense? Call the customer if you're not sure.
+
+- **Confirm and post invoice** posts the sales invoice. It uses the prices, delivery fee and VAT the customer saw, carries the website's brand and location, and takes the stock out at FIFO cost.
+- **Cancel order** gives the held stock back. Nothing is posted.
+
+If the website posts orders as soon as they're placed (a setting on the website's **Delivery and payment** tab), the invoice is already there and you go straight to dispatch.
+
+If an order waited longer than the website's hold time, its stock was given back. **Confirm and post invoice** checks the stock again. It says what's short if something sold in the meantime.
+
+### 2. Dispatch and deliver
+
+Choose the courier and enter the tracking number, then **Dispatch**. When the parcel arrives, **Mark delivered**. The customer can follow the order on the website's **Track my order** page, with the order number and their phone number.
+
+### 3. Receive the money
+
+The invoice stays **open in receivables** until the money arrives:
+
+- **Cash on delivery:** when the courier pays you, record it in **Sales → Receive Payments** against the invoice.
+- **Bank transfer:** the customer pays the brand's bank account and quotes the order number. When it shows in your bank, record it in **Sales → Receive Payments**.
+
+A website order has no **Mark paid** button. The money is followed in receivables like any other customer invoice, so your customer balances and bank reconciliation stay right. Card payments come in a later release, with their own settlement.
+
+### Refunds and returns
+
+**Refund** or **Refund and restock** posts a sales return against the invoice, as for any online order.
+
+## Orders from WooCommerce or your own website
+
+These arrive through the Commerce API, with the shop's own prices. BookOne posts them when the shop says they're paid. Cash on delivery and bank transfer orders hold their stock until **Mark paid**. See [Channels](/docs/ecommerce) for how each shop is connected.
+
+## What can go wrong
+
+| You see | What it means | What to do |
+|---|---|---|
+| **Waiting for confirmation** | A new website order | Check it, then **Confirm and post invoice** or **Cancel order** |
+| **Not confirmed within 48 hours, so its stock was released** | Nobody confirmed it in time | Confirm it (the stock is checked again) or cancel it |
+| **Not enough stock to confirm** | The stock sold after the hold ran out | Cancel it, or receive more stock and confirm again |
+| A posting error, such as a closed period | The invoice couldn't post | Fix the cause, then confirm again; the stock stays held |

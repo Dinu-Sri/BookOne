@@ -57,6 +57,7 @@ import {
   shouldSkipHireSourceConversion,
   vatOn,
   DISCOUNTS_ALLOWED_ACCOUNT,
+  DELIVERY_CHARGES_ACCOUNT,
 } from '@bookone/accounting';
 import { childKey, postOperation, allocate, recordMovements, type OperationKind } from '@bookone/ledger-core';
 import { applyInputVatApportionment, type LoyaltySettings } from '@bookone/accounting';
@@ -2427,11 +2428,23 @@ export async function createCommercialDocumentWithUser(
               : parsed.paymentAccountCode || null;
           const postingVatRate =
             appliesSalesVat && supplyExVat > 0 ? (vatTotal / supplyExVat) * 100 : 0;
+          // A delivery fee on the invoice (its freight) is owed with the sale: income of its own, outside VAT. Before R2c
+          // it was in the document total but not in the entry (CG-A05).
+          if (landedExtra > 0) {
+            await ensureSystemAccount(
+              user.tenantId,
+              DELIVERY_CHARGES_ACCOUNT.code,
+              DELIVERY_CHARGES_ACCOUNT.name,
+              DELIVERY_CHARGES_ACCOUNT.type,
+              DELIVERY_CHARGES_ACCOUNT.normalSide,
+            );
+          }
           const saleInput = {
             lines: saleLines,
             headerDiscount,
             settledCashAccountCode: cashCode,
             vatRatePercent: postingVatRate,
+            deliveryCharge: landedExtra,
             memo: taxInvoiceNumber ?? documentNumber,
           };
           let built = buildSalesInvoicePosting(saleInput);

@@ -451,6 +451,8 @@ export type OrderRow = {
   documentNumber: string | null;
   /** Account the paid order settled into (null: open in receivables). */
   settlementAccountCode?: string | null;
+  /** BookOne's price quote of a website order (migration 089, `quote_json`); written once (G25), checked by CG-C01. */
+  quote?: Record<string, unknown> | null;
   fulfilment?: Fulfilment;
   lastAppliedVersion: string | null;
   createdAt: string;

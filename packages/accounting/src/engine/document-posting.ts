@@ -1,4 +1,5 @@
 import { centsToNumber, centsToString, sideTotalsCents, toCents, vatOn } from '../money';
+import { DELIVERY_CHARGES_ACCOUNT } from '../document-guards';
 /**
  * Pure journal builders for Sales / Purchase / Inventory documents.
  * Used for accounting accuracy tests without DB coupling.
@@ -104,11 +105,21 @@ export function buildSalesInvoicePosting(input: {
   pointsTender?: PointsTender;
   vatRatePercent?: number;
   outputVatAccountCode?: string;
+  /**
+   * A delivery fee the customer is charged (the document's freight): owed with the sale, income of its own, outside VAT
+   * (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md section 5.5). Credited to `deliveryAccountCode` (default 4050 Delivery charges).
+   */
+  deliveryCharge?: number;
+  deliveryAccountCode?: string;
   memo?: string;
 }): BuiltSalePosting {
   const memo = input.memo ?? 'Sales invoice';
   const headerDiscount = round2(input.headerDiscount ?? 0);
   const vatRate = Math.max(0, input.vatRatePercent ?? 0);
+  const delivery = input.deliveryCharge ?? 0;
+  if (!(delivery >= 0) || round2(delivery) !== delivery) {
+    throw new Error(`The delivery charge must be zero or more, in whole cents (${delivery}).`);
+  }
 
   let gross = 0;
   let lineDiscounts = 0;
@@ -145,7 +156,7 @@ export function buildSalesInvoicePosting(input: {
 
   const netTotal = round2(Math.max(0, gross - lineDiscounts - headerDiscount));
   const vatTotal = vatOn(netTotal, vatRate);
-  const grandTotal = round2(netTotal + vatTotal);
+  const grandTotal = round2(netTotal + vatTotal + delivery);
   const settleCode = input.settledCashAccountCode ?? null;
   const controlCode = settleCode ?? '1300';
   const vatCode = input.outputVatAccountCode ?? '2200';
@@ -211,6 +222,9 @@ export function buildSalesInvoicePosting(input: {
       amount: vatPosted,
       memo: `Output VAT ${formatVatPercent(vatRate)}%`,
     });
+  }
+  if (delivery > 0) {
+    lines.push({ accountCode: input.deliveryAccountCode ?? DELIVERY_CHARGES_ACCOUNT.code, side: 'credit', amount: delivery, memo: `${memo}: delivery` });
   }
   lines.push(...cogsLines);
 

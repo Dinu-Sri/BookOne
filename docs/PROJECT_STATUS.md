@@ -1,3 +1,21 @@
+## 2026-12-16 — Brand websites R2c: Storefront API, checkout, staff confirmation (v2.69.0, item 11)
+
+Owner: "Start R2c". Changes:
+- **Storefront API v1:** `/api/storefront/v1`, behind one platform secret plus a host lookup (docs/STOREFRONT_API.md).
+- **Checkout:**
+  - BookOne prices the cart itself; a stale total is refused;
+  - stock is checked and held;
+  - the quote is stored once;
+  - order numbers look like `LANKATEA-261216-0001`;
+  - a repeated checkout gets the same receipt.
+- **Staff side:**
+  - Online orders shows **To confirm** for a waiting website order;
+  - **Confirm and post invoice** posts the invoice from the quote;
+  - money is recorded in Sales → Receive Payments, and Mark paid is refused for websites.
+- **Website settings:** when invoices post (default: when staff confirm) and how long unconfirmed stock is held (default 2 days).
+- **Fixed, found by CoreGuard (CG-A05, A01, A08):** delivery fees on sales invoices were in the document total but not in the journal. They now post to 4050 Delivery charges, outside VAT. Older commerce invoices with shipping keep the short entry until a correction is approved.
+CHG-20261216-brand-websites-r2c.md.
+
 ## 2026-12-14 — Brand websites R2b: the Websites screens (v2.68.0, item 11)
 
 Owner: "Start R2b". New **E-commerce → Websites**:

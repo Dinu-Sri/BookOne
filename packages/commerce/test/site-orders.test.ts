@@ -1,0 +1,234 @@
+/**
+ * R2c: website orders through the commerce service (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.5). The in-memory store and a
+ * recording posting port stand in for Postgres and `createCommercialDocumentWithUser`.
+ */
+import { describe, expect, it } from 'vitest';
+import { MemoryCommerceStore } from '../src/memory-store';
+import { CommerceService } from '../src/service';
+import { emptyDelivery, type SiteDelivery } from '../src/site-builder';
+import type { SiteCheckout } from '../src/storefront-checkout';
+import type { Quote } from '../src/storefront-quote';
+import type { PostingPort } from '../src/types';
+
+const tenantId = '11111111-1111-1111-1111-111111111111';
+const userId = '22222222-2222-2222-2222-222222222222';
+const staffId = '55555555-5555-5555-5555-555555555555';
+const TEA = '33333333-3333-3333-3333-333333333333';
+const LOC = '44444444-4444-4444-4444-444444444444';
+const operator = { tenantId, userId: staffId, canWrite: true };
+
+const delivery: SiteDelivery = {
+  ...emptyDelivery(),
+  rules: [{ id: 'courier', kind: 'by_district', label: 'Courier', fees: { Kandy: '350.00' }, otherFee: '450.00' }],
+  cod: true,
+  bankTransfer: true,
+};
+
+type Posted = Parameters<PostingPort['postSalesInvoice']>[0];
+
+async function make(opts: { stock?: string; postOn?: 'confirm' | 'placement'; fail?: string } = {}) {
+  const store = new MemoryCommerceStore();
+  store.seedProduct(
+    { id: TEA, sku: 'TEA-1', name: 'Ceylon tea', unit: 'each', productType: 'physical', isActive: true, archived: false, sellPrice: '590.00', revision: 1 },
+    { productId: TEA, sku: 'TEA-1', locationId: LOC, quantity: opts.stock ?? '5', revision: 1, asOf: new Date().toISOString(), stale: false },
+  );
+  store.catalog.vatRegistered = true;
+  const posts: Posted[] = [];
+  const posting: PostingPort = {
+    async postSalesInvoice(input) {
+      if (opts.fail) throw new Error(opts.fail);
+      posts.push(input);
+      const level = store.stock[0]!;
+      level.quantity = String(Number(level.quantity) - input.lines.reduce((s, l) => s + l.quantity, 0));
+      return { documentId: `doc-${posts.length}`, documentNumber: `INV-${posts.length}` };
+    },
+    async postSalesReturn() {
+      return { documentId: 'r', documentNumber: 'SR-1' };
+    },
+  };
+  const service = new CommerceService(store, 'pepper', posting);
+  const c = await service.createConnection({ tenantId, userId, canWrite: true }, { name: 'Lanka Tea', kind: 'custom_website', environment: 'live', locationId: LOC });
+  const row = (await store.getConnection(tenantId, c.id))!;
+  await store.updateConnection({ ...row, kind: 'bookone_site', brandId: 'brand-1' } as typeof row);
+  await store.setChannelProducts(tenantId, c.id, [TEA], true);
+  const actor = await service.siteActor(tenantId, c.id);
+  const site = { id: 'site-1', name: 'lanka-tea', delivery: { ...delivery, postOn: opts.postOn ?? 'confirm' } };
+  return { store, service, posts, connectionId: c.id, actor, site };
+}
+
+function checkout(total: string, over: Partial<SiteCheckout> = {}): SiteCheckout {
+  return {
+    checkoutId: 'chk_00000001',
+    customer: { name: 'Nimal Perera', phone: '0771234567', email: null },
+    address: { line1: '12 Temple Road', city: 'Kandy', district: 'Kandy' },
+    note: null,
+    deliveryRuleId: 'courier',
+    payment: 'cod',
+    lines: [{ productId: TEA, quantity: 2 }],
+    clientTotal: total,
+    ...over,
+  };
+}
+
+// 2 × 590.00 = 1180.00; VAT 18% = 212.40; Kandy courier 350.00 → 1742.40
+const TOTAL = '1742.40';
+const NOW = new Date('2026-12-15T04:30:00.000Z');
+
+describe('R2c: website orders', () => {
+  it('quotes a cart from BookOne prices', async () => {
+    const { service, actor } = await make();
+    const q = await service.quoteSiteCart(actor, [{ productId: TEA, quantity: 2 }], delivery, { ruleId: 'courier', district: 'Kandy' });
+    expect(q).toMatchObject({ ok: true, quote: { subtotal: '1180.00', vat: '212.40', deliveryFee: '350.00', total: TOTAL } });
+  });
+
+  it('places an order that waits for staff, holds its stock and keeps the quote', async () => {
+    const { service, store, actor, site, posts, connectionId } = await make();
+    const receipt = await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    expect(receipt).toMatchObject({ ok: true, orderNumber: 'LANKATEA-261215-0001', posted: false, payment: { method: 'cod', label: 'Cash on delivery' } });
+    expect(posts).toHaveLength(0);
+    const order = store.orders[0]!;
+    expect(order).toMatchObject({ status: 'needs_review', reviewReason: 'Waiting for confirmation.', total: TOTAL, fulfilment: { stock: 'committed' } });
+    expect((order.quote as unknown as Quote).total).toBe(TOTAL);
+    expect(order.lines[0]).toMatchObject({ bookoneProductId: TEA, unitPrice: '590.00', quantity: '2' });
+    expect(order.snapshot).toMatchObject({ shippingAmount: '350.00', taxAmount: '212.40', payment: { status: 'pending', method: 'cod' } });
+    const inv = await service.inventory({ ...actor, scopes: ['inventory'] });
+    expect(inv.items.find((i) => i.sku === 'TEA-1')).toMatchObject({ committed: '2', available: '3' });
+    const list = await service.listWebOrders(operator, connectionId);
+    expect(list[0]).toMatchObject({ externalId: 'LANKATEA-261215-0001', status: 'needs_review', stock: 'committed' });
+  });
+
+  it('numbers the next order of the day after the last', async () => {
+    const { service, actor, site } = await make();
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    const second = await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL, { checkoutId: 'chk_00000002' }), now: NOW });
+    expect(second).toMatchObject({ orderNumber: 'LANKATEA-261215-0002' });
+  });
+
+  it('makes one order from a double tap, and refuses the same checkout id with other details', async () => {
+    const { service, store, actor, site } = await make();
+    const first = await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    const again = await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    expect(again).toMatchObject({ orderNumber: first.orderNumber, replayed: true });
+    expect(store.orders).toHaveLength(1);
+    await expect(
+      service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL, { customer: { name: 'Someone Else', phone: '0771234567', email: null } }), now: NOW }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('refuses a total the shopper was not shown and sends back BookOne’s price', async () => {
+    const { service, store, actor, site } = await make();
+    const err = await service.placeSiteOrder(actor, { site, checkout: checkout('1742.39'), now: NOW }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'PRICE_CHANGED', httpStatus: 409, details: { quote: { total: TOTAL } } });
+    expect(store.orders).toHaveLength(0);
+  });
+
+  it('refuses more than is in stock, before writing anything', async () => {
+    const { service, store, actor, site } = await make({ stock: '1' });
+    const err = await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'INSUFFICIENT_STOCK', message: expect.stringMatching(/Ceylon tea \(1 left\)/) });
+    expect(store.orders).toHaveLength(0);
+  });
+
+  it('refuses a product that is not on the website and a district it does not deliver to', async () => {
+    const { service, store, actor, site, connectionId } = await make();
+    await store.setChannelProducts(tenantId, connectionId, [TEA], false);
+    await expect(service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW })).rejects.toMatchObject({ code: 'VALIDATION', message: /no longer sold here/ });
+    await store.setChannelProducts(tenantId, connectionId, [TEA], true);
+    const narrow = { ...site, delivery: { ...site.delivery, rules: [{ id: 'courier', kind: 'by_district' as const, label: 'Courier', fees: { Kandy: '350.00' }, otherFee: null }] } };
+    await expect(
+      service.placeSiteOrder(actor, { site: narrow, checkout: checkout(TOTAL, { address: { line1: '1 Main St', city: 'Jaffna', district: 'Jaffna' } }), now: NOW }),
+    ).rejects.toMatchObject({ message: /does not deliver to Jaffna/ });
+  });
+
+  it('refuses orders while the website takes none (paused or closed)', async () => {
+    const { service, store, site, connectionId } = await make();
+    const row = (await store.getConnection(tenantId, connectionId))!;
+    await store.updateConnection({ ...row, inboundPaused: true });
+    const paused = await service.siteActor(tenantId, connectionId);
+    await expect(service.placeSiteOrder(paused, { site, checkout: checkout(TOTAL), now: NOW })).rejects.toMatchObject({ code: 'INBOUND_PAUSED' });
+  });
+
+  it('posts the invoice from the quote when staff confirm, left open in receivables', async () => {
+    const { service, store, actor, site, posts, connectionId } = await make();
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    const view = await service.confirmWebOrder(operator, connectionId, store.orders[0]!.id);
+    expect(view).toMatchObject({ status: 'posted', documentNumber: 'INV-1', stock: 'consumed', reviewReason: null });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      lines: [{ productId: TEA, sku: 'TEA-1', description: 'Ceylon tea', quantity: 2, unitPrice: 590, discountAmount: 0 }],
+      headerDiscount: 0,
+      freightAmount: 350,
+      paymentAccountCode: undefined,
+      locationId: LOC,
+      issueDate: '2026-12-15',
+      idempotencyKey: `commerce:${connectionId}:LANKATEA-261215-0001`,
+      order: { taxAmount: '212.40', total: TOTAL },
+    });
+    // The invoice is made by the person who confirmed it, on the website's brand.
+    expect(posts[0]!.actor).toMatchObject({ userId: staffId, brandId: 'brand-1' });
+    expect(store.orders[0]!.fulfilment).toMatchObject({ status: 'confirmed' });
+    // Money is received in Sales → Receive payments, not here.
+    await expect(service.markWebOrderPaid(operator, connectionId, store.orders[0]!.id)).rejects.toThrow(/Receive payments/);
+  });
+
+  it('posts at once when the website posts orders as they are placed', async () => {
+    const { service, actor, site, posts } = await make({ postOn: 'placement' });
+    const receipt = await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    expect(receipt).toMatchObject({ posted: true, status: 'Confirmed' });
+    expect(posts).toHaveLength(1);
+  });
+
+  it('keeps an order waiting with the reason when posting fails, and its stock still held', async () => {
+    const { service, store, actor, site, connectionId } = await make({ fail: 'Period is closed.' });
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    await expect(service.confirmWebOrder(operator, connectionId, store.orders[0]!.id)).rejects.toThrow(/Period is closed/);
+    expect(store.orders[0]).toMatchObject({ status: 'needs_review', reviewReason: 'Period is closed.', documentId: null });
+    expect(store.commitments.filter((c) => c.status === 'active')).toHaveLength(1);
+  });
+
+  it('gives back the stock of an order not confirmed in time, and holds it again on confirm', async () => {
+    const { service, store, actor, site, connectionId, posts } = await make();
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    expect(await service.releaseStaleSiteHolds(actor, 48, NOW.getTime() + 47 * 3_600_000)).toBe(0);
+    expect(await service.releaseStaleSiteHolds(actor, 48, NOW.getTime() + 48 * 3_600_000)).toBe(1);
+    expect(store.orders[0]).toMatchObject({ status: 'needs_review', fulfilment: { stock: 'released' }, reviewReason: expect.stringMatching(/Not confirmed within 48 hours/) });
+    expect(store.commitments.filter((c) => c.status === 'active')).toHaveLength(0);
+    await service.confirmWebOrder(operator, connectionId, store.orders[0]!.id);
+    expect(posts).toHaveLength(1);
+    expect(store.orders[0]).toMatchObject({ status: 'posted' });
+  });
+
+  it('says what is short when a released order is confirmed after the stock sold', async () => {
+    const { service, store, actor, site, connectionId } = await make({ stock: '2' });
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    await service.releaseStaleSiteHolds(actor, 48, NOW.getTime() + 49 * 3_600_000);
+    store.stock[0]!.quantity = '1';
+    await expect(service.confirmWebOrder(operator, connectionId, store.orders[0]!.id)).rejects.toThrow(/Not enough stock to confirm: Ceylon tea needs 2, 1 available/);
+  });
+
+  it('cancelling a waiting order gives its stock back', async () => {
+    const { service, store, actor, site, connectionId, posts } = await make();
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    await service.cancelWebOrder(operator, connectionId, store.orders[0]!.id);
+    expect(store.orders[0]!.status).toBe('cancelled');
+    expect(store.commitments.filter((c) => c.status === 'active')).toHaveLength(0);
+    expect(posts).toHaveLength(0);
+  });
+
+  it('tracks an order only with its number and the phone it was placed with', async () => {
+    const { service, actor, site } = await make();
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    const found = await service.trackSiteOrder(actor, 'lankatea-261215-0001', '+94 77 123 4567');
+    expect(found).toMatchObject({ orderNumber: 'LANKATEA-261215-0001', stage: 'placed', total: TOTAL, payment: 'Cash on delivery', delivery: 'Courier' });
+    expect(found).not.toHaveProperty('customer');
+    await expect(service.trackSiteOrder(actor, 'LANKATEA-261215-0001', '0779999999')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(service.trackSiteOrder(actor, 'LANKATEA-261215-0001', '')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('acts only for website channels', async () => {
+    const store = new MemoryCommerceStore();
+    const service = new CommerceService(store, 'pepper', { postSalesInvoice: async () => ({ documentId: 'd', documentNumber: 'n' }), postSalesReturn: async () => ({ documentId: 'r', documentNumber: 'n' }) });
+    const c = await service.createConnection({ tenantId, userId, canWrite: true }, { name: 'Woo', kind: 'woocommerce', environment: 'live', locationId: LOC });
+    await expect(service.siteActor(tenantId, c.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

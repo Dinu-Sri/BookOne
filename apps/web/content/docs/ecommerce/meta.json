@@ -1,4 +1,8 @@
 {
   "title": "E-commerce",
-  "pages": ["index", "websites"]
+  "pages": [
+    "index",
+    "websites",
+    "online-orders"
+  ]
 }

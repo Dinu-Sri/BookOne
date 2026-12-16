@@ -250,10 +250,42 @@ export const DELIVERY_KIND_LABELS: Record<DeliveryRule['kind'], string> = {
 };
 
 /** What a website stores in `storefront_sites.delivery_rules` (migration 089): the rules the quote uses and the payment choices. */
-export type SiteDelivery = { rules: DeliveryRule[]; cod: boolean; bankTransfer: boolean };
+/** When a website order posts its invoice (design 5.5 step 4, Q4): when staff confirm it (default) or when it is placed. */
+export const SITE_POST_ON = ['confirm', 'placement'] as const;
+export type SitePostOn = (typeof SITE_POST_ON)[number];
+export const DEFAULT_SITE_POST_ON: SitePostOn = 'confirm';
+export const SITE_POST_ON_LABELS: Record<SitePostOn, string> = {
+  confirm: 'When staff confirm the order (recommended)',
+  placement: 'As soon as the customer places it',
+};
+
+/** Hours an order waiting for confirmation keeps its stock held; two days by default. */
+export const SITE_HOLD_HOURS = [24, 48, 72, 168] as const;
+export const DEFAULT_SITE_HOLD_HOURS = 48;
+
+export type SiteDelivery = {
+  rules: DeliveryRule[];
+  cod: boolean;
+  bankTransfer: boolean;
+  /** R2c settings; older websites have none and take the defaults. */
+  postOn: SitePostOn;
+  holdHours: number;
+};
 
 export function emptyDelivery(): SiteDelivery {
-  return { rules: [], cod: true, bankTransfer: false };
+  return { rules: [], cod: true, bankTransfer: false, postOn: DEFAULT_SITE_POST_ON, holdHours: DEFAULT_SITE_HOLD_HOURS };
+}
+
+/** A stored delivery setting with the R2c defaults filled in. */
+export function withDeliveryDefaults(raw: Partial<SiteDelivery> | null | undefined): SiteDelivery {
+  const d = raw ?? {};
+  return {
+    rules: Array.isArray(d.rules) ? d.rules : [],
+    cod: d.cod !== false,
+    bankTransfer: d.bankTransfer === true,
+    postOn: (SITE_POST_ON as readonly string[]).includes(d.postOn as string) ? (d.postOn as SitePostOn) : DEFAULT_SITE_POST_ON,
+    holdHours: (SITE_HOLD_HOURS as readonly number[]).includes(Number(d.holdHours)) ? Number(d.holdHours) : DEFAULT_SITE_HOLD_HOURS,
+  };
 }
 
 function money(v: unknown): string | null {
@@ -264,7 +296,7 @@ function money(v: unknown): string | null {
 
 /** Checks the delivery rules and payment choices; `pickupLocations` are the brand's locations a customer may collect from. */
 export function validateDelivery(
-  raw: { rules?: unknown; cod?: unknown; bankTransfer?: unknown },
+  raw: { rules?: unknown; cod?: unknown; bankTransfer?: unknown; postOn?: unknown; holdHours?: unknown },
   pickupLocations: readonly string[],
 ): { ok: true; delivery: SiteDelivery } | { ok: false; errors: string[] } {
   const errors: string[] = [];
@@ -324,7 +356,11 @@ export function validateDelivery(
   });
   const cod = raw.cod === true || raw.cod === '1' || raw.cod === 'true';
   const bankTransfer = raw.bankTransfer === true || raw.bankTransfer === '1' || raw.bankTransfer === 'true';
-  return errors.length ? { ok: false, errors } : { ok: true, delivery: { rules, cod, bankTransfer } };
+  const postOn = raw.postOn === undefined || raw.postOn === '' ? DEFAULT_SITE_POST_ON : (raw.postOn as SitePostOn);
+  if (!(SITE_POST_ON as readonly string[]).includes(postOn)) errors.push('Choose when orders post.');
+  const holdHours = raw.holdHours === undefined || raw.holdHours === '' ? DEFAULT_SITE_HOLD_HOURS : Number(raw.holdHours);
+  if (!(SITE_HOLD_HOURS as readonly number[]).includes(holdHours)) errors.push('Choose how long stock stays held for an order waiting for confirmation.');
+  return errors.length ? { ok: false, errors } : { ok: true, delivery: { rules, cod, bankTransfer, postOn, holdHours } };
 }
 
 // ---------------------------------------------------------------------------

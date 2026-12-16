@@ -43,6 +43,25 @@ import { normalizePaymentSettings, paymentMethodKey, resolvePaymentAccount, with
 import { CONNECTABLE_KINDS, DEFAULT_COMMIT_STOCK_METHODS, UNPAID_METHOD, type PaymentSettings } from './types';
 import { EMPTY_FULFILMENT, normalizeFulfilment, trackingUrlFor } from './fulfilment';
 import { channelPrice, unitPriceFor } from './pricing';
+import { quoteOrder, sameTotal, type Quote, type QuoteResult } from './storefront-quote';
+import { withDeliveryDefaults, type SiteDelivery } from './site-builder';
+import {
+  colomboDate,
+  holdExpired,
+  nextSequence,
+  phoneKey,
+  SITE_PAYMENT_LABELS,
+  SITE_WAITING_REASON,
+  siteCode,
+  colomboDay,
+  siteIdempotencyKey,
+  siteOrderableProducts,
+  siteOrderInput,
+  trackingStage,
+  type SiteCartLine,
+  type SiteCheckout,
+  type SitePaymentMethod,
+} from './storefront-checkout';
 import type { PriceEntryInput } from './store';
 import {
   activeList,
@@ -2678,6 +2697,15 @@ export class CommerceService {
     this.assertWrite(operator);
     const order = await this.requireWebOrder(operator, connectionId, orderId);
     if (order.status === 'cancelled' || order.status === 'refunded') fail('CONFLICT', 'A cancelled or refunded order cannot be confirmed.');
+    const connection = await this.requireConnection(operator.tenantId, connectionId);
+    if (connection.kind === 'bookone_site' && !order.documentId) {
+      // R2c: a website order posts its invoice when staff confirm it (design 5.5 step 4).
+      const actor = { ...(await this.siteActor(operator.tenantId, connectionId)), userId: operator.userId };
+      const posted = await this.postSiteOrder(actor, order);
+      await this.audit(operator, connectionId, 'order.confirmed', 'order', order.id, { externalId: order.externalId, posted });
+      if (!posted) fail('VALIDATION', order.reviewReason ?? 'BookOne could not post this order.');
+      return this.webOrderView(order);
+    }
     const f = order.fulfilment ?? { ...EMPTY_FULFILMENT, shipments: [] };
     if (f.status === 'unfulfilled') f.status = 'confirmed';
     f.confirmedAt = f.confirmedAt ?? nowIso();
@@ -2689,6 +2717,9 @@ export class CommerceService {
   async markWebOrderPaid(operator: OperatorActor, connectionId: string, orderId: string) {
     this.assertWrite(operator);
     const order = await this.requireWebOrder(operator, connectionId, orderId);
+    if ((await this.requireConnection(operator.tenantId, connectionId)).kind === 'bookone_site') {
+      fail('CONFLICT', 'Record the money for a website order in Sales → Receive payments, against its invoice.');
+    }
     if (order.snapshot.payment?.status === 'paid') fail('CONFLICT', 'This order is already marked paid.');
     if (order.status === 'cancelled' || order.status === 'refunded') fail('CONFLICT', 'A cancelled or refunded order cannot be marked paid.');
     const actor = await this.actorForOperator(operator, connectionId);
@@ -2813,6 +2844,318 @@ export class CommerceService {
       defaultSettlementAccountCode: settings.defaultAccountCode,
       acceptsAnyMethodName: true,
       nextCursor: null,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // R2c: BookOne websites (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.5)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * A website's channel acting for its own shop. There is no key: the Storefront API checks the platform secret and the
+   * request's host, and `storefront_resolve_host` names the company, website and channel.
+   */
+  async siteActor(tenantId: string, connectionId: string): Promise<CommerceActor> {
+    const connection = await this.requireConnection(tenantId, connectionId);
+    if (connection.kind !== 'bookone_site') fail('NOT_FOUND', 'This shop was not found.');
+    const actor = await this.actorForOperator({ tenantId, userId: connection.createdByUserId, canWrite: false }, connectionId);
+    return { ...actor, credentialId: 'storefront', prefix: 'storefront', inboundPaused: connection.inboundPaused };
+  }
+
+  /** The currency and VAT a website shows prices in ("price with VAT included", design 5.4). */
+  async siteShopInfo(actor: CommerceActor) {
+    const b = await this.bundle(actor.tenantId, actor.connectionId);
+    return { currency: b.currency, vat: { registered: b.vatRegistered, ratePercent: b.vatRatePercent } };
+  }
+
+  /** BookOne's price for a cart on this website: lines from its price list or sell price, delivery from its rules. */
+  async quoteSiteCart(
+    actor: CommerceActor,
+    lines: SiteCartLine[],
+    delivery: SiteDelivery,
+    choice: { ruleId: string; district?: string | null },
+  ): Promise<QuoteResult> {
+    const b = await this.bundle(actor.tenantId, actor.connectionId);
+    return quoteOrder({
+      currency: b.currency,
+      priceList: activeList(b),
+      vat: { registered: b.vatRegistered, ratePercent: b.vatRatePercent },
+      products: siteOrderableProducts(b),
+      lines,
+      rules: withDeliveryDefaults(delivery).rules,
+      delivery: choice,
+    });
+  }
+
+  /**
+   * Places a website order (design 5.5): priced by BookOne's quote, stock held at the website's location, the quote stored
+   * once with the order. It waits for staff unless the website posts orders when they are placed. A repeated checkout id
+   * returns the first order.
+   */
+  async placeSiteOrder(
+    actor: CommerceActor,
+    args: { site: { id: string; name: string; delivery: SiteDelivery }; checkout: SiteCheckout; now?: Date },
+  ) {
+    if (actor.inboundPaused) fail('INBOUND_PAUSED', 'This shop is not taking orders at the moment.');
+    const { site, checkout } = args;
+    const delivery = withDeliveryDefaults(site.delivery);
+    const key = siteIdempotencyKey(site.id, checkout.checkoutId);
+    const payloadHash = stableHash(checkout);
+    const seen = await this.store.getIdempotency(actor.tenantId, actor.connectionId, key);
+    if (seen) {
+      if (seen.payloadHash !== payloadHash) fail('CONFLICT', 'This checkout was already sent with other details. Reload the page and try again.');
+      return { ...(seen.receipt as Record<string, unknown>), replayed: true };
+    }
+
+    await this.releaseStaleSiteHolds(actor, delivery.holdHours);
+    const quoted = await this.quoteSiteCart(actor, checkout.lines, delivery, {
+      ruleId: checkout.deliveryRuleId,
+      district: checkout.address.district,
+    });
+    if (!quoted.ok) fail('VALIDATION', quoted.message, { quoteRefusal: quoted.code });
+    const quote = quoted.quote;
+    if (!sameTotal(checkout.clientTotal, quote)) {
+      fail('PRICE_CHANGED', `The total is now ${quote.currency} ${quote.total}. Check the order and place it again.`, { quote });
+    }
+
+    // Enough stock at the website's location, before anything is written.
+    const short: Array<{ productId: string; name: string; available: number }> = [];
+    for (const line of quote.lines) {
+      const available = await this.availableQty(actor.tenantId, line.productId, actor.locationId);
+      if (available < Number(line.quantity)) short.push({ productId: line.productId, name: line.name, available: Math.max(0, available) });
+    }
+    if (short.length) {
+      fail('INSUFFICIENT_STOCK', `Not enough in stock: ${short.map((x) => `${x.name} (${x.available} left)`).join(', ')}.`, { short });
+    }
+
+    const at = args.now ?? new Date();
+    const rule = delivery.rules.find((r) => r.id === quote.deliveryRuleId)!;
+    const prefix = `${siteCode(site.name)}-${colomboDay(at)}-`;
+    let order: OrderRow | null = null;
+    for (let attempt = 0; attempt < 5 && !order; attempt++) {
+      const used = (await this.store.listExternalIds?.(actor.tenantId, actor.connectionId, prefix)) ?? [];
+      const externalId = `${prefix}${String(nextSequence(site.name, at, used) + attempt).padStart(4, '0')}`;
+      const input = siteOrderInput({ quote, checkout, externalId, placedAt: at.toISOString(), rule });
+      const row: OrderRow = {
+        id: randomUUID(),
+        tenantId: actor.tenantId,
+        connectionId: actor.connectionId,
+        externalId,
+        status: 'needs_review',
+        reviewReason: SITE_WAITING_REASON,
+        currency: quote.currency,
+        total: quote.total,
+        payloadHash: stableHash(input),
+        snapshot: input,
+        sourceVersion: null,
+        sourceTimezone: 'Asia/Colombo',
+        placedAt: input.placedAt,
+        documentId: null,
+        documentNumber: null,
+        fulfilment: { ...EMPTY_FULFILMENT, shipments: [] },
+        lastAppliedVersion: null,
+        quote: quote as unknown as Record<string, unknown>,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+        lines: quote.lines.map((l, i) => ({
+          id: randomUUID(),
+          externalLineId: `L${i + 1}`,
+          sku: l.sku,
+          bookoneProductId: l.productId,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          taxAmount: '0',
+          discountAmount: l.discount,
+          restockedQty: '0',
+          refundedAmount: '0',
+        })),
+      };
+      try {
+        await this.store.insertOrder(row);
+        order = row;
+      } catch (error) {
+        // Another checkout took this number in the same moment: try the next one.
+        if (attempt === 4) throw error;
+      }
+    }
+    if (!order) fail('CONFLICT', 'The shop is busy. Place the order again.');
+
+    const held = this.store.commitStock
+      ? await this.store.commitStock({
+          tenantId: actor.tenantId,
+          connectionId: actor.connectionId,
+          orderId: order.id,
+          locationId: actor.locationId,
+          lines: quote.lines.map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
+        })
+      : ({ ok: true } as const);
+    if (!held.ok) {
+      // Sold elsewhere between the check and the hold: the order is cancelled, kept for history, and the shopper told.
+      order.status = 'cancelled';
+      order.reviewReason = 'Stock ran out while the order was being placed. Nothing was posted.';
+      order.updatedAt = nowIso();
+      await this.store.updateOrder(order);
+      const names = new Map(quote.lines.map((l) => [l.productId, l.name]));
+      fail('INSUFFICIENT_STOCK', `Not enough in stock: ${held.short.map((x) => `${names.get(x.productId) ?? 'a product'} (${x.available} left)`).join(', ')}.`, {
+        short: held.short.map((x) => ({ productId: x.productId, name: names.get(x.productId) ?? '', available: x.available })),
+      });
+    }
+    order.fulfilment = { ...(order.fulfilment ?? EMPTY_FULFILMENT), stock: 'committed' };
+    order.updatedAt = nowIso();
+    await this.store.updateOrder(order);
+    await this.emitOrder(actor.tenantId, actor.connectionId, order, 'received');
+    await this.emitStock(actor, quote.lines.map((l) => l.productId));
+    if (delivery.postOn === 'placement') await this.postSiteOrder(actor, order);
+
+    const connection = await this.requireConnection(actor.tenantId, actor.connectionId);
+    connection.lastOrderSyncAt = nowIso();
+    await this.store.updateConnection(connection);
+    const receipt = this.siteOrderReceipt(order, quote);
+    await this.store.putIdempotency(actor.tenantId, actor.connectionId, key, { payloadHash, orderId: order.id, receipt });
+    return receipt;
+  }
+
+  /** The receipt of a checkout already placed on this website, or null: lets a repeated tap through after its one-time robot check. */
+  async siteReceiptFor(actor: CommerceActor, siteId: string, checkoutId: string) {
+    const seen = await this.store.getIdempotency(actor.tenantId, actor.connectionId, siteIdempotencyKey(siteId, checkoutId));
+    return seen ? { ...(seen.receipt as Record<string, unknown>), replayed: true } : null;
+  }
+
+  /**
+   * Posts a website order's invoice from its quote: lines at the quote's prices, the delivery fee as freight, the site's
+   * brand and location. Payment stays open in receivables (cash on delivery, bank transfer). False, with the reason on the
+   * order, when it could not post; nothing is half done.
+   */
+  private async postSiteOrder(actor: CommerceActor, order: OrderRow): Promise<boolean> {
+    if (order.documentId) return true;
+    const quote = order.quote as unknown as Quote | null;
+    if (!quote?.lines?.length) {
+      order.reviewReason = 'This website order has no price quote, so it cannot post. Cancel it.';
+      await this.store.updateOrder(order);
+      return false;
+    }
+    if (order.fulfilment?.stock !== 'committed' && order.fulfilment?.stock !== 'consumed' && this.store.commitStock) {
+      // Its hold was released (not confirmed in time): hold the stock again first.
+      const held = await this.store.commitStock({
+        tenantId: actor.tenantId,
+        connectionId: actor.connectionId,
+        orderId: order.id,
+        locationId: actor.locationId,
+        lines: quote.lines.map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
+      });
+      if (!held.ok) {
+        const names = new Map(quote.lines.map((l) => [l.productId, l.name]));
+        order.reviewReason = `Not enough stock to confirm: ${held.short.map((x) => `${names.get(x.productId) ?? x.productId} needs ${x.needed}, ${x.available} available`).join('; ')}.`;
+        order.updatedAt = nowIso();
+        await this.store.updateOrder(order);
+        return false;
+      }
+      order.fulfilment = { ...(order.fulfilment ?? EMPTY_FULFILMENT), stock: 'committed' };
+    }
+    const consumed = (await this.store.settleCommitments?.(actor.tenantId, order.id, 'consumed')) ?? 0;
+    try {
+      const posted = await this.posting.postSalesInvoice({
+        actor,
+        order: order.snapshot,
+        lines: quote.lines.map((l) => ({
+          productId: l.productId,
+          sku: l.sku,
+          description: l.name,
+          quantity: Number(l.quantity),
+          unitPrice: Number(l.unitPrice),
+          discountAmount: Number(l.discount),
+        })),
+        headerDiscount: Number(quote.discount),
+        freightAmount: Number(quote.deliveryFee),
+        invoiceKind: 'commercial',
+        paymentAccountCode: undefined,
+        idempotencyKey: `commerce:${actor.connectionId}:${order.externalId}`,
+        locationId: actor.locationId,
+        issueDate: colomboDate(new Date(order.placedAt)),
+      });
+      order.documentId = posted.documentId;
+      order.documentNumber = posted.documentNumber;
+      order.settlementAccountCode = null;
+      const f = order.fulfilment ?? { ...EMPTY_FULFILMENT, shipments: [] };
+      if (f.status === 'unfulfilled') f.status = 'confirmed';
+      f.confirmedAt = f.confirmedAt ?? nowIso();
+      if (consumed) f.stock = 'consumed';
+      order.fulfilment = f;
+      order.status = 'posted';
+      order.reviewReason = null;
+      order.updatedAt = nowIso();
+      await this.store.updateOrder(order);
+      await this.emitOrder(actor.tenantId, actor.connectionId, order, 'posted');
+      await this.emitStock(actor, quote.lines.map((l) => l.productId));
+      return true;
+    } catch (error) {
+      if (consumed) await this.store.settleCommitments?.(actor.tenantId, order.id, 'active');
+      order.status = 'needs_review';
+      order.reviewReason = error instanceof Error ? error.message : 'BookOne could not post this order. Nothing was posted.';
+      order.updatedAt = nowIso();
+      await this.store.updateOrder(order);
+      return false;
+    }
+  }
+
+  /**
+   * Orders waiting for confirmation longer than the website allows give their held stock back, so it can sell again.
+   * Confirming such an order later holds the stock again, or says what is short.
+   */
+  async releaseStaleSiteHolds(actor: CommerceActor, holdHours: number, now: number = Date.now()) {
+    const waiting = await this.store.listOrders(actor.tenantId, actor.connectionId, 'needs_review');
+    const products: string[] = [];
+    let released = 0;
+    for (const order of waiting) {
+      if (order.documentId || order.fulfilment?.stock !== 'committed' || !holdExpired(order.placedAt, holdHours, now)) continue;
+      const n = (await this.store.settleCommitments?.(actor.tenantId, order.id, 'released')) ?? 0;
+      order.fulfilment = { ...(order.fulfilment ?? EMPTY_FULFILMENT), stock: 'released' };
+      order.reviewReason = `Not confirmed within ${holdHours} hours, so its stock was released. Confirming checks the stock again.`;
+      order.updatedAt = nowIso();
+      await this.store.updateOrder(order);
+      await this.emitOrder(actor.tenantId, actor.connectionId, order, 'stock_released');
+      if (n) products.push(...order.lines.map((l) => l.bookoneProductId).filter((id): id is string => Boolean(id)));
+      released += 1;
+    }
+    if (products.length) await this.emitStock(actor, [...new Set(products)]);
+    return released;
+  }
+
+  /** "Track my order": found only with the order number and the phone number it was placed with. */
+  async trackSiteOrder(actor: CommerceActor, orderNumber: string, phone: string) {
+    const number = orderNumber.trim().toUpperCase();
+    const key = phoneKey(phone);
+    const order = number && key.length === 9 ? await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, number) : null;
+    if (!order || phoneKey(order.snapshot.customer?.phone) !== key) {
+      fail('NOT_FOUND', 'No order was found with this order number and phone number.');
+    }
+    const stage = trackingStage(order);
+    const f = order.fulfilment ?? EMPTY_FULFILMENT;
+    const method = order.snapshot.payment?.method as SitePaymentMethod | undefined;
+    return {
+      orderNumber: order.externalId,
+      placedAt: order.placedAt,
+      stage: stage.stage,
+      status: stage.label,
+      total: order.total,
+      currency: order.currency,
+      payment: method && SITE_PAYMENT_LABELS[method] ? SITE_PAYMENT_LABELS[method] : null,
+      delivery: order.snapshot.delivery?.method ?? null,
+      shipments: (f.shipments ?? []).map((s) => ({ carrier: s.carrier, trackingNumber: s.trackingNumber, trackingUrl: s.trackingUrl, shippedAt: s.shippedAt, deliveredAt: s.deliveredAt })),
+    };
+  }
+
+  /** What the shop shows once an order is placed. Customer details are not repeated back. */
+  private siteOrderReceipt(order: OrderRow, quote: Quote) {
+    const method = order.snapshot.payment?.method as SitePaymentMethod;
+    return {
+      ok: true as const,
+      orderNumber: order.externalId,
+      placedAt: order.placedAt,
+      status: trackingStage(order).label,
+      posted: Boolean(order.documentId),
+      payment: { method, label: SITE_PAYMENT_LABELS[method] },
+      quote,
     };
   }
 

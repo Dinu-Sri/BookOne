@@ -315,6 +315,9 @@ export class MemoryCommerceStore implements CommerceStore {
       (o) => o.tenantId === tenantId && (!connectionId || o.connectionId === connectionId) && (!status || o.status === status),
     );
   }
+  async listExternalIds(tenantId: string, connectionId: string, prefix: string) {
+    return this.orders.filter((o) => o.tenantId === tenantId && o.connectionId === connectionId && o.externalId.startsWith(prefix)).map((o) => o.externalId);
+  }
   idempKey(tenantId: string, connectionId: string, key: string) {
     return `${tenantId}:${connectionId}:${key}`;
   }

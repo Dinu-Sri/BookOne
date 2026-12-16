@@ -40,6 +40,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/.well-known' || pathname.startsWith('/.well-known/')) return true;
   if (pathname === '/api/agent-bridge' || pathname.startsWith('/api/agent-bridge/')) return true;
   if (pathname === '/api/commerce' || pathname.startsWith('/api/commerce/')) return true;
+  // The shop app's server calls the Storefront API with the platform secret, never with a session (R2c).
+  if (pathname === '/api/storefront' || pathname.startsWith('/api/storefront/')) return true;
   return false;
 }
 

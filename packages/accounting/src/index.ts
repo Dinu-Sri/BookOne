@@ -330,6 +330,7 @@ export {
   creditNoteVatRate,
   creditNoteAccountOptions,
   DISCOUNTS_ALLOWED_ACCOUNT,
+  DELIVERY_CHARGES_ACCOUNT,
 } from './document-guards';
 export type {
   QtyLine,

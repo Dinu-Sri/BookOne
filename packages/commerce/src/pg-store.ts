@@ -543,6 +543,21 @@ export class PostgresCommerceStore implements CommerceStore {
       }));
   }
 
+  async listExternalIds(tenantId: string, connectionId: string, prefix: string) {
+    const like = `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = await db()
+      .select({ externalId: commerceOrders.externalId })
+      .from(commerceOrders)
+      .where(
+        and(
+          eq(commerceOrders.tenantId, tenantId),
+          eq(commerceOrders.connectionId, connectionId),
+          sql`${commerceOrders.externalId} like ${like}`,
+        ),
+      );
+    return rows.map((r) => r.externalId);
+  }
+
   async getOrderByExternalId(tenantId: string, connectionId: string, externalId: string) {
     const [row] = await db()
       .select()
@@ -580,6 +595,8 @@ export class PostgresCommerceStore implements CommerceStore {
       settlementAccountCode: row.settlementAccountCode ?? null,
       fulfilmentJson: row.fulfilment ?? EMPTY_FULFILMENT,
       lastAppliedVersion: row.lastAppliedVersion,
+      // Written here only, never by updateOrder: G25 keeps a quote as first written.
+      ...(row.quote ? { quoteJson: row.quote } : {}),
     });
     if (row.lines.length) {
       await db().insert(commerceOrderLines).values(
@@ -1706,6 +1723,7 @@ function orderFrom(row: typeof commerceOrders.$inferSelect, lines: (typeof comme
     documentId: row.documentId,
     documentNumber: row.documentNumber,
     settlementAccountCode: row.settlementAccountCode ?? null,
+    quote: (row.quoteJson as Record<string, unknown> | null) ?? null,
     fulfilment: normalizeFulfilment(row.fulfilmentJson),
     lastAppliedVersion: row.lastAppliedVersion,
     createdAt: row.createdAt.toISOString(),

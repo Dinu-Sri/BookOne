@@ -486,3 +486,46 @@ describe('vendor bill + purchase return + stock adjustment', () => {
     expect(sumSides(lines)).toEqual({ debit: 500, credit: 500 });
   });
 });
+
+/**
+ * A delivery fee charged on a sales invoice (a website order's courier fee, stored as the document's freight). The
+ * customer owes it, so the receivable carries it, and it is income of its own outside VAT (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md
+ * section 5.5). Before R2c the document total held the fee but the entry did not (CG-A05, CG-A01, CG-A08).
+ */
+describe('buildSalesInvoicePosting with a delivery charge', () => {
+  const tea = { description: 'Ceylon Tea 200g', quantity: 2, unitPrice: 590, unitCost: 300, productType: 'physical' as const };
+
+  it('debits the receivable with goods, VAT and the fee, and credits the fee to delivery charges', () => {
+    const built = buildSalesInvoicePosting({ lines: [tea], vatRatePercent: 18, deliveryCharge: 350, memo: 'INV-1' });
+    expect(built.grandTotal).toBe(1742.4);
+    expect(built.netTotal).toBe(1180);
+    expect(built.vatTotal).toBe(212.4);
+    expect(built.lines.map((l) => [l.accountCode, l.side, l.amount])).toEqual([
+      ['1300', 'debit', 1742.4],
+      ['4000', 'credit', 1180],
+      ['2200', 'credit', 212.4],
+      ['4050', 'credit', 350],
+      ['5000', 'debit', 600],
+      ['5100', 'credit', 600],
+    ]);
+    expect(sumSides(built.lines).debit).toBe(sumSides(built.lines).credit);
+  });
+
+  it('puts no VAT on the fee and takes it into a cash sale too', () => {
+    const built = buildSalesInvoicePosting({ lines: [tea], vatRatePercent: 18, deliveryCharge: 350, settledCashAccountCode: '1000' });
+    expect(built.vatTotal).toBe(212.4);
+    expect(built.lines.find((l) => l.side === 'debit' && l.accountCode === '1000')?.amount).toBe(1742.4);
+  });
+
+  it('posts exactly as before without a fee', () => {
+    const a = buildSalesInvoicePosting({ lines: [tea], vatRatePercent: 18 });
+    const b = buildSalesInvoicePosting({ lines: [tea], vatRatePercent: 18, deliveryCharge: 0 });
+    expect(b).toEqual(a);
+    expect(a.lines.some((l) => l.accountCode === '4050')).toBe(false);
+  });
+
+  it('refuses a negative or part-cent fee', () => {
+    expect(() => buildSalesInvoicePosting({ lines: [tea], deliveryCharge: -1 })).toThrow(/delivery charge/i);
+    expect(() => buildSalesInvoicePosting({ lines: [tea], deliveryCharge: 1.005 })).toThrow(/delivery charge/i);
+  });
+});

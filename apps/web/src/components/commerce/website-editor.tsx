@@ -43,7 +43,7 @@ export type EditorSite = {
   templateId: string;
   settings: Record<string, Value>;
   pages: Record<string, string>;
-  delivery: { rules: Rule[]; cod: boolean; bankTransfer: boolean };
+  delivery: { rules: Rule[]; cod: boolean; bankTransfer: boolean; postOn: 'confirm' | 'placement'; holdHours: number };
   publishedAt: string | null;
   brand: { name: string; bankDetails: string | null };
   connection: { id: string; locationId: string | null; locationName: string | null };
@@ -395,10 +395,15 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
   const [cod, setCod] = useState(site.delivery.cod);
   const [bank, setBank] = useState(site.delivery.bankTransfer);
   const [locationId, setLocationId] = useState(site.connection.locationId ?? '');
+  const [postOn, setPostOn] = useState<'confirm' | 'placement'>(site.delivery.postOn);
+  const [holdHours, setHoldHours] = useState(String(site.delivery.holdHours));
   const locked = !canWrite || site.status === 'closed';
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    s.run(() => saveWebsiteDelivery(site.id, { rules, cod, bankTransfer: bank, locationId }), 'Delivery and payment saved.');
+    s.run(
+      () => saveWebsiteDelivery(site.id, { rules, cod, bankTransfer: bank, postOn, holdHours: Number(holdHours), locationId }),
+      'Delivery and payment saved.',
+    );
   };
   return (
     <form onSubmit={save} aria-label="Delivery and payment">
@@ -419,9 +424,44 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
             disabled={locked}
             help={`Only ${site.brand.name}'s locations are listed.`}
           />
+          <SelectField
+            id="site-post-on"
+            label="Post the invoice"
+            value={postOn}
+            onChange={(v) => setPostOn(v === 'placement' ? 'placement' : 'confirm')}
+            options={[
+              { value: 'confirm', label: 'When staff confirm (recommended)' },
+              { value: 'placement', label: 'When the customer orders' },
+            ]}
+            disabled={locked}
+            help={
+              postOn === 'confirm'
+                ? 'Orders wait in Online orders. Confirming posts the invoice; fake orders are cancelled before they reach the books.'
+                : 'Each order posts its invoice at once. Choose this only if you trust your shop traffic.'
+            }
+          />
+          {postOn === 'confirm' ? (
+            <SelectField
+              id="site-hold-hours"
+              label="Hold stock for an unconfirmed order"
+              value={holdHours}
+              onChange={setHoldHours}
+              options={[
+                { value: '24', label: '1 day' },
+                { value: '48', label: '2 days (recommended)' },
+                { value: '72', label: '3 days' },
+                { value: '168', label: '7 days' },
+              ]}
+              disabled={locked}
+              help="After this the stock can sell again. Confirming the order later checks the stock again."
+            />
+          ) : null}
           <div className="site-readonly site-span-2">
             <strong>When an order arrives</strong>
-            <span>It waits in Online orders for your staff to confirm. Nothing is posted to the books or taken from stock until then.</span>
+            <span>
+              Its stock is held at once, so it cannot sell twice. The invoice is left open in receivables; record the money in Sales →
+              Receive Payments when the courier or the bank pays.
+            </span>
           </div>
         </div>
       </section>
@@ -468,7 +508,7 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
             onChange={(v) => setBank(v === '1')}
             options={onOff}
             disabled={locked}
-            help="The customer pays to the brand's account; staff mark the order paid when the money arrives."
+            help="The customer pays to the brand's account and quotes the order number; record it in Sales → Receive Payments."
           />
           {bank ? (
             <div className="site-readonly site-span-2">

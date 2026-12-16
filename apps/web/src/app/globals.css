@@ -11934,6 +11934,13 @@ a.bih-card:hover {
   .commerce-v2 .commerce-orders.has-open .commerce-orders-list td:nth-child(7) { display: none; }
 }
 .commerce-v2 .commerce-order-detail .commerce-sync-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Amounts never break inside a number: the order total, and the quantity and money columns of the open order. */
+.commerce-v2 .commerce-orders-list th,
+.commerce-v2 .commerce-orders-list td:first-child,
+.commerce-v2 .commerce-orders-list td:nth-child(4),
+.commerce-v2 .commerce-order-detail td:nth-child(n + 2) { white-space: nowrap; }
+/* Website order numbers are long (LANKATEA-261216-0001): the date column keeps a readable width beside them. */
+.commerce-v2 .commerce-orders-list td:nth-child(2) { min-width: 7.5rem; }
 .commerce-v2 .commerce-key-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 @media (max-width: 760px) {
   .commerce-v2 .commerce-store-bar { grid-template-columns: 1fr; }

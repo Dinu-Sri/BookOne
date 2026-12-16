@@ -52,7 +52,20 @@ A website can be published when:
 
 ## When an order arrives
 
-An order from a website waits in **Online orders** for your staff to confirm it. Nothing is posted to the books or taken from stock until then. The invoice carries the website's brand.
+BookOne prices every order itself, from the website's price list (or the sell price) and its delivery choices. A shopper can't change a price in the browser. If the total they saw is out of date, the order is refused and the shop shows the new total.
+
+The order's stock is **held** at once at the website's stock location, so it can't sell twice, online or at the POS. Then it waits in **Online orders**. See [Online orders](/docs/ecommerce/online-orders) for confirming, dispatching and receiving the money.
+
+Two settings on **Delivery and payment** decide what happens next:
+
+| Setting | Choices | Default |
+|---|---|---|
+| **Post the invoice** | **When staff confirm**, or **When the customer orders** | When staff confirm |
+| **Hold stock for an unconfirmed order** | 1, 2, 3 or 7 days | 2 days |
+
+An order nobody confirms within the hold time gives its stock back, so the stock can sell again. Confirming it later checks the stock again. Waiting for staff is the safe choice: fake cash-on-delivery orders are the most common abuse of online shops, and you can cancel them before they reach the books.
+
+The invoice carries the website's brand and its stock location.
 
 ## Pause and close
 

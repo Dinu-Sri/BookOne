@@ -151,4 +151,33 @@ describe('Commerce C1–C3 CoreGuard contracts', () => {
     // A website channel never gets a Commerce key.
     expect(read('packages/commerce/src/service.ts')).toMatch(/A BookOne website needs no API key/);
   });
+  it('keeps the Storefront API behind the platform secret, one host lookup and the company’s own data (R2c)', () => {
+    const lib = read('apps/web/src/lib/storefront-api.ts');
+    const route = read('apps/web/src/app/api/storefront/v1/[...path]/route.ts');
+    // Off until the secret is set; compared in constant time; at least 32 characters.
+    expect(lib).toMatch(/MIN_KEY_LENGTH = 32/);
+    expect(lib).toMatch(/timingSafeEqual\(/);
+    expect(lib).toMatch(/storefront_resolve_host\(/);
+    // Every request: secret, then host, then everything inside that company's row-level security.
+    const order = ['storefrontApiEnabled()', 'storefrontKeyOk(', 'normaliseHost(', 'resolveStorefrontHost(', 'withTenantContext(resolved.tenantId'];
+    const at = order.map((needle) => route.indexOf(needle));
+    expect(at.every((n) => n > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // No other read across companies, no session, and no posting from the route itself.
+    expect(route).not.toMatch(/pgClient|requireTenantContext|postSalesInvoice|journal/);
+    // Rate limits, the robot check and BookOne's own checkout rules.
+    expect(route).toMatch(/limitOrThrow\(`sf:checkout:/);
+    expect(route).toMatch(/turnstileOk\(/);
+    expect(route).toMatch(/readCheckout\(/);
+    expect(route).toMatch(/site\.status !== 'live'/);
+    expect(read('apps/web/src/middleware.ts')).toMatch(/pathname\.startsWith\('\/api\/storefront\/'\)/);
+    // Website orders post only through the service from the quote, and are paid through receivables.
+    const service = read('packages/commerce/src/service.ts');
+    expect(service).toMatch(/connection\.kind === 'bookone_site' && !order\.documentId/);
+    expect(service).toMatch(/Record the money for a website order in Sales → Receive payments/);
+    expect(service).toMatch(/fail\('PRICE_CHANGED'/);
+    const surface = read('packages/coreguard/src/surface.ts');
+    expect(surface).toMatch(/'apps\/web\/src\/app\/api\/storefront\/\*\*'/);
+    expect(surface).toMatch(/'apps\/web\/src\/lib\/storefront-api\.ts'/);
+  });
 });

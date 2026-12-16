@@ -160,7 +160,10 @@ export async function saveWebsitePages(id: string, input: Record<string, unknown
   });
 }
 
-export async function saveWebsiteDelivery(id: string, input: { rules: unknown; cod: boolean; bankTransfer: boolean; locationId: string }) {
+export async function saveWebsiteDelivery(
+  id: string,
+  input: { rules: unknown; cod: boolean; bankTransfer: boolean; postOn?: string; holdHours?: number; locationId: string },
+) {
   return onSite<object>(id, 'save delivery and payment', async ({ tenantId, userId, site }) => {
     const detail = await getWebsite(tenantId, id);
     const locations = (detail?.brandLocations ?? []).map((l) => l.id);

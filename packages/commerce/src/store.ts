@@ -77,6 +77,8 @@ export type CommerceStore = {
   insertOrder(row: OrderRow): Promise<void>;
   updateOrder(row: OrderRow): Promise<void>;
   listOrders(tenantId: string, connectionId?: string, status?: string): Promise<OrderRow[]>;
+  /** R2c: the channel's order ids that start with `prefix` (a website's order numbers of one day). */
+  listExternalIds?(tenantId: string, connectionId: string, prefix: string): Promise<string[]>;
 
   getIdempotency(tenantId: string, connectionId: string, key: string): Promise<IdempotencyRow | null>;
   putIdempotency(tenantId: string, connectionId: string, key: string, row: IdempotencyRow): Promise<void>;

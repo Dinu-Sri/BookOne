@@ -10,7 +10,9 @@ export type CommerceErrorCode =
   | 'RESERVATION_DISABLED'
   | 'CURSOR_EXPIRED'
   | 'UNSUPPORTED'
-  | 'INSUFFICIENT_STOCK';
+  | 'INSUFFICIENT_STOCK'
+  /** A website checkout whose total differs from BookOne's quote; the shop shows the new prices (R2c). */
+  | 'PRICE_CHANGED';
 
 export class CommerceError extends Error {
   readonly code: CommerceErrorCode;
@@ -67,6 +69,7 @@ export function httpStatusFor(code: CommerceErrorCode): number {
     case 'INBOUND_PAUSED':
     case 'OUTBOUND_PAUSED':
     case 'INSUFFICIENT_STOCK':
+    case 'PRICE_CHANGED':
       return 409;
     default:
       return 400;

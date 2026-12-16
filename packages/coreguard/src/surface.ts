@@ -34,6 +34,9 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/lib/bank-ledger-sign.ts',
   'apps/web/src/lib/input-vat-db.ts',
   'apps/web/src/lib/commerce-runtime.ts',
+  // BookOne websites (R2c): the Storefront API takes orders and their quotes (design section 10).
+  'apps/web/src/lib/storefront-api.ts',
+  'apps/web/src/app/api/storefront/**',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/withholding.ts',
   'packages/db/src/schema/transactions.ts',

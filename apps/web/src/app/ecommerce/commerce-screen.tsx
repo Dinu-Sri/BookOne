@@ -1,3 +1,4 @@
+import { siteHoldHoursByConnection } from '@/lib/storefront-sites';
 import { redirect } from 'next/navigation';
 import { getCompanySettingsData } from '@/app/actions/company-settings';
 import { getTenantInfo } from '@/app/actions/workspace';
@@ -40,6 +41,16 @@ export async function CommerceScreen({ screen, query }: { screen: EcommerceScree
     // One tenant session for the view and every connection's web orders.
     withCommerceService(operator.tenantId, async (service) => {
       const rows = await service.listOperatorView(operator);
+      // R2c: orders on a BookOne website that waited too long for confirmation give their stock back.
+      const holdHours = rows.some((r) => r.connection.kind === 'bookone_site') ? await siteHoldHoursByConnection(operator.tenantId).catch(() => new Map<string, number>()) : new Map<string, number>();
+      for (const row of rows) {
+        const hours = holdHours.get(row.connection.id);
+        if (row.connection.kind !== 'bookone_site' || !hours) continue;
+        await service
+          .siteActor(operator.tenantId, row.connection.id)
+          .then((actor) => service.releaseStaleSiteHolds(actor, hours))
+          .catch(() => 0);
+      }
       const orders = new Map<string, Awaited<ReturnType<typeof service.listWebOrders>>>();
       const catalogs = new Map<string, Awaited<ReturnType<typeof service.channelCatalogForOperator>> | null>();
       const priceLists = await service.listPriceListsForOperator(operator).catch(() => []);

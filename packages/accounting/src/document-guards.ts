@@ -136,6 +136,8 @@ export function creditNoteVatRate(args: {
 
 /** Contra-income account for settlement discounts on credit notes; created on first use if the chart lacks it. */
 export const DISCOUNTS_ALLOWED_ACCOUNT = { code: '4060', name: 'Discounts allowed', type: 'revenue', normalSide: 'debit' } as const;
+/** Delivery fees charged to customers on sales invoices (the document's freight), outside VAT. */
+export const DELIVERY_CHARGES_ACCOUNT = { code: '4050', name: 'Delivery charges', type: 'revenue', normalSide: 'credit' } as const;
 
 /** Accounts a credit note line with no product can post to: sales returns first, then discounts allowed, then the income accounts. */
 export function creditNoteAccountOptions(

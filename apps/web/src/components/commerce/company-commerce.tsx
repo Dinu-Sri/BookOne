@@ -372,7 +372,7 @@ export function CompanyCommerce(props: {
   });
 
   const hasActiveKey = Boolean(selected?.credentials.some((c) => c.status === 'active'));
-  const openOrders = (selected?.webOrders ?? []).filter((o) => nextStepFor(o) !== '—').length;
+  const openOrders = (selected?.webOrders ?? []).filter((o) => nextStepFor(o, selected?.kind === 'bookone_site') !== '—').length;
   const keyUsed = Boolean(selected?.credentials.some((c) => c.lastUsedAt));
   const mapped = (selected?.mappingCount ?? 0) > 0;
   const stockPublished = mapped && Boolean(selected?.lastStock);
@@ -590,11 +590,10 @@ export function CompanyCommerce(props: {
                       </Badge>
                       <span>
                         {kindLabel(selected.kind)} ·{' '}
-                        {selected.postingMode === 'posting'
-                          ? 'paid orders become invoices automatically'
-                          : 'orders wait for your review'}{' '}
-                        · stock from {locationName} · {selected.mappingCount} product{selected.mappingCount === 1 ? '' : 's'} linked
-                        {selected.reviewCount > 0 ? ` · ${selected.reviewCount} to review` : ''}
+                        {selected.kind === 'bookone_site'
+                          ? `stock from ${locationName}`
+                          : `${selected.postingMode === 'posting' ? 'paid orders become invoices automatically' : 'orders wait for your review'} · stock from ${locationName} · ${selected.mappingCount} product${selected.mappingCount === 1 ? '' : 's'} linked`}
+                        {selected.reviewCount > 0 ? ` · ${selected.reviewCount} ${selected.kind === 'bookone_site' ? 'to confirm or check' : 'to review'}` : ''}
                         {selected.inboundPaused ? ' · new orders paused' : ''}
                         {selected.outboundPaused ? ' · stock updates paused' : ''}
                       </span>
@@ -841,6 +840,7 @@ export function CompanyCommerce(props: {
                       orders={selected.webOrders}
                       couriers={selected.paymentSettings.couriers ?? []}
                       initialOrderId={props.initialOrderId}
+                      website={selected.kind === 'bookone_site'}
                     />
                   </div>
                 ) : null}

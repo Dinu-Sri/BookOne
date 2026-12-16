@@ -1,0 +1,197 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { withTenantContext } from '@bookone/db';
+import { ALL_INCLUDES, CommerceError, commerceErrorBody, readCart, readCheckout, type CommerceActor, type CommerceService } from '@bookone/commerce';
+import { makeCommerceService } from '@/lib/commerce-runtime';
+import { publicOrigin } from '@/lib/public-origin';
+import { getWebsite, type WebsiteDetail } from '@/lib/storefront-sites';
+import {
+  limitOrThrow,
+  normaliseHost,
+  publicSite,
+  resolveStorefrontHost,
+  sendOrderEmail,
+  siteForService,
+  STOREFRONT_LIMITS,
+  storefrontApiEnabled,
+  storefrontError,
+  storefrontKeyOk,
+  turnstileOk,
+  withShopPrices,
+} from '@/lib/storefront-api';
+
+/**
+ * Storefront API v1 (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.3, 5.5; docs/STOREFRONT_API.md). Called only by BookOne's shop app,
+ * server to server: `Authorization: Bearer <STOREFRONT_SERVICE_KEY>`, `X-Storefront-Host: <the address the shopper used>` and
+ * `X-Storefront-Client-Ip: <the shopper's IP>` for rate limits.
+ *
+ *   GET  site                 the website: name, design settings, pages, delivery choices, ways to pay
+ *   GET  products             products on sale (cursor, limit, categoryId, brandId), prices with VAT included
+ *   GET  products/{id}        one product
+ *   GET  categories           categories on the website
+ *   POST quote                BookOne's price for a cart and a delivery choice
+ *   POST checkout             places the order (201); a repeated checkout id returns the first order (200)
+ *   POST track                "Track my order": order number and phone number
+ */
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+function json(data: unknown, status = 200, extra?: Record<string, string>) {
+  return NextResponse.json(data, { status, headers: { ...NO_STORE, ...extra } });
+}
+
+function failure(err: unknown) {
+  if (err instanceof CommerceError) {
+    const headers: Record<string, string> = {};
+    if (err.retryAfter) headers['Retry-After'] = String(err.retryAfter);
+    return json(commerceErrorBody(err), err.httpStatus, headers);
+  }
+  console.error('[storefront-api]', err instanceof Error ? err.message : err);
+  return json({ ok: false, code: 'UNSUPPORTED', error: 'The shop could not do this just now. Try again.' }, 500);
+}
+
+async function body(req: NextRequest): Promise<Record<string, unknown>> {
+  const text = await req.text();
+  if (text.length > 64_000) throw storefrontError('VALIDATION', 'The request is too large.', 413);
+  try {
+    const parsed = JSON.parse(text || '{}') as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    throw storefrontError('VALIDATION', 'The request is not JSON.', 400);
+  }
+}
+
+type Ctx = { req: NextRequest; route: string; ip: string; site: WebsiteDetail; service: CommerceService; actor: CommerceActor; tenantId: string };
+
+async function handle(req: NextRequest, params: Promise<{ path: string[] }>, method: 'GET' | 'POST') {
+  try {
+    if (!storefrontApiEnabled()) throw storefrontError('UNSUPPORTED', 'The Storefront API is off on this server.', 503);
+    if (!storefrontKeyOk(req.headers.get('authorization'))) throw storefrontError('UNAUTHENTICATED', 'The storefront key is missing or wrong.', 401);
+    const host = normaliseHost(req.headers.get('x-storefront-host'));
+    if (!host) throw storefrontError('VALIDATION', 'X-Storefront-Host must be the address the shopper used.', 400);
+    const ip = (req.headers.get('x-storefront-client-ip') ?? '').trim().slice(0, 64) || 'unknown';
+    const route = (await params).path.map((p) => decodeURIComponent(p)).join('/');
+
+    // The only read across companies: which company, website and channel answer at this address.
+    const resolved = await resolveStorefrontHost(host);
+    if (!resolved) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+    limitOrThrow(`sf:read:${resolved.siteId}:${ip}`, STOREFRONT_LIMITS.read);
+
+    return await withTenantContext(resolved.tenantId, async () => {
+      const site = await getWebsite(resolved.tenantId, resolved.siteId);
+      if (!site || site.connection.id !== resolved.connectionId) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+      const service = await makeCommerceService();
+      const actor = await service.siteActor(resolved.tenantId, resolved.connectionId);
+      const ctx: Ctx = { req, route, ip, site, service, actor, tenantId: resolved.tenantId };
+      return method === 'GET' ? await get(ctx) : await post(ctx);
+    });
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+async function mediaBase(tenantId: string): Promise<string> {
+  const origin = await publicOrigin().catch(() => process.env.AUTH_URL ?? '');
+  return `${origin.replace(/\/$/, '')}/api/commerce/media/${tenantId}`;
+}
+
+async function get({ req, route, site, service, actor, tenantId }: Ctx) {
+  const q = req.nextUrl.searchParams;
+  if (route === 'site') {
+    return json({ ok: true, site: publicSite(site, await service.siteShopInfo(actor)) });
+  }
+  if (route === 'products') {
+    const { vat } = await service.siteShopInfo(actor);
+    const page = await service.catalogProducts(actor, {
+      cursor: q.get('cursor'),
+      limit: q.get('limit') ? Math.min(48, Math.max(1, Number(q.get('limit')) || 24)) : 24,
+      status: 'active',
+      categoryId: q.get('categoryId'),
+      brandId: q.get('brandId'),
+      include: ALL_INCLUDES,
+      scope: 'published',
+      mediaBase: await mediaBase(tenantId),
+    });
+    return json({ ok: true, ...withShopPrices(page, vat) });
+  }
+  if (route.startsWith('products/')) {
+    const id = route.slice('products/'.length);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw storefrontError('NOT_FOUND', 'This product is not sold here.', 404);
+    const { vat } = await service.siteShopInfo(actor);
+    const product = await service.catalogProduct(actor, { id }, ALL_INCLUDES, await mediaBase(tenantId), 'published');
+    return json({ ok: true, product: withShopPrices(product, vat) });
+  }
+  if (route === 'categories') {
+    return json({ ok: true, ...(await service.catalogCategories(actor, q.get('cursor'), 100)) });
+  }
+  throw storefrontError('NOT_FOUND', 'Unknown storefront route.', 404);
+}
+
+async function post({ req, route, ip, site, service, actor }: Ctx) {
+  if (route === 'quote') {
+    limitOrThrow(`sf:quote:${site.id}:${ip}`, STOREFRONT_LIMITS.quote);
+    const b = await body(req);
+    const cart = readCart(b.lines);
+    if (!cart.ok) throw storefrontError('VALIDATION', cart.message, 422);
+    const quoted = await service.quoteSiteCart(actor, cart.lines, site.delivery, {
+      ruleId: typeof b.deliveryRuleId === 'string' ? b.deliveryRuleId : '',
+      district: typeof b.district === 'string' ? b.district : null,
+    });
+    return quoted.ok
+      ? json({ ok: true, quote: quoted.quote })
+      : json({ ok: false, code: 'VALIDATION', quoteRefusal: quoted.code, error: quoted.message }, 422);
+  }
+
+  if (route === 'checkout') {
+    if (site.status !== 'live') throw storefrontError('INBOUND_PAUSED', 'This shop is closed for now. Please come back soon.', 409);
+    limitOrThrow(`sf:checkout:${site.id}:${ip}`, STOREFRONT_LIMITS.checkout);
+    limitOrThrow(`sf:checkout:${site.id}`, STOREFRONT_LIMITS.checkoutPerSite);
+    const b = await body(req);
+    const read = readCheckout(b, { delivery: site.delivery });
+    if (!read.ok) return json({ ok: false, code: 'VALIDATION', error: read.message ?? 'Check the marked fields.', fields: read.errors }, 422);
+    if (!(await turnstileOk(b.turnstileToken, ip === 'unknown' ? null : ip))) {
+      // A repeated tap reuses a one-time robot check: give back the order it already made.
+      const again = await service.siteReceiptFor(actor, site.id, read.checkout.checkoutId);
+      if (again) return json(withBank(again, site));
+      throw storefrontError('FORBIDDEN', 'Please confirm you are not a robot, then place the order again.', 403);
+    }
+    const receipt = (await service.placeSiteOrder(actor, { site: siteForService(site), checkout: read.checkout })) as Record<string, unknown>;
+    if (!receipt.replayed) {
+      const primary = site.hosts.find((h) => h.primary && h.status === 'active');
+      await sendOrderEmail({
+        to: read.checkout.customer.email,
+        shopName: site.displayName,
+        orderNumber: String(receipt.orderNumber),
+        total: String((receipt.quote as { total?: string } | undefined)?.total ?? ''),
+        currency: String((receipt.quote as { currency?: string } | undefined)?.currency ?? 'LKR'),
+        method: read.checkout.payment,
+        bankDetails: site.brand.bankDetails,
+        trackUrl: primary ? `https://${primary.host}/track` : null,
+      });
+    }
+    return json(withBank(receipt, site), receipt.replayed ? 200 : 201);
+  }
+
+  if (route === 'track') {
+    limitOrThrow(`sf:track:${site.id}:${ip}`, STOREFRONT_LIMITS.track);
+    const b = await body(req);
+    const order = await service.trackSiteOrder(actor, String(b.orderNumber ?? '').slice(0, 40), String(b.phone ?? '').slice(0, 20));
+    return json({ ok: true, order });
+  }
+  throw storefrontError('NOT_FOUND', 'Unknown storefront route.', 404);
+}
+
+/** Bank transfer orders show the brand's bank details and the order number to quote (design 5.5 step 6). */
+function withBank(receipt: Record<string, unknown>, site: WebsiteDetail) {
+  const method = (receipt.payment as { method?: string } | undefined)?.method;
+  return { ...receipt, bankDetails: method === 'bank_transfer' ? site.brand.bankDetails : null };
+}
+
+export async function GET(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  return handle(req, ctx.params, 'GET');
+}
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  return handle(req, ctx.params, 'POST');
+}

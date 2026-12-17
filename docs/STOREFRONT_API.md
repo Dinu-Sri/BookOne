@@ -23,7 +23,7 @@ It is **not** a public API. Shops built by others use the Commerce API (`/api/co
 
 | Method and path | What it does |
 |---|---|
-| `GET site` | The website: name, template and settings, pages, contact details, delivery choices, ways to pay, currency and VAT, primary address. `status` is `open` or `closed_for_now` (paused). |
+| `GET site` | The website: name, template and settings, pages, contact details, delivery choices, ways to pay, currency and VAT, primary address. `status` is `open` or `closed_for_now` (paused). `vat.onDelivery` says whether delivery fees carry VAT (company setting, v2.70.0): the delivery choices list fees before VAT, so show them as "+ VAT" when it is true. |
 | `GET products?cursor=&limit=&categoryId=&brandId=` | Products on sale, 24 a page (up to 48), with images, variants, stock and prices. Each price has `priceWithVat` beside it. |
 | `GET products/{id}` | One product on sale. |
 | `GET categories` | The categories. |
@@ -77,6 +77,7 @@ Over a limit, the answer is `429` with `Retry-After`.
 ## Money rules
 
 - Prices, the delivery fee, VAT and the total come only from BookOne's quote. The invoice is posted from the quote, and **CG-C01** checks they match.
+- **VAT on delivery** (Tax → VAT settings, default on): the quote charges VAT on goods and delivery fee together (`vatOnDelivery: true`), and the invoice carries the fee as a taxable "Delivery" line on 4050 Delivery charges. Off: the fee is freight, outside VAT. An order keeps the choice of its quote.
 - The invoice carries the website's brand and location (**CG-C02**).
 - Cash on delivery and bank transfer stay open in receivables. Staff record the money in Sales → Receive Payments.
 

@@ -684,7 +684,7 @@ export class PostgresCommerceStore implements CommerceStore {
       ? await db().select().from(priceListItems).where(eq(priceListItems.tenantId, tenantId))
       : [];
     const [vat] = await db()
-      .select({ vatRegistered: salesSettings.vatRegistered, vatRatePercent: salesSettings.vatRatePercent })
+      .select({ vatRegistered: salesSettings.vatRegistered, vatRatePercent: salesSettings.vatRatePercent, vatOnDelivery: salesSettings.vatOnDelivery })
       .from(salesSettings)
       .where(eq(salesSettings.tenantId, tenantId))
       .limit(1);
@@ -786,6 +786,7 @@ export class PostgresCommerceStore implements CommerceStore {
       currency: connection?.currency ?? 'LKR',
       vatRatePercent: Number(vat?.vatRatePercent ?? 18),
       vatRegistered: vat?.vatRegistered === '1',
+      vatOnDelivery: (vat?.vatOnDelivery ?? '1') === '1',
       channel: {
         safetyBuffer: Math.max(0, Number(ch.safetyBuffer ?? 0) || 0),
         allowBackorder: Boolean(ch.allowBackorder),

@@ -204,7 +204,7 @@ A **website** is one brand's shop. It is built from four things:
    - **Post when staff confirm** (default). The order waits in E-commerce → Online orders until a person confirms it. Unconfirmed orders release their stock hold after the hold time.
    - **Post on placement.** For brands that trust their traffic.
 5. **What it posts is today's web-order posting, unchanged:**
-   - a commercial sales invoice (VAT per the channel's tax mode) with the delivery fee as freight
+   - a commercial sales invoice (VAT per the channel's tax mode) with the delivery fee as freight, or, when the company charges VAT on delivery (Tax → VAT settings, `sales_settings.vat_on_delivery`, default on, v2.70.0), as a taxable "Delivery" line on 4050 Delivery charges; the quote records the choice (`vatOnDelivery`)
    - **brand = the site's brand** and location = the site's location (CG-C02)
    - stock out at FIFO cost
    - COD and bank-transfer orders stay open in receivables. Staff record the money in Sales → Receive payments when the courier or the bank pays, as they do today, until item 8's settlements arrive.
@@ -284,7 +284,7 @@ None new. A website order posts exactly what a web order posts today (5.5 step 5
 
 Written and tested before the code:
 
-- **CG-C01 (new family C, commerce):** for every `bookone_site` order, each invoice line price, the delivery fee and the total equal the stored `quote_json`, and the quote's prices equal the channel's price list as it was when the order was placed. Detector cases: a tampered line price; a total off by one cent; a quote from another price list.
+- **CG-C01 (new family C, commerce):** for every `bookone_site` order, each invoice product line price, the delivery fee (freight plus lines without a product, revision 2) and the total equal the stored `quote_json`, and the quote's prices equal the channel's price list as it was when the order was placed. Detector cases: a tampered line price; a total off by one cent; a quote from another price list.
 - **CG-C02:** an invoice from a channel with a brand carries that brand, and its location belongs to that brand.
 - **G25 (database guard):**
   - `commerce_connections.brand_id`, when set, must match `locations.brand_id` of the connection's location

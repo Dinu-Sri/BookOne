@@ -47,6 +47,28 @@ detector('CG-C01', [
     },
     expect: () => [at('quote')],
   },
+  // Revision 2 (v2.70.0): with VAT on delivery the fee is an invoice line without a product, not freight.
+  {
+    name: 'accepts a VAT-on-delivery order whose fee is a delivery line',
+    plant: async (h, c) => {
+      await siteOrder(h, await brands(h, c), { vatOnDelivery: true });
+    },
+    expect: () => [],
+  },
+  {
+    name: 'finds a VAT-on-delivery order invoiced with the fee as freight and VAT on the goods only',
+    plant: async (h, c) => {
+      await siteOrder(h, await brands(h, c), { vatOnDelivery: true, deliveryAs: 'freight' });
+    },
+    expect: () => [at('vat'), { subject: { order: 'SHOP-261214-0001', problem: 'total' }, difference: '-6300' }],
+  },
+  {
+    name: 'finds a delivery fee charged twice, as freight and as a line',
+    plant: async (h, c) => {
+      await siteOrder(h, await brands(h, c), { extraLine: '350.00' });
+    },
+    expect: () => [at('delivery'), { subject: { order: 'SHOP-261214-0001', problem: 'total' }, difference: '35000' }],
+  },
   {
     name: 'leaves orders of other channels alone',
     plant: async (h, c) => {

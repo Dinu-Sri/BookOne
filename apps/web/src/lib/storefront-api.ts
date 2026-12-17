@@ -99,7 +99,10 @@ export async function turnstileOk(token: unknown, ip: string | null, fetchImpl: 
 }
 
 /** What a shop may know about its website. No staff names, ids of other records, or settings it does not use. */
-export function publicSite(site: WebsiteDetail, shop: { currency: string; vat: { registered: boolean; ratePercent: number } }) {
+export function publicSite(
+  site: WebsiteDetail,
+  shop: { currency: string; vat: { registered: boolean; ratePercent: number; onDelivery?: boolean } },
+) {
   const primary = site.hosts.find((h) => h.primary && h.status === 'active') ?? site.hosts.find((h) => h.status === 'active') ?? null;
   const locations = new Map(site.brandLocations.map((l) => [l.id, l.name]));
   const pages: Record<string, string> = {};

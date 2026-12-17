@@ -26,20 +26,21 @@ const delivery: SiteDelivery = {
 
 type Posted = Parameters<PostingPort['postSalesInvoice']>[0];
 
-async function make(opts: { stock?: string; postOn?: 'confirm' | 'placement'; fail?: string } = {}) {
+async function make(opts: { stock?: string; postOn?: 'confirm' | 'placement'; fail?: string; vatOnDelivery?: boolean } = {}) {
   const store = new MemoryCommerceStore();
   store.seedProduct(
     { id: TEA, sku: 'TEA-1', name: 'Ceylon tea', unit: 'each', productType: 'physical', isActive: true, archived: false, sellPrice: '590.00', revision: 1 },
     { productId: TEA, sku: 'TEA-1', locationId: LOC, quantity: opts.stock ?? '5', revision: 1, asOf: new Date().toISOString(), stale: false },
   );
   store.catalog.vatRegistered = true;
+  store.catalog.vatOnDelivery = opts.vatOnDelivery ?? false;
   const posts: Posted[] = [];
   const posting: PostingPort = {
     async postSalesInvoice(input) {
       if (opts.fail) throw new Error(opts.fail);
       posts.push(input);
       const level = store.stock[0]!;
-      level.quantity = String(Number(level.quantity) - input.lines.reduce((s, l) => s + l.quantity, 0));
+      level.quantity = String(Number(level.quantity) - input.lines.reduce((s, l) => s + (l.productId ? l.quantity : 0), 0));
       return { documentId: `doc-${posts.length}`, documentNumber: `INV-${posts.length}` };
     },
     async postSalesReturn() {
@@ -230,5 +231,52 @@ describe('R2c: website orders', () => {
     const service = new CommerceService(store, 'pepper', { postSalesInvoice: async () => ({ documentId: 'd', documentNumber: 'n' }), postSalesReturn: async () => ({ documentId: 'r', documentNumber: 'n' }) });
     const c = await service.createConnection({ tenantId, userId, canWrite: true }, { name: 'Woo', kind: 'woocommerce', environment: 'live', locationId: LOC });
     await expect(service.siteActor(tenantId, c.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  describe('VAT on the delivery fee (v2.70.0)', () => {
+    // 2 × 590.00 + Kandy courier 350.00 = 1,530.00; VAT 18 % = 275.40; total 1,805.40.
+    const WITH_VAT = '1805.40';
+
+    it('quotes VAT on goods and fee when the company charges VAT on delivery', async () => {
+      const { service, actor } = await make({ vatOnDelivery: true });
+      const q = await service.quoteSiteCart(actor, [{ productId: TEA, quantity: 2 }], delivery, { ruleId: 'courier', district: 'Kandy' });
+      expect(q).toMatchObject({ ok: true, quote: { vat: '275.40', total: WITH_VAT, vatOnDelivery: true } });
+      expect(await service.siteShopInfo(actor)).toMatchObject({ vat: { registered: true, ratePercent: 18, onDelivery: true } });
+    });
+
+    it('posts the fee as a taxable delivery line on Delivery charges, with no freight', async () => {
+      const { service, store, actor, site, posts, connectionId } = await make({ vatOnDelivery: true });
+      await service.placeSiteOrder(actor, { site, checkout: checkout(WITH_VAT), now: NOW });
+      const view = await service.confirmWebOrder(operator, connectionId, store.orders[0]!.id);
+      expect(view).toMatchObject({ status: 'posted', stock: 'consumed' });
+      expect(posts[0]).toMatchObject({
+        lines: [
+          { productId: TEA, quantity: 2, unitPrice: 590, discountAmount: 0 },
+          { description: 'Delivery: Courier', quantity: 1, unitPrice: 350, discountAmount: 0, accountCode: '4050' },
+        ],
+        freightAmount: 0,
+        order: { taxAmount: '275.40', total: WITH_VAT },
+      });
+      expect(posts[0]!.lines[1]!.productId).toBeUndefined();
+      // Only the tea was held and taken out of stock.
+      expect(store.stock[0]!.quantity).toBe('3');
+    });
+
+    it('keeps the fee as freight outside VAT when the setting is off', async () => {
+      const { service, store, actor, site, posts, connectionId } = await make({ vatOnDelivery: false });
+      await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+      await service.confirmWebOrder(operator, connectionId, store.orders[0]!.id);
+      expect(posts[0]!.lines).toHaveLength(1);
+      expect(posts[0]).toMatchObject({ freightAmount: 350, order: { taxAmount: '212.40' } });
+    });
+
+    it('posts an order by the quote it was placed with, even after the setting changes', async () => {
+      const { service, store, actor, site, posts, connectionId } = await make({ vatOnDelivery: true });
+      await service.placeSiteOrder(actor, { site, checkout: checkout(WITH_VAT), now: NOW });
+      store.catalog.vatOnDelivery = false;
+      await service.confirmWebOrder(operator, connectionId, store.orders[0]!.id);
+      expect(posts[0]).toMatchObject({ freightAmount: 0, order: { taxAmount: '275.40', total: WITH_VAT } });
+      expect(posts[0]!.lines).toHaveLength(2);
+    });
   });
 });

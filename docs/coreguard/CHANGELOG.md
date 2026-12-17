@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.23.0
+
+- CG-C01 revision 2 (VAT on delivery, migration `095_vat_on_delivery.sql`, BookOne v2.70.0): a company that charges VAT on delivery invoices a website's delivery fee as a taxable "Delivery" line without a product, on 4050 Delivery charges, instead of freight. The invoice's delivery fee is now its freight plus its lines without a product, and the line comparison is over product lines only; a fee posted the other way still differs in VAT and total from the quote. Three new detector cases: a VAT-on-delivery order invoiced with a delivery line (passes); one invoiced as freight with VAT on the goods only (VAT and total); a fee charged twice, as freight and as a line (delivery and total).
+- New column `sales_settings.vat_on_delivery` ('1' default, CHECK in '0','1'); a website order's quote keeps the choice (`quote_json.vatOnDelivery`).
+
 ## 2.22.0
 
 - Guard G25 (migration `089_brand_websites.sql`, docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md sections 6 and 10, roadmap item 11 release R2): brand websites. A channel with a brand (`commerce_connections.brand_id`) belongs to that company's brand and uses a location of that brand; its brand is set before its first posted order (so CG-C02 never judges older invoices); a website's channel keeps its brand and kind (`trg_g25_connections`). A location keeps its brand while a channel of a brand uses it (`trg_g25_locations`). A website stands on a `bookone_site` channel of its company and brand with a location, keeps its company, brand and channel, stays closed once closed and is never deleted (`trg_g25_sites`). An address belongs to a website of its company, keeps its host and website, stays removed once removed and is never deleted (`trg_g25_hosts`). An order's price quote (`commerce_orders.quote_json`) is written once (`trg_g25_order_quote`). Unique indexes: one open website per brand, a site name and a live host once across BookOne, one primary address per website. Twenty-three guard tests.

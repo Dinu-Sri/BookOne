@@ -4,7 +4,7 @@ import { getSalesSettings, saveVatSettingsFromForm } from '@/app/actions/sales-s
 import { getInputVatSettingsForPage } from '@/app/actions/input-vat';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
-import { SettingsForm, SettingsSection, SwitchRow, TextRow } from '@/components/settings/settings-kit';
+import { SelectRow, SettingsForm, SettingsSection, SwitchRow, TextRow } from '@/components/settings/settings-kit';
 import { InputVatSettingsCard } from '@/components/settings/input-vat-settings-card';
 import { jobCanWrite } from '@/lib/access';
 
@@ -58,6 +58,19 @@ export default async function VatSettingsPage() {
                   label="Tax invoice department code"
                   help="Tax invoice serials look like 26JUL_01/1, where 01 is this code."
                   defaultValue={settings.taxInvoiceDeptCode}
+                />
+              </SettingsSection>
+              <SettingsSection title="Delivery fees" help="The delivery fee your websites charge customers.">
+                <SelectRow
+                  name="vatOnDelivery"
+                  wide
+                  label="VAT on delivery fees"
+                  help="With VAT, the fee is taxed like the goods."
+                  defaultValue={settings.vatOnDelivery ? '1' : '0'}
+                  options={[
+                    { value: '1', label: 'Charge VAT (recommended)' },
+                    { value: '0', label: 'Outside VAT' },
+                  ]}
                 />
               </SettingsSection>
             </SettingsForm>

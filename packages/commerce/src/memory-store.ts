@@ -34,6 +34,7 @@ export class MemoryCommerceStore implements CommerceStore {
     attributes: [],
     vatRatePercent: 18,
     vatRegistered: false,
+    vatOnDelivery: false,
     published: new Set(),
     priceLists: [],
   };

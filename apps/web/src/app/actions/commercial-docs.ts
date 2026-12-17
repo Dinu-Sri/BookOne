@@ -2428,9 +2428,10 @@ export async function createCommercialDocumentWithUser(
               : parsed.paymentAccountCode || null;
           const postingVatRate =
             appliesSalesVat && supplyExVat > 0 ? (vatTotal / supplyExVat) * 100 : 0;
-          // A delivery fee on the invoice (its freight) is owed with the sale: income of its own, outside VAT. Before R2c
-          // it was in the document total but not in the entry (CG-A05).
-          if (landedExtra > 0) {
+          // A delivery fee on the invoice is owed with the sale: income of its own on 4050. As freight it is outside VAT
+          // (before R2c it was in the document total but not in the entry, CG-A05); as a delivery line (a company that
+          // charges VAT on delivery, v2.70.0) it is taxed like the goods.
+          if (landedExtra > 0 || enriched.some((l) => !l.productId && l.revenueAccountCode === DELIVERY_CHARGES_ACCOUNT.code)) {
             await ensureSystemAccount(
               user.tenantId,
               DELIVERY_CHARGES_ACCOUNT.code,

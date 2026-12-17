@@ -1,3 +1,12 @@
+## 2026-12-17 — VAT on website delivery fees, a company setting (v2.70.0, item 11)
+
+Owner: "Make it a setting". Changes:
+- **Setting:** Tax → VAT settings → Delivery fees: **Charge VAT (recommended)** or **Outside VAT** (`sales_settings.vat_on_delivery`, migration 095, default on).
+- **Websites:** with it on, the quote charges VAT on goods and delivery fee together, and the invoice carries the fee as a taxed "Delivery" line on 4050 Delivery charges. With it off, the fee stays freight outside VAT. Each order keeps the choice made when it was placed.
+- **CoreGuard 2.23.0:** CG-C01 revision 2 counts lines without a product as delivery; three new detector cases.
+- WooCommerce and custom shops are unchanged.
+CHG-20261217-vat-on-delivery.md.
+
 ## 2026-12-16 — Brand websites R2c: Storefront API, checkout, staff confirmation (v2.69.0, item 11)
 
 Owner: "Start R2c". Changes:

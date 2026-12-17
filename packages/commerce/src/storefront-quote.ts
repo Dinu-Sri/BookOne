@@ -5,8 +5,9 @@
  * the order once (G25) and its invoice must match it (CG-C01).
  *
  * Basis, the same as a sales invoice (`createCommercialDocumentWithUser`): prices are before VAT; VAT is the rate on the goods
- * after discounts, half a cent up (`vatOn`); the delivery fee is the invoice's freight and carries no VAT; total = goods −
- * discount + delivery + VAT. A company not registered for VAT charges no VAT.
+ * after discounts, half a cent up (`vatOn`). The delivery fee follows the company setting (v2.70.0): with VAT on delivery it is
+ * a taxable invoice line and VAT is on goods − discount + fee; without, it is the invoice's freight, outside VAT. Total = goods
+ * − discount + delivery + VAT. A company not registered for VAT charges no VAT.
  */
 import { channelPrice, unitPriceFor, type PriceListRaw } from './pricing';
 
@@ -27,7 +28,8 @@ export type QuoteInput = {
   currency: string;
   /** The channel's price list, or null for the sell price. */
   priceList: PriceListRaw | null;
-  vat: { registered: boolean; ratePercent: number };
+  /** onDelivery: the delivery fee carries VAT too (company setting, v2.70.0). Missing means outside VAT, as in R2a. */
+  vat: { registered: boolean; ratePercent: number; onDelivery?: boolean };
   /** The products the order may contain (those on the channel), by id. */
   products: ReadonlyMap<string, QuoteProduct>;
   lines: ReadonlyArray<{ productId: string; quantity: number }>;
@@ -60,6 +62,8 @@ export type Quote = {
   vatRatePercent: string;
   vat: string;
   total: string;
+  /** VAT includes the delivery fee: the invoice carries the fee as a taxable delivery line. Absent in R2c quotes (= false). */
+  vatOnDelivery?: boolean;
 };
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; code: QuoteRefusal; message: string };
@@ -155,7 +159,8 @@ export function quoteOrder(input: QuoteInput): QuoteResult {
 
   const discount = 0;
   const rate = input.vat.registered ? input.vat.ratePercent : 0;
-  const vat = rate > 0 ? vatCents(goods - discount, rate) : 0;
+  const onDelivery = rate > 0 && input.vat.onDelivery === true;
+  const vat = rate > 0 ? vatCents(goods - discount + (onDelivery ? fee : 0), rate) : 0;
   return {
     ok: true,
     quote: {
@@ -171,6 +176,7 @@ export function quoteOrder(input: QuoteInput): QuoteResult {
       vatRatePercent: String(rate),
       vat: centsText(vat),
       total: centsText(goods - discount + fee + vat),
+      vatOnDelivery: onDelivery,
     },
   };
 }

@@ -10,7 +10,7 @@ Everything about tax sits in the **Tax** menu (from v2.66.0). Until then these s
 | Screen | What it does | Who can open it |
 |--------|--------------|-----------------|
 | **Tax overview** | This month's output VAT, input VAT and VAT to pay, and withholding tax not yet paid to the IRD | Tax Info permission; each figure needs the screen it comes from (Reports, Withholding tax) |
-| **VAT settings** | VAT registered, VAT rate, export VAT rate, tax invoice department code, and [VAT on shared costs](/docs/purchase/input-vat-apportionment) | Sales Settings permission |
+| **VAT settings** | VAT registered, VAT rate, export VAT rate, tax invoice department code, VAT on delivery fees, and [VAT on shared costs](/docs/purchase/input-vat-apportionment) | Sales Settings permission |
 | **Input VAT** | VAT on purchases for exempt or shared use, and the year-end adjustment | Purchases permission; needs the Purchase module |
 | **Withholding tax** | Tax kept from supplier payments, certificates, and paying it to the IRD. See [Withholding tax](/docs/purchase/withholding-tax) | Pay Vendors permission; needs the Purchase module |
 | **Tax numbers** | TIN, VAT number, SVAT number and tax office, as the tax office issued them | Tax Info permission |
@@ -22,4 +22,8 @@ VAT registration and rates are saved only from **Tax → VAT settings**. Saving 
 ## Good to know
 
 - A change to VAT settings applies to documents saved after it. Posted invoices and purchases keep the VAT they were posted with.
+
+## VAT on delivery fees
+
+The delivery fee your websites charge customers. **Charge VAT (recommended)**: the fee goes on the tax invoice as a **Delivery** line, is taxed at your VAT rate like the goods, and is income on **4050 Delivery charges**. **Outside VAT**: the fee is added to the invoice without VAT. A VAT-registered company usually charges VAT on delivery it charges for; ask your accountant if you are unsure. An order keeps the choice made when it was placed. WooCommerce and other shops work out their own tax, so this setting does not change them.
 - The figures come from your books. Your accountant files the returns.

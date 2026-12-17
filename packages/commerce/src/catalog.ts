@@ -120,6 +120,8 @@ export type CatalogBundle = {
   currency: string;
   vatRatePercent: number;
   vatRegistered: boolean;
+  /** Delivery fees carry VAT (sales_settings.vat_on_delivery, migration 095). */
+  vatOnDelivery?: boolean;
   channel: ChannelSettings;
   /** WP2: every active price list with its entries. */
   priceLists?: PriceListRaw[];

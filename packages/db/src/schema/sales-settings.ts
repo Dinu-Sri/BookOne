@@ -8,6 +8,8 @@ export const salesSettings = pgTable('sales_settings', {
   vatRatePercent: numeric('vat_rate_percent', { precision: 8, scale: 2 }).notNull().default('18'),
   exportVatRatePercent: numeric('export_vat_rate_percent', { precision: 8, scale: 2 }).notNull().default('0'),
   vatRegistered: varchar('vat_registered', { length: 1 }).notNull().default('0'),
+  /** '1' (default): delivery fees charged to customers carry VAT like the goods; '0': outside VAT (migration 095). */
+  vatOnDelivery: varchar('vat_on_delivery', { length: 1 }).notNull().default('1'),
   taxInvoiceDeptCode: varchar('tax_invoice_dept_code', { length: 40 }).notNull().default('01'),
   taxInvoiceSerialReset: varchar('tax_invoice_serial_reset', { length: 20 }).notNull().default('monthly'),
   defaultSaleChannel: varchar('default_sale_channel', { length: 20 }).notNull().default('local'),

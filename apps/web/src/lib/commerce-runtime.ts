@@ -54,7 +54,9 @@ async function postingPort(): Promise<PostingPort> {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             discountAmount: line.discountAmount ?? 0,
-            sku: line.sku,
+            sku: line.sku || undefined,
+            // A line without a product (a website's taxable delivery fee) names its income account.
+            ...(line.productId ? {} : { accountCode: line.accountCode }),
           })),
         },
         // Commerce never sells below zero, whatever the company policy (QA-1126-16).

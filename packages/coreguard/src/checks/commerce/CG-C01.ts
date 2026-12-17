@@ -6,12 +6,16 @@ import { centsOf, lkr } from '../../money';
  * 10). For every posted order of a BookOne website channel: the quote is there and adds up (line = quantity × price − discount;
  * total = lines − discount + delivery + VAT), the invoice's lines, delivery fee, VAT and total are the quote's, and the price
  * list it names is the company's and carries each product said to come from it. Guard G25 keeps the quote as it was written.
+ *
+ * Revision 2 (v2.70.0, VAT on delivery): the invoice's delivery fee is its freight plus its lines without a product (a company
+ * that charges VAT on delivery invoices the fee as a taxable "Delivery" line), and the line comparison is over product lines.
+ * A fee posted the other way still differs in VAT from the quote.
  */
 const lines = (q: string) => `jsonb_array_elements(CASE WHEN jsonb_typeof(${q}->'lines') = 'array' THEN ${q}->'lines' ELSE '[]'::jsonb END)`;
 
 export const CG_C01 = defineCheck({
   id: 'CG-C01',
-  revision: 1,
+  revision: 2,
   title: 'Website order invoice does not match its price quote',
   explain:
     "A website order should be invoiced at the prices, delivery fee and VAT BookOne quoted when the customer placed it, and that quote should add up.",
@@ -36,7 +40,10 @@ q AS (
          (SELECT COALESCE(string_agg(x, '|' ORDER BY x), '') FROM (
             SELECT concat_ws(':', bl.product_id::text, bl.quantity::numeric(18,4)::text, COALESCE(bl.unit_price, 0)::numeric(18,2)::text,
                              COALESCE(bl.discount_amount, 0)::numeric(18,2)::text, bl.line_total::numeric(18,2)::text) AS x
-              FROM business_document_lines bl WHERE bl.document_id = o.doc_id AND bl.tenant_id = $1 AND bl.voided_at IS NULL) b) AS doc_sig,
+              FROM business_document_lines bl
+             WHERE bl.document_id = o.doc_id AND bl.tenant_id = $1 AND bl.voided_at IS NULL AND bl.product_id IS NOT NULL) b) AS doc_sig,
+         o.freight + (SELECT COALESCE(SUM(bl.line_total), 0) FROM business_document_lines bl
+                       WHERE bl.document_id = o.doc_id AND bl.tenant_id = $1 AND bl.voided_at IS NULL AND bl.product_id IS NULL) AS doc_delivery,
          (SELECT COALESCE(bool_and((((l->>'quantity')::numeric * (l->>'unitPrice')::numeric) - COALESCE(l->>'discount', '0')::numeric)::numeric(18,2)
                                    = (l->>'lineTotal')::numeric(18,2)), true)
             FROM ${lines('o.q')} l) AS lines_add_up,
@@ -59,7 +66,7 @@ SELECT external_id, 'quote', NULL, q_total, q_subtotal - q_discount + q_delivery
 UNION ALL
 SELECT external_id, 'lines', NULL, NULL, NULL FROM q WHERE quote_sig <> doc_sig
 UNION ALL
-SELECT external_id, 'delivery', NULL, freight, q_delivery FROM q WHERE freight <> q_delivery
+SELECT external_id, 'delivery', NULL, doc_delivery, q_delivery FROM q WHERE doc_delivery <> q_delivery
 UNION ALL
 SELECT external_id, 'vat', NULL, tax, q_vat FROM q WHERE tax <> q_vat
 UNION ALL

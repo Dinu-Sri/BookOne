@@ -118,6 +118,6 @@ Status: done, v2.69.0.
 
 ## Open
 
-- **VAT on the delivery fee.** Design section 5.5 (R2a) treats the fee as outside VAT. Many VAT-registered sellers charge VAT on delivery that is part of the supply. This is an owner or tax-adviser decision, and could become a company setting.
+- **VAT on the delivery fee.** Design section 5.5 (R2a) treats the fee as outside VAT. Many VAT-registered sellers charge VAT on delivery that is part of the supply. This is an owner or tax-adviser decision, and could become a company setting. **Done in v2.70.0** as Tax → VAT settings → VAT on delivery fees, default on (CHG-20261217-vat-on-delivery).
 - **Older commerce invoices with shipping:** a correcting journal per invoice needs the owner's approval (see CoreGuard impact).
 - **Later releases:** R2d (the shop app, search, preview links, `__Host-` cookie, internal network), R3 (own domains), R4 (card payments).

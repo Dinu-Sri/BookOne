@@ -256,12 +256,15 @@ export type PostedDocument = {
 };
 
 export type InvoicePostLine = {
-  productId: string;
+  /** Absent for a line that is not a product: a website's delivery fee when the company charges VAT on delivery. */
+  productId?: string;
   sku: string;
   description: string;
   quantity: number;
   unitPrice: number;
   discountAmount?: number;
+  /** Income account of a line without a product (4050 Delivery charges). */
+  accountCode?: string;
 };
 
 export type ReturnPostLine = {

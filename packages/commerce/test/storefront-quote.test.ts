@@ -79,6 +79,7 @@ describe('website price quote', () => {
       vatRatePercent: '18',
       vat: '360.00',
       total: '2710.00',
+      vatOnDelivery: false,
     });
   });
 
@@ -183,5 +184,41 @@ describe('website price quote', () => {
     expect(moneyCents('12.345')).toBeNull();
     expect(moneyCents('-1')).toBeNull();
     expect(centsText(5)).toBe('0.05');
+  });
+});
+
+/**
+ * VAT on the delivery fee (company setting `sales_settings.vat_on_delivery`, v2.70.0). On: the fee is part of the taxable
+ * sale, so VAT is on goods − discount + fee. Off: the fee is outside VAT, as in R2a. The quote says which.
+ */
+describe('VAT on the delivery fee', () => {
+  it('charges VAT on the fee when the company says so', () => {
+    const r = quoteOrder(input({ vat: { registered: true, ratePercent: 18, onDelivery: true } }));
+    // 2 × 1,000.00 + 350.00 = 2,350.00; VAT 18 % = 423.00; total 2,773.00.
+    expect(r).toMatchObject({ ok: true, quote: { subtotal: '2000.00', deliveryFee: '350.00', vat: '423.00', total: '2773.00', vatOnDelivery: true } });
+  });
+
+  it('leaves the fee outside VAT when the setting is off or missing', () => {
+    for (const vat of [{ registered: true, ratePercent: 18, onDelivery: false }, { registered: true, ratePercent: 18 }]) {
+      expect(quoteOrder(input({ vat }))).toMatchObject({ ok: true, quote: { vat: '360.00', total: '2710.00', vatOnDelivery: false } });
+    }
+  });
+
+  it('charges no VAT at all for a company that is not VAT registered', () => {
+    const r = quoteOrder(input({ vat: { registered: false, ratePercent: 18, onDelivery: true } }));
+    expect(r).toMatchObject({ ok: true, quote: { vat: '0.00', total: '2350.00', vatOnDelivery: false } });
+  });
+
+  it('adds nothing for free delivery or a pick-up', () => {
+    const r = quoteOrder(input({ vat: { registered: true, ratePercent: 18, onDelivery: true }, delivery: { ruleId: 'pickup' } }));
+    expect(r).toMatchObject({ ok: true, quote: { deliveryFee: '0.00', vat: '360.00', total: '2360.00' } });
+  });
+
+  it('rounds VAT on goods and fee together, half a cent up, as the invoice does', () => {
+    const r = quoteOrder(
+      input({ vat: { registered: true, ratePercent: 18, onDelivery: true }, lines: [{ productId: 'case', quantity: 1 }], delivery: { ruleId: 'district', district: 'Gampaha' } }),
+    );
+    // 499.99 + 300.00 = 799.99; 18 % = 143.9982 → 144.00 (vatOn of the accounting package).
+    expect(r).toMatchObject({ ok: true, quote: { vat: centsText(Math.round(vatOn(799.99, 18) * 100)), total: '943.99' } });
   });
 });

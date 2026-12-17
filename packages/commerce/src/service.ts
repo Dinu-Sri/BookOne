@@ -101,6 +101,9 @@ function decodeCursor(raw: string | null | undefined): number {
   }
 }
 
+/** 4050 Delivery charges (@bookone/accounting DELIVERY_CHARGES_ACCOUNT; commerce does not depend on accounting). */
+const DELIVERY_CHARGES_CODE = '4050';
+
 export class CommerceService {
   constructor(
     private readonly store: CommerceStore,
@@ -2865,7 +2868,7 @@ export class CommerceService {
   /** The currency and VAT a website shows prices in ("price with VAT included", design 5.4). */
   async siteShopInfo(actor: CommerceActor) {
     const b = await this.bundle(actor.tenantId, actor.connectionId);
-    return { currency: b.currency, vat: { registered: b.vatRegistered, ratePercent: b.vatRatePercent } };
+    return { currency: b.currency, vat: { registered: b.vatRegistered, ratePercent: b.vatRatePercent, onDelivery: b.vatRegistered && b.vatOnDelivery === true } };
   }
 
   /** BookOne's price for a cart on this website: lines from its price list or sell price, delivery from its rules. */
@@ -2879,7 +2882,7 @@ export class CommerceService {
     return quoteOrder({
       currency: b.currency,
       priceList: activeList(b),
-      vat: { registered: b.vatRegistered, ratePercent: b.vatRatePercent },
+      vat: { registered: b.vatRegistered, ratePercent: b.vatRatePercent, onDelivery: b.vatOnDelivery === true },
       products: siteOrderableProducts(b),
       lines,
       rules: withDeliveryDefaults(delivery).rules,
@@ -3022,8 +3025,8 @@ export class CommerceService {
   }
 
   /**
-   * Posts a website order's invoice from its quote: lines at the quote's prices, the delivery fee as freight, the site's
-   * brand and location. Payment stays open in receivables (cash on delivery, bank transfer). False, with the reason on the
+   * Posts a website order's invoice from its quote: lines at the quote's prices; the delivery fee as a taxable delivery line
+   * on 4050 when the quote charged VAT on it, otherwise as freight outside VAT; the site's brand and location. Payment stays open in receivables (cash on delivery, bank transfer). False, with the reason on the
    * order, when it could not post; nothing is half done.
    */
   private async postSiteOrder(actor: CommerceActor, order: OrderRow): Promise<boolean> {
@@ -3053,20 +3056,36 @@ export class CommerceService {
       order.fulfilment = { ...(order.fulfilment ?? EMPTY_FULFILMENT), stock: 'committed' };
     }
     const consumed = (await this.store.settleCommitments?.(actor.tenantId, order.id, 'consumed')) ?? 0;
+    // The order's own quote decides, never today's setting: VAT on delivery puts the fee on the invoice as a taxable line.
+    const fee = Number(quote.deliveryFee);
+    const deliveryLine =
+      quote.vatOnDelivery === true && fee > 0
+        ? {
+            sku: '',
+            description: `Delivery: ${order.snapshot.delivery?.method || 'delivery'}`,
+            quantity: 1,
+            unitPrice: fee,
+            discountAmount: 0,
+            accountCode: DELIVERY_CHARGES_CODE,
+          }
+        : null;
     try {
       const posted = await this.posting.postSalesInvoice({
         actor,
         order: order.snapshot,
-        lines: quote.lines.map((l) => ({
-          productId: l.productId,
-          sku: l.sku,
-          description: l.name,
-          quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
-          discountAmount: Number(l.discount),
-        })),
+        lines: [
+          ...quote.lines.map((l) => ({
+            productId: l.productId,
+            sku: l.sku,
+            description: l.name,
+            quantity: Number(l.quantity),
+            unitPrice: Number(l.unitPrice),
+            discountAmount: Number(l.discount),
+          })),
+          ...(deliveryLine ? [deliveryLine] : []),
+        ],
         headerDiscount: Number(quote.discount),
-        freightAmount: Number(quote.deliveryFee),
+        freightAmount: deliveryLine ? 0 : Number(quote.deliveryFee),
         invoiceKind: 'commercial',
         paymentAccountCode: undefined,
         idempotencyKey: `commerce:${actor.connectionId}:${order.externalId}`,

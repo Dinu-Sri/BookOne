@@ -13,6 +13,8 @@ const vatSchema = z.object({
   exportVatRatePercent: z.number().min(0).max(100),
   vatRegistered: z.boolean(),
   taxInvoiceDeptCode: z.string().min(1).max(40),
+  /** Delivery fees charged to customers carry VAT (migration 095; default yes). */
+  vatOnDelivery: z.boolean(),
 });
 
 /** Sales settings never write the VAT columns: a form without them must not switch VAT registration off. */
@@ -39,6 +41,7 @@ export interface SalesSettingsRow {
   exportVatRatePercent: number;
   vatRegistered: boolean;
   taxInvoiceDeptCode: string;
+  vatOnDelivery: boolean;
   defaultSaleChannel: string;
   defaultInvoiceKind: string;
   enforceCreditLimit: boolean;
@@ -60,6 +63,7 @@ const DEFAULTS: SalesSettingsRow = {
   exportVatRatePercent: 0,
   vatRegistered: false,
   taxInvoiceDeptCode: '01',
+  vatOnDelivery: true,
   defaultSaleChannel: 'local',
   defaultInvoiceKind: 'commercial',
   enforceCreditLimit: false,
@@ -90,6 +94,7 @@ export async function getSalesSettings(): Promise<SalesSettingsRow> {
       exportVatRatePercent: Number(row.exportVatRatePercent),
       vatRegistered: row.vatRegistered === '1',
       taxInvoiceDeptCode: row.taxInvoiceDeptCode,
+      vatOnDelivery: row.vatOnDelivery !== '0',
       defaultSaleChannel: row.defaultSaleChannel,
       defaultInvoiceKind: row.defaultInvoiceKind,
       enforceCreditLimit: row.enforceCreditLimit === '1',
@@ -176,22 +181,27 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
   redirect('/company/sales?flash=saved');
 }
 
-function vatColumns(v: Pick<SalesSettingsRow, 'vatRatePercent' | 'exportVatRatePercent' | 'vatRegistered' | 'taxInvoiceDeptCode'>) {
+function vatColumns(
+  v: Pick<SalesSettingsRow, 'vatRatePercent' | 'exportVatRatePercent' | 'vatRegistered' | 'taxInvoiceDeptCode' | 'vatOnDelivery'>,
+) {
   return {
     vatRatePercent: v.vatRatePercent.toFixed(2),
     exportVatRatePercent: v.exportVatRatePercent.toFixed(2),
     vatRegistered: v.vatRegistered ? '1' : '0',
     taxInvoiceDeptCode: v.taxInvoiceDeptCode,
+    vatOnDelivery: v.vatOnDelivery ? '1' : '0',
   };
 }
 
-/** Tax → VAT settings: writes only the four VAT columns, under the Sales settings permission they always had. */
+/** Tax → VAT settings: writes only the VAT columns, under the Sales settings permission they always had. */
 export async function saveVatSettingsFromForm(formData: FormData): Promise<void> {
   const parsed = vatSchema.parse({
     vatRatePercent: Number(String(formData.get('vatRatePercent') ?? '18').replace(/[^0-9.]/g, '')) || 18,
     exportVatRatePercent: Number(String(formData.get('exportVatRatePercent') ?? '0').replace(/[^0-9.]/g, '')) || 0,
     vatRegistered: formData.get('vatRegistered') === 'on' || formData.get('vatRegistered') === '1',
     taxInvoiceDeptCode: String(formData.get('taxInvoiceDeptCode') ?? '01').trim() || '01',
+    // Absent from the form (an older page) keeps the recommended default.
+    vatOnDelivery: String(formData.get('vatOnDelivery') ?? '1') !== '0',
   });
   const user = await requireTenantContext();
   await requireWriteOrRedirect('company.sales_settings.write', '/tax/vat');

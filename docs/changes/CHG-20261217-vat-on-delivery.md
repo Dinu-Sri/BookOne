@@ -24,7 +24,7 @@ Status: done, v2.70.0.
   - a VAT-on-delivery order invoiced with a delivery line (passes);
   - one invoiced as freight with VAT on the goods only (finds `vat` and `total`);
   - a fee charged twice, as freight and as a line (finds `delivery` and `total`).
-- CoreGuard 2.23.0, CHANGELOG entry, `ruleset.lock.json` regenerated (66 checks, 10 guard migrations); the Postgres test harness applies migration 095.
+- CoreGuard 2.23.0, CHANGELOG entry, `ruleset.lock.json` regenerated (66 checks, 10 guard migrations). Migration 095 is not a guard migration and is not in the Postgres test harness: its test schema has no `sales_settings` (see the CI note below).
 - No new guard: G25 already keeps the quote (and so `vatOnDelivery`) as written. The posting builder is unchanged: a delivery line is an ordinary free-text sales line.
 - Known limit: a header discount is spread over all lines, the delivery line included. Websites have no coupons yet; when they come (later release), CG-C01 and the quote must agree on that spread.
 
@@ -38,7 +38,8 @@ Status: done, v2.70.0.
   - Staff then confirmed the earlier order. INV-20261217-0004 has subtotal 1,530, VAT 275.40, freight 0 and a "Delivery: Courier" line. Its journal is Dr 1300 1,805.40; Cr 4000 1,180, Cr 4050 350, Cr 2200 275.40; Dr 5000 / Cr 5100 600.
   - Sentinel: CG-C01 and CG-C02 pass on all local website orders. The three findings (CG-A01, A05, A08) are the pre-v2.69.0 invoice INV-20261216-0002, already recorded in R2c.
   - The local setting was put back to the default.
-- Full `pnpm lint`, `pnpm typecheck`, `pnpm turbo run test --continue` and the CoreGuard gate against 235c722: results in TASK_LOG.
+- Full `pnpm lint`, `pnpm typecheck` and `pnpm turbo run test --continue` passed (11 of 11), and the CoreGuard gate against 235c722 passed (CI-1 to CI-12).
+- **CI failure on 0342be2, fixed:** both GitHub Actions runs (Production Check and the Docker web image) failed in `@bookone/coreguard#test`: 16 Postgres suites stopped with `relation "sales_settings" does not exist`. The cause was that 095 had been added to `test/pg-harness.ts`, which applies guard migrations onto a small test schema that has no `sales_settings`. The local full run had skipped the Postgres suites (no database configured), and only the CG-C01 detector tests had been run on Postgres. Fix: 095 was taken out of the harness list. The whole CoreGuard suite then passed on the local Postgres test database: 90 files, 538 tests. From now on the full CoreGuard Postgres suite runs before any push that touches migrations or the harness.
 
 ## UI checklist (docs/UI_DESIGN_RULEBOOK.md)
 
@@ -54,7 +55,7 @@ Status: done, v2.70.0.
 
 - `packages/db/migrations/095_vat_on_delivery.sql`, `packages/db/src/schema/sales-settings.ts`
 - `packages/commerce/src/{storefront-quote,service,types,catalog,pg-store,memory-store}.ts`; tests `storefront-quote.test.ts`, `site-orders.test.ts`
-- `packages/coreguard/src/checks/commerce/CG-C01.ts`, `src/version.ts`, `package.json`, `ruleset.lock.json`, `test/detectors/{CG-C01.test.ts,commerce-plant.ts}`, `test/pg-harness.ts`; `docs/coreguard/CHANGELOG.md`
+- `packages/coreguard/src/checks/commerce/CG-C01.ts`, `src/version.ts`, `package.json`, `ruleset.lock.json`, `test/detectors/{CG-C01.test.ts,commerce-plant.ts}`; `docs/coreguard/CHANGELOG.md`
 - `apps/web/src/app/actions/{sales-settings,commercial-docs}.ts`, `apps/web/src/app/tax/vat/page.tsx`, `apps/web/src/lib/{commerce-runtime,storefront-api}.ts`
 - Docs: `docs/STOREFRONT_API.md`, `docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md`, help `content/docs/tax/index.mdx`, `content/docs/ecommerce/online-orders.mdx`; this CHG, TASK_LOG, PROJECT_STATUS, ROADMAP_REMAINING.
 

@@ -3,7 +3,7 @@
 #
 # ── Selective builds (turn services on/off) ─────────────────────────────
 # Always on: traefik, web, postgres, redis, minio, cloudflared
-# Optional: docs — COMPOSE_PROFILES=docs
+# Optional: docs — COMPOSE_PROFILES=docs; brand-website shops — COMPOSE_PROFILES=shops (or docs,shops)
 #
 # Fresh staging: empty VPS, data loss accepted.
 # Web image is built in GitHub Actions ("Docker web image") and pushed to GHCR.
@@ -85,6 +85,13 @@ services:
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
+      # Brand websites (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.1, docs/STOREFRONT_API.md). Shops are {site}.STOREFRONT_BASE_DOMAIN.
+      # STOREFRONT_SERVICE_KEY: one secret of 32+ characters shared with the storefront service (openssl rand -hex 32);
+      # unset turns the Storefront API off. STOREFRONT_PUBLIC=1 lets staff publish once the shop addresses work.
+      - STOREFRONT_BASE_DOMAIN=${STOREFRONT_BASE_DOMAIN:-clossyan.com}
+      - STOREFRONT_SERVICE_KEY=${STOREFRONT_SERVICE_KEY:-}
+      - STOREFRONT_PUBLIC=${STOREFRONT_PUBLIC:-}
+      - STOREFRONT_TURNSTILE_SECRET=${STOREFRONT_TURNSTILE_SECRET:-}
       - NODE_ENV=production
       # AgentBridge BookOne-as-AS. Usual Portainer Re-pull is enough: the web process
       # generates a PKCS8 RSA key once into the named volume and reuses it.
@@ -99,7 +106,8 @@ services:
       - agent_bridge_signing:/var/lib/bookone/secrets
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bookone-web.rule=Host(`${WEB_HOST:-bookone.clossyan.com}`) || Host(`${WEB_HOST_TEST:-staging.clossyan.com}`)"
+      # The Storefront API is for the storefront service only (it calls web:3100 inside this network), never the public.
+      - "traefik.http.routers.bookone-web.rule=(Host(`${WEB_HOST:-bookone.clossyan.com}`) || Host(`${WEB_HOST_TEST:-staging.clossyan.com}`)) && !PathPrefix(`/api/storefront`)"
       - "traefik.http.routers.bookone-web.entrypoints=web"
       - "traefik.http.routers.bookone-web.priority=1"
       - "traefik.http.services.bookone-web.loadbalancer.server.port=3100"
@@ -129,6 +137,37 @@ services:
     networks:
       - bookone_network
     restart: unless-stopped
+
+  # Brand websites: the shop app (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.3, release R2d). Off until COMPOSE_PROFILES
+  # includes "shops". No database login: it calls web's Storefront API over this network with STOREFRONT_SERVICE_KEY.
+  # Traefik sends it every shop address ({site}.STOREFRONT_BASE_DOMAIN) except the ERP's and the docs' own hosts.
+  storefront:
+    profiles: ["shops", "full"]
+    image: ghcr.io/dinu-sri/bookone-storefront:latest
+    pull_policy: always
+    container_name: bookone-staging-storefront
+    environment:
+      - STOREFRONT_API_URL=http://web:3100
+      - STOREFRONT_SERVICE_KEY=${STOREFRONT_SERVICE_KEY:-}
+      - STOREFRONT_BASE_DOMAIN=${STOREFRONT_BASE_DOMAIN:-clossyan.com}
+      - STOREFRONT_TURNSTILE_SITE_KEY=${STOREFRONT_TURNSTILE_SITE_KEY:-}
+      - NODE_ENV=production
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bookone-shops.rule=HostRegexp(`^[a-z0-9-]+\\.${STOREFRONT_BASE_DOMAIN:-clossyan.com}$$`) && !Host(`${WEB_HOST:-bookone.clossyan.com}`) && !Host(`${WEB_HOST_TEST:-staging.clossyan.com}`) && !Host(`${DOCS_HOST:-bookone-docs.clossyan.com}`)"
+      - "traefik.http.routers.bookone-shops.entrypoints=web"
+      - "traefik.http.routers.bookone-shops.priority=1"
+      - "traefik.http.services.bookone-shops.loadbalancer.server.port=3200"
+    networks:
+      - bookone_network
+    depends_on:
+      - web
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 384M
 
   # CoreGuard worker (guide §6.9): checks the books, never changes them. No port, and web does not depend on it.
   # Needs the logins from scripts/coreguard/create-db-logins.sql (owner action B4). Without them it exits and restarts.

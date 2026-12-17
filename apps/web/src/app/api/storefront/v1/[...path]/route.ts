@@ -7,6 +7,7 @@ import { getWebsite, type WebsiteDetail } from '@/lib/storefront-sites';
 import {
   limitOrThrow,
   normaliseHost,
+  previewFromHeader,
   publicSite,
   resolveStorefrontHost,
   sendOrderEmail,
@@ -25,12 +26,15 @@ import {
  * `X-Storefront-Client-Ip: <the shopper's IP>` for rate limits.
  *
  *   GET  site                 the website: name, design settings, pages, delivery choices, ways to pay
- *   GET  products             products on sale (cursor, limit, categoryId, brandId), prices with VAT included
+ *   GET  products             products on sale (cursor, limit, categoryId, brandId, q), prices with VAT included
  *   GET  products/{id}        one product
  *   GET  categories           categories on the website
  *   POST quote                BookOne's price for a cart and a delivery choice
  *   POST checkout             places the order (201); a repeated checkout id returns the first order (200)
  *   POST track                "Track my order": order number and phone number
+ *
+ * `X-Storefront-Preview: <token>` (R2d) opens a draft or paused website from a staff preview link, at one of its own
+ * addresses. A preview can read but not order: checkout needs a live website.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,7 +66,7 @@ async function body(req: NextRequest): Promise<Record<string, unknown>> {
   }
 }
 
-type Ctx = { req: NextRequest; route: string; ip: string; site: WebsiteDetail; service: CommerceService; actor: CommerceActor; tenantId: string };
+type Ctx = { req: NextRequest; route: string; ip: string; site: WebsiteDetail; service: CommerceService; actor: CommerceActor; tenantId: string; preview: boolean };
 
 async function handle(req: NextRequest, params: Promise<{ path: string[] }>, method: 'GET' | 'POST') {
   try {
@@ -73,17 +77,27 @@ async function handle(req: NextRequest, params: Promise<{ path: string[] }>, met
     const ip = (req.headers.get('x-storefront-client-ip') ?? '').trim().slice(0, 64) || 'unknown';
     const route = (await params).path.map((p) => decodeURIComponent(p)).join('/');
 
-    // The only read across companies: which company, website and channel answer at this address.
-    const resolved = await resolveStorefrontHost(host);
+    // A staff preview names its company and website in a signed token. Otherwise the address does, through
+    // storefront_resolve_host, the only read across companies.
+    const preview = previewFromHeader(req.headers.get('x-storefront-preview'));
+    const resolved = preview ? { ...preview, connectionId: null } : await resolveStorefrontHost(host);
     if (!resolved) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
     limitOrThrow(`sf:read:${resolved.siteId}:${ip}`, STOREFRONT_LIMITS.read);
 
     return await withTenantContext(resolved.tenantId, async () => {
       const site = await getWebsite(resolved.tenantId, resolved.siteId);
-      if (!site || site.connection.id !== resolved.connectionId) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+      if (!site) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+      if (preview) {
+        // Only at one of the website's own addresses, and never a closed website.
+        if (site.status === 'closed' || !site.hosts.some((h) => h.host === host && h.status !== 'removed')) {
+          throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+        }
+      } else if (site.connection.id !== resolved.connectionId) {
+        throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+      }
       const service = await makeCommerceService();
-      const actor = await service.siteActor(resolved.tenantId, resolved.connectionId);
-      const ctx: Ctx = { req, route, ip, site, service, actor, tenantId: resolved.tenantId };
+      const actor = await service.siteActor(resolved.tenantId, site.connection.id);
+      const ctx: Ctx = { req, route, ip, site, service, actor, tenantId: resolved.tenantId, preview: Boolean(preview) };
       return method === 'GET' ? await get(ctx) : await post(ctx);
     });
   } catch (err) {
@@ -96,10 +110,10 @@ async function mediaBase(tenantId: string): Promise<string> {
   return `${origin.replace(/\/$/, '')}/api/commerce/media/${tenantId}`;
 }
 
-async function get({ req, route, site, service, actor, tenantId }: Ctx) {
+async function get({ req, route, site, service, actor, tenantId, preview }: Ctx) {
   const q = req.nextUrl.searchParams;
   if (route === 'site') {
-    return json({ ok: true, site: publicSite(site, await service.siteShopInfo(actor)) });
+    return json({ ok: true, site: publicSite(site, await service.siteShopInfo(actor), preview) });
   }
   if (route === 'products') {
     const { vat } = await service.siteShopInfo(actor);
@@ -109,6 +123,7 @@ async function get({ req, route, site, service, actor, tenantId }: Ctx) {
       status: 'active',
       categoryId: q.get('categoryId'),
       brandId: q.get('brandId'),
+      q: q.get('q'),
       include: ALL_INCLUDES,
       scope: 'published',
       mediaBase: await mediaBase(tenantId),

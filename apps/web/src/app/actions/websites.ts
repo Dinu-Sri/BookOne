@@ -20,6 +20,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { jobCanWrite } from '@/lib/access';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { probeModuleWriteDetail } from '@/lib/module-access';
+import { previewLink, shopOrigin, storefrontApiEnabled } from '@/lib/storefront-api';
 import {
   auditWebsite,
   getWebsite,
@@ -202,4 +203,26 @@ export async function changeWebsiteStatus(id: string, action: SiteAction): Promi
     await auditWebsite(tenantId, userId, id, 'UPDATE', { from: site.status, to }, `Website ${ACTION_WORDS[action]}`);
     return { ok: true, status: to };
   });
+}
+
+/**
+ * "Open preview" (R2d, design section 8): a link to the website at its own address with a token good for a few hours, so
+ * staff see a draft as customers will. It can read but not order. Read access is enough; nothing is written.
+ */
+export async function websitePreviewLink(id: string): Promise<Result<{ url: string }>> {
+  try {
+    if (!UUID.test(id)) return { ok: false, error: 'That website was not found.' };
+    const user = await websiteUser('read');
+    if (!storefrontApiEnabled()) return { ok: false, error: 'Previews open once the BookOne shop service runs on this server.' };
+    return await withTenantContext(user.tenantId, async (): Promise<Result<{ url: string }>> => {
+      const site = await getWebsite(user.tenantId, id);
+      if (!site) return { ok: false, error: 'That website was not found.' };
+      if (site.status === 'closed') return { ok: false, error: 'This website is closed.' };
+      const host = site.hosts.find((h) => h.primary && h.status !== 'removed')?.host ?? site.hosts.find((h) => h.status !== 'removed')?.host;
+      if (!host) return { ok: false, error: 'This website has no address.' };
+      return { ok: true, url: site.status === 'live' ? `${shopOrigin(host)}/` : previewLink({ tenantId: user.tenantId, siteId: id, host }) };
+    });
+  } catch (e) {
+    return { ok: false, error: userMessageForError(e, 'Could not open the preview.') };
+  }
 }

@@ -32,7 +32,7 @@ export function storefrontBaseDomain(): string {
   return (process.env.STOREFRONT_BASE_DOMAIN ?? '').trim().toLowerCase() || 'bookone.lk';
 }
 
-/** Shops answer to the public only once the shop app runs (release R2d). Until then a website is made and finished, not published. */
+/** Shops answer to the public only once the storefront service runs on the shop addresses (STOREFRONT_PUBLIC=1, release R2d). Until then a website is made, finished and previewed, not published. */
 export function storefrontShopsOpen(): boolean {
   return process.env.STOREFRONT_PUBLIC === '1';
 }

@@ -1,3 +1,20 @@
+## 2026-12-17 — Brand websites R2d: the shop app, search, preview links, `__Host-` cookie (v2.71.0, item 11)
+
+Owner: "Start R2d". Changes:
+- **Shop app** `apps/storefront` with template 1 "Mobile Shop":
+  - pages: home, products with search, filters and sort, product, cart, checkout with BookOne's live quote, track order, the policy pages and contact;
+  - it talks only to the Storefront API and has no database or ERP code;
+  - it is phone first, with a CSP nonce for each request.
+- **Search:** `q` on the Storefront API's products. Every word must match the name, SKU, brand, categories, tags or variant options.
+- **Preview:** Website → Publish → **Open preview** opens a draft or paused website at its own address for 4 hours. It is read only, and checkout stays closed.
+- **ERP cookie:** on https it is `__Host-better-auth.session_token`, so shops on sibling subdomains can never see the ERP session. Everyone is signed out once.
+- **Deployment:**
+  - a `bookone-storefront` image from GitHub Actions;
+  - a `storefront` stack service under the `shops` profile;
+  - Traefik no longer serves `/api/storefront` on the public ERP hosts.
+- **Not met:** the product page's 109 kB First Load JS against the design's 100 KB budget is recorded.
+CHG-20261217-brand-websites-r2d.md.
+
 ## 2026-12-17 — VAT on website delivery fees, a company setting (v2.70.0, item 11)
 
 Owner: "Make it a setting". Changes:

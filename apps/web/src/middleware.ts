@@ -9,7 +9,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 // We intentionally use a minimal cookie check inline (no auth server call)
 // so database/auth dependencies do not leak into the Edge runtime bundle.
+// Same names as packages/auth/src/session-cookie.ts: `__Host-` on https from R2d (shops share the domain).
 const SESSION_COOKIE_NAMES = [
+  '__Host-better-auth.session_token',
   'better-auth.session_token',
   '__Secure-better-auth.session_token',
 ];

@@ -1,0 +1,43 @@
+# BookOne brand websites: the shop app (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.3, release R2d).
+#
+# GitHub Actions "Docker web image" builds this file and pushes ghcr.io/dinu-sri/bookone-storefront. Portainer only pulls it.
+# The image holds the shop's own Next.js standalone server and nothing of the ERP: no database client, no migrations, no
+# BookOne packages. Its one secret, STOREFRONT_SERVICE_KEY, comes from the stack.
+FROM node:22-bookworm-slim AS base
+RUN npm install -g pnpm@9
+
+FROM base AS builder
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV CI=false
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json .npmrc VERSION ./
+COPY apps ./apps
+COPY packages ./packages
+# Only the shop app and what it needs; the workspace's other packages are present for the lockfile but not installed.
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @bookone/storefront --network-concurrency=4
+
+ENV STOREFRONT_STANDALONE=1
+RUN pnpm --dir apps/storefront build
+
+FROM node:22-bookworm-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+RUN groupadd --system --gid 1001 nodejs \
+ && useradd --system --uid 1001 --gid nodejs nextjs
+
+COPY --from=builder --chown=nextjs:nodejs /app/apps/storefront/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/storefront/.next/static ./apps/storefront/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/storefront/public ./apps/storefront/public
+
+USER nextjs
+EXPOSE 3200
+ENV PORT=3200
+ENV HOSTNAME="0.0.0.0"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3200/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["node", "apps/storefront/server.js"]

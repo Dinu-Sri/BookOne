@@ -137,6 +137,8 @@ export type CatalogQuery = {
   status?: 'active' | 'archived' | 'all';
   categoryId?: string | null;
   brandId?: string | null;
+  /** R2d: words a shopper searched for; every word must appear in the name, sku, brand, category, tags or a variant. */
+  q?: string | null;
   skus?: string[];
   include?: CatalogInclude[];
   /** 'all' ignores channel publishing (every sellable product). */
@@ -505,6 +507,7 @@ export function catalogPage(b: CatalogBundle, q: CatalogQuery): { items: Catalog
   const status = q.status ?? 'active';
   const since = q.updatedSince ? Date.parse(q.updatedSince) : NaN;
   const skuSet = q.skus?.length ? new Set(q.skus) : null;
+  const words = searchWords(q.q);
   const cats = q.categoryId ? categoryAndDescendants(q.categoryId, b) : null;
   const after = decodeCatalogCursor(q.cursor);
   const list = activeList(b, q.customerGroup);
@@ -519,6 +522,7 @@ export function catalogPage(b: CatalogBundle, q: CatalogQuery): { items: Catalog
         const variants = (prod.variants as Array<{ sku: string }>) ?? [];
         if (!skuSet.has(prod.sku) && !variants.some((v) => skuSet.has(v.sku))) return false;
       }
+      if (words.length && !matchesWords(prod, words)) return false;
       return true;
     })
     .sort((a, c) => a.revision - c.revision || a.id.localeCompare(c.id));
@@ -528,6 +532,33 @@ export function catalogPage(b: CatalogBundle, q: CatalogQuery): { items: Catalog
   const last = page[page.length - 1];
   const nextCursor = from + limit < all.length && last ? encodeCatalogCursor({ u: last.revision, id: last.id }) : null;
   return { items: page, nextCursor };
+}
+
+/** Search words: lower case, at most 8, each 1 to 40 characters. */
+export function searchWords(raw: string | null | undefined): string[] {
+  return (raw ?? '')
+    .toLowerCase()
+    .slice(0, 200)
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length > 0 && w.length <= 40)
+    .slice(0, 8);
+}
+
+function matchesWords(prod: CatalogProduct, words: string[]): boolean {
+  const variants = (prod.variants as Array<{ sku: string; options?: Array<{ value: string }> }> | undefined) ?? [];
+  const hay = [
+    prod.name,
+    prod.shortName ?? '',
+    prod.sku,
+    (prod.brand as { name: string } | null)?.name ?? '',
+    ...(prod.categories as Array<{ name: string }>).map((c) => c.name),
+    ...((prod.tags as string[] | undefined) ?? []),
+    ...variants.flatMap((v) => [v.sku, ...(v.options ?? []).map((o) => o.value)]),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return words.every((w) => hay.includes(w));
 }
 
 function stripVariants(p: CatalogProduct): CatalogProduct {

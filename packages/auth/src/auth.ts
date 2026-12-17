@@ -6,6 +6,7 @@ import { organization } from 'better-auth/plugins';
 import { Pool } from 'pg';
 import { platformDatabaseUrl } from '@bookone/db';
 import { sendAuthEmail } from './email';
+import { sessionCookieOptions } from './session-cookie';
 
 const databaseUrl = platformDatabaseUrl();
 
@@ -16,10 +17,14 @@ const authSecret = process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET ?? 
 /** When Resend is not configured, skip verification emails and allow login without verify. */
 const emailDeliveryEnabled = Boolean(process.env.RESEND_API_KEY?.trim());
 
+const baseURL = process.env.BETTER_AUTH_URL ?? process.env.AUTH_URL ?? process.env.APP_URL;
+
 export const auth = betterAuth({
   database: new Pool(databaseUrl ? { connectionString: databaseUrl } : undefined),
   secret: authSecret,
-  baseURL: process.env.BETTER_AUTH_URL ?? process.env.AUTH_URL ?? process.env.APP_URL,
+  baseURL,
+  // `__Host-` session cookie on https (brand websites R2d): shops on other subdomains cannot plant or overwrite it.
+  advanced: sessionCookieOptions(baseURL),
   // Extra hosts that serve this same app (e.g. staging.clossyan.com beside
   // bookone.clossyan.com). Comma-separated origins; empty means baseURL only.
   trustedOrigins: (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '')

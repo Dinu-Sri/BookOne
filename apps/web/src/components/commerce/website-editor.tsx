@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
-import { changeWebsiteStatus, saveWebsiteDelivery, saveWebsiteDesign, saveWebsitePages } from '@/app/actions/websites';
+import { changeWebsiteStatus, saveWebsiteDelivery, saveWebsiteDesign, saveWebsitePages, websitePreviewLink } from '@/app/actions/websites';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { SITE_STATUS } from '@/components/commerce/websites-list';
 import { TemplatePreview } from '@/components/commerce/website-preview';
@@ -612,10 +612,28 @@ function openTab(e: React.MouseEvent, tab: string) {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
-function PublishPanel({ site, checklist, canWrite }: { site: EditorSite; checklist: EditorChecklist; canWrite: boolean }) {
+function PublishPanel({ site, checklist, canWrite, previewAvailable }: { site: EditorSite; checklist: EditorChecklist; canWrite: boolean; previewAvailable: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState<{ text: string; problems: string[] } | null>(null);
+
+  /** Opens the tab at once (pop-up blockers allow it only on the click), then sends it to the signed preview link. */
+  async function openPreview() {
+    const tab = window.open('about:blank', '_blank');
+    setOpening(true);
+    setError(null);
+    const r = await websitePreviewLink(site.id);
+    setOpening(false);
+    if (!r.ok) {
+      tab?.close();
+      return setError({ text: r.error, problems: [] });
+    }
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = r.url;
+    } else window.location.href = r.url;
+  }
   const host = site.hosts.find((h) => h.primary && h.status !== 'removed')?.host ?? null;
 
   async function act(action: 'publish' | 'pause' | 'resume' | 'close') {
@@ -684,6 +702,16 @@ function PublishPanel({ site, checklist, canWrite }: { site: EditorSite; checkli
         ) : (
           <p className="site-lead">This website is closed. Its orders stay in Online orders. Make a new website for {site.brand.name} from the Websites list.</p>
         )}
+        {previewAvailable && site.status !== 'closed' ? (
+          <p className="site-preview-line">
+            <Button variant="secondary" type="button" disabled={opening} aria-busy={opening || undefined} onClick={() => void openPreview()}>
+              {site.status === 'live' ? 'Open website' : 'Open preview'}
+            </Button>
+            <span className="site-muted">
+              {site.status === 'live' ? 'Opens the shop in a new tab.' : 'Shows the shop as customers will see it, in a new tab. Only people with the link can open it, for 4 hours, and it takes no orders.'}
+            </span>
+          </p>
+        ) : null}
         {canWrite && site.status !== 'closed' ? (
           <div className="site-links">
             {site.status === 'draft' ? (
@@ -706,7 +734,7 @@ function PublishPanel({ site, checklist, canWrite }: { site: EditorSite; checkli
             </Button>
           </div>
         ) : null}
-        {shopsWaiting && site.status === 'draft' ? <p className="site-muted">You can finish everything else now; Publish turns on when BookOne opens shops.</p> : null}
+        {shopsWaiting && site.status === 'draft' ? <p className="site-muted">You can finish everything else now; Publish turns on when BookOne opens shops on this server.</p> : null}
       </div>
     </section>
   );
@@ -719,6 +747,7 @@ export function WebsiteEditor({
   starter,
   districts,
   canWrite,
+  previewAvailable = false,
 }: {
   site: EditorSite;
   templates: EditorTemplate[];
@@ -726,6 +755,7 @@ export function WebsiteEditor({
   starter: Record<string, string>;
   districts: readonly string[];
   canWrite: boolean;
+  previewAvailable?: boolean;
 }) {
   const host = site.hosts.find((h) => h.primary && h.status !== 'removed')?.host ?? null;
   const todo = checklist.items.filter((i) => !i.done && i.key !== 'open').length;
@@ -772,7 +802,7 @@ export function WebsiteEditor({
         delivery: <DeliveryPanel site={site} districts={districts} canWrite={canWrite} />,
         products: <ProductsPanel site={site} />,
         domains: <DomainsPanel site={site} />,
-        publish: <PublishPanel site={site} checklist={checklist} canWrite={canWrite} />,
+        publish: <PublishPanel site={site} checklist={checklist} canWrite={canWrite} previewAvailable={previewAvailable} />,
       }}
     />
   );

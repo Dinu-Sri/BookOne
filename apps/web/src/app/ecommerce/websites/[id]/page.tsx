@@ -3,6 +3,7 @@ import { withTenantContext } from '@bookone/db';
 import { SITE_TEMPLATES, SRI_LANKA_DISTRICTS, publishChecklist, starterPages } from '@bookone/commerce';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { WebsiteEditor, type EditorSite, type EditorTemplate } from '@/components/commerce/website-editor';
+import { storefrontApiEnabled } from '@/lib/storefront-api';
 import { getWebsite, storefrontShopsOpen } from '@/lib/storefront-sites';
 import { websitesAccess } from '../access';
 
@@ -37,6 +38,7 @@ export default async function WebsitePage({ params }: { params: Promise<{ id: st
           starter={starter}
           districts={[...SRI_LANKA_DISTRICTS]}
           canWrite={canWrite}
+          previewAvailable={storefrontApiEnabled()}
         />
       </div>
     </BookOneShell>

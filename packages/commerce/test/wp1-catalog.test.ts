@@ -107,6 +107,18 @@ describe('WP1 catalog', () => {
     expect((await service.catalogProducts(actor, { mediaBase: MEDIA, updatedSince: '2026-11-14T00:00:00.000Z' })).items.map((p) => p.sku)).toEqual(['BR-001']);
   });
 
+  it('R2d: searches by words in the name, sku, brand or variant sku; every word must match', async () => {
+    const { service, operator, connectionId, actor } = await setup();
+    await service.setChannelPublishing(operator, connectionId, ['p-parent', 'p-brush'], true);
+    const skus = async (q: string) => (await service.catalogProducts(actor, { mediaBase: MEDIA, q })).items.map((p) => p.sku);
+    expect(await skus('BRUSH')).toEqual(['BR-001']);
+    expect(await skus('winsor')).toEqual(['WN-COT-8ML']);
+    expect(await skus('wn-cot-8ml-lem')).toEqual(['WN-COT-8ML']);
+    expect(await skus('winsor brush')).toEqual([]);
+    expect(await skus('   ')).toEqual(['WN-COT-8ML', 'BR-001']);
+    expect(await skus('hid')).toEqual([]);
+  });
+
   it('finds a product by id or by a variant sku; categories, brands and attributes are listed', async () => {
     const { service, operator, connectionId, actor } = await setup();
     await service.setChannelPublishing(operator, connectionId, ['p-parent', 'p-brush'], true);

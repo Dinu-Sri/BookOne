@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { signOut } from '@bookone/auth';
 
 const SESSION_COOKIE_NAMES = [
+  '__Host-better-auth.session_token',
   'better-auth.session_token',
   '__Secure-better-auth.session_token',
   'better-auth.session_token.sig',

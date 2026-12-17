@@ -8,6 +8,8 @@ import {
   SITE_PAYMENT_LABELS,
   sitePaymentMethods,
   PAGE_KEYS,
+  readPreviewToken,
+  signPreviewToken,
   type SiteDelivery,
   type SitePaymentMethod,
 } from '@bookone/commerce';
@@ -49,6 +51,30 @@ export function normaliseHost(raw: string | null | undefined): string | null {
 }
 
 export type ResolvedSite = { tenantId: string; siteId: string; connectionId: string };
+
+/**
+ * A draft preview (R2d, design section 8): the shop app forwards the `?preview=` token from the link as
+ * `X-Storefront-Preview`. Null when no token was sent; refused when it is expired or not BookOne's.
+ */
+export function previewFromHeader(raw: string | null): { tenantId: string; siteId: string } | null {
+  if (!raw) return null;
+  const p = readPreviewToken(raw.trim(), process.env.STOREFRONT_SERVICE_KEY ?? '', Date.now());
+  if (!p) throw storefrontError('NOT_FOUND', 'This preview link has expired. Open a new one from the website editor.', 404);
+  return { tenantId: p.tenantId, siteId: p.siteId };
+}
+
+/** The shop's own origin for an address: https in production; `STOREFRONT_DEV_ORIGIN` (e.g. http://{site}.localhost:3200) locally. */
+export function shopOrigin(host: string): string {
+  const dev = (process.env.STOREFRONT_DEV_ORIGIN ?? '').trim();
+  if (dev && process.env.NODE_ENV !== 'production') return dev.replace('{site}', host.split('.')[0] ?? host).replace(/\/$/, '');
+  return `https://${host}`;
+}
+
+/** A preview link for staff: the website's address with a token good for a few hours. */
+export function previewLink(site: { tenantId: string; siteId: string; host: string }): string {
+  const token = signPreviewToken({ tenantId: site.tenantId, siteId: site.siteId }, process.env.STOREFRONT_SERVICE_KEY ?? '', Date.now());
+  return `${shopOrigin(site.host)}/?preview=${encodeURIComponent(token)}`;
+}
 
 /** The company, website and channel an address belongs to; only active addresses of live or paused websites. */
 export async function resolveStorefrontHost(host: string): Promise<ResolvedSite | null> {
@@ -102,6 +128,7 @@ export async function turnstileOk(token: unknown, ip: string | null, fetchImpl: 
 export function publicSite(
   site: WebsiteDetail,
   shop: { currency: string; vat: { registered: boolean; ratePercent: number; onDelivery?: boolean } },
+  preview = false,
 ) {
   const primary = site.hosts.find((h) => h.primary && h.status === 'active') ?? site.hosts.find((h) => h.status === 'active') ?? null;
   const locations = new Map(site.brandLocations.map((l) => [l.id, l.name]));
@@ -112,6 +139,8 @@ export function publicSite(
     name: site.siteName,
     displayName: site.displayName,
     status: site.status === 'live' ? 'open' : 'closed_for_now',
+    /** True when staff opened it with a preview link: the shop shows everything, marked as a preview, and takes no orders. */
+    preview: preview && site.status !== 'live',
     templateId: site.templateId,
     settings: site.settings,
     pages,

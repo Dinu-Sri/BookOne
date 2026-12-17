@@ -418,7 +418,7 @@ export function publishChecklist(input: {
     key: 'open',
     label: 'BookOne shops are open',
     done: input.shopsOpen,
-    fix: 'Shops open with the next BookOne release. Everything else can be ready now.',
+    fix: 'BookOne opens shops on this server once the shop service and its addresses are set up. Everything else can be ready now.',
     tab: 'publish',
   });
   return { items, ready: items.every((i) => i.done) };

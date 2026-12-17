@@ -17,4 +17,5 @@ export * from './storefront-quote';
 export * from './site-names';
 export * from './site-builder';
 export * from './storefront-checkout';
+export * from './storefront-preview';
 export { PostgresCommerceStore } from './pg-store';

@@ -1,6 +1,6 @@
 # Storefront API v1
 
-The API BookOne's shop app (`apps/storefront`, release R2d) calls to show a BookOne website and take its orders. Built in R2c (v2.69.0). Design: `TAX_ECOMMERCE_WEBSITES_DESIGN.md` sections 5.3, 5.5 and 11.
+The API BookOne's shop app (`apps/storefront`, release R2d, v2.71.0) calls to show a BookOne website and take its orders. Built in R2c (v2.69.0); search and preview links added in R2d. Design: `TAX_ECOMMERCE_WEBSITES_DESIGN.md` sections 5.3, 5.5 and 11.
 
 It is **not** a public API. Shops built by others use the Commerce API (`/api/commerce/v1`, `developers/*` help pages).
 
@@ -15,8 +15,10 @@ It is **not** a public API. Shops built by others use the Commerce API (`/api/co
 | `Authorization` | `Bearer {STOREFRONT_SERVICE_KEY}`: one platform secret of at least 32 characters, compared in constant time |
 | `X-Storefront-Host` | The address the shopper used, for example `lanka-tea.bookone.lk` |
 | `X-Storefront-Client-Ip` | The shopper's IP address, for rate limits and the robot check |
+| `X-Storefront-Preview` | Optional (R2d): a staff preview token, below |
 
 - **When it's off:** with `STOREFRONT_SERVICE_KEY` unset or shorter than 32 characters, every call returns `503`.
+- **Callers, on the network:** Traefik does not route `/api/storefront` on the ERP's own hosts, so the API answers only inside the Docker network (`http://web:3100`).
 - **Which shop:** the host goes through `storefront_resolve_host`. That is the only read across companies, and it finds only active addresses of live or paused websites. Everything after it runs inside that company's row-level security, as the website's own channel.
 
 ## Routes
@@ -24,7 +26,7 @@ It is **not** a public API. Shops built by others use the Commerce API (`/api/co
 | Method and path | What it does |
 |---|---|
 | `GET site` | The website: name, template and settings, pages, contact details, delivery choices, ways to pay, currency and VAT, primary address. `status` is `open` or `closed_for_now` (paused). `vat.onDelivery` says whether delivery fees carry VAT (company setting, v2.70.0): the delivery choices list fees before VAT, so show them as "+ VAT" when it is true. |
-| `GET products?cursor=&limit=&categoryId=&brandId=` | Products on sale, 24 a page (up to 48), with images, variants, stock and prices. Each price has `priceWithVat` beside it. |
+| `GET products?cursor=&limit=&categoryId=&brandId=&q=` | Products on sale, 24 a page (up to 48), with images, variants, stock and prices. Each price has `priceWithVat` beside it. `q` (R2d): up to 8 words; a product matches when every word is in its name, short name, SKU, brand, categories, tags, or a variant's SKU or options (case ignored). |
 | `GET products/{id}` | One product on sale. |
 | `GET categories` | The categories. |
 | `POST quote` | `{ lines: [{ productId, quantity }], deliveryRuleId, district }` → `{ quote }`, BookOne's price. |
@@ -60,6 +62,19 @@ What BookOne does:
 7. Emails the customer if they gave an address: order number, total, and for bank transfer the brand's bank details.
 
 Answer: `201` with `orderNumber`, `status`, `payment`, `quote`, and `bankDetails` for bank transfer. The same `checkoutId` again returns the first order with `200` and `replayed: true`. The same id with other details is `409`. A paused website answers `409 INBOUND_PAUSED`.
+
+## Preview links
+
+A website that is not live (a draft or paused) can be seen by staff before customers see it (R2d).
+
+1. **Website → Publish → Open preview** asks the ERP for a link, with read access to Commerce.
+2. The ERP signs `{ company, website, expiry }` with HMAC-SHA256 under a key derived from `STOREFRONT_SERVICE_KEY` (`packages/commerce/src/storefront-preview.ts`). The link lasts **4 hours**.
+3. The link opens the shop at `/?preview=token`. The shop puts the token in an HttpOnly cookie (`__Host-bookone-preview`, 4 hours) and redirects to the clean address, so the token is not left in the address bar or in Referer headers.
+4. The shop sends the token as `X-Storefront-Preview`. The API opens the website named in the token, only when the request's host is one of that website's own addresses (not removed), and never for a closed website. `GET site` then has `preview: true`, and the shop shows a preview band.
+5. A preview can read but not order: `checkout` still needs a live website and answers `409 INBOUND_PAUSED`.
+6. A bad or expired token is `404` "This preview link has expired". The shop then shows the address as customers see it.
+
+For a live website, **Open website** opens the public address; no token is made.
 
 ## Limits
 
@@ -97,7 +112,5 @@ The same body as the Commerce API: `{ ok: false, code, error, requestId, details
 
 ## Not yet
 
-- A text search parameter on `products`: R2d, with the shop's search page.
-- Draft preview links: R2d.
 - Own domains: R3.
 - Card payments: R4.

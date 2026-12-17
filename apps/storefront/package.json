@@ -1,0 +1,27 @@
+{
+  "name": "@bookone/storefront",
+  "version": "2.0.0",
+  "private": true,
+  "description": "BookOne brand websites: the shop app (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.3, release R2d). No database: it talks only to the ERP's Storefront API.",
+  "scripts": {
+    "dev": "next dev -p 3200",
+    "build": "next build",
+    "start": "next start -p 3200",
+    "lint": "tsc --noEmit --pretty false",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "^15.5.29",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^4.1.12"
+  }
+}

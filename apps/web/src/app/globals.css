@@ -13148,6 +13148,8 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .site-muted { color: var(--ink-muted); font-size: 12.5px; margin: 8px 0 0; }
 .site-lead { margin: 0 0 12px; color: var(--ink-soft, var(--ink)); max-width: 760px; }
 .site-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.site-preview-line { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0 0; }
+.site-preview-line .site-muted { flex: 1 1 260px; margin: 0; }
 .site-new-page .party-form-body { display: grid; gap: 16px; }
 .site-new-page .ux-card { margin: 0; }
 .site-stages li > span { font-size: 11px; }

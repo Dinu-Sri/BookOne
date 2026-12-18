@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withTenantContext } from '@bookone/db';
+import { tenantAccessState, withTenantContext } from '@bookone/db';
 import { ALL_INCLUDES, CommerceError, commerceErrorBody, readCart, readCheckout, type CommerceActor, type CommerceService } from '@bookone/commerce';
 import { makeCommerceService } from '@/lib/commerce-runtime';
 import { publicOrigin } from '@/lib/public-origin';
@@ -85,8 +85,12 @@ async function handle(req: NextRequest, params: Promise<{ path: string[] }>, met
     limitOrThrow(`sf:read:${resolved.siteId}:${ip}`, STOREFRONT_LIMITS.read);
 
     return await withTenantContext(resolved.tenantId, async () => {
-      const site = await getWebsite(resolved.tenantId, resolved.siteId);
-      if (!site) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+      const found = await getWebsite(resolved.tenantId, resolved.siteId);
+      if (!found) throw storefrontError('NOT_FOUND', 'There is no shop at this address.', 404);
+      // The access gate (PARTNER_PROGRAMME_DESIGN.md 6.10): a read-only or suspended company's shop shows as paused
+      // ("Back soon") and takes no orders; its connection is read-only anyway.
+      const blocked = (await tenantAccessState(resolved.tenantId)) !== 'full';
+      const site = blocked && found.status === 'live' ? { ...found, status: 'paused' as const } : found;
       if (preview) {
         // Only at one of the website's own addresses, and never a closed website.
         if (site.status === 'closed' || !site.hosts.some((h) => h.host === host && h.status !== 'removed')) {

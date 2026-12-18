@@ -368,7 +368,9 @@ export async function requireTenantContext(): Promise<SessionUser> {
       .where(eq(tenants.id, user.tenantId))
       .limit(1);
     if (!tenant || tenant.voidedAt) throw new Error('Workspace is not available.');
-    if (tenant.status === 'suspended') throw new Error('Workspace is suspended.');
+    // BookOne operators keep Control Room when their own current company is suspended (the access gate); its books stay
+    // closed to them too, because every connection to a suspended company is read-only and its screens redirect.
+    if (tenant.status === 'suspended' && user.platformRole !== 'super_admin') throw new Error('Workspace is suspended.');
     return user;
   });
 }

@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { headers } from 'next/headers';
+import { tenantAccessState } from '@bookone/db';
 import { redirect } from 'next/navigation';
 import {
   SCREEN_DEFS,
@@ -23,6 +24,9 @@ export async function assertPermission(
   opts?: { surface?: 'action' | 'rsc' },
 ): Promise<void> {
   const access = await getMyAccess();
+  if (need === 'write' && access?.accessState === 'read_only') {
+    throw new Error(COMPANY_READ_ONLY_MESSAGE);
+  }
   if (need === 'write' && access && isReadOnlyJob(access)) {
     throw new Error('You do not have permission to do that.');
   }
@@ -90,6 +94,12 @@ export async function assertScreenAccessFromHeaders(): Promise<void> {
 
   const session = await getSession().catch(() => null);
   if (!session?.user) return;
+  // The access gate: everyone in a suspended company sees only the page that says so (operators keep Control Room).
+  if (pathname !== '/company-suspended' && !pathname.startsWith('/control-room') && session.user.tenantId) {
+    const state = await tenantAccessState(session.user.tenantId).catch(() => 'full' as const);
+    if (state === 'suspended') redirect('/company-suspended');
+  }
+  if (pathname === '/company-suspended') return;
   if (session.user.platformRole === 'super_admin') return;
 
   const access = await getRequestAccess(session.user.id, session.user.tenantId, session.user.platformRole);
@@ -109,11 +119,15 @@ export async function assertScreenAccessFromHeaders(): Promise<void> {
   redirect(denied ? `${dest}?denied=1` : dest);
 }
 
+/** A write refused because the company is read-only (the access gate, PARTNER_PROGRAMME_DESIGN.md 6.10). */
+export const COMPANY_READ_ONLY_MESSAGE =
+  'This company is read-only for now, so nothing can be changed. You can still see, print and export everything.';
+
 /** Thrown message for every permission refusal; callers match on it. */
 export const PERMISSION_DENIED_MESSAGE = 'You do not have permission to do that.';
 
 export function isPermissionError(err: unknown): boolean {
-  return err instanceof Error && /permission|view-only|write access/i.test(err.message);
+  return err instanceof Error && /permission|view-only|read-only for now|write access/i.test(err.message);
 }
 
 /**

@@ -60,6 +60,7 @@ import {
   salesSettings,
   tenantMemberships,
   users,
+  tenantAccessState,
   withTenantContext,
 } from '@bookone/db';
 import { getMyAccess } from '@/lib/access';
@@ -1355,6 +1356,14 @@ export async function authorizeAgentConnection(actor: Actor): Promise<Actor> {
 }
 
 export async function getAgentBridgeServiceForActor(actor: Actor): Promise<AgentBridgeService> {
+  // The access gate (PARTNER_PROGRAMME_DESIGN.md 6.10): agents cannot use a read-only or suspended company.
+  const state = await tenantAccessState(actor.tenantId);
+  if (state !== 'full') {
+    throw Object.assign(
+      new Error(`This BookOne company is ${state === 'suspended' ? 'suspended' : 'read-only'}, so AgentBridge is closed until it is active again.`),
+      { code: 'ACCOUNT_BLOCKED' },
+    );
+  }
   await authorizeAgentConnection(actor);
   return withTenantContext(actor.tenantId, async () => makeAgentBridgeService());
 }

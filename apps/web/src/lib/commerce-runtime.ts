@@ -1,4 +1,4 @@
-import { withTenantContext } from '@bookone/db';
+import { tenantAccessState, withTenantContext } from '@bookone/db';
 import {
   CommerceError,
   CommerceService,
@@ -336,6 +336,16 @@ export async function authenticateCommerceRequest(authorization: string | null):
   const credential = await store.getCredentialByPrefix(parsed.prefix);
   if (!credential) {
     throw new CommerceError({ code: 'UNAUTHENTICATED', message: COMMERCE_TOKEN_INVALID_MESSAGE, httpStatus: 401 });
+  }
+  // The access gate (PARTNER_PROGRAMME_DESIGN.md 6.10): a read-only or suspended company's API is closed.
+  const state = await tenantAccessState(credential.tenantId);
+  if (state !== 'full') {
+    throw new CommerceError({
+      code: 'ACCOUNT_BLOCKED',
+      message: `This BookOne company is ${state === 'suspended' ? 'suspended' : 'read-only'}, so its Commerce API is closed until it is active again.`,
+      httpStatus: 403,
+      details: { state },
+    });
   }
   return withTenantContext(credential.tenantId, async () => {
     const service = await makeCommerceService();

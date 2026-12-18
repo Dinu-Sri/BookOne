@@ -25,6 +25,8 @@ export type ResolveInput = {
   modules: Partial<Record<ModuleWriteKey, boolean>>;
   legacyRole?: string | null;
   jobSlug?: string | null;
+  /** The company's access state (PARTNER_PROGRAMME_DESIGN.md 6.10). Read-only works like the Viewer job for everyone. */
+  accessState?: 'full' | 'read_only' | 'suspended';
 };
 
 function rank(level: AccessLevel): number {
@@ -91,12 +93,17 @@ function fallbackFullAccess(input: ResolveInput): boolean {
   return slug === 'owner' || slug === 'admin';
 }
 
-/** Primary Viewer is read-only even with extra jobs, copied grants, or allow-overrides. */
+/**
+ * Primary Viewer is read-only even with extra jobs, copied grants, or allow-overrides.
+ * So is everyone in a company that is read-only or suspended (the access gate, P0a), owners and BookOne staff included.
+ */
 export function isReadOnlyJob(input: {
   primaryTemplateKey?: string | null;
   legacyRole?: string | null;
   jobSlug?: string | null;
+  accessState?: 'full' | 'read_only' | 'suspended';
 }): boolean {
+  if (input.accessState && input.accessState !== 'full') return true;
   return [input.primaryTemplateKey, input.legacyRole, input.jobSlug].some(
     (s) => (s || '').toLowerCase() === 'viewer',
   );

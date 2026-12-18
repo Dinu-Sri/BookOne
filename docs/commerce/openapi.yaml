@@ -35,6 +35,7 @@ components:
             - CONFLICT
             - VALIDATION
             - RATE_LIMITED
+            - ACCOUNT_BLOCKED
             - INBOUND_PAUSED
             - OUTBOUND_PAUSED
             - RESERVATION_DISABLED

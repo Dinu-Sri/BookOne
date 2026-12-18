@@ -12,7 +12,9 @@ export type CommerceErrorCode =
   | 'UNSUPPORTED'
   | 'INSUFFICIENT_STOCK'
   /** A website checkout whose total differs from BookOne's quote; the shop shows the new prices (R2c). */
-  | 'PRICE_CHANGED';
+  | 'PRICE_CHANGED'
+  /** The BookOne company is read-only or suspended (the access gate, P0a); `details.state` says which. */
+  | 'ACCOUNT_BLOCKED';
 
 export class CommerceError extends Error {
   readonly code: CommerceErrorCode;

@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path: stri
     return NextResponse.json(result);
   } catch (e) {
     const err = e as Error & { code?: string };
-    const status = err.code === 'PERMISSION_DENIED' ? 403 : 400;
+    const status = err.code === 'PERMISSION_DENIED' || err.code === 'ACCOUNT_BLOCKED' ? 403 : 400;
     return jsonError(status, err.code ?? 'FAILED', err.message);
   }
 }
@@ -100,7 +100,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path: strin
     return jsonError(404, 'STALE_REVISION', 'Unknown AgentBridge route.');
   } catch (e) {
     const err = e as Error & { code?: string };
-    const status = err.code === 'PERMISSION_DENIED' ? 403 : 400;
+    const status = err.code === 'PERMISSION_DENIED' || err.code === 'ACCOUNT_BLOCKED' ? 403 : 400;
     return jsonError(status, err.code ?? 'FAILED', err.message);
   }
 }

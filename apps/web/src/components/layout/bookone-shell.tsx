@@ -1,6 +1,7 @@
 'use client';
 
 import { Bell, BookOpen, CalendarDays, Check, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
@@ -23,6 +24,7 @@ import { ListSuiteNav, NavIconHint } from '@/components/layout/sidebar-nav';
 import { COMPANY_TAB_LABELS, CompanyTabs } from '@/components/layout/company-tabs';
 import { CASHBOOK_NAV_ITEM, NAV_SUITES, type NavItem } from '@/lib/nav-suites';
 import { filterVisibleSuites, suiteIdForActiveLabel } from '@/lib/nav-visibility';
+import { accessReasonLabel } from '@/lib/access-state';
 
 export type { NavItem };
 
@@ -148,6 +150,38 @@ export interface TenantLite {
   aiAssistant?: boolean;
   timezone?: string;
   baseCurrency?: string;
+  /** The access gate (PARTNER_PROGRAMME_DESIGN.md 6.10). */
+  accessState?: 'full' | 'read_only' | 'suspended';
+  accessReason?: string | null;
+  accessNote?: string | null;
+}
+
+/** Shown on every screen while the company is read-only: why, what still works, and the way out. */
+function AccessBanner({ tenant }: { tenant: TenantLite }) {
+  if (!tenant.accessState || tenant.accessState === 'full') return null;
+  const why = accessReasonLabel(tenant.accessReason);
+  const suspended = tenant.accessState === 'suspended';
+  return (
+    <div className="access-banner" role="status">
+      <strong>
+        This company is {suspended ? 'suspended' : 'read-only'}
+        {why ? ` · ${why}` : ''}.
+      </strong>{' '}
+      <span>
+        {suspended
+          ? 'Its people cannot open the books; you see this because you work for BookOne. '
+          : 'You can see, print and export everything, but nothing can be changed. '}
+        {tenant.accessNote ? `${tenant.accessNote} ` : ''}
+        {suspended ? '' : 'Contact BookOne support to make it active again.'}
+      </span>
+      {tenant.userRole === 'owner' ? (
+        <>
+          {' '}
+          <Link href="/company/backup">Download a backup</Link>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 export interface PeriodLite {
@@ -339,6 +373,7 @@ export function BookOneShell({
             </form>
           </div>
         </header>
+        {tenant ? <AccessBanner tenant={tenant} /> : null}
         {COMPANY_TAB_LABELS.has(active) ? <CompanyTabs active={active} accessByLabel={tenant?.accessByLabel} /> : null}
         {children}
       </main>

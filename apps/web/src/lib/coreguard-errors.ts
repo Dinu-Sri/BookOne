@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { COMPANY_READ_ONLY_MESSAGE } from '@/lib/access';
 import { coreguardErrorInfo } from '@/lib/coreguard-error-map';
 import { logOps } from '@/lib/ops-log';
 
@@ -16,5 +17,8 @@ export function userMessageForError(error: unknown, fallback: string): string {
     void logOps({ kind: 'error', status: `COREGUARD ${info.code}`, message: info.original });
     return info.userMessage;
   }
+  // The access gate made this company's connection read-only (migration 090; PostgreSQL 25006).
+  if (error instanceof Error && /read-only transaction/i.test(error.message)) return COMPANY_READ_ONLY_MESSAGE;
   return error instanceof Error && error.message ? error.message : fallback;
 }
+

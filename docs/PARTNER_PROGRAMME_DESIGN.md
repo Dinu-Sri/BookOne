@@ -310,6 +310,19 @@ One function decides, for every request into a company, whether it is **full**, 
 
 A **banner** in the ERP shows every non-full state in plain words, with the reason and the way out ("Pay now", "Contact {Reseller}"). A reseller's client in a reseller-overdue state stays **full** (11.6): the client is never punished for the reseller's debt within the protection rules.
 
+**What P0a built (2026-12-18, v2.72.0), and where it differs from the table above until billing (P0) exists.** P0a has no subscriptions yet, so the state comes only from the company's own status, which an operator sets in Control Room → Companies → Status with a reason and a note. `public.tenant_access_state(uuid)` is the one function; an unknown company is suspended (fail closed) and an archived company stays full, as before.
+
+| Area | P0a behaviour | Changes when billing lands |
+|---|---|---|
+| ERP writes | Every connection to a non-full company is read-only (`default_transaction_read_only`); everyone in a read-only company acts as a Viewer; G26 part 8 refuses postings in the database | Same |
+| Commerce API and AgentBridge | **Refused** for read-only and suspended alike (403, `ACCOUNT_BLOCKED`, with the state), not read-only access | May open read-only calls for read-only companies |
+| AI assistant | Off while read-only | Purchased credits, read-only tools |
+| Shop | Shows as paused ("Back soon"), checkout refused (409) for both states | Suspended may show "closed" |
+| Suspended owner | A page that names the company and the reason, with a company switcher and sign out; **no export** | Billing-only page: pay, invoices, export |
+| Export while blocked | Owner can make a backup while read-only; to let a suspended owner export, an operator makes the company read-only | Export on the billing page |
+| Operators | Keep Control Room when their own current company is suspended; its books stay closed to them | Same |
+| History | Every change is recorded in `tenant_access_events` by the database (guard G26), shown in Control Room; check CG-R10 finds anything posted while a company was blocked | Billing writes the same events with reasons `billing`, `trial_ended`, `paused`, `cancelled` |
+
 ## 7. Foundation F2: partner registry and onboarding
 
 ### 7.1 Application

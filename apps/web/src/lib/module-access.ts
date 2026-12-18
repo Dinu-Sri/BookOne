@@ -1,7 +1,7 @@
 import { SCREEN_DEFS } from '@bookone/auth';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { redirect } from 'next/navigation';
-import { getMyAccess, isPermissionError, withFlash } from '@/lib/access';
+import { COMPANY_READ_ONLY_MESSAGE, getMyAccess, isPermissionError, withFlash } from '@/lib/access';
 import {
   canViewModule,
   canWriteModule,
@@ -9,7 +9,7 @@ import {
   type ModuleWriteKey,
 } from '@/lib/entity-kind';
 
-export type ModuleWriteDenial = 'module_off' | 'tier' | 'job';
+export type ModuleWriteDenial = 'module_off' | 'tier' | 'job' | 'read_only';
 
 export type ModuleWriteProbe = {
   canWrite: boolean;
@@ -46,6 +46,7 @@ export async function probeModuleWrite(module: ModuleWriteKey): Promise<boolean>
 /** Distinguishes plan/module ceiling from job permission so Owner view-only is not treated as a missing grant. */
 export async function probeModuleWriteDetail(module: ModuleWriteKey): Promise<ModuleWriteProbe> {
   const tenant = await getTenantInfo();
+  if (tenant.accessState && tenant.accessState !== 'full') return { canWrite: false, reason: 'read_only' };
   const kind = parseEntityKind(tenant.entityKind);
   if (!canViewModule(kind, tenant.modules, module)) {
     return { canWrite: false, reason: 'module_off' };
@@ -61,6 +62,7 @@ export async function probeModuleWriteDetail(module: ModuleWriteKey): Promise<Mo
 }
 
 export function moduleWriteDenialMessage(module: ModuleWriteKey, reason: ModuleWriteDenial): string {
+  if (reason === 'read_only') return COMPANY_READ_ONLY_MESSAGE;
   if (reason === 'module_off') {
     if (module === 'inventory') {
       return 'This catalogue is view-only because Inventory is not part of this company’s plan. Stock, products and rental items come with the Growth or Pro plan; contact BookOne support to upgrade. Your job permissions are not the cause.';

@@ -68,6 +68,10 @@ export interface TenantInfo {
   platformRole?: 'super_admin' | 'user';
   jobSlug?: string | null;
   accessByLabel?: Record<string, 'none' | 'read' | 'write'>;
+  /** The access gate (PARTNER_PROGRAMME_DESIGN.md 6.10): read-only companies can be seen and exported, not changed. */
+  accessState?: 'full' | 'read_only' | 'suspended';
+  accessReason?: string | null;
+  accessNote?: string | null;
   /** First screen this job can open; used when a typed URL is denied. */
   landingHref?: string;
   /** Document Inbox is hidden until the company AgentBridge flag is on. */
@@ -165,11 +169,15 @@ export async function getTenantInfo(): Promise<TenantInfo> {
         modules: tenants.modules,
         entityKind: tenants.entityKind,
         capabilityTier: tenants.capabilityTier,
+        accessReason: tenants.accessReason,
+        accessNote: tenants.accessNote,
       })
       .from(tenants)
       .where(eq(tenants.id, user.tenantId))
       .limit(1);
     if (!t) throw new Error('Tenant not found.');
+    const accessState: 'full' | 'read_only' | 'suspended' =
+      t.status === 'read_only' ? 'read_only' : t.status === 'suspended' ? 'suspended' : 'full';
     const { companyProfiles } = await import('@bookone/db');
     const [profile] = await db()
       .select({
@@ -190,6 +198,7 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       primaryTemplateKey: access?.primaryTemplateKey,
       legacyRole: access?.legacyRole,
       jobSlug: access?.jobSlug ?? user.jobSlug,
+      accessState,
     });
     const accessByLabel: Record<string, 'none' | 'read' | 'write'> = {};
     for (const screen of SCREEN_DEFS) {
@@ -212,7 +221,9 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     }
     const modules = normalizeModules(t.modules, t.plan);
     const aiAssistant =
-      modules.ai && Boolean(access?.allows('ai.assistant.use', 'write')) && (await loadAiSwitches(user.tenantId));
+      accessState === 'full' &&
+      modules.ai &&
+      Boolean(access?.allows('ai.assistant.use', 'write')) && (await loadAiSwitches(user.tenantId));
     return {
       ...t,
       environment: t.environment ?? 'production',
@@ -228,6 +239,9 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       platformRole: user.platformRole,
       jobSlug: user.jobSlug,
       accessByLabel,
+      accessState,
+      accessReason: accessState === 'full' ? null : (t.accessReason ?? null),
+      accessNote: accessState === 'full' ? null : (t.accessNote ?? null),
       landingHref: landingHrefForAccess(access),
       agentBridgeEnabled: await loadAgentBridgeEnabled(user.tenantId),
       aiAssistant,

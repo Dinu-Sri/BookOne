@@ -89,6 +89,12 @@ export async function POST(req: NextRequest) {
     ) {
       return unauthorized(req, err.message, err.code === 'HMAC_DISABLED' ? 'invalid_token' : 'invalid_token');
     }
+    if (err.code === 'ACCOUNT_BLOCKED') {
+      return NextResponse.json(
+        { jsonrpc: '2.0', id: null, error: { code: -32001, message: err.message } },
+        { status: 403, headers: { 'cache-control': 'no-store' } },
+      );
+    }
     return NextResponse.json(
       { jsonrpc: '2.0', id: null, error: { code: -32001, message: err.message } },
       { status: 400 },

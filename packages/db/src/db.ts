@@ -13,6 +13,8 @@ type ScopedTenantDb = {
   tenantId: string;
   sql: ReservedSql;
   db: ReturnType<typeof drizzle<typeof schema>>;
+  /** The company's access state when this context opened (migration 090). Undefined only before 090 is installed. */
+  accessState?: 'full' | 'read_only' | 'suspended';
 };
 
 const tenantAls = new AsyncLocalStorage<ScopedTenantDb>();
@@ -59,6 +61,11 @@ export function pgClient() {
 
 export function currentTenantScopeId(): string | undefined {
   return tenantAls.getStore()?.tenantId;
+}
+
+/** The access state of the company whose context is open, as the database gave it when the context opened. */
+export function currentTenantAccessState(): 'full' | 'read_only' | 'suspended' | undefined {
+  return tenantAls.getStore()?.accessState;
 }
 
 export async function reservePgClient() {

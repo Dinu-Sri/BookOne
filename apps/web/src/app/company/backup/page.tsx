@@ -33,7 +33,7 @@ export default async function CompanyBackupPage() {
   }
   await assertScreenAccess('/company/backup', 'read');
   try {
-    await requireArchiveOwner();
+    await requireArchiveOwner({ export: true });
   } catch {
     redirect('/?denied=1');
   }

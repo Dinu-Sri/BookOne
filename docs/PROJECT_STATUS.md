@@ -1,3 +1,13 @@
+## 2026-12-18 — The access gate: active, read-only or suspended (P0a, v2.72.0, item 12)
+
+Owner: "Start P0a access gate". Then "Start full P0 now". Changes:
+- **States:** a company is active, read-only or suspended, decided by one database function. An operator sets it in Control Room → Companies → Status, with a reason, a note and a history of every change.
+- **Read-only:** every connection to the company is read-only, everyone acts as a Viewer, and guard G26 refuses postings in the database. A banner on every screen says why. The owner can still make a backup.
+- **Suspended:** everyone sees a page that names the company and the reason, with the company switcher and sign out. Operators keep Control Room.
+- **Channels:** Commerce API keys and AgentBridge are refused (403 `ACCOUNT_BLOCKED`), the website shows "Back soon" with checkout closed, background sync skips the company, AI is off.
+- **CoreGuard 2.24.0:** migration 090, guard G26 parts 7–8, check CG-R10.
+CHG-20261218-access-gate-p0a.md.
+
 ## 2026-12-18 — Licence and pricing model in the partner programme design (roadmap item 12)
 
 Owner: "pls write those in detail to partner program design with all relevent changes". docs/PARTNER_PROGRAMME_DESIGN.md, new sections 6.5–6.10 and decisions D6–D11:

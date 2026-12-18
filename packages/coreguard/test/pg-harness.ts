@@ -41,6 +41,7 @@ export const STEP2_MIGRATIONS = [
   '087_ai_agents.sql',
   '088_ai_reconcile.sql',
   '089_brand_websites.sql',
+  '090_access_gate.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

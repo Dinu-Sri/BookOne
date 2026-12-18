@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { DEFAULT_CHART_OF_ACCOUNTS, classifiedSeedValues } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
+import { OPERATOR_ACCESS_REASONS } from '@/lib/access-state';
 import {
   accounts,
   companyProfiles,
@@ -19,6 +20,7 @@ import {
   tenants,
   users,
   platformAuditEvents,
+  pgClient,
   withTenantContext,
 } from '@bookone/db';
 import {
@@ -62,6 +64,11 @@ export type PlatformCompanyDetail = PlatformCompanyRow & {
     timezone: string | null;
     country: string | null;
   } | null;
+  /** Why the company is read-only or suspended (the access gate, migration 090). */
+  accessReason: string | null;
+  accessNote: string | null;
+  /** Every change of status, newest first (tenant_access_events, written by the database). */
+  accessHistory: { at: string; from: string | null; to: string; reason: string | null; note: string | null }[];
 };
 
 export type PlatformOverview = {
@@ -347,12 +354,30 @@ export async function getPlatformCompany(id: string): Promise<PlatformCompanyDet
         capabilityTier: tenants.capabilityTier,
         modules: tenants.modules,
         createdAt: tenants.createdAt,
+        accessReason: tenants.accessReason,
+        accessNote: tenants.accessNote,
       })
       .from(tenants)
       .where(eq(tenants.id, id))
       .limit(1);
 
     if (!row) return null;
+
+    let accessHistory: PlatformCompanyDetail['accessHistory'] = [];
+    try {
+      const events = await pgClient()<{ at: Date; from_status: string | null; to_status: string; reason: string | null; note: string | null }[]>`
+        SELECT created_at AS at, from_status, to_status, reason, note FROM tenant_access_events
+         WHERE tenant_id = ${id} ORDER BY created_at DESC, id DESC LIMIT 20`;
+      accessHistory = events.map((e) => ({
+        at: new Date(e.at).toISOString(),
+        from: e.from_status,
+        to: e.to_status,
+        reason: e.reason,
+        note: e.note,
+      }));
+    } catch {
+      accessHistory = []; // migration 090 not installed yet
+    }
 
     const members = await db()
       .select({
@@ -407,6 +432,9 @@ export async function getPlatformCompany(id: string): Promise<PlatformCompanyDet
             country: profile.country,
           }
         : null,
+      accessReason: row.accessReason ?? null,
+      accessNote: row.accessNote ?? null,
+      accessHistory,
     };
   });
 }
@@ -572,7 +600,7 @@ export async function updatePlatformCompanyFromForm(formData: FormData): Promise
       .where(and(eq(companyProfiles.tenantId, id), isNull(companyProfiles.voidedAt)));
 
     return existing;
-  });
+  }, { ignoreAccessState: true });
 
   await writeAudit({
     actorUserId: actor.id,
@@ -587,32 +615,52 @@ export async function updatePlatformCompanyFromForm(formData: FormData): Promise
   revalidatePath('/control-room/modules');
 }
 
+/**
+ * The access gate (docs/PARTNER_PROGRAMME_DESIGN.md 6.10): make a company active, read-only or suspended, with a reason.
+ * Suspension no longer voids the company, so its owner can still reach the page that says why. The database records
+ * every change in tenant_access_events (guard G26).
+ */
 export async function setPlatformCompanyStatusFromForm(formData: FormData): Promise<void> {
   const actor = await requirePlatformAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const status = String(formData.get('status') ?? '').trim().toLowerCase();
-  if (!id) throw new Error('Company id is required.');
-  if (status !== 'active' && status !== 'suspended') throw new Error('Invalid status.');
+  const reasonRaw = String(formData.get('reason') ?? '').trim().toLowerCase();
+  const note = String(formData.get('note') ?? '').trim().slice(0, 500);
+  if (!TENANT_UUID.test(id)) throw new Error('Company id is required.');
+  if (status !== 'active' && status !== 'read_only' && status !== 'suspended') throw new Error('Invalid status.');
+  const reason = (OPERATOR_ACCESS_REASONS as readonly string[]).includes(reasonRaw) ? reasonRaw : null;
+  if (status !== 'active' && !reason) throw new Error('Choose why the company is read-only or suspended.');
 
+  // Control Room must be able to change a blocked company's status, so this one connection stays writable.
   const t = await withTenantContext(id, async () => {
-    await db()
-      .update(tenants)
-      .set({
-        status,
-        voidedAt: status === 'suspended' ? sql`NOW()` : null,
-        updatedAt: sql`NOW()`,
-      })
-      .where(eq(tenants.id, id));
+      const [current] = await db()
+        .select({ name: tenants.name, status: tenants.status })
+        .from(tenants)
+        .where(eq(tenants.id, id))
+        .limit(1);
+      if (!current) throw new Error('Company not found.');
+      if (current.status === 'archived') throw new Error('An archived company keeps its status.');
+      await db()
+        .update(tenants)
+        .set({
+          status,
+          accessReason: status === 'active' ? null : reason,
+          accessNote: note || null,
+          accessChangedAt: sql`NOW()`,
+          accessChangedBy: actor.id,
+          updatedAt: sql`NOW()`,
+        })
+        .where(eq(tenants.id, id));
+      return current;
+  }, { ignoreAccessState: true });
 
-    const [row] = await db().select({ name: tenants.name }).from(tenants).where(eq(tenants.id, id)).limit(1);
-    return row;
-  });
-
+  const word = status === 'suspended' ? 'Suspended' : status === 'read_only' ? 'Made read-only' : 'Made active';
   await writeAudit({
     actorUserId: actor.id,
     targetTenantId: id,
-    action: status === 'suspended' ? 'tenant.suspend' : 'tenant.restore',
-    summary: `${status === 'suspended' ? 'Suspended' : 'Restored'} ${t?.name ?? id}`,
+    action: status === 'suspended' ? 'tenant.suspend' : status === 'read_only' ? 'tenant.read_only' : 'tenant.restore',
+    summary: `${word} ${t.name}${reason ? ` (${reason.replace('_', ' ')})` : ''}`,
+    meta: { from: t.status, to: status, reason, note: note || null },
   });
 
   revalidatePath('/control-room');
@@ -774,7 +822,7 @@ export async function adminSetTenantEntityTierFromForm(formData: FormData): Prom
       nextTier: nextTierInner,
       preserveAdvancedView: preserveAdvanced,
     };
-  });
+  }, { ignoreAccessState: true });
 
   await writeAudit({
     actorUserId: actor.id,
@@ -819,7 +867,7 @@ export async function applyPlanModulesFromForm(formData: FormData): Promise<void
       .set({ modules: nextModules, updatedAt: sql`NOW()` })
       .where(eq(tenants.id, id));
     return { row: existing, modules: nextModules };
-  });
+  }, { ignoreAccessState: true });
 
   await writeAudit({
     actorUserId: actor.id,
@@ -852,7 +900,7 @@ export async function setPlatformModule(input: { id: string; key: string; on: bo
       const after = { ...before, [key]: Boolean(input.on) };
       await db().update(tenants).set({ modules: after, updatedAt: sql`NOW()` }).where(eq(tenants.id, id));
       return { name: existing.name, before, after };
-    });
+    }, { ignoreAccessState: true });
     await writeAudit({
       actorUserId: actor.id,
       targetTenantId: id,

@@ -1,5 +1,5 @@
 {
-  "checks": 66,
+  "checks": 67,
   "severities": {
     "CG-A01": "critical",
     "CG-A02": "critical",
@@ -66,7 +66,8 @@
     "CG-X02": "high",
     "CG-X03": "warning",
     "CG-C01": "high",
-    "CG-C02": "high"
+    "CG-C02": "high",
+    "CG-R10": "critical"
   },
   "tolerancesCents": {},
   "guards": [
@@ -92,7 +93,8 @@
     "G20",
     "G22",
     "G24",
-    "G25"
+    "G25",
+    "G26"
   ],
   "ledgerWriterFiles": 0,
   "goldenScenarios": [

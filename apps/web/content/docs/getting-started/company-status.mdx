@@ -1,0 +1,41 @@
+---
+title: When a company is read-only or suspended
+description: What still works, what stops, and how to make the company active again.
+---
+
+# When a company is read-only or suspended
+
+BookOne can put a company in one of three states. Nothing is ever deleted by a change of state: every invoice, entry, file and setting stays as it was and comes back when the company is active again.
+
+| State | What people in the company can do |
+|---|---|
+| **Active** | Everything their job allows |
+| **Read-only** | Sign in, see, search, print and export everything, and make a backup. Nothing can be posted or changed, for any job, the owner included |
+| **Suspended** | Nobody can open the books. Signing in shows a page that says the company is suspended and why |
+
+## Read-only
+
+A yellow note at the top of every screen says the company is read-only, why, and what to do. Screens that save something say "Your job can view … but cannot save them", and any save that gets through is refused by the database itself (guard G26).
+
+While a company is read-only:
+
+- its website shows **Back soon** and takes no orders;
+- its Commerce API keys and AgentBridge connections are refused with the code `ACCOUNT_BLOCKED`;
+- online channels stop syncing;
+- the AI assistant is off.
+
+The owner can still make a backup: **Company → Backup**.
+
+## Suspended
+
+Everyone in the company sees only the suspended page. From it you can switch to another company you belong to, or sign out. The website, API keys and AgentBridge are closed, as for read-only.
+
+To get a backup of a suspended company, ask BookOne support to make it read-only first.
+
+## Making it active again
+
+Pay BookOne's open invoice, or contact BookOne support. When the company is active again everything works at once; no setting needs to be changed.
+
+## For BookOne operators
+
+**Control Room → Companies → (company) → Status** shows the current state with its reason and note, and the history of every change. **Make read-only**, **Suspend** and **Make active** each ask for a reason (BookOne decision, unpaid BookOne invoice, owner's request, breach of the terms of use) and an optional note the owner will read. Archived companies keep their status.

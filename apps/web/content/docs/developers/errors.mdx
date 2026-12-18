@@ -18,6 +18,7 @@ Every error body includes `ok: false`, `code`, `error`, and `requestId`.
 | `CONFLICT` | 409 | Same idempotency key with a different payload, or a second acknowledge ID for one BookOne product |
 | `RATE_LIMITED` | 429 | Honor `Retry-After`. The limit is 600 requests per minute per key; watch `X-RateLimit-Remaining` |
 | `INBOUND_PAUSED` / `OUTBOUND_PAUSED` | 409 | Operator unpauses inbound orders or outbound stock |
+| `ACCOUNT_BLOCKED` | 403 | The BookOne company is read-only or suspended (`details.state`). Every call is refused until BookOne makes it active again; do not retry in a loop |
 | `CURSOR_EXPIRED` | 422 | Full `/inventory` snapshot, then `/changes` without the old cursor |
 | `RESERVATION_DISABLED` | 422 | Reservations stay off. Do not retry as a checkout hold |
 | `UNSUPPORTED` | 422 | Feature is out of v1 (FX, kits, Shopify, price export) |

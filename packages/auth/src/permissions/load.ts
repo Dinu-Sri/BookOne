@@ -62,6 +62,7 @@ async function loadAccessForUserInner(userId: string, tenantId: string, platform
     .limit(1);
   if (!tenant || tenant.voidedAt) return null;
   if (tenant.status === 'suspended') return null;
+  const accessState: 'full' | 'read_only' = tenant.status === 'read_only' ? 'read_only' : 'full';
 
   const [membership] = await db()
     .select({
@@ -179,6 +180,7 @@ async function loadAccessForUserInner(userId: string, tenantId: string, platform
     modules,
     legacyRole: membership.role,
     jobSlug: primary?.slug ?? membership.role ?? null,
+    accessState,
   };
 
   let locationIds: string[] | null = null;

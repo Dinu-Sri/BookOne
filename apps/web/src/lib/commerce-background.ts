@@ -1,4 +1,4 @@
-import { pgClient } from '@bookone/db';
+import { pgClient, tenantAccessState } from '@bookone/db';
 import { withCommerceService } from '@/lib/commerce-runtime';
 
 /**
@@ -38,6 +38,8 @@ export async function runCommerceBackgroundOnce(): Promise<{ tenants: number; qu
     let queued = 0;
     let sent = 0;
     for (const tenantId of tenants) {
+      // The access gate: a read-only or suspended company's channels wait until it is active again.
+      if ((await tenantAccessState(tenantId).catch(() => 'full' as const)) !== 'full') continue;
       try {
         const out = await withCommerceService(tenantId, (service) => service.runBackground(tenantId, postWebhook));
         queued += out.queued;

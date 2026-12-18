@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.24.0
+
+- Guard G26 part 8 (migration `090_access_gate.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 6.10, roadmap item 12 release P0a): the access gate. `public.tenant_access_state(tenant)` answers `full`, `read_only` or `suspended` (an unknown company is `suspended`; archived stays `full`, as before). No new transaction, journal entry, stock movement, settlement or document in a company that is not full (`trg_g26_gate`, triggers `cg_g00_gate_*` so they fire first). A company's status is active, read_only, suspended or archived, and read-only or suspended records a reason (`trg_g26_tenant_status`). Every status change is written to `tenant_access_events` by the database (`trg_g26_tenant_history`), which is never changed or deleted (`trg_g26_access_events`). Suspension no longer sets `tenants.voided_at`; the migration clears it on old suspensions. Nineteen guard tests. G26 parts 1–7 (platform money) come with release P0.
+- CG-R10 (critical, area platform): a posting created while the company was read-only or suspended, judged against its access history. Three detector cases.
+
 ## 2.23.0
 
 - CG-C01 revision 2 (VAT on delivery, migration `095_vat_on_delivery.sql`, BookOne v2.70.0): a company that charges VAT on delivery invoices a website's delivery fee as a taxable "Delivery" line without a product, on 4050 Delivery charges, instead of freight. The invoice's delivery fee is now its freight plus its lines without a product, and the line comparison is over product lines only; a fee posted the other way still differs in VAT and total from the quote. Three new detector cases: a VAT-on-delivery order invoiced with a delivery line (passes); one invoiced as freight with VAT on the goods only (VAT and total); a fee charged twice, as freight and as a line (delivery and total).

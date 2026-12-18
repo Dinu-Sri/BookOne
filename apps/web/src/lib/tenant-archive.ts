@@ -34,6 +34,7 @@ import {
   tenantIsOperationallyEmpty,
   tenants,
   trialBalanceHash,
+  tenantAccessState,
   withTenantContext,
   ARCHIVE_EXPORT_NOTES,
   ARCHIVE_FORMAT,
@@ -121,10 +122,19 @@ export function isPrimaryCompanyOwner(user: Pick<SessionUser, 'jobSlug' | 'role'
   return (user.jobSlug || user.role || '').toLowerCase() === 'owner';
 }
 
-export async function requireArchiveOwner(): Promise<SessionUser> {
+/**
+ * The company's primary owner, with backup write access. `export: true` is for seeing and making a backup: in a
+ * read-only company (the access gate) the owner can still download everything, so read access is enough there.
+ * Restoring always needs write access, so it stays closed while the company is read-only.
+ */
+export async function requireArchiveOwner(opts?: { export?: boolean }): Promise<SessionUser> {
   const user = await requireTenantContext();
   if (!isPrimaryCompanyOwner(user)) {
     throw new Error('You do not have permission to do that.');
+  }
+  if (opts?.export && (await tenantAccessState(user.tenantId)) === 'read_only') {
+    await assertPermission('company.backup.read', 'read');
+    return user;
   }
   await assertPermission('company.backup.write', 'write');
   return user;
@@ -280,10 +290,12 @@ export async function prepareTenantArchive(password: string, confirm: string): P
   { ok: true; meta: PreparedArchiveMeta } | { ok: false; error: string }
 > {
   try {
-    const user = await requireArchiveOwner();
+    const user = await requireArchiveOwner({ export: true });
     const pwdError = validateArchivePassword(password, confirm);
     if (pwdError) return { ok: false, error: pwdError };
 
+    // A backup changes nothing in the books; it records the export (audit log, prepared file), so it may run while the
+    // company is read-only. Guard G26 still refuses any posting.
     return await withTenantContext(user.tenantId, async () => {
       const existing = await readStored(user.tenantId);
       if (existing && Date.now() - Date.parse(existing.meta.createdAt) < RATE_LIMIT_MS) {
@@ -426,7 +438,7 @@ export async function prepareTenantArchive(password: string, confirm: string): P
       });
 
       return { ok: true, meta };
-    });
+    }, { ignoreAccessState: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not create the backup.';
     return { ok: false, error: message };
@@ -437,7 +449,7 @@ export async function loadPreparedArchive(
   kind: 'data' | 'files',
 ): Promise<{ buffer: Buffer; fileName: string } | { error: string }> {
   try {
-    const user = await requireArchiveOwner();
+    const user = await requireArchiveOwner({ export: true });
     const pair = await readStored(user.tenantId);
     if (!pair) return { error: 'Create a backup first, then download the two files.' };
     if (kind === 'data') return { buffer: pair.data, fileName: pair.meta.dataFileName };
@@ -449,7 +461,7 @@ export async function loadPreparedArchive(
 
 export async function peekPreparedArchive(): Promise<PreparedArchiveMeta | null> {
   try {
-    const user = await requireArchiveOwner();
+    const user = await requireArchiveOwner({ export: true });
     const pair = await readStored(user.tenantId);
     return pair?.meta ?? null;
   } catch {

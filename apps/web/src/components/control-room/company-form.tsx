@@ -17,6 +17,9 @@ import { StatusBadge } from '@/components/module/list-page';
 import { Button } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { SelectField } from '@/components/ui/select-field';
+import { TextAreaField } from '@/components/ui/text-field';
+import { OPERATOR_ACCESS_REASONS, accessReasonLabel, companyStatusLabel } from '@/lib/access-state';
 
 const CREATE_TABS = [
   { id: 'profile', label: 'Profile' },
@@ -254,7 +257,10 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
     company.capabilityTier === 'full' ? 'full' : 'lite',
   );
   const [pending, startTransition] = useTransition();
-  const [confirm, setConfirm] = useState<null | 'suspend' | 'restore'>(null);
+  /** The status the operator is about to set (the access gate, PARTNER_PROGRAMME_DESIGN.md 6.10). */
+  const [confirm, setConfirm] = useState<null | 'active' | 'read_only' | 'suspended'>(null);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
 
   // Re-bind when opening a different company. Do not sync on every RSC refresh —
   // React 19 form actions reset to the first-render defaults and would uncheck
@@ -266,10 +272,13 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
     setCapabilityTier(company.capabilityTier === 'full' ? 'full' : 'lite');
   }, [company.id]);
 
-  const statusLabel = useMemo(
-    () => (company.status === 'suspended' ? 'suspended' : 'active'),
-    [company.status],
-  );
+  const statusLabel = useMemo(() => companyStatusLabel(company.status), [company.status]);
+
+  function openStatus(next: 'active' | 'read_only' | 'suspended') {
+    setReason(next === 'active' ? '' : company.accessReason && company.status !== 'active' ? company.accessReason : '');
+    setNote('');
+    setConfirm(next);
+  }
 
   function onPlanChange(next: string) {
     setPlan(next);
@@ -278,15 +287,22 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
 
   function runStatus() {
     if (!confirm) return;
+    if (confirm !== 'active' && !reason) {
+      pushStatusToast({ kind: 'error', message: 'Choose why.' });
+      return;
+    }
     const fd = new FormData();
     fd.set('id', company.id);
-    fd.set('status', confirm === 'suspend' ? 'suspended' : 'active');
+    fd.set('status', confirm);
+    fd.set('reason', reason);
+    fd.set('note', note);
     startTransition(async () => {
       try {
         await setPlatformCompanyStatusFromForm(fd);
         pushStatusToast({
           kind: 'success',
-          message: confirm === 'suspend' ? 'Company suspended' : 'Company restored',
+          message:
+            confirm === 'suspended' ? 'Company suspended' : confirm === 'read_only' ? 'Company is read-only' : 'Company is active',
         });
         setConfirm(null);
       } catch (e) {
@@ -324,7 +340,7 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
           ))}
         </div>
         <div className="cluster" style={{ marginLeft: 8, gap: 8 }}>
-          <StatusBadge status={statusLabel === 'active' ? 'active' : 'inactive'} />
+          <StatusBadge status={company.status === 'active' ? 'active' : 'inactive'} />
           <span style={{ fontSize: 12, color: 'var(--ink-muted)', textTransform: 'capitalize' }}>
             {company.environment}
           </span>
@@ -557,26 +573,76 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
             <div className="field">
               <label>Current status</label>
               <div className="cluster" style={{ gap: 10 }}>
-                <StatusBadge status={statusLabel === 'active' ? 'active' : 'inactive'} />
-                <span style={{ textTransform: 'capitalize' }}>{statusLabel}</span>
+                <StatusBadge status={company.status === 'active' ? 'active' : 'inactive'} />
+                <span>{statusLabel}</span>
               </div>
+              {company.status === 'read_only' || company.status === 'suspended' ? (
+                <small style={{ color: 'var(--ink-soft)', display: 'block', marginTop: 6 }}>
+                  {accessReasonLabel(company.accessReason)}
+                  {company.accessNote ? ` · ${company.accessNote}` : ''}
+                </small>
+              ) : null}
             </div>
             <div className="field field-full">
-              <label>Actions</label>
-              <div className="cluster" style={{ gap: 10 }}>
-                {company.status === 'suspended' ? (
-                  <Button variant="primary" type="button" onClick={() => setConfirm('restore')}>
-                    Restore company
-                  </Button>
-                ) : (
-                  <Button variant="secondary" type="button" onClick={() => setConfirm('suspend')}>
-                    Suspend company
-                  </Button>
-                )}
-              </div>
+              <label>Change status</label>
+              {company.status === 'archived' ? (
+                <small style={{ color: 'var(--ink-soft)' }}>An archived company keeps its status.</small>
+              ) : (
+                <div className="cluster" style={{ gap: 10, flexWrap: 'wrap' }}>
+                  {company.status !== 'active' ? (
+                    <Button variant="primary" type="button" onClick={() => openStatus('active')}>
+                      Make active
+                    </Button>
+                  ) : null}
+                  {company.status !== 'read_only' ? (
+                    <Button variant="secondary" type="button" onClick={() => openStatus('read_only')}>
+                      Make read-only
+                    </Button>
+                  ) : null}
+                  {company.status !== 'suspended' ? (
+                    <Button variant="secondary" type="button" onClick={() => openStatus('suspended')}>
+                      Suspend
+                    </Button>
+                  ) : null}
+                </div>
+              )}
               <small style={{ color: 'var(--ink-soft)', display: 'block', marginTop: 8 }}>
-                Suspended companies should not use the product; block at login in a follow-up if needed.
+                Read-only: people can sign in, see, print and export, but change nothing; the shop shows "Back soon" and
+                the Commerce API and AgentBridge are refused. Suspended: nobody can open the books. Nothing is deleted.
               </small>
+            </div>
+            <div className="field field-full">
+              <label>History</label>
+              {company.accessHistory.length === 0 ? (
+                <small style={{ color: 'var(--ink-soft)' }}>No changes of status yet.</small>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>When</th>
+                        <th>Change</th>
+                        <th>Why</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {company.accessHistory.map((e) => (
+                        <tr key={`${e.at}-${e.to}`}>
+                          <td className="num">{e.at.slice(0, 16).replace('T', ' ')}</td>
+                          <td>
+                            {e.from ? `${companyStatusLabel(e.from)} → ` : ''}
+                            {companyStatusLabel(e.to)}
+                          </td>
+                          <td>
+                            {accessReasonLabel(e.reason)}
+                            {e.note ? ` · ${e.note}` : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -593,18 +659,54 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
 
       <ConfirmDialog
         open={confirm !== null}
-        title={confirm === 'suspend' ? 'Suspend company?' : 'Restore company?'}
+        title={confirm === 'suspended' ? 'Suspend company?' : confirm === 'read_only' ? 'Make company read-only?' : 'Make company active?'}
         message={
-          confirm === 'suspend'
-            ? `Suspend ${company.name}? They should not continue operating until restored.`
-            : `Restore ${company.name} to active?`
+          confirm === 'suspended'
+            ? `Nobody can open ${company.name}'s books until it is active again. Its shop closes and its API keys and AgentBridge connections are refused. Nothing is deleted.`
+            : confirm === 'read_only'
+              ? `People in ${company.name} can still sign in, see, print and export, but cannot change anything. Its shop shows "Back soon".`
+              : `${company.name} can post, sell and use every channel again.`
         }
-        confirmLabel={confirm === 'suspend' ? 'Suspend' : 'Restore'}
-        tone={confirm === 'suspend' ? 'danger' : 'primary'}
+        confirmLabel={confirm === 'suspended' ? 'Suspend' : confirm === 'read_only' ? 'Make read-only' : 'Make active'}
+        tone={confirm === 'suspended' ? 'danger' : confirm === 'read_only' ? 'warning' : 'primary'}
         busy={pending}
         onCancel={() => setConfirm(null)}
         onConfirm={runStatus}
-      />
+      >
+        {confirm && confirm !== 'active' ? (
+          <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+            <SelectField
+              id="company-access-reason"
+              label="Why"
+              value={reason}
+              onChange={setReason}
+              required
+              options={OPERATOR_ACCESS_REASONS.map((r) => ({ value: r, label: accessReasonLabel(r) }))}
+              placeholder="Choose a reason…"
+            />
+            <TextAreaField
+              id="company-access-note"
+              label="Note (shown to the company)"
+              value={note}
+              maxLength={500}
+              rows={3}
+              onChange={(e) => setNote(e.target.value)}
+              help="Optional. Plain words the owner will read, such as which invoice is unpaid."
+            />
+          </div>
+        ) : (
+          <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+            <TextAreaField
+              id="company-access-note"
+              label="Note (optional)"
+              value={note}
+              maxLength={500}
+              rows={2}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

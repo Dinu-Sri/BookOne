@@ -26,8 +26,13 @@ export const tenants = pgTable('tenants', {
    * Health-check suite may only run when environment = staging.
    */
   environment: varchar('environment', { length: 20 }).notNull().default('production'),
-  /** active | suspended */
+  /** active | read_only | suspended | archived. The access gate (migration 090) reads it through public.tenant_access_state. */
   status: varchar('status', { length: 20 }).notNull().default('active'),
+  /** Why the company is read-only or suspended (migration 090; guard G26 requires it). */
+  accessReason: varchar('access_reason', { length: 30 }),
+  accessNote: varchar('access_note', { length: 500 }),
+  accessChangedAt: timestamp('access_changed_at', { withTimezone: true }),
+  accessChangedBy: uuid('access_changed_by'),
   /** Feature flags for sellable modules */
   modules: jsonb('modules').$type<TenantModulesJson>().notNull().default({}),
   /**

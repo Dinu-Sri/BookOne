@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireTenantContext } from '@bookone/auth';
+import { getSession } from '@bookone/auth';
 import {
   and,
   eq,
@@ -32,10 +32,20 @@ export type WorkspaceOption = {
 };
 
 /**
+ * The signed-in user, even when their current company is suspended: the suspended page lets them switch to another
+ * company they belong to (the access gate, PARTNER_PROGRAMME_DESIGN.md 6.10). Membership is still checked below.
+ */
+async function signedInUser(): Promise<{ id: string; tenantId: string }> {
+  const session = await getSession();
+  if (!session?.user?.id) throw new Error('Not signed in.');
+  return { id: session.user.id, tenantId: session.user.tenantId };
+}
+
+/**
  * Workspaces the signed-in user can open (membership), including archived sole after incorporate.
  */
 export async function listMyWorkspaces(): Promise<WorkspaceOption[]> {
-  const user = await requireTenantContext();
+  const user = await signedInUser();
 
   const rows = await platformDb()
     .select({
@@ -81,7 +91,7 @@ export async function switchWorkspace(tenantId: string): Promise<
   { ok: true; homePath: string } | { ok: false; error: string }
 > {
   try {
-    const user = await requireTenantContext();
+    const user = await signedInUser();
     if (!tenantId) return { ok: false, error: 'Missing workspace.' };
 
     const [membership] = await platformDb()

@@ -81,6 +81,14 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g24_usage', 'ai_usage_month', '087'),
   t('cg_g24_ai_cases', 'bank_reconciliation_cases', '088'),
   t('cg_g24_run_links', 'ai_runs', '088'),
+  t('cg_g26_tenant_status', 'tenants', '090'),
+  t('cg_g26_tenant_history', 'tenants', '090'),
+  t('cg_g26_access_events', 'tenant_access_events', '090'),
+  t('cg_g00_gate_transactions', 'transactions', '090'),
+  t('cg_g00_gate_entries', 'journal_entries', '090'),
+  t('cg_g00_gate_movements', 'inventory_movements', '090'),
+  t('cg_g00_gate_allocations', 'settlement_allocations', '090'),
+  t('cg_g00_gate_documents', 'business_documents', '090'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -156,6 +164,10 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g25_sites', '089'),
   f('trg_g25_hosts', '089'),
   f('trg_g25_order_quote', '089'),
+  f('trg_g26_tenant_status', '090'),
+  f('trg_g26_tenant_history', '090'),
+  f('trg_g26_access_events', '090'),
+  f('trg_g26_gate', '090'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

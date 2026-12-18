@@ -466,6 +466,7 @@ export async function createPlatformCompanyFromForm(formData: FormData): Promise
   const tenantId = randomUUID();
   const existingUserId = await lookupUserIdByEmail(ownerEmail);
 
+  // A new company has no row until this transaction inserts it, so the access gate would read it as suspended.
   await withTenantContext(tenantId, async () => {
     await db().transaction(async (tx) => {
       const [tenant] = await tx
@@ -537,7 +538,7 @@ export async function createPlatformCompanyFromForm(formData: FormData): Promise
         });
       }
     });
-  });
+  }, { ignoreAccessState: true });
 
   await writeAudit({
     actorUserId: actor.id,

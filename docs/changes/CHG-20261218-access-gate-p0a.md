@@ -63,3 +63,14 @@ A company is **active**, **read-only** or **suspended**. One database function, 
 - `apps/web/src/app/actions/{platform,workspace,workspace-switch}.ts`, `apps/web/src/app/company-suspended/page.tsx`, `apps/web/src/app/company/backup/page.tsx`, `apps/web/src/components/control-room/company-form.tsx`, `apps/web/src/components/layout/bookone-shell.tsx`, `apps/web/src/app/globals.css`
 - `apps/web/src/lib/{access,access-state,module-access,coreguard-errors,coreguard-error-map,coreguard-labels,tenant-archive,commerce-runtime,commerce-background,agent-bridge-runtime}.ts`, routes `api/agent-bridge/mcp`, `api/agent-bridge/v1/[...path]`, `api/storefront/v1/[...path]`
 - Docs: `docs/PARTNER_PROGRAMME_DESIGN.md` 6.10, `docs/coreguard/{CHANGELOG,IMPLEMENTATION_GUIDE}.md`, `docs/KNOWN_ERRORS.md`, `docs/commerce/openapi.yaml`, help `getting-started/company-status.mdx` (new), `getting-started/accuracy.mdx`, `developers/errors.mdx`; this CHG, TASK_LOG, PROJECT_STATUS, ROADMAP_REMAINING.
+
+## Follow-up fix (v2.72.1)
+
+The CoreGuard lab failed in CI on 3c663fd (Production Check and Docker web image). Two causes, both found by `coreguard-platform-paths-postgres` and `coreguard-ledger-writers-postgres` with `COREGUARD_PILOT=1`, which the local run before the push had skipped:
+
+- **Control Room → new company was refused.** `createPlatformCompanyFromForm` opens `withTenantContext` on the new company's id before its row exists. An unknown company reads as suspended, so the connection was read-only and the `INSERT INTO tenants` failed. That one call now passes `{ ignoreAccessState: true }`. The other ways to create a company (sign-up, Company settings → new company, sole trader → company) insert through `platformDb()` and were not affected.
+- **The pilot clean-up could not delete its companies.** Every new company now has an access history row (G26 part 7), and `cleanupPilotSeed` did not delete it, so `DELETE FROM tenants` hit the foreign key. The clean-up already runs with the maintenance reason, which the G26 history guard lets through; it now deletes `tenant_access_events` for each pilot company.
+
+The pilot test's clean-up hook now has the same 120-second limit as its set-up hook (it timed out at the default 10 seconds on a slower machine).
+
+Checks: the 12 lab auth files pass locally with `COREGUARD_PILOT=1` (79 tests); lint, typecheck, `pnpm turbo run test`; `pnpm coreguard:lab` migrate, guards (50), flows (32), detectors (190), golden and restore-agreement passed, and the pilot step passed after the hook limit.

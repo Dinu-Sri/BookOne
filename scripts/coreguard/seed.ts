@@ -350,6 +350,9 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM tenant_roles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM company_profiles WHERE tenant_id = ${tenantId}`;
         await sql`UPDATE users SET active_tenant_id = NULL WHERE active_tenant_id = ${tenantId}`;
+        // The access history (migration 090) names the company; the maintenance reason lets it go.
+        const accessEvents = await sql<{ t: string | null }[]>`SELECT to_regclass('public.tenant_access_events')::text AS t`;
+        if (accessEvents[0]?.t) await sql`DELETE FROM tenant_access_events WHERE tenant_id = ${tenantId}`;
       }
       // Last: a person of one company can have rows in another one.
       await sql`DELETE FROM users WHERE tenant_id = ANY(${tenantIds})`;

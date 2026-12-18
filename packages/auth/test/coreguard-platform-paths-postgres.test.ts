@@ -84,7 +84,7 @@ describe.skipIf(!runPg)('sign-in, workspaces and Control Room on the restricted 
     await admin`DELETE FROM platform_audit_events WHERE actor_user_id = ${seed.companies.alpha.owner.id}`;
     await admin.end({ timeout: 5 });
     await cleanupPilotSeed(adminUrl, seed);
-  });
+  }, 120_000);
 
   it('a new person gets one workspace, and finds it again on the next sign-in', async () => {
     who.email = newEmail();

@@ -1,3 +1,9 @@
+## 2026-12-18 — Fix: new companies in Control Room and the CoreGuard pilot clean-up after the access gate (v2.72.1)
+
+- Control Room → new company opened a read-only connection (an unknown company reads as suspended); that call now ignores the access state.
+- `cleanupPilotSeed` deletes each pilot company's access history, so the CoreGuard lab can remove its companies again.
+- CHG: `docs/changes/CHG-20261218-access-gate-p0a.md` (Follow-up fix).
+
 ## 2026-12-18 — The access gate: active, read-only or suspended (P0a, v2.72.0, item 12)
 
 Owner: "Start P0a access gate". Then "Start full P0 now". Changes:

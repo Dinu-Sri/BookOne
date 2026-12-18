@@ -269,7 +269,7 @@ export function SubscriptionPanel({
                     <td>
                       <Link href={`/control-room/billing/invoices/${i.id}`}>{i.documentNumber}</Link>
                     </td>
-                    <td className="asset-wrap">{periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
+                    <td className="asset-wrap">{i.kind === 'ai_credits' ? 'AI credits' : periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
                     <td className="billing-nowrap">{longDate(i.dueDate)}</td>
                     <td className="td-num billing-nowrap">{formatPriceText(i.total)}</td>
                     <td>

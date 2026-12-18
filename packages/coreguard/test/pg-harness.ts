@@ -44,6 +44,7 @@ export const STEP2_MIGRATIONS = [
   '090_access_gate.sql',
   '096_platform_billing.sql',
   '097_platform_invoices.sql',
+  '098_ai_credits.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

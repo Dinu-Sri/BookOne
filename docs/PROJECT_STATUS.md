@@ -1,3 +1,14 @@
+## 2026-12-18 — AI credits (v2.75.0, item 12)
+
+Owner: "once you successfully commit and push, you can start the next phase as well" (after P0c). The AI credits slice of PARTNER_PROGRAMME_DESIGN.md 6.7. Changes:
+- **Credits replace plan budgets:** 1 credit = LKR 1; a finished AI run is charged provider cost × markup (1.5) and paid from the month's allowance (1,000; 300 for a trial), then bought credits, oldest first. With none left the next run is refused; the rest of BookOne keeps working.
+- **Buying:** Settings → Subscription → AI credits issues an AI credits invoice from the billing company (credited to 2420, credits not yet used); the credits are added when it is paid, valid 12 months. Paying it never changes access; dunning ignores it.
+- **Control Room:** AI → Defaults credit settings, Companies with credits and **Give credits**; Billing → Settings AI credits account.
+- **Screens:** AI settings and the AI panel show credits.
+- **Fix found in the browser run:** a payment whose receipt posted but whose BookOne payment was not written is now linked on retry instead of posting a second receipt.
+- **CoreGuard 2.27.0:** migration 098, guard G24 part 2 (credit lots, usage, draws) and a G26 rule for AI credit invoices, CG-X03 revision 2, CG-R10 revision 4.
+CHG-20261218-ai-credits.md.
+
 ## 2026-12-18 — BookOne invoices, payments and dunning (P0c, v2.74.0, item 12)
 
 Owner: "Start P0c". The second billing slice. Changes:

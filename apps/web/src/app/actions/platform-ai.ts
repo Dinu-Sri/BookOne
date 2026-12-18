@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { anthropicAdapter, openAiCompatibleAdapter, parseSecretsKey, ROLES, sealSecret, type ModelSpec, type Provider, type Role } from '@bookone/ai';
 import { requireTenantContext } from '@bookone/auth';
 import { platformSql } from '@bookone/db';
-import { aiLimitLkr, aiMonth, budgetState, type BudgetState, type PlanBudgets } from '@/lib/ai-budget';
+import { aiMonth } from '@/lib/ai-budget';
 import {
   asRoles,
   catalogModel,
@@ -25,7 +25,6 @@ import {
   type ProviderRow,
 } from '@/lib/ai-catalog';
 import { coreguardErrorInfo } from '@/lib/coreguard-error-map';
-import { PLANS } from '@/lib/platform-modules';
 
 type Result<T = undefined> = ({ ok: true } & (T extends undefined ? object : { value: T })) | { ok: false; error: string };
 
@@ -105,12 +104,24 @@ export type AiCompanyView = {
   companyOn: boolean;
   overrides: Role[];
   usedLkr: number;
-  limitLkr: number;
-  platformBudgetLkr: number | null;
   ownerBudgetLkr: number | null;
-  budget: BudgetState;
+  /** AI credits that can be used now, or null when the company has never had any. */
+  creditsAvailable: number | null;
+  allowanceLeft: number;
+  purchasedLeft: number;
+  /** over: no credits left (or the owner's limit used); near: fewer than the warning level. */
+  budget: 'ok' | 'near' | 'over';
   runs: number;
   lastRunAt: string | null;
+};
+
+/** AI credits (design 6.7, migration 098): 1 credit = LKR 1 at the provider cost × the markup. */
+export type AiCreditSettings = {
+  markup: number;
+  monthlyAllowance: number;
+  trialAllowance: number;
+  validMonths: number;
+  lowWarning: number;
 };
 
 export type AiSpendRow = {
@@ -127,7 +138,7 @@ export type AiConsole = {
   settings: {
     enabled: boolean;
     roles: Partial<Record<Role, string[]>>;
-    planBudgets: PlanBudgets;
+    credits: AiCreditSettings;
     usdToLkr: number;
     updatedAt: string | null;
   };
@@ -164,11 +175,13 @@ export async function getAiConsole(): Promise<AiConsole> {
   const month = aiMonth();
   const sql = pg();
   const [settingsRows, providerRows, modelRows, companyRows, aiSettingsRows, usageRows, runRows, byProvider, byAgent, last24, failureRows] = await Promise.all([
-    sql`SELECT enabled, roles, plan_budgets, usd_to_lkr, updated_at FROM platform_ai_settings WHERE id = 1`,
+    sql`SELECT enabled, roles, usd_to_lkr, updated_at, credit_markup, monthly_allowance_credits, trial_allowance_credits, purchase_valid_months,
+               low_credit_warning
+          FROM platform_ai_settings WHERE id = 1`,
     sql<ProviderRow[]>`SELECT * FROM platform_ai_providers ORDER BY array_position(ARRAY['anthropic','openai','deepseek','openrouter']::varchar[], provider)`,
     sql<ModelRow[]>`SELECT * FROM platform_ai_models ORDER BY retired_at NULLS FIRST, provider, display_name`,
     sql`SELECT id, name, plan, status, modules FROM public.bookone_platform_list_tenants()`,
-    sql`SELECT tenant_id, enabled, roles, platform_budget_lkr, owner_budget_lkr FROM ai_settings`,
+    sql`SELECT tenant_id, enabled, roles, owner_budget_lkr FROM ai_settings`,
     sql`SELECT tenant_id, sum(cost_lkr) AS cost_lkr FROM ai_usage_month WHERE month = ${month} GROUP BY tenant_id`,
     sql`SELECT tenant_id, count(*) FILTER (WHERE to_char(started_at AT TIME ZONE 'Asia/Colombo', 'YYYY-MM') = ${month}) AS runs, max(started_at) AS last_at
           FROM ai_runs GROUP BY tenant_id`,
@@ -192,7 +205,17 @@ export async function getAiConsole(): Promise<AiConsole> {
   const s = settingsRows[0];
   if (!s) throw new Error('The AI tables are not set up yet (migration 087).');
   const roles = roleLists(s.roles);
-  const planBudgets = (s.plan_budgets ?? {}) as PlanBudgets;
+  const creditSettings: AiCreditSettings = {
+    markup: n(s.credit_markup),
+    monthlyAllowance: n(s.monthly_allowance_credits),
+    trialAllowance: n(s.trial_allowance_credits),
+    validMonths: n(s.purchase_valid_months),
+    lowWarning: n(s.low_credit_warning),
+  };
+  const balances = await sql`
+    SELECT l.tenant_id, b.allowance_left, b.purchased_left, b.available
+      FROM (SELECT DISTINCT tenant_id FROM ai_credit_lots) l CROSS JOIN LATERAL public.ai_credit_balance(l.tenant_id) b`;
+  const credit = new Map(balances.map((b) => [String(b.tenant_id), { available: n(b.available), allowance: n(b.allowance_left), purchased: n(b.purchased_left) }]));
 
   const companyRoles = new Map<string, Partial<Record<Role, string[]>>>();
   const aiByTenant = new Map<string, Record<string, unknown>>();
@@ -232,15 +255,16 @@ export async function getAiConsole(): Promise<AiConsole> {
       const id = String(c.id);
       const ai = aiByTenant.get(id);
       const plan = String(c.plan ?? 'starter');
-      const platformBudgetLkr = numOrNull(ai?.platform_budget_lkr);
       const ownerBudgetLkr = numOrNull(ai?.owner_budget_lkr);
-      const limitLkr = aiLimitLkr({
-        plan,
-        planBudgets,
-        platformBudgetLkr,
-        ownerBudgetLkr,
-      });
       const usedLkr = used.get(id) ?? 0;
+      const cr = credit.get(id);
+      const budget: AiCompanyView['budget'] = !cr
+        ? 'ok'
+        : cr.available <= 0 || (ownerBudgetLkr !== null && usedLkr >= ownerBudgetLkr)
+          ? 'over'
+          : cr.available < creditSettings.lowWarning
+            ? 'near'
+            : 'ok';
       const modules = (typeof c.modules === 'string' ? JSON.parse(c.modules) : c.modules) as Record<string, unknown> | null;
       const overrides = companyRoles.get(id) ?? {};
       return {
@@ -252,10 +276,11 @@ export async function getAiConsole(): Promise<AiConsole> {
         companyOn: ai ? Boolean(ai.enabled) : true,
         overrides: ROLES.filter((r) => (overrides[r]?.length ?? 0) > 0),
         usedLkr,
-        limitLkr,
-        platformBudgetLkr,
         ownerBudgetLkr,
-        budget: budgetState(usedLkr, limitLkr),
+        creditsAvailable: cr ? cr.available : null,
+        allowanceLeft: cr?.allowance ?? 0,
+        purchasedLeft: cr?.purchased ?? 0,
+        budget,
         runs: runs.get(id)?.runs ?? 0,
         lastRunAt: runs.get(id)?.lastAt ?? null,
       };
@@ -267,7 +292,7 @@ export async function getAiConsole(): Promise<AiConsole> {
     settings: {
       enabled: Boolean(s.enabled),
       roles,
-      planBudgets,
+      credits: creditSettings,
       usdToLkr: Number(s.usd_to_lkr),
       updatedAt: iso(s.updated_at),
     },
@@ -651,7 +676,7 @@ export async function retireAiModel(id: string): Promise<Result> {
 
 export async function saveAiDefaults(input: {
   roles: Partial<Record<string, string[]>>;
-  planBudgets: Record<string, number>;
+  credits: AiCreditSettings;
   usdToLkr: number;
 }): Promise<Result> {
   const actor = await requirePlatformAdmin();
@@ -671,17 +696,14 @@ export async function saveAiDefaults(input: {
       ok: false,
       error: 'The main and light roles always need a model.',
     };
-  const budgets: Record<string, number> = {};
-  for (const key of ['default', ...PLANS]) {
-    const v = input.planBudgets[key];
-    if (v === undefined && key !== 'default') continue;
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 10_000_000)
-      return {
-        ok: false,
-        error: 'Budgets are LKR amounts from 0 to 10,000,000.',
-      };
-    budgets[key] = Math.round(v * 100) / 100;
-  }
+  const c = input.credits;
+  const whole = (v: number, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
+  if (!Number.isFinite(c.markup) || c.markup < 1 || c.markup > 10) return { ok: false, error: 'The markup is from 1 to 10 (1.5 adds half).' };
+  if (!whole(c.monthlyAllowance, 0, 1_000_000) || !whole(c.trialAllowance, 0, 1_000_000))
+    return { ok: false, error: 'Allowances are whole numbers of credits from 0 to 1,000,000.' };
+  if (!whole(c.validMonths, 1, 60)) return { ok: false, error: 'Bought credits stay valid for 1 to 60 months.' };
+  if (!whole(c.lowWarning, 0, 1_000_000)) return { ok: false, error: 'The warning level is a whole number of credits.' };
+  const credits = { ...c, markup: Math.round(c.markup * 1000) / 1000 };
   if (!Number.isFinite(input.usdToLkr) || input.usdToLkr < 1 || input.usdToLkr > 10_000)
     return { ok: false, error: 'Enter the rate as LKR for one US dollar.' };
   try {
@@ -696,18 +718,28 @@ export async function saveAiDefaults(input: {
           };
       }
     }
-    const [before] = await pg()`SELECT roles, plan_budgets, usd_to_lkr FROM platform_ai_settings WHERE id = 1`;
+    const [before] = await pg()`
+      SELECT roles, usd_to_lkr, credit_markup, monthly_allowance_credits, trial_allowance_credits, purchase_valid_months, low_credit_warning
+        FROM platform_ai_settings WHERE id = 1`;
     await inTx(async (q) => {
-      await q`UPDATE platform_ai_settings SET roles = ${JSON.stringify(roles)}::jsonb, plan_budgets = ${JSON.stringify(budgets)}::jsonb, usd_to_lkr = ${input.usdToLkr},
-                        updated_at = now(), updated_by = ${actor.id}
+      await q`UPDATE platform_ai_settings SET roles = ${JSON.stringify(roles)}::jsonb, usd_to_lkr = ${input.usdToLkr},
+                        credit_markup = ${credits.markup}, monthly_allowance_credits = ${credits.monthlyAllowance},
+                        trial_allowance_credits = ${credits.trialAllowance}, purchase_valid_months = ${credits.validMonths},
+                        low_credit_warning = ${credits.lowWarning}, updated_at = now(), updated_by = ${actor.id}
                   WHERE id = 1`;
       await audit(q, actor.id, 'ai.defaults.update', 'AI defaults saved', {
         before: {
           roles: before?.roles,
-          planBudgets: before?.plan_budgets,
           usdToLkr: Number(before?.usd_to_lkr),
+          credits: {
+            markup: Number(before?.credit_markup),
+            monthlyAllowance: Number(before?.monthly_allowance_credits),
+            trialAllowance: Number(before?.trial_allowance_credits),
+            validMonths: Number(before?.purchase_valid_months),
+            lowWarning: Number(before?.low_credit_warning),
+          },
         },
-        after: { roles, planBudgets: budgets, usdToLkr: input.usdToLkr },
+        after: { roles, usdToLkr: input.usdToLkr, credits },
       });
     });
     done();
@@ -719,36 +751,34 @@ export async function saveAiDefaults(input: {
 
 // ---------- Companies ----------
 
-/** The super admin's monthly AI limit for one company (null: its plan's). The owner may still set a lower one. */
-export async function setAiCompanyBudget(input: { tenantId: string; lkr: number | null }): Promise<Result> {
+/**
+ * Goodwill or corrective AI credits for one company (design 6.7), with a reason. They are used after the month's allowance,
+ * oldest first, and stay valid for the purchase validity. The database (ai_credit_adjust) refuses any login but the platform's.
+ */
+export async function giveAiCredits(input: { tenantId: string; credits: number; note: string }): Promise<Result> {
   const actor = await requirePlatformAdmin();
   if (!/^[0-9a-f-]{36}$/i.test(input.tenantId)) return { ok: false, error: 'Unknown company.' };
-  if (input.lkr !== null && (!Number.isFinite(input.lkr) || input.lkr < 0 || input.lkr > 10_000_000))
-    return {
-      ok: false,
-      error: 'Enter an LKR amount from 0 to 10,000,000, or leave it empty for the plan amount.',
-    };
-  const lkr = input.lkr === null ? null : Math.round(input.lkr * 100) / 100;
+  if (!Number.isInteger(input.credits) || input.credits < 1 || input.credits > 100_000)
+    return { ok: false, error: 'Give a whole number of credits from 1 to 100,000.' };
+  const note = input.note.trim();
+  if (note.length < 3) return { ok: false, error: 'Say why the credits are given.' };
   try {
     const [company] = await pg()`SELECT name FROM tenants WHERE id = ${input.tenantId}`;
     if (!company) return { ok: false, error: 'Unknown company.' };
-    const [before] = await pg()`SELECT platform_budget_lkr FROM ai_settings WHERE tenant_id = ${input.tenantId}`;
-    if (numOrNull(before?.platform_budget_lkr) === lkr) return { ok: true };
     await inTx(async (q) => {
-      await q`INSERT INTO ai_settings (tenant_id, platform_budget_lkr, updated_by) VALUES (${input.tenantId}, ${lkr}, ${actor.id})
-                 ON CONFLICT (tenant_id) DO UPDATE SET platform_budget_lkr = EXCLUDED.platform_budget_lkr, updated_at = now(), updated_by = EXCLUDED.updated_by`;
+      await q`SELECT public.ai_credit_adjust(${input.tenantId}, ${input.credits}, ${note.slice(0, 300)}, ${actor.id})`;
       await audit(
         q,
         actor.id,
-        'ai.company.budget',
-        `${String(company.name)}: AI limit ${lkr === null ? 'set to the plan amount' : `LKR ${lkr.toLocaleString('en-LK', { minimumFractionDigits: 2 })} a month`}`,
-        { before: numOrNull(before?.platform_budget_lkr), after: lkr },
+        'ai.company.credits',
+        `${String(company.name)}: ${input.credits.toLocaleString('en-LK')} AI credits given (${note.slice(0, 120)})`,
+        { credits: input.credits, note },
         input.tenantId,
       );
     });
     done();
     return { ok: true };
   } catch (e) {
-    return failure(e, 'Could not save the limit.');
+    return failure(e, 'Could not give the credits.');
   }
 }

@@ -34,13 +34,15 @@ export type InvoiceSettings = {
   suspendedAfterDays: number;
   incomeAccountCode: string;
   bankAccountCode: string;
+  /** Liability for AI credits sold and not yet used (design 6.7; the accountant confirms, Q11). */
+  aiCreditAccountCode: string;
   howToPay: string;
 };
 
 export async function invoiceSettings(): Promise<InvoiceSettings> {
   const [row] = await sqlp()`
     SELECT b.billing_tenant_id, t.name AS billing_name, b.payment_terms_days, b.reminder_days, b.past_due_after_days,
-           b.read_only_after_days, b.suspended_after_days, b.income_account_code, b.bank_account_code, b.how_to_pay
+           b.read_only_after_days, b.suspended_after_days, b.income_account_code, b.bank_account_code, b.ai_credit_account_code, b.how_to_pay
       FROM platform_billing_settings b LEFT JOIN tenants t ON t.id = b.billing_tenant_id
      WHERE b.id = 1`;
   const days = (value: unknown, fallback: number) => (value === null || value === undefined ? fallback : Number(value));
@@ -54,6 +56,7 @@ export async function invoiceSettings(): Promise<InvoiceSettings> {
     suspendedAfterDays: days(row?.suspended_after_days, 60),
     incomeAccountCode: text(row?.income_account_code) || '4000',
     bankAccountCode: text(row?.bank_account_code) || '1100',
+    aiCreditAccountCode: text(row?.ai_credit_account_code) || '2420',
     howToPay: text(row?.how_to_pay),
   };
 }
@@ -78,6 +81,7 @@ export async function saveInvoiceSettings(input: {
   suspendedAfterDays: number;
   incomeAccountCode: string;
   bankAccountCode: string;
+  aiCreditAccountCode: string;
   howToPay: string;
   actorUserId: string;
 }): Promise<void> {
@@ -93,23 +97,26 @@ export async function saveInvoiceSettings(input: {
   if (reminders.length > 6) throw new Error('At most six reminders.');
   const income = input.incomeAccountCode.trim();
   const bank = input.bankAccountCode.trim();
+  const aiCredit = input.aiCreditAccountCode.trim() || '2420';
   if (input.billingTenantId) {
     const [company] = await sqlp()`
       SELECT id, public.tenant_access_state(id) AS state FROM tenants WHERE id = ${input.billingTenantId}::uuid AND voided_at IS NULL`;
     if (!company) throw new Error('That company was not found.');
     if (String(company.state) !== 'full') throw new Error('The billing company must be active.');
     const accounts = await sqlp()`
-      SELECT code, type FROM accounts WHERE tenant_id = ${input.billingTenantId}::uuid AND code IN (${income}, ${bank})`;
+      SELECT code, type FROM accounts WHERE tenant_id = ${input.billingTenantId}::uuid AND code IN (${income}, ${bank}, ${aiCredit})`;
     const kind = (code: string) => accounts.find((a) => String(a.code) === code)?.type;
     if (kind(income) !== 'revenue') throw new Error(`The billing company has no income account ${income}.`);
     if (kind(bank) !== 'asset') throw new Error(`The billing company has no bank account ${bank}.`);
+    if (kind(aiCredit) !== 'liability')
+      throw new Error(`The billing company has no liability account ${aiCredit} for AI credits not yet used. Add it to its chart of accounts, or enter another.`);
   }
   await sqlp()`
     UPDATE platform_billing_settings
        SET billing_tenant_id = ${input.billingTenantId}::uuid, payment_terms_days = ${input.paymentTermsDays},
            reminder_days = ${reminders}::integer[], past_due_after_days = ${input.pastDueAfterDays},
            read_only_after_days = ${input.readOnlyAfterDays}, suspended_after_days = ${input.suspendedAfterDays},
-           income_account_code = ${income || '4000'}, bank_account_code = ${bank || '1100'},
+           income_account_code = ${income || '4000'}, bank_account_code = ${bank || '1100'}, ai_credit_account_code = ${aiCredit},
            how_to_pay = ${input.howToPay.trim().slice(0, 1000) || null},
            updated_at = now(), updated_by = ${input.actorUserId}::uuid
      WHERE id = 1`;
@@ -430,7 +437,8 @@ export async function choosePlan(input: { tenantId: string; period: 'month' | 'y
   const reason = text(sub.status_reason);
   const allowed = status === 'trial' || status === 'active' || (status === 'read_only' && reason === 'trial_ended');
   if (!allowed) throw new Error('Contact BookOne to change this subscription.');
-  const [open] = await sql`SELECT document_number FROM platform_invoices WHERE subscription_id = ${String(sub.id)}::uuid AND status = 'open' LIMIT 1`;
+  const [open] = await sql`
+    SELECT document_number FROM platform_invoices WHERE subscription_id = ${String(sub.id)}::uuid AND kind = 'subscription' AND status = 'open' LIMIT 1`;
   if (open) throw new Error(`Invoice ${String(open.document_number)} is waiting to be paid.`);
   const [paid] = await sql`SELECT 1 FROM platform_invoices WHERE subscription_id = ${String(sub.id)}::uuid AND kind = 'subscription' AND status = 'paid' LIMIT 1`;
   if (paid && status === 'active') throw new Error('Your plan renews by itself; BookOne sends the next invoice when this period ends.');
@@ -439,6 +447,180 @@ export async function choosePlan(input: { tenantId: string; period: 'month' | 'y
   const start = status === 'trial' && trialEnd > String(sub.today) ? trialEnd : String(sub.today);
   const issued = await issueSubscriptionInvoice({ subscriptionId: String(sub.id), periodStart: start, actorUserId: input.actorUserId });
   return { invoiceId: issued.invoiceId, documentNumber: issued.documentNumber };
+}
+
+// ---------- AI credits ----------
+
+export type AiPackOption = { code: string; name: string; credits: number; price: string; priceId: string };
+
+/** The AI credit packs on sale today (public, one-off prices; design 6.7), smallest first. */
+export async function aiPackOptions(): Promise<AiPackOption[]> {
+  const rows = await sqlp()`
+    SELECT p.code, p.name, p.credits, pr.id AS price_id, pr.amount::text AS amount
+      FROM platform_products p
+      JOIN LATERAL (
+        SELECT id, amount FROM platform_prices
+         WHERE product_code = p.code AND audience = 'public' AND period = 'once' AND effective_from <= current_date
+         ORDER BY effective_from DESC LIMIT 1
+      ) pr ON true
+     WHERE p.kind = 'ai_pack' AND coalesce(p.credits, 0) > 0
+     ORDER BY p.credits`;
+  return rows.map((r) => ({ code: String(r.code), name: String(r.name), credits: Number(r.credits), price: String(r.amount), priceId: String(r.price_id) }));
+}
+
+/**
+ * Sells AI credit packs to a company (design 6.7): a BookOne invoice of kind ai_credits, posted in the billing company to the
+ * AI credits liability account. The credits are added when it is paid (the database does that, migration 098); unpaid, it is
+ * never chased. One open AI credits invoice at a time. Retry-safe like subscription invoices (tag, idempotency key).
+ */
+export async function issueAiCreditInvoice(input: {
+  tenantId: string;
+  packCode: string;
+  quantity: number;
+  actorUserId: string | null;
+  /** An operator posts as themselves in the billing company; a customer's order is posted as its owner. */
+  asOperator: boolean;
+}): Promise<{ invoiceId: string; documentNumber: string }> {
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 20) throw new Error('Choose 1 to 20 packs.');
+  const settings = await invoiceSettings();
+  const billing = settings.billingTenantId;
+  if (!billing) throw new Error('BookOne cannot take AI credit orders yet. Try again later, or contact BookOne.');
+  if (input.tenantId === billing) throw new Error('The billing company does not invoice itself.');
+  const sql = sqlp();
+  const [sub] = await sql`
+    SELECT s.id, s.status, t.name AS tenant_name, current_date::text AS today
+      FROM platform_subscriptions s, tenants t
+     WHERE s.id = public.tenant_subscription_id(${input.tenantId}::uuid) AND t.id = ${input.tenantId}::uuid`;
+  if (!sub) throw new Error('This company has no BookOne subscription. Contact BookOne.');
+  if (String(sub.status) === 'cancelled') throw new Error('This subscription is cancelled.');
+  const [open] = await sql`
+    SELECT document_number FROM platform_invoices WHERE tenant_id = ${input.tenantId}::uuid AND kind = 'ai_credits' AND status = 'open' LIMIT 1`;
+  if (open) throw new Error(`Invoice ${String(open.document_number)} for AI credits is waiting to be paid.`);
+  const pack = (await aiPackOptions()).find((p) => p.code === input.packCode);
+  if (!pack) throw new Error('Choose a pack from the list.');
+  const [account] = await sql`
+    SELECT type FROM accounts WHERE tenant_id = ${billing}::uuid AND code = ${settings.aiCreditAccountCode} LIMIT 1`;
+  if (!account || String(account.type) !== 'liability') {
+    console.error(`[billing] AI credits account ${settings.aiCreditAccountCode} is missing in the billing company`);
+    throw new Error('BookOne cannot take AI credit orders right now. Try again later, or contact BookOne.');
+  }
+
+  const today = String(sub.today);
+  const unitCents = toCents(pack.price);
+  const lineCents = unitCents * BigInt(input.quantity);
+  const credits = pack.credits * input.quantity;
+  const description = `${pack.name}: ${credits.toLocaleString('en-LK')} AI credits for ${String(sub.tenant_name)}, valid 12 months from payment`;
+  const [count] = await sql`SELECT count(*)::int AS n FROM platform_invoices WHERE tenant_id = ${input.tenantId}::uuid AND kind = 'ai_credits'`;
+  const n = Number(count?.n ?? 0);
+  const tag = `BookOne ref ${input.tenantId.slice(0, 8)}-ai-${n}`;
+  const [orphan] = await sql`
+    SELECT d.id FROM business_documents d
+     WHERE d.tenant_id = ${billing}::uuid AND d.document_type = 'sales_invoice' AND d.posted_at IS NOT NULL
+       AND d.status <> 'void' AND d.notes LIKE ${'%' + tag}
+       AND NOT EXISTS (SELECT 1 FROM platform_invoices i WHERE i.document_id = d.id)
+     ORDER BY d.created_at LIMIT 1`;
+
+  let documentId: string;
+  if (orphan) {
+    documentId = String(orphan.id);
+  } else {
+    const [vat] = await sql`SELECT vat_registered FROM sales_settings WHERE tenant_id = ${billing}::uuid LIMIT 1`;
+    const [due] = await sql`SELECT (current_date + ${settings.paymentTermsDays}::int)::text AS d`;
+    const actor = await billingActor(billing, input.asOperator ? input.actorUserId : null);
+    const { createCommercialDocumentWithUser } = await import('@/app/actions/commercial-docs');
+    const posted = await withTenantContext(billing, () =>
+      createCommercialDocumentWithUser(
+        {
+          id: actor.id,
+          email: 'billing@bookone.local',
+          name: 'BookOne billing',
+          tenantId: billing,
+          homeTenantId: billing,
+          role: 'owner',
+          platformRole: actor.platformRole,
+          jobSlug: 'owner',
+          jobId: null,
+        },
+        {
+          documentType: 'sales_invoice',
+          partyName: String(sub.tenant_name),
+          issueDate: today,
+          dueDate: String(due?.d ?? today),
+          notes: `BookOne AI credits: ${credits.toLocaleString('en-LK')} credits · ${tag}`,
+          invoiceKind: text(vat?.vat_registered) === '1' ? 'tax_invoice' : 'commercial',
+          intent: 'post',
+          idempotencyKey: `bo-ai-${input.tenantId}-${n}-${today}`,
+          lines: [
+            {
+              description,
+              quantity: input.quantity,
+              unitPrice: centsToNumber(unitCents),
+              discountAmount: 0,
+              accountCode: settings.aiCreditAccountCode,
+            },
+          ],
+        },
+        { alreadyAuthorized: true },
+      ),
+    );
+    if (!posted.ok || !posted.id) throw new Error(posted.error ?? 'The billing company could not post the invoice.');
+    documentId = posted.id;
+  }
+  const [doc] = await sql`
+    SELECT document_number, issue_date::text AS issue_date, due_date::text AS due_date,
+           subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total
+      FROM business_documents WHERE id = ${documentId}::uuid`;
+  if (!doc) throw new Error('The posted invoice was not found.');
+  if (toCents(String(doc.subtotal)) !== lineCents) {
+    throw new Error(`Sales invoice ${String(doc.document_number)} in the billing company does not match today's price: credit it there, then try again.`);
+  }
+  const id = randomUUID();
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO platform_invoices (id, subscription_id, tenant_id, billing_tenant_id, document_id, document_number, kind,
+                                     issue_date, due_date, subtotal, tax_total, total, created_by)
+      VALUES (${id}::uuid, ${String(sub.id)}::uuid, ${input.tenantId}::uuid, ${billing}::uuid, ${documentId}::uuid, ${String(doc.document_number)},
+              'ai_credits', ${String(doc.issue_date)}::date, ${String(doc.due_date ?? doc.issue_date)}::date,
+              ${String(doc.subtotal)}::numeric, ${String(doc.tax_total)}::numeric, ${String(doc.total)}::numeric, ${input.actorUserId}::uuid)`;
+    await tx`
+      INSERT INTO platform_invoice_lines (invoice_id, product_code, price_id, related_tenant_id, description, quantity, unit_price, amount, sort_order)
+      VALUES (${id}::uuid, ${pack.code}, ${pack.priceId}::uuid, ${input.tenantId}::uuid, ${description.slice(0, 300)}, ${input.quantity},
+              ${centsToString(unitCents)}::numeric, ${centsToString(lineCents)}::numeric, 0)`;
+  });
+  return { invoiceId: id, documentNumber: String(doc.document_number) };
+}
+
+export type AiCreditLotRow = {
+  id: string;
+  source: 'allowance' | 'trial' | 'purchase' | 'adjustment';
+  credits: number;
+  used: number;
+  validFrom: string;
+  /** The last day the credits can be used (Sri Lanka time). */
+  expiresAt: string;
+  note: string;
+  documentNumber: string;
+};
+
+/** A company's AI credits, newest first (Control Room reads any company; the company reads its own through its own page). */
+export async function listAiCreditLots(tenantId: string): Promise<AiCreditLotRow[]> {
+  const rows = await sqlp()`
+    SELECT l.id, l.source, l.credits, l.used, l.valid_from,
+           ((l.expires_at AT TIME ZONE 'Asia/Colombo') - interval '1 second')::date::text AS last_day,
+           coalesce(l.note, '') AS note, coalesce(i.document_number, '') AS doc
+      FROM ai_credit_lots l LEFT JOIN platform_invoices i ON i.id = l.invoice_id
+     WHERE l.tenant_id = ${tenantId}::uuid
+     ORDER BY l.created_at DESC LIMIT 50`.catch(() => []);
+  return rows.map((r) => ({
+    id: String(r.id),
+    source: String(r.source) as AiCreditLotRow['source'],
+    credits: Number(r.credits),
+    used: Number(r.used),
+    validFrom: dateText(r.valid_from),
+    expiresAt: text(r.last_day),
+    note: text(r.note),
+    documentNumber: text(r.doc),
+  }));
 }
 
 /** Voids an unpaid BookOne invoice (guard G26: with a reason, final). The billing company's sales invoice is credited. */
@@ -562,11 +744,26 @@ export async function recordPlatformPayment(input: {
   const account = method === 'card' ? '1200' : method === 'cash' ? '1000' : settings.bankAccountCode;
   const operationKey = /^[\w-]{8,80}$/.test(input.operationKey) ? input.operationKey : randomUUID();
 
-  const { receivePaymentForPlatformInvoice } = await import('@/app/actions/documents');
-  const transactionId = await receivePaymentForPlatformInvoice(
-    { id: input.actorUserId, tenantId: inv.billingTenantId },
-    { documentId: inv.documentId, paymentDate: input.receivedOn, paymentAccountCode: account, amount: centsToNumber(cents), operationKey },
-  );
+  // A receipt posted and allocated in the billing company whose BookOne payment was never written (the write failed after
+  // posting) is linked now instead of posting a second one, when its amount is the amount entered.
+  const [orphan] = await sqlp()`
+    SELECT s.payment_transaction_id AS tx
+      FROM settlement_allocations s JOIN business_documents d ON d.transaction_id = s.invoice_transaction_id
+     WHERE d.id = ${inv.documentId}::uuid AND s.tenant_id = ${inv.billingTenantId}::uuid AND s.allocated_amount = ${centsToString(cents)}::numeric
+       AND s.voided_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM platform_payments p WHERE p.transaction_id = s.payment_transaction_id)
+       AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = s.payment_transaction_id)
+     ORDER BY s.created_at LIMIT 1`;
+  let transactionId: string;
+  if (orphan) {
+    transactionId = String(orphan.tx);
+  } else {
+    const { receivePaymentForPlatformInvoice } = await import('@/app/actions/documents');
+    transactionId = await receivePaymentForPlatformInvoice(
+      { id: input.actorUserId, tenantId: inv.billingTenantId },
+      { documentId: inv.documentId, paymentDate: input.receivedOn, paymentAccountCode: account, amount: centsToNumber(cents), operationKey },
+    );
+  }
   const cleared = method === 'bank_transfer' || method === 'cash' ? input.receivedOn : null;
   await sqlp()`
     INSERT INTO platform_payments (invoice_id, tenant_id, billing_tenant_id, kind, method, amount, received_on, cleared_on, reference, transaction_id, created_by)

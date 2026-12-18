@@ -523,7 +523,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
                   <td className="asset-wrap">
                     <Link href={`/control-room/companies/${i.tenantId}#subscription`}>{i.tenantName}</Link>
                   </td>
-                  <td className="asset-wrap">{periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
+                  <td className="asset-wrap">{i.kind === 'ai_credits' ? 'AI credits' : periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
                   <td className="billing-nowrap">{longDate(i.dueDate)}</td>
                   <td className="td-num">{formatPriceText(i.total)}</td>
                   <td className="td-num">{i.status === 'void' ? '—' : formatPriceText(i.balance)}</td>
@@ -643,6 +643,7 @@ export function InvoiceSettingsForm({ settings, companies }: { settings: Invoice
   const [suspended, setSuspended] = useState(String(settings.suspendedAfterDays));
   const [income, setIncome] = useState(settings.incomeAccountCode);
   const [bank, setBank] = useState(settings.bankAccountCode);
+  const [aiCredit, setAiCredit] = useState(settings.aiCreditAccountCode);
   const [howToPay, setHowToPay] = useState(settings.howToPay);
   const digits = (v: string) => v.replace(/\D/g, '').slice(0, 3);
 
@@ -656,6 +657,7 @@ export function InvoiceSettingsForm({ settings, companies }: { settings: Invoice
     fd.set('suspendedAfterDays', suspended);
     fd.set('incomeAccountCode', income);
     fd.set('bankAccountCode', bank);
+    fd.set('aiCreditAccountCode', aiCredit);
     fd.set('howToPay', howToPay);
     submit(saveInvoiceSettingsAction, fd, 'Invoicing settings saved');
   }
@@ -680,6 +682,14 @@ export function InvoiceSettingsForm({ settings, companies }: { settings: Invoice
           />
           <TextField id="invoice-income" label="Income account" value={income} maxLength={20} onChange={(e) => setIncome(e.target.value)} help="In the billing company, for example 4000." />
           <TextField id="invoice-bank" label="Bank account" value={bank} maxLength={20} onChange={(e) => setBank(e.target.value)} help="Where transfers and cheques are received. Cards go to 1200, cash to 1000." />
+          <TextField
+            id="invoice-ai-credits"
+            label="AI credits account"
+            value={aiCredit}
+            maxLength={20}
+            onChange={(e) => setAiCredit(e.target.value)}
+            help="A liability in the billing company for AI credits sold and not yet used, for example 2420."
+          />
           <TextField id="invoice-terms" label="Days to pay" inputMode="numeric" value={terms} onChange={(e) => setTerms(digits(e.target.value))} help="From the day the invoice is issued." />
           <TextField id="invoice-reminders" label="Reminders (days overdue)" value={reminders} onChange={(e) => setReminders(e.target.value)} help="Separated by commas, for example 3, 7, 14." />
           <TextField id="invoice-past-due" label="Past due after (days)" inputMode="numeric" value={pastDue} onChange={(e) => setPastDue(digits(e.target.value))} />

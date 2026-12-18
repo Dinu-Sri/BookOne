@@ -82,7 +82,6 @@ function group(s: AiSessionRow, now: Date): string {
   return 'Older';
 }
 
-const fmtLkr = (n: number) => `LKR ${n.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Server-sent events from the answer route, one at a time. */
 async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<{ event: string; data: unknown }> {
@@ -353,8 +352,8 @@ export function AiPanel() {
           const failed = runFailed(status);
           setFlash(status === 'done' ? 'done' : failed ? 'error' : null);
           setLive((l) => ({ parts: l?.parts ?? [], note: typeof d.note === 'string' ? d.note : null, failed }));
-          const b = d.budget as { state: 'ok' | 'near' | 'over'; usedLkr: number; limitLkr: number } | undefined;
-          if (b) setPanel((p) => (p ? { ...p, budget: { ...p.budget, ...b } } : p));
+          const b = d.budget as AiPanelState['budget'] | undefined;
+          if (b) setPanel((p) => (p ? { ...p, budget: b } : p));
         } else if (event === 'title') {
           if (typeof d.title === 'string') setTitle(d.title);
         }
@@ -566,9 +565,7 @@ export function AiPanel() {
 
         {budget && budget.state !== 'ok' && !blocked ? (
           <p className={`ai-banner ${budget.state === 'over' ? 'is-danger' : ''}`}>
-            {budget.state === 'over'
-              ? `This month's AI limit (${fmtLkr(budget.limitLkr)}) is used up.`
-              : `${Math.round((budget.usedLkr / Math.max(1, budget.limitLkr)) * 100)} % of ${budget.monthLabel}'s AI limit is used (${fmtLkr(budget.usedLkr)} of ${fmtLkr(budget.limitLkr)}).`}
+            {budget.message}
           </p>
         ) : null}
 
@@ -643,7 +640,7 @@ export function AiPanel() {
             <div className="ai-thread" ref={threadRef} aria-live="polite">
               {blocked ? (
                 <div className="ai-empty">
-                  {blocked.reason === 'over_budget' ? <AiMark size={64} moment="limit" /> : <AiMark size={40} />}
+                  {blocked.reason === 'over_budget' || blocked.reason === 'no_credits' ? <AiMark size={64} moment="limit" /> : <AiMark size={40} />}
                   <p>{blocked.message}</p>
                 </div>
               ) : opening ? (
@@ -763,7 +760,7 @@ export function AiPanel() {
                 ) : (
                   <span />
                 )}
-                {budget ? <Badge tone={budget.state === 'over' ? 'danger' : budget.state === 'near' ? 'warning' : 'neutral'}>{fmtLkr(budget.usedLkr)} used</Badge> : null}
+                {budget ? <Badge tone={budget.state === 'over' ? 'danger' : budget.state === 'near' ? 'warning' : 'neutral'}>{budget.badge}</Badge> : null}
                 {busy ? (
                   <Button variant="secondary" onClick={stop}>
                     <Square size={13} /> Stop

@@ -12,6 +12,7 @@ import { pgClient, withTenantContext } from '@bookone/db';
 import { ROLES, type Role } from '@bookone/ai';
 import { assertPermission } from '@/lib/access';
 import { aiMonthLabel } from '@/lib/ai-budget';
+import type { AiCredits, AiMeter } from '@/lib/ai-credits';
 import { asRoles, type ModelRow, type ProviderRow } from '@/lib/ai-catalog';
 import { loadAiState } from '@/lib/ai-runtime';
 import { userMessageForError } from '@/lib/coreguard-errors';
@@ -32,12 +33,12 @@ export type CompanyAiView = {
   reconcileShadow: boolean;
   /** Days, or null to keep chats. */
   retentionDays: number | null;
+  /** The owner's own monthly limit on AI use, LKR, or null for none. */
   ownerBudgetLkr: number | null;
-  /** The limit BookOne set for this company (its own figure or its plan's); the owner may only go lower. */
-  platformLimitLkr: number;
-  limitLkr: number;
   usedLkr: number;
   monthLabel: string;
+  credits: AiCredits;
+  meter: AiMeter;
   usage: { agent: string; calls: number; costLkr: number }[];
   /** For each role: the models approved for it, the platform's default list and the company's own list (empty = default). */
   roles: { role: Role; options: CompanyAiModel[]; defaults: string[]; chosen: string[] }[];
@@ -76,9 +77,9 @@ export async function getCompanyAi(): Promise<CompanyAiView> {
       reconcileShadow: state.settings.reconcileShadow,
       retentionDays: state.settings.retentionDays,
       ownerBudgetLkr: state.settings.ownerBudgetLkr,
-      platformLimitLkr: state.platformLimitLkr,
-      limitLkr: state.limitLkr,
       usedLkr: state.usedLkr,
+      credits: state.credits,
+      meter: state.meter,
       monthLabel: aiMonthLabel(state.month),
       usage: usage.map((u) => ({ agent: u.agent, calls: Number(u.calls), costLkr: Number(u.cost_lkr) })),
       roles,
@@ -111,11 +112,6 @@ export async function saveCompanyAi(input: {
     return await withTenantContext(user.tenantId, async () => {
       const q = pgClient();
       const state = await loadAiState(user.tenantId);
-      if (input.ownerBudgetLkr !== null && input.ownerBudgetLkr > state.platformLimitLkr)
-        return {
-          ok: false as const,
-          error: `The limit can be at most LKR ${state.platformLimitLkr.toLocaleString('en-LK', { minimumFractionDigits: 2 })}, the amount BookOne set for this company.`,
-        };
       const models = await q<(ModelRow & { provider_enabled: boolean; provider_name: string })[]>`
         SELECT m.*, p.enabled AS provider_enabled, p.display_name AS provider_name
           FROM platform_ai_models m JOIN platform_ai_providers p ON p.provider = m.provider WHERE m.retired_at IS NULL`;

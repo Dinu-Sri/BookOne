@@ -2,6 +2,17 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.27.0
+
+- Guard G24 part 3 (migration `098_ai_credits.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 6.7 and 6.13, roadmap item 12 release P0 AI credits): AI credits. 1 credit = LKR 1 of usage at BookOne's AI price list (the run's LKR cost × the markup, default 1.5).
+  - Credits (`trg_g24_credit_lots`): a lot is this month's allowance (only for a company with full access, the size set in Control Room, one per month), a trial's allowance (once, for the trial), credits bought on a paid AI credits invoice of the same company (exactly its packs' credits, once per invoice) or an operator's adjustment (with a note and who). It starts unused; afterwards only what is used of it changes, and always to the sum of its draws. Never deleted; it expires.
+  - Charges (`trg_g24_credit_usage`): a finished run is charged once, for its LKR cost × the markup in force; only what is covered of it changes, always to the sum of its draws. Never changed or deleted.
+  - Draws (`trg_g24_credit_draws`): a draw takes credits of the same company that are valid at that moment, never more than the lot has left or the charge still owes. Never changed or deleted. `ai_credit_charge` draws the allowance first, then the credits that expire first; new credits pay what earlier runs still owe. `ai_credit_balance` answers only for the company in context.
+  - AI credits invoices (`trg_g26_ai_credit_invoice_lines`, and 097's `trg_g26_platform_invoice`): an AI credits invoice sells AI packs only and may go to an extra company on the subscription; a subscription invoice never carries a pack. Paying one adds its credits for the purchase validity (default 12 months) and never reactivates a company. Dunning (`platform_run_dunning`, `platform_overdue_invoices`) chases subscription invoices only.
+  - Twenty guard tests (`ai-credits-g24.postgres.test.ts`).
+- CG-X03 revision 2: the old LKR budgets give way to credits. Finds a run started when the company had no credits left, a finished run never charged, credits or charges that are not the sum of their draws, and a charge left owing while unused credits could pay it; the owner's monthly limit still applies. Two new detector cases.
+- CG-R10 revision 4: an unpaid AI credits invoice is not dunning.
+
 ## 2.26.0
 
 - Guard G26 part 1 continued (migration `097_platform_invoices.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 6.1, 6.3, 6.4 and 6.12, roadmap item 12 release P0c): BookOne's own invoices, payments and dunning.

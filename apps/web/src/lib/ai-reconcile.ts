@@ -91,7 +91,7 @@ export async function startReconcile(input: {
   const prep = await withTenantContext(tenantId, async () => {
     const state = await loadAiState(tenantId);
     const block = reconcileBlock(state, { canRun: input.canRun });
-    if (block) return { error: AI_BLOCK_MESSAGE[block], status: block === 'over_budget' ? 402 : 403 } as const;
+    if (block) return { error: AI_BLOCK_MESSAGE[block], status: block === 'over_budget' || block === 'no_credits' ? 402 : 403 } as const;
     const q = pgClient();
     const [s] = await q<
       { id: string; status: string; period_from: string; period_to: string; bank_account_id: string; code: string; name: string }[]

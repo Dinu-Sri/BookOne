@@ -11,7 +11,6 @@ import { requireTenantContext } from '@bookone/auth';
 import { pgClient, withTenantContext } from '@bookone/db';
 import { runAgent, ZERO_USAGE, type RunEvent, type RunResult } from '@bookone/ai';
 import { getMyAccess } from '@/lib/access';
-import { budgetState } from '@/lib/ai-budget';
 import { askBooksSystem, TITLE_SYSTEM } from '@/lib/ai-prompts';
 import {
   AI_BLOCK_MESSAGE,
@@ -77,7 +76,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const prep = await withTenantContext(tenantId, async () => {
     const state = await loadAiState(tenantId);
     const block = askBlock(state, { canUse: access.allows('ai.assistant.use', 'write') });
-    if (block) return { error: { status: block === 'over_budget' ? 402 : 403, message: AI_BLOCK_MESSAGE[block] } } as const;
+    if (block) return { error: { status: block === 'over_budget' || block === 'no_credits' ? 402 : 403, message: AI_BLOCK_MESSAGE[block] } } as const;
     const q = pgClient();
     const [company] = await q<{ name: string; currency: string | null; tz: string | null }[]>`
       SELECT t.name, cp.base_currency AS currency, cp.timezone AS tz
@@ -194,13 +193,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         costUsd: result.costUsd,
         costLkr,
       }).catch((err) => console.error('[ai] usage', err));
-      const usedLkr = state.usedLkr + costLkr;
+      const after = await withTenantContext(tenantId, () => loadAiState(tenantId)).catch(() => null);
       send('done', {
         status: result.status,
         note: noteFor(result),
         costLkr,
         model: result.model ?? null,
-        budget: { state: budgetState(usedLkr, state.limitLkr), usedLkr, limitLkr: state.limitLkr },
+        budget: after?.meter ?? state.meter,
       });
 
       if (title === 'New chat' && result.status !== 'failed') {
@@ -231,7 +230,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 /** What to tell the person when a run did not finish normally. */
 function noteFor(r: RunResult): string | null {
   if (r.status === 'done') return null;
-  if (r.status === 'over_budget') return "Stopped: this answer reached the month's AI limit.";
+  if (r.status === 'over_budget') return 'Stopped: this answer used the AI credits that were left.';
   if (r.status === 'stopped') {
     if (r.note === 'aborted') return 'Stopped.';
     if (r.note === 'step_limit' || r.note === 'time_limit') return 'Stopped: the question needed more steps than allowed. Try a narrower question.';

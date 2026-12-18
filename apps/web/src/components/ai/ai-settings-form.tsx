@@ -5,7 +5,9 @@ import { useState, useTransition } from 'react';
 import type { CompanyAiView } from '@/app/actions/ai-settings';
 import type { ShadowSummary } from '@/app/actions/ai-reconcile';
 import { saveCompanyAi } from '@/app/actions/ai-settings';
+import Link from 'next/link';
 import { formatLKR2 } from '@/components/module/list-page';
+import { fmtCredits } from '@/lib/ai-credits';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { askConfirm } from '@/components/ui/ask';
 import { Badge, Button } from '@/components/ui/bookone-ui';
@@ -16,7 +18,7 @@ import { TextField } from '@/components/ui/text-field';
 const ROLE_LABEL = {
   main: { label: 'Answers (Ask the books)', help: 'Answers questions about the books.' },
   light: { label: 'Short jobs', help: 'Names chats and other small jobs.' },
-  deep: { label: '"Think harder"', help: 'Used when someone asks the assistant to think harder. Costs more of the limit.' },
+  deep: { label: '"Think harder"', help: 'Used when someone asks the assistant to think harder. Uses more AI credits.' },
   reconcile: { label: 'Reconciliation agent', help: 'Suggests bank matches and entries for a person to confirm.' },
 } as const;
 
@@ -80,24 +82,62 @@ export function AiSettingsForm({ view, canWrite, shadow }: { view: CompanyAiView
     });
   }
 
-  const pct = view.limitLkr > 0 ? Math.min(100, Math.round((view.usedLkr / view.limitLkr) * 100)) : 100;
+  const c = view.credits;
+  const pct = c.allowance > 0 ? Math.min(100, Math.round(((c.allowance - c.allowanceLeft) / c.allowance) * 100)) : 100;
 
   return (
     <div className="ai-settings">
       {!view.platformEnabled ? <p className="cr-ai-banner">BookOne has turned AI off for every company for now. These settings apply when it is back on.</p> : null}
-      <section className="ux-card" aria-label={`Use in ${view.monthLabel}`}>
+      <section className="ux-card" aria-label="AI credits">
         <div className="ux-card-head">
-          <h2>Use in {view.monthLabel}</h2>
-          <span>Counted in Sri Lanka time; it starts again on the 1st</span>
+          <h2>AI credits</h2>
+          <span>1 credit = LKR 1 of AI use. {c.trial ? 'The trial includes its own credits.' : 'The allowance starts again on the 1st.'}</span>
         </div>
         <div className="ux-card-body ai-use">
           <p className="ai-use-figure">
-            <strong>{formatLKR2(view.usedLkr)}</strong> of {formatLKR2(view.limitLkr)}{' '}
-            <Badge tone={pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'neutral'}>{pct} %</Badge>
+            <strong>{fmtCredits(c.available)}</strong> credits left{' '}
+            <Badge tone={view.meter.state === 'over' ? 'danger' : view.meter.state === 'near' ? 'warning' : 'neutral'}>
+              {view.meter.state === 'over' ? 'Used up' : view.meter.state === 'near' ? 'Running low' : 'Ready'}
+            </Badge>
           </p>
           <div className="ai-use-bar" aria-hidden>
             <span style={{ width: `${pct}%` }} className={pct >= 100 ? 'is-over' : pct >= 80 ? 'is-near' : undefined} />
           </div>
+          <ul className="ai-use-list">
+            <li>
+              <span>{c.trial ? 'Trial allowance' : `${view.monthLabel} allowance`}</span>
+              <span>{fmtCredits(c.allowance)} given</span>
+              <strong>{fmtCredits(c.allowanceLeft)} left</strong>
+            </li>
+            <li>
+              <span>Bought credits</span>
+              <span>used oldest first</span>
+              <strong>{fmtCredits(c.purchasedLeft)} left</strong>
+            </li>
+            {c.owed > 0 ? (
+              <li>
+                <span>Over by the last answer</span>
+                <span>paid by the next credits</span>
+                <strong>{fmtCredits(c.owed)}</strong>
+              </li>
+            ) : null}
+          </ul>
+          {view.meter.message ? <p className="ux-muted cr-ai-note">{view.meter.message}</p> : null}
+          <p className="ux-muted cr-ai-note">
+            <Link href="/company/subscription">Buy more AI credits in Subscription</Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="ux-card" aria-label={`Use in ${view.monthLabel}`}>
+        <div className="ux-card-head">
+          <h2>Use in {view.monthLabel}</h2>
+          <span>Counted in Sri Lanka time</span>
+        </div>
+        <div className="ux-card-body ai-use">
+          <p className="ai-use-figure">
+            <strong>{formatLKR2(view.usedLkr)}</strong> provider cost this month
+          </p>
           {view.usage.length ? (
             <ul className="ai-use-list">
               {view.usage.map((u) => (
@@ -197,8 +237,8 @@ export function AiSettingsForm({ view, canWrite, shadow }: { view: CompanyAiView
             inputMode="decimal"
             value={limit}
             onChange={(e) => setLimit(e.target.value)}
-            placeholder={view.platformLimitLkr.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
-            help={`Empty uses BookOne's limit for this company, ${formatLKR2(view.platformLimitLkr)}. You can set a lower one.`}
+            placeholder="No limit"
+            help="Optional. AI stops for the month once its use costs this much, even with credits left. Empty means no limit of your own."
             disabled={!canWrite}
           />
         </div>

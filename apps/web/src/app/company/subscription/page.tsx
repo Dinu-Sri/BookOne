@@ -3,6 +3,10 @@ import { getTenantInfo } from "@/app/actions/workspace";
 import { BookOneShell } from "@/components/layout/bookone-shell";
 import { SubscriptionHistory } from "@/components/company/subscription-history";
 import { ChoosePlan } from "@/components/company/choose-plan";
+import { BuyAiCredits } from "@/components/company/buy-ai-credits";
+import { pgClient, withTenantContext } from "@bookone/db";
+import { aiMonth } from "@/lib/ai-budget";
+import { creditMeter, dayLabel, fmtCredits, readCredits } from "@/lib/ai-credits";
 import { Badge } from "@/components/ui/bookone-ui";
 import {
   daysUntil,
@@ -18,7 +22,7 @@ import {
 } from "@/lib/billing-words";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { listPrices, subscriptionForTenant } from "@/lib/platform-billing";
-import { invoiceSettings, listPlatformInvoices } from "@/lib/platform-invoices";
+import { aiPackOptions, invoiceSettings, listAiCreditLots, listPlatformInvoices } from "@/lib/platform-invoices";
 import Link from "next/link";
 
 export const metadata = { title: "Subscription" };
@@ -38,6 +42,7 @@ const day = (iso: string | null) =>
  * Settings → Subscription (P0b, docs/PARTNER_PROGRAMME_DESIGN.md 6.5, 6.11): the company's BookOne licence, what it
  * includes, its trial and the companies on it. P0c (6.3, 6.12): the owner chooses monthly or yearly and gets the first
  * invoice; BookOne's invoices, how to pay them, and a printable copy. BookOne keeps the subscription. Owners and admins.
+ * AI credits (6.7, 6.13): what is left, the credits and their expiry, and buying packs (an invoice; added when paid).
  */
 export default async function CompanySubscriptionPage() {
   let tenant;
@@ -53,14 +58,36 @@ export default async function CompanySubscriptionPage() {
   )
     redirect("/?denied=1");
 
-  const [sub, prices, invoicing] = await Promise.all([
+  const month = aiMonth();
+  const [sub, prices, invoicing, packs, credits] = await Promise.all([
     subscriptionForTenant(tenant.id),
     listPrices().catch(() => []),
     invoiceSettings().catch(() => null),
+    aiPackOptions().catch(() => []),
+    // Gives this month's allowance first when it is due, so the list below shows it.
+    withTenantContext(tenant.id, () => readCredits(pgClient(), tenant.id, month)).catch(() => null),
   ]);
-  // A company sees only invoices addressed to it (an extra company's go to its licence company).
-  const invoices = sub && sub.tenantId === tenant.id ? await listPlatformInvoices({ tenantId: tenant.id }) : [];
+  const lots = await listAiCreditLots(tenant.id);
+  // A company sees the invoices addressed to it: its licence (an extra company's go to its licence company) and its own AI
+  // credits.
+  const invoices = sub ? await listPlatformInvoices({ tenantId: tenant.id }) : [];
   const openInvoices = invoices.filter((i) => i.status === "open");
+  const openPlanInvoices = openInvoices.filter((i) => i.kind === "subscription");
+  const openCreditInvoice = openInvoices.find((i) => i.kind === "ai_credits");
+  const meter = credits ? creditMeter(credits, { usedLkr: 0, limitLkr: null }, month) : null;
+  const canBuyCredits =
+    Boolean(sub) && sub?.status !== "cancelled" && Boolean(invoicing?.billingTenantId) && !openCreditInvoice;
+  const buyReason = !invoicing?.billingTenantId
+    ? "BookOne cannot take AI credit orders yet."
+    : openCreditInvoice
+      ? `Invoice ${openCreditInvoice.documentNumber} for AI credits is waiting to be paid.`
+      : "AI credits cannot be bought for this company.";
+  const lotLabel: Record<string, string> = {
+    allowance: "Monthly allowance",
+    trial: "Trial allowance",
+    purchase: "Bought",
+    adjustment: "Given by BookOne",
+  };
   const current = (code: string, period: string) =>
     prices.find(
       (p) =>
@@ -82,7 +109,7 @@ export default async function CompanySubscriptionPage() {
     Boolean(sub) &&
     !isExtra &&
     Boolean(invoicing?.billingTenantId) &&
-    openInvoices.length === 0 &&
+    openPlanInvoices.length === 0 &&
     (sub?.status === "trial" ||
       (sub?.status === "read_only" && sub?.reason === "trial_ended") ||
       (sub?.status === "active" && !everPaid));
@@ -272,9 +299,11 @@ export default async function CompanySubscriptionPage() {
                       {longDate(i.dueDate)}
                     </strong>
                     <span>
-                      {i.daysOverdue > 0
-                        ? `${i.daysOverdue} days overdue. After ${invoicing?.readOnlyAfterDays ?? 30} days the company becomes read-only; nothing is ever deleted.`
-                        : "Pay by the due date to keep everything working."}
+                      {i.kind === "ai_credits"
+                        ? "AI credits. They are added as soon as BookOne records your payment."
+                        : i.daysOverdue > 0
+                          ? `${i.daysOverdue} days overdue. After ${invoicing?.readOnlyAfterDays ?? 30} days the company becomes read-only; nothing is ever deleted.`
+                          : "Pay by the due date to keep everything working."}
                     </span>
                   </div>
                   <Link className="button secondary" href={`/company/subscription/invoices/${i.id}`}>
@@ -303,6 +332,83 @@ export default async function CompanySubscriptionPage() {
           </section>
         )}
 
+        {credits ? (
+          <section className="ux-card" aria-label="AI credits">
+            <div className="ux-card-head">
+              <h2>AI credits</h2>
+              {meter && meter.state !== "ok" ? (
+                <Badge tone={meter.state === "over" ? "danger" : "warning"}>
+                  {meter.state === "over" ? "Used up" : "Running low"}
+                </Badge>
+              ) : null}
+            </div>
+            <div className="ux-card-body stack" style={{ gap: 14 }}>
+              <div className="ux-rows">
+                <div className="ux-row">
+                  <div className="ux-row-text">
+                    <strong>{fmtCredits(credits.available)} credits left</strong>
+                    <span>
+                      1 credit = LKR 1 of AI use. The{" "}
+                      {credits.trial ? "trial's" : "monthly"} allowance is used
+                      first ({fmtCredits(credits.allowanceLeft)} of{" "}
+                      {fmtCredits(credits.allowance)} left
+                      {credits.trial ? "" : `, renewed ${dayLabel(credits.renewsOn)}`}
+                      ), then bought credits, oldest first (
+                      {fmtCredits(credits.purchasedLeft)} left).
+                    </span>
+                  </div>
+                </div>
+              </div>
+              {meter?.message ? <p className="ux-muted">{meter.message}</p> : null}
+              {packs.length > 0 ? (
+                <>
+                  <p className="ux-muted">
+                    Need more? Buy a pack: BookOne issues an invoice now and adds
+                    the credits when it is paid. Bought credits stay valid for 12
+                    months and are not refundable.
+                  </p>
+                  <BuyAiCredits
+                    packs={packs.map((p) => ({
+                      code: p.code,
+                      label: `${p.credits.toLocaleString("en-LK")} credits · ${formatPriceText(p.price)} + VAT`,
+                    }))}
+                    canBuy={canBuyCredits}
+                    reason={buyReason}
+                  />
+                </>
+              ) : null}
+              {lots.length > 0 ? (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Credits</th>
+                        <th className="th-num">Given</th>
+                        <th className="th-num">Left</th>
+                        <th>Valid until</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lots.slice(0, 10).map((l) => (
+                        <tr key={l.id}>
+                          <td className="asset-wrap">
+                            {lotLabel[l.source] ?? l.source}
+                            {l.documentNumber ? ` · ${l.documentNumber}` : ""}
+                            {l.source === "adjustment" && l.note ? ` · ${l.note}` : ""}
+                          </td>
+                          <td className="td-num">{fmtCredits(l.credits)}</td>
+                          <td className="td-num">{fmtCredits(l.credits - l.used)}</td>
+                          <td className="billing-nowrap">{longDate(l.expiresAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
         {invoices.length > 0 ? (
           <section className="ux-card subscription-invoices">
             <div className="ux-card-head">
@@ -326,7 +432,7 @@ export default async function CompanySubscriptionPage() {
                     {invoices.map((i) => (
                       <tr key={i.id}>
                         <td className="billing-nowrap">{i.documentNumber}</td>
-                        <td className="asset-wrap">{periodSpan(i.periodStart, i.periodEnd) || "—"}</td>
+                        <td className="asset-wrap">{i.kind === "ai_credits" ? "AI credits" : periodSpan(i.periodStart, i.periodEnd) || "—"}</td>
                         <td className="billing-nowrap">{longDate(i.dueDate)}</td>
                         <td className="td-num">{formatPriceText(i.total)}</td>
                         <td>

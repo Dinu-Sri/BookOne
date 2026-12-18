@@ -240,6 +240,16 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
       for (const tenantId of tenantIds) {
         await sql`SELECT set_config('app.current_tenant_id', ${tenantId}, false)`;
         await sql`SELECT set_config('app.tenant_id', ${tenantId}, false)`;
+        // AI credits (migration 098) name its runs and its AI credits invoices, so they go first.
+        const credits = await sql<{ t: string | null }[]>`SELECT to_regclass('public.ai_credit_draws')::text AS t`;
+        if (credits[0]?.t) {
+          // Credits bought on the billing company's invoices belong to its customers; their draws go with them.
+          const lots = sql`SELECT id FROM ai_credit_lots WHERE tenant_id = ${tenantId}
+                             OR invoice_id IN (SELECT id FROM platform_invoices WHERE billing_tenant_id = ${tenantId})`;
+          await sql`DELETE FROM ai_credit_draws WHERE tenant_id = ${tenantId} OR lot_id IN (${lots})`;
+          await sql`DELETE FROM ai_credit_usage WHERE tenant_id = ${tenantId}`;
+          await sql`DELETE FROM ai_credit_lots WHERE id IN (${lots})`;
+        }
         // BookOne invoices (migration 097) to or from the company: they name its documents and subscription, so they go first.
         const invoices = await sql<{ t: string | null }[]>`SELECT to_regclass('public.platform_invoices')::text AS t`;
         if (invoices[0]?.t) {

@@ -8,7 +8,7 @@ import { requireTenantContext } from '@bookone/auth';
 import { pgClient, withTenantContext } from '@bookone/db';
 import { getMyAccess } from '@/lib/access';
 import { AI_BLOCK_MESSAGE, askBlock, loadAiState, sessionMessages, type AiBlock } from '@/lib/ai-runtime';
-import { aiMonthLabel } from '@/lib/ai-budget';
+import type { AiMeter } from '@/lib/ai-credits';
 import { toView, type AiViewItem } from '@/lib/ai-view';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -24,7 +24,8 @@ export type AiSessionRow = {
 export type AiPanelState = {
   /** Null when the person can ask; otherwise why not, in words. */
   blocked: { reason: AiBlock; message: string } | null;
-  budget: { state: 'ok' | 'near' | 'over'; usedLkr: number; limitLkr: number; monthLabel: string };
+  /** The AI credits meter: its state, a warning line when not ok, and a short badge. */
+  budget: AiMeter;
   sessions: AiSessionRow[];
   /** Whether "Think harder" (the deep role) is offered. */
   canThinkHarder: boolean;
@@ -88,8 +89,8 @@ export async function getAiPanel(input?: { archived?: boolean }): Promise<Result
         SELECT count(*)::int AS n FROM platform_ai_settings s WHERE s.id = 1 AND jsonb_array_length(coalesce(s.roles -> 'deep', '[]'::jsonb)) > 0`;
       return {
         ok: true as const,
-        blocked: reason ? { reason, message: AI_BLOCK_MESSAGE[reason] } : null,
-        budget: { state: state.budget, usedLkr: state.usedLkr, limitLkr: state.limitLkr, monthLabel: aiMonthLabel(state.month) },
+        blocked: reason ? { reason, message: (reason === 'no_credits' && state.meter.message) || AI_BLOCK_MESSAGE[reason] } : null,
+        budget: state.meter,
         sessions: rows.map(rowToSession),
         canThinkHarder: Number(deep?.n ?? 0) > 0 || Boolean(state.settings.roles.deep?.length),
       };

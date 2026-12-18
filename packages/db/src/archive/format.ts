@@ -85,6 +85,10 @@ export const ARCHIVE_EXCLUDED_TABLES = [
   'ai_steps',
   'ai_feedback',
   'ai_usage_month',
+  // AI credits (098): bought from BookOne by the original company and charged for its runs; they stay with it.
+  'ai_credit_lots',
+  'ai_credit_usage',
+  'ai_credit_draws',
   // Reconciliation agent (088): trial suggestions and saved rules stay with the original company; cases the AI suggested
   // travel as plain reconciliation history (applyAiRestoreSafety).
   'ai_recon_shadow',

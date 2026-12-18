@@ -361,7 +361,7 @@ The second billing slice. BookOne now invoices its customers, records what they 
 | Table / setting | What it holds |
 |---|---|
 | `platform_billing_settings` (new columns) | billing company, days to pay (7), reminders (3, 7, 14 days overdue), past due after 14, read-only after 30, suspended after 60 days (kept in that order), income and bank account codes, how to pay (shown to customers) |
-| `platform_invoices` | subscription, company, billing company, the sales invoice it is (unique), number, kind (`subscription`; `ai_credits` reserved for the AI credits slice), period, issue and due dates, subtotal, VAT, total, paid, status `open` / `paid` / `void`, void reason. One live subscription invoice per subscription and period |
+| `platform_invoices` | subscription, company, billing company, the sales invoice it is (unique), number, kind (`subscription`; `ai_credits` since 6.13), period, issue and due dates, subtotal, VAT, total, paid, status `open` / `paid` / `void`, void reason. One live subscription invoice per subscription and period |
 | `platform_invoice_lines` | licence and add-ons at the public price on the first day of the period |
 | `platform_payments` | payment, refund or chargeback; bank transfer, card, cheque or cash; amount, received and cleared dates, reference; the receipt transaction it is |
 | `platform_dunning_events` | the dunning step each invoice reached, once per step, never changed |
@@ -379,6 +379,34 @@ The second billing slice. BookOne now invoices its customers, records what they 
 **Retry safety.** Posting the sales invoice and linking it are two steps. Each posted document carries a reference for its subscription, period and attempt in its notes; if linking fails, the next attempt links that document instead of posting another.
 
 **Not in P0c:** refunds and chargebacks have no screen yet (the database supports them); AI credit invoices (next slice); sending reminders (notifications slice); the reseller billing owner (F3); the golden company GC-014 (25.4) as a replayable scenario, because the golden language has no platform billing events yet (guard tests cover its events 1 and 11); the invoice prints with the platform layout, not the billing company's print design; export from the suspended page.
+
+### 6.13 What AI credits built (2026-12-18, v2.75.0)
+
+The third billing slice: AI runs on credits (6.7) instead of the per-plan budget.
+
+**Migration 098_ai_credits.sql.**
+
+| Table / setting | What it holds |
+|---|---|
+| `platform_ai_settings` (new columns) | markup (1.5, from 1 to 10), monthly allowance (1,000), trial allowance (300), months bought credits stay valid (12), low-credit warning (100) |
+| `platform_billing_settings.ai_credit_account_code` | the billing company's liability account for credits not yet used (default 2420) |
+| `ai_credit_lots` | credits given to a company: the month's allowance, the trial allowance, a purchase (from one paid AI credits invoice) or an operator's adjustment with a note; credits, used, valid from and until |
+| `ai_credit_usage` | one row per finished AI run: provider cost in LKR, markup, credits (cost × markup, to the cent), credits covered |
+| `ai_credit_draws` | which lot paid for which run, and how much; never changed |
+
+**Credits.** 1 credit = LKR 1. A finished run is charged `cost × markup` credits (`ai_credit_charge`, idempotent) and paid from the lots: the allowance or trial allowance first, then other lots by expiry, oldest first. What no lot can pay stays **owed** and the next lot added pays it first, so the balance never goes below zero by more than the last run. With nothing left, the next run is refused ("You've used this month's AI credits. Buy more in Settings → Subscription, or wait until {date}."); a run in progress finishes.
+
+**Allowance.** Given when the company is next used (`ai_credit_grant_allowance`): a trial gets 300 once, valid until the trial ends; a company with full access gets 1,000 for each calendar month in Sri Lanka time, valid to the month's end. Read-only, paused and suspended companies get none. *Change from 6.7:* the allowance follows the calendar month, not the billing day, so it matches the AI use the screens already counted per month.
+
+**Buying.** Settings → Subscription → **AI credits**: choose a pack and how many (1 to 5 on screen, up to 20 allowed), **Buy credits**. BookOne issues an `ai_credits` invoice at once from the billing company (Dr receivable; Cr 2420 credits not yet used; Cr VAT). One unpaid AI credits invoice at a time. An extra company buys for itself, and a complimentary company can buy. When an operator records the payment, the database adds a purchase lot of exactly the invoiced credits, valid for 12 months. Paying an AI credits invoice never changes the company's access, and dunning ignores AI credits invoices.
+
+**Guard G24 part 2 (CoreGuard 2.27.0).** The database refuses an allowance to a company without full access or of the wrong size; a trial allowance outside a trial or twice; a purchase lot not from a paid AI credits invoice of the same company or for other credits; deleted lots; any change but `used`, which must equal the lot's draws; usage for an unfinished or another company's run, or credits other than cost × markup; draws over what a lot has left or a run owes, from an expired lot or another company. Giving credits outside Control Room is refused. G26: an AI credits invoice carries only packs, a subscription invoice never carries a pack.
+
+**CG-X03 revision 2** checks credits instead of plan budgets: a run started with no credits left, a finished run that cost money and was never charged, and lots or usage whose totals do not match their draws.
+
+**Screens.** ERP Settings → Subscription (AI credits card: balance, how it is used, buy, the lots); Company → AI settings (AI credits card, then the month's use; the owner's monthly limit is optional and unbounded); AI panel badge and banner show credits. Control Room → AI: credit settings on Defaults, the Companies list shows credits left and **Give credits** (with a reason, in the audit log); Control Room → Billing → Settings has the AI credits account.
+
+**Not in this slice:** recognising revenue from 2420 as credits are used or expire (Q11, with the deferred revenue design); a credit limit before payment; the `billing.ai_credits.buy` permission (owners and admins buy for now); emails and in-app warnings (notifications slice); the owner's cap on purchased credits (the existing monthly limit caps all AI use); a versioned AI price list (the markup applies to the provider cost the runtime already records); card payment; keeping partner members from buying (no partner registry yet).
 
 ## 7. Foundation F2: partner registry and onboarding
 

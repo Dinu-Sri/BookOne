@@ -14,6 +14,7 @@ import {
 } from '@/lib/platform-billing';
 import {
   choosePlan,
+  issueAiCreditInvoice,
   issueSubscriptionInvoice,
   markPaymentCleared,
   recordPlatformPayment,
@@ -204,6 +205,7 @@ export async function saveInvoiceSettingsAction(fd: FormData): Promise<Result> {
       suspendedAfterDays: wholeDays(fd, 'suspendedAfterDays'),
       incomeAccountCode: field(fd, 'incomeAccountCode').slice(0, 20),
       bankAccountCode: field(fd, 'bankAccountCode').slice(0, 20),
+      aiCreditAccountCode: field(fd, 'aiCreditAccountCode').slice(0, 20),
       howToPay: field(fd, 'howToPay').slice(0, 1000),
       actorUserId: actor.id,
     };
@@ -285,6 +287,33 @@ export async function voidInvoiceAction(fd: FormData): Promise<Result> {
     await writeBillingAudit({ actorUserId: actor.id, tenantId, action: 'billing.invoice_void', summary: `Voided a BookOne invoice: ${reason}`, meta: { invoiceId, reason } });
     refresh(tenantId);
   });
+}
+
+/**
+ * Buys AI credit packs (Settings → Subscription → AI credits; design 6.7): a BookOne invoice is issued now and the credits are
+ * added when it is paid. The company's owner or an admin may buy (an operator too); a partner never buys for a client. Works in
+ * a read-only company, because it changes only BookOne's records and BookOne's own books.
+ */
+export async function buyAiCreditsAction(fd: FormData): Promise<Result & { documentNumber?: string }> {
+  let documentNumber: string | undefined;
+  const result = await run(async () => {
+    const user = await requireTenantContext();
+    const operator = user.platformRole === 'super_admin' || user.role === 'super_admin';
+    if (!operator && user.role !== 'owner' && user.role !== 'admin') throw new Error("Only the company's owner or an admin can buy AI credits.");
+    const packCode = field(fd, 'pack');
+    const quantity = Number.parseInt(field(fd, 'quantity') || '1', 10);
+    const issued = await issueAiCreditInvoice({ tenantId: user.tenantId, packCode, quantity, actorUserId: user.id, asOperator: false });
+    documentNumber = issued.documentNumber;
+    await writeBillingAudit({
+      actorUserId: user.id,
+      tenantId: user.tenantId,
+      action: 'ai_credits.buy',
+      summary: `Ordered ${quantity} × ${productLabel(packCode)}; invoice ${issued.documentNumber} issued`,
+      meta: { packCode, quantity, invoiceId: issued.invoiceId },
+    });
+    refresh(user.tenantId);
+  });
+  return result.ok ? { ok: true, documentNumber } : result;
 }
 
 /**

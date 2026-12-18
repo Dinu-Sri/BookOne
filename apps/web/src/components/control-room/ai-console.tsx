@@ -8,7 +8,7 @@ import {
   saveAiDefaults,
   saveAiModel,
   saveAiProvider,
-  setAiCompanyBudget,
+  giveAiCredits,
   setAiPlatformEnabled,
   setAiProviderKey,
   testAiProvider,
@@ -39,15 +39,11 @@ const ROLE_LABEL: Record<Role, string> = {
   deep: 'Deep (hard questions)',
   reconcile: 'Reconciliation',
 };
-const PLAN_LABEL: Record<string, string> = {
-  default: 'Any other plan',
-  starter: 'Starter',
-  growth: 'Growth',
-  pro: 'Pro',
-};
 
 const usd = (v: number) => `USD ${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 const int = (v: number) => Math.round(v).toLocaleString();
+/** Whole credits; a dash when the company has never had any. */
+const credits = (v: number | null) => (v === null ? '—' : Math.max(0, Math.floor(v)).toLocaleString('en-LK'));
 const num = (raw: string) => Number(raw.replace(/,/g, '').trim());
 const shortDateTime = (iso: string | null) =>
   iso
@@ -214,9 +210,9 @@ export function AiOverview({ data }: { data: AiConsole }) {
           </small>
         </div>
         <div className="cr-ai-tile" role="listitem">
-          <span>Companies near or over budget</span>
+          <span>Companies low on AI credits</span>
           <strong>{watch.length}</strong>
-          <small>{watch.filter((c) => c.budget === 'over').length} over · stopped until next month or a higher limit</small>
+          <small>{watch.filter((c) => c.budget === 'over').length} out · AI stops until next month or more credits</small>
         </div>
       </div>
 
@@ -251,10 +247,10 @@ export function AiOverview({ data }: { data: AiConsole }) {
       ) : null}
 
       {watch.length > 0 ? (
-        <section className="ux-card" aria-label="Companies near or over budget">
+        <section className="ux-card" aria-label="Companies low on AI credits">
           <div className="ux-card-head">
-            <h2>Near or over budget</h2>
-            <span>80 % tells the owner · 100 % stops runs</span>
+            <h2>Low on AI credits</h2>
+            <span>The owner is told when credits run low · none left stops runs</span>
           </div>
           <div className="ux-rows">
             {watch.map((c) => (
@@ -262,10 +258,10 @@ export function AiOverview({ data }: { data: AiConsole }) {
                 <div className="ux-row-text">
                   <strong>{c.name}</strong>
                   <span className="ux-muted">
-                    {formatLKR2(c.usedLkr)} of {formatLKR2(c.limitLkr)}
+                    {credits(c.creditsAvailable)} credits left · {formatLKR2(c.usedLkr)} provider cost this month
                   </span>
                 </div>
-                <Badge tone={c.budget === 'over' ? 'danger' : 'warning'}>{c.budget === 'over' ? 'Over budget' : 'Near budget'}</Badge>
+                <Badge tone={c.budget === 'over' ? 'danger' : 'warning'}>{c.budget === 'over' ? 'Out of credits' : 'Low'}</Badge>
               </div>
             ))}
           </div>
@@ -768,11 +764,14 @@ export function AiDefaults({ data }: { data: AiConsole }) {
   const [roles, setRoles] = useState<Record<Role, [string, string, string]>>(
     () => Object.fromEntries(ROLES.map((r) => [r, [0, 1, 2].map((i) => data.settings.roles[r]?.[i] ?? '')])) as Record<Role, [string, string, string]>,
   );
-  const [budgets, setBudgets] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      ['default', 'starter', 'growth', 'pro'].map((k) => [k, data.settings.planBudgets[k] === undefined ? '' : String(data.settings.planBudgets[k])]),
-    ),
-  );
+  const [cr, setCr] = useState(() => ({
+    markup: String(data.settings.credits.markup),
+    monthlyAllowance: String(data.settings.credits.monthlyAllowance),
+    trialAllowance: String(data.settings.credits.trialAllowance),
+    validMonths: String(data.settings.credits.validMonths),
+    lowWarning: String(data.settings.credits.lowWarning),
+  }));
+  const setCredit = (k: keyof typeof cr) => (e: React.ChangeEvent<HTMLInputElement>) => setCr((x) => ({ ...x, [k]: e.target.value }));
   const [rate, setRate] = useState(String(data.settings.usdToLkr));
   const optionsFor = useMemo(
     () => (r: Role) => data.models.filter((m) => !m.retired && m.approvedRoles.includes(r)).map((m) => ({ value: m.id, label: m.displayName })),
@@ -781,13 +780,17 @@ export function AiDefaults({ data }: { data: AiConsole }) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const planBudgets: Record<string, number> = {};
-    for (const [k, v] of Object.entries(budgets)) if (v.trim() !== '') planBudgets[k] = num(v);
     save.run(
       () =>
         saveAiDefaults({
           roles: Object.fromEntries(ROLES.map((r) => [r, roles[r].filter(Boolean)])),
-          planBudgets,
+          credits: {
+            markup: num(cr.markup),
+            monthlyAllowance: num(cr.monthlyAllowance),
+            trialAllowance: num(cr.trialAllowance),
+            validMonths: num(cr.validMonths),
+            lowWarning: num(cr.lowWarning),
+          },
           usdToLkr: num(rate),
         }),
       'AI defaults saved. They apply to the next question.',
@@ -839,25 +842,50 @@ export function AiDefaults({ data }: { data: AiConsole }) {
           })}
         </div>
       </section>
-      <section className="ux-card" aria-label="Budgets and rate">
+      <section className="ux-card" aria-label="AI credits and rate">
         <div className="ux-card-head">
-          <h2>Monthly AI budget per plan</h2>
-          <span>LKR a month per company</span>
+          <h2>AI credits</h2>
+          <span>1 credit = LKR 1 of AI use at the provider&apos;s cost × the markup</span>
         </div>
         <div className="ux-card-body">
-          <p className="ux-muted cr-ai-note">A limit set for one company in Companies comes first. The owner may set a lower one, never a higher one.</p>
+          <p className="ux-muted cr-ai-note">
+            Every company with full access gets the monthly allowance; a trial gets its own once. More are bought in Subscription as packs. The
+            owner may also set a monthly limit of their own.
+          </p>
           <div className="cr-ai-grid">
-            {['default', 'starter', 'growth', 'pro'].map((k) => (
-              <TextField
-                key={k}
-                id={`aib-${k}`}
-                label={PLAN_LABEL[k] ?? k}
-                inputMode="decimal"
-                value={budgets[k] ?? ''}
-                onChange={(e) => setBudgets((x) => ({ ...x, [k]: e.target.value }))}
-                help={k === 'default' ? 'Used when a plan has no figure' : 'Empty: the figure for any other plan'}
-              />
-            ))}
+            <TextField id="aic-markup" label="Markup" inputMode="decimal" value={cr.markup} onChange={setCredit('markup')} help="1.5 adds half to the provider's cost" />
+            <TextField
+              id="aic-month"
+              label="Monthly allowance (credits)"
+              inputMode="numeric"
+              value={cr.monthlyAllowance}
+              onChange={setCredit('monthlyAllowance')}
+              help="Per company, each month; not carried over"
+            />
+            <TextField
+              id="aic-trial"
+              label="Trial allowance (credits)"
+              inputMode="numeric"
+              value={cr.trialAllowance}
+              onChange={setCredit('trialAllowance')}
+              help="Once, for the whole trial"
+            />
+            <TextField
+              id="aic-valid"
+              label="Bought credits valid (months)"
+              inputMode="numeric"
+              value={cr.validMonths}
+              onChange={setCredit('validMonths')}
+              help="Then they expire"
+            />
+            <TextField
+              id="aic-low"
+              label="Warn below (credits)"
+              inputMode="numeric"
+              value={cr.lowWarning}
+              onChange={setCredit('lowWarning')}
+              help="When the allowance is used and bought credits fall below this"
+            />
             <TextField
               id="aib-rate"
               label="LKR for one US dollar"
@@ -886,23 +914,26 @@ export function AiCompanies({ data }: { data: AiConsole }) {
   const [q, setQ] = useState('');
   const rows = data.companies.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
 
-  async function editLimit(c: AiCompanyView) {
+  async function give(c: AiCompanyView) {
     const raw = await askText({
-      title: `Monthly AI limit for ${c.name}`,
-      message: `Empty uses the plan amount. The owner may set a lower limit. Used in ${aiMonthLabel(data.month)}: ${formatLKR2(c.usedLkr)}.`,
-      label: 'Limit (LKR a month)',
-      defaultValue: c.platformBudgetLkr === null ? '' : String(c.platformBudgetLkr),
-      placeholder: 'Plan amount',
-      confirmLabel: 'Save limit',
+      title: `Give AI credits to ${c.name}`,
+      message: `${credits(c.creditsAvailable)} credits left now. Given credits are used after the month's allowance and stay valid like bought ones.`,
+      label: 'Credits',
+      placeholder: '500',
+      confirmLabel: 'Next',
     });
     if (raw === null) return;
-    const lkr = raw.trim() === '' ? null : num(raw);
-    if (lkr !== null && !Number.isFinite(lkr))
-      return pushStatusToast({
-        kind: 'error',
-        message: 'Enter an amount in LKR, or leave it empty.',
-      });
-    save.run(() => setAiCompanyBudget({ tenantId: c.id, lkr }), `AI limit saved for ${c.name}.`);
+    const amount = num(raw);
+    if (!Number.isInteger(amount) || amount < 1) return pushStatusToast({ kind: 'error', message: 'Enter a whole number of credits.' });
+    const note = await askText({
+      title: `Why ${amount.toLocaleString('en-LK')} credits for ${c.name}?`,
+      message: 'Kept in the audit log and on the company\'s credits.',
+      label: 'Reason',
+      placeholder: 'Goodwill for a failed import',
+      confirmLabel: 'Give credits',
+    });
+    if (note === null) return;
+    save.run(() => giveAiCredits({ tenantId: c.id, credits: amount, note }), `${amount.toLocaleString('en-LK')} AI credits given to ${c.name}.`);
   }
 
   return (
@@ -923,7 +954,8 @@ export function AiCompanies({ data }: { data: AiConsole }) {
               <th>AI module</th>
               <th className="cr-ai-opt">Owner&apos;s switch</th>
               <th className="cr-ai-opt">Models</th>
-              <th className="num">This month</th>
+              <th className="num">AI credits</th>
+              <th className="num cr-ai-opt">Cost this month</th>
               <th className="cr-ai-opt">Last run</th>
               <th />
             </tr>
@@ -945,20 +977,25 @@ export function AiCompanies({ data }: { data: AiConsole }) {
               </td>
               <td className="cr-ai-opt">{c.overrides.length > 0 ? `Own: ${c.overrides.join(', ')}` : <span className="ux-muted">Defaults</span>}</td>
               <td className="num">
+                {credits(c.creditsAvailable)}
+                {c.creditsAvailable !== null ? (
+                  <span className="cr-ai-sub">
+                    {credits(c.allowanceLeft)} allowance · {credits(c.purchasedLeft)} bought
+                  </span>
+                ) : null}
+                {c.budget !== 'ok' ? <Badge tone={c.budget === 'over' ? 'danger' : 'warning'}>{c.budget === 'over' ? 'Out' : 'Low'}</Badge> : null}
+              </td>
+              <td className="num cr-ai-opt">
                 {formatLKR2(c.usedLkr)}
-                <span className="cr-ai-sub">
-                  of {formatLKR2(c.limitLkr)}
-                  {c.ownerBudgetLkr !== null && c.ownerBudgetLkr === c.limitLkr ? " (owner's lower limit)" : c.platformBudgetLkr !== null ? ' (set here)' : ''}
-                </span>
-                {c.budget !== 'ok' ? <Badge tone={c.budget === 'over' ? 'danger' : 'warning'}>{c.budget === 'over' ? 'Over' : 'Near'}</Badge> : null}
+                {c.ownerBudgetLkr !== null ? <span className="cr-ai-sub">owner&apos;s limit {formatLKR2(c.ownerBudgetLkr)}</span> : null}
               </td>
               <td className="cr-ai-opt">
                 {shortDate(c.lastRunAt)}
                 {c.runs > 0 ? <span className="cr-ai-sub">{c.runs} this month</span> : null}
               </td>
               <td className="cr-ai-act">
-                <Button type="button" variant="ghost" onClick={() => void editLimit(c)} aria-label={`Set the AI limit for ${c.name}`}>
-                  Limit
+                <Button type="button" variant="ghost" onClick={() => void give(c)} aria-label={`Give AI credits to ${c.name}`}>
+                  Give credits
                 </Button>
               </td>
             </tr>

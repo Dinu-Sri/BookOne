@@ -61,6 +61,18 @@ BookOne records reminders 3, 7 and 14 days after the due date. After that the co
 
 BookOne can change these days. Nothing is ever deleted, and once the overdue invoices are paid the company becomes active again.
 
+## AI credits
+
+The AI assistant and agents run on **AI credits**. One credit is LKR 1 of AI use.
+
+- Each month the company gets an **allowance** of 1,000 credits (300 for the whole free trial). It starts again on the 1st and does not carry over. A read-only or suspended company gets none.
+- The allowance is used first, then bought credits, oldest first.
+- When nothing is left, the AI says so and stops until the next month or until more credits are added. The rest of BookOne keeps working.
+
+To buy more, open **Settings → Subscription → AI credits**, choose a pack and how many, and select **Buy credits**. BookOne issues an invoice at once; pay it like any BookOne invoice. The credits are added when BookOne records the payment, stay valid for 12 months and are not refundable. One AI credits invoice can be open at a time. Owners and admins can buy.
+
+The same card lists every lot of credits: given, left and valid until. **Company → AI settings** shows the balance and the month's use; an owner can also set a monthly limit there.
+
 ## For BookOne operators
 
 - **Control Room → Billing** lists every company with its subscription (filter by status, trials ending within seven days and companies with no subscription), the prices with their history, and the settings (trial days, VAT rate). A price is never edited: a new price takes effect from a date and the earlier one is kept.
@@ -71,3 +83,6 @@ BookOne can change these days. Nothing is ever deleted, and once the overdue inv
 - **Control Room → Billing → Invoices**: **Record a payment** (bank transfer, card, cheque or cash; a cheque or card stays uncleared until you **Mark cleared** it), every invoice with **View**, **Pay** and **Void** (only an unpaid invoice can be voided; it is credited with a sales return and stays on record), and every payment.
 - **Companies → (company) → Subscription** lists that company's invoices; **Issue invoice now** bills the next period not yet invoiced.
 - Each BookOne invoice is an ordinary sales invoice of the billing company and each payment an ordinary receipt, so its reports, VAT and aging include them.
+- **Control Room → Billing → Settings → Invoicing** also has the **AI credits account** (default 2420, a liability of the billing company): an AI credits invoice is credited there, not to income.
+- **Control Room → AI → Defaults → AI credits**: the markup, the monthly and trial allowances, how long bought credits stay valid and the low-credit warning. **Companies** shows each company's credits and **Give credits** adds credits with a reason (kept in the audit log).
+- Paying an AI credits invoice adds the credits and never changes the company's status; AI credits invoices are never chased by dunning.

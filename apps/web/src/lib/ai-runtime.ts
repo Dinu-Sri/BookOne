@@ -2,7 +2,8 @@ import 'server-only';
 
 /**
  * The company side of BookOne's AI (docs/AI_AGENTS_DESIGN.md sections 8 and 9): whether this person may use the assistant now,
- * which models answer a role for this company, the month's budget, and the records of a run (runs, steps, messages, usage).
+ * which models answer a role for this company, its AI credits (migration 098) and the owner's monthly limit, and the records of a
+ * run (runs, steps, messages, usage, the credits it was charged).
  *
  * Every database call here is short and runs in the company's own context (row-level security), never across a model call:
  * a run that waits on a model holds no database connection.
@@ -23,7 +24,8 @@ import {
   type Unavailable,
   type Usage,
 } from '@bookone/ai';
-import { aiLimitLkr, aiMonth, budgetState, type BudgetState, type PlanBudgets } from '@/lib/ai-budget';
+import { aiMonth } from '@/lib/ai-budget';
+import { creditMeter, NO_CREDITS, readCredits, type AiCredits, type AiMeter, type MeterState } from '@/lib/ai-credits';
 import { catalogModel, providerConfig, providerKey, roleLists, type ModelRow, type ProviderRow } from '@/lib/ai-catalog';
 import { normalizeModules, type TenantModules } from '@/lib/platform-modules';
 
@@ -38,6 +40,7 @@ export type AiBlock =
   | 'no_permission'
   | 'personal'
   | 'over_budget'
+  | 'no_credits'
   | 'no_model'
   | 'reconcile_off'
   | 'reconcile_no_permission';
@@ -49,7 +52,8 @@ export const AI_BLOCK_MESSAGE: Record<AiBlock, string> = {
   ask_off: 'Ask the books is turned off for this company. The owner can turn it on in Company → AI Settings.',
   no_permission: 'Your job does not include the AI assistant. Ask the owner to add it in Team → Jobs.',
   personal: 'The AI assistant is for business companies.',
-  over_budget: "This month's AI limit is used up. It starts again next month, or the owner can raise it in Company → AI Settings.",
+  over_budget: "The owner's monthly AI limit is used up. It starts again next month, or the owner can raise it in Company → AI Settings.",
+  no_credits: "You've used this month's AI credits. Buy more in Settings → Subscription, or wait until next month.",
   no_model: 'No AI model is ready to answer. BookOne support has been told.',
   reconcile_off: 'The reconciliation agent is turned off for this company. The owner can turn it on in Company → AI Settings.',
   reconcile_no_permission: 'Your job does not include running the reconciliation agent. Ask the owner to add it in Team → Jobs.',
@@ -81,11 +85,13 @@ export type AiState = {
   modules: TenantModules;
   settings: AiCompanySettings;
   usdToLkr: number;
-  planBudgets: PlanBudgets;
+  /** What this month's runs have cost, LKR (the owner's limit counts it). */
   usedLkr: number;
-  limitLkr: number;
-  platformLimitLkr: number;
-  budget: BudgetState;
+  /** The owner's monthly limit, LKR, or null for none. */
+  limitLkr: number | null;
+  credits: AiCredits;
+  meter: AiMeter;
+  budget: MeterState;
 };
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
@@ -110,8 +116,8 @@ export async function loadAiState(tenantId: string, at: Date = new Date()): Prom
   const month = aiMonth(at);
   const [tenant] = await q<{ plan: string; modules: unknown; entity_kind: string | null }[]>`
     SELECT plan, modules, entity_kind FROM tenants WHERE id = ${tenantId}`;
-  const [platform] = await q<{ enabled: boolean; plan_budgets: unknown; usd_to_lkr: string }[]>`
-    SELECT enabled, plan_budgets, usd_to_lkr FROM platform_ai_settings WHERE id = 1`;
+  const [platform] = await q<{ enabled: boolean; usd_to_lkr: string }[]>`
+    SELECT enabled, usd_to_lkr FROM platform_ai_settings WHERE id = 1`;
   const [row] = await q<Record<string, unknown>[]>`SELECT * FROM ai_settings WHERE tenant_id = ${tenantId}`;
   const [used] = await q<{ lkr: string | null }[]>`
     SELECT coalesce(sum(cost_lkr), 0) AS lkr FROM ai_usage_month WHERE tenant_id = ${tenantId} AND month = ${month}`;
@@ -131,25 +137,26 @@ export async function loadAiState(tenantId: string, at: Date = new Date()): Prom
         providerNoticeAt: iso(row.provider_notice_at),
       }
     : DEFAULT_COMPANY_AI;
-  const planBudgets = (platform?.plan_budgets ?? {}) as PlanBudgets;
-  const limitLkr = aiLimitLkr({ plan, planBudgets, platformBudgetLkr: settings.platformBudgetLkr, ownerBudgetLkr: settings.ownerBudgetLkr });
-  const platformLimitLkr = aiLimitLkr({ plan, planBudgets, platformBudgetLkr: settings.platformBudgetLkr, ownerBudgetLkr: null });
+  const limitLkr = settings.ownerBudgetLkr;
   const usedLkr = Number(used?.lkr ?? 0);
+  const personal = (tenant?.entity_kind ?? 'company') === 'personal';
+  const credits = personal ? NO_CREDITS : await readCredits(q, tenantId, month);
+  const meter = creditMeter(credits, { usedLkr, limitLkr }, month);
   return {
     tenantId,
     plan,
-    personal: (tenant?.entity_kind ?? 'company') === 'personal',
+    personal,
     month,
     platformEnabled: Boolean(platform?.enabled),
     moduleOn: modules.ai,
     modules,
     settings,
     usdToLkr: Number(platform?.usd_to_lkr ?? 300),
-    planBudgets,
     usedLkr,
     limitLkr,
-    platformLimitLkr,
-    budget: budgetState(usedLkr, limitLkr),
+    credits,
+    meter,
+    budget: meter.state,
   };
 }
 
@@ -161,8 +168,7 @@ export function askBlock(state: AiState, input: { canUse: boolean }): AiBlock | 
   if (!state.settings.enabled) return 'company_off';
   if (!state.settings.askBooksEnabled) return 'ask_off';
   if (!input.canUse) return 'no_permission';
-  if (state.budget === 'over') return 'over_budget';
-  return null;
+  return moneyBlock(state);
 }
 
 /** The first reason the reconciliation agent cannot start, or null when it can (models are checked when the run starts). */
@@ -173,8 +179,7 @@ export function reconcileBlock(state: AiState, input: { canRun: boolean }): AiBl
   if (!state.settings.enabled) return 'company_off';
   if (!state.settings.reconcileEnabled) return 'reconcile_off';
   if (!input.canRun) return 'reconcile_no_permission';
-  if (state.budget === 'over') return 'over_budget';
-  return null;
+  return moneyBlock(state);
 }
 
 /** The models that answer a role for this company, first to last, with the ones skipped and why. Call inside the company's context. */
@@ -196,9 +201,20 @@ export async function modelsForRole(role: Role, state: AiState): Promise<{ specs
   });
 }
 
-/** What is left of this month's limit, in USD, for one run's budget. */
+/** Why a run may not start for money: no credits left, or the owner's monthly limit used. */
+function moneyBlock(state: AiState): AiBlock | null {
+  if (state.credits.available <= 0) return 'no_credits';
+  if (state.limitLkr !== null && state.usedLkr >= state.limitLkr) return 'over_budget';
+  return null;
+}
+
+/**
+ * What one run may spend, in USD: the credits left at the markup, and no more than the owner's limit leaves. A run stops when
+ * it reaches this; it can go over by at most its last call, which the next credits pay (design 6.7).
+ */
 export function remainingUsd(state: AiState): number {
-  const left = Math.max(0, state.limitLkr - state.usedLkr);
+  const creditsLkr = Math.max(0, state.credits.available) / Math.max(1, state.credits.markup);
+  const left = state.limitLkr === null ? creditsLkr : Math.min(creditsLkr, Math.max(0, state.limitLkr - state.usedLkr));
   return state.usdToLkr > 0 ? left / state.usdToLkr : 0;
 }
 
@@ -252,6 +268,9 @@ export async function finishRun(tenantId: string, runId: string, result: RunResu
              error = ${result.status === 'done' ? null : clip(result.note, 500)}, finished_at = now()
        WHERE id = ${runId} AND status = 'running'`;
   });
+  // Charged in AI credits once it has finished (migration 098). A failure here is logged, never shown; CG-X03 finds a run left
+  // uncharged.
+  await withTenantContext(tenantId, () => pgClient()`SELECT public.ai_credit_charge(${runId})`).catch((err) => console.error('[ai] credits', err));
   return lkr;
 }
 

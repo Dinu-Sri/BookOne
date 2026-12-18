@@ -99,6 +99,10 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_platform_invoice_lines', 'platform_invoice_lines', '097'),
   t('cg_g26_platform_payment', 'platform_payments', '097'),
   t('cg_g26_dunning_events', 'platform_dunning_events', '097'),
+  t('cg_g24_credit_lots', 'ai_credit_lots', '098'),
+  t('cg_g24_credit_usage', 'ai_credit_usage', '098'),
+  t('cg_g24_credit_draws', 'ai_credit_draws', '098'),
+  t('cg_g26_ai_credit_invoice_lines', 'platform_invoice_lines', '098'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -188,6 +192,10 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_platform_invoice_lines', '097'),
   f('trg_g26_platform_payment', '097'),
   f('trg_g26_dunning_events', '097'),
+  f('trg_g24_credit_lots', '098'),
+  f('trg_g24_credit_usage', '098'),
+  f('trg_g24_credit_draws', '098'),
+  f('trg_g26_ai_credit_invoice_lines', '098'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

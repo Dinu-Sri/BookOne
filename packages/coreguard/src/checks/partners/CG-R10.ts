@@ -7,11 +7,12 @@ import { defineCheck, s } from '../define';
  * (tenant_access_events) and its subscription's (platform_subscription_events), and takes the stricter at each moment.
  * Revision 2 also finds a trial that ended more than a day ago and still gives full access (design 6.11: the billing
  * job moves it to read-only). Revision 3 (migration 097) also finds an unpaid BookOne invoice past the read-only step
- * (Control Room → Billing → Settings) while the company still has full access (design 6.1: dunning).
+ * (Control Room → Billing → Settings) while the company still has full access (design 6.1: dunning). Revision 4
+ * (migration 098) counts subscription invoices only: an unpaid AI credits invoice is never chased, it just adds no credits.
  */
 export const CG_R10 = defineCheck({
   id: 'CG-R10',
-  revision: 3,
+  revision: 4,
   title: 'Posting while the company was read-only or suspended',
   explain:
     'A journal entry, document, stock movement or settlement was created while the company was read-only or suspended, when nothing may be posted; or a trial ended more than a day ago, or a BookOne invoice is unpaid past the read-only step, and the company still has full access.',
@@ -63,7 +64,7 @@ SELECT 'dunning', i.document_number, s.status, to_char(i.due_date, 'YYYY-MM-DD')
   FROM platform_invoices i
   JOIN platform_subscriptions s ON s.id = i.subscription_id
   JOIN platform_billing_settings b ON b.id = 1
- WHERE i.tenant_id = $1 AND i.status = 'open' AND s.status IN ('active', 'past_due')
+ WHERE i.tenant_id = $1 AND i.kind = 'subscription' AND i.status = 'open' AND s.status IN ('active', 'past_due')
    AND i.due_date + b.read_only_after_days + 1 < current_date`,
   subjectKey: (row) => `${s(row.kind)}:${s(row.ref)}`,
   toFinding: (row) => {

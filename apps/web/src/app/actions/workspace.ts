@@ -8,6 +8,7 @@ import {
   transactions,
   bankStatementLines,
   periodLocks,
+  tenantAccessState,
   withTenantContext,
   eq,
   and,
@@ -72,6 +73,11 @@ export interface TenantInfo {
   accessState?: 'full' | 'read_only' | 'suspended';
   accessReason?: string | null;
   accessNote?: string | null;
+  /** Who decided a non-full state: the company's own status (an operator) or its subscription (P0b). */
+  accessSource?: 'company' | 'subscription' | null;
+  /** BookOne subscription status and, for a trial, when it ends (Settings → Subscription, the trial notice). */
+  subscriptionStatus?: string | null;
+  trialEndsAt?: string | null;
   /** First screen this job can open; used when a typed URL is denied. */
   landingHref?: string;
   /** Document Inbox is hidden until the company AgentBridge flag is on. */
@@ -155,6 +161,11 @@ export async function getTenantInfo(): Promise<TenantInfo> {
   const user = await requireTenantContext();
   const { tenants } = await import('@bookone/db');
   const { normalizeModules } = await import('@/lib/platform-modules');
+  // P0b: the billing job (ends trials that are over), and why this company is in its access state. Ending this
+  // company's trial happens here first, before its context opens, so the connection below is already read-only.
+  const { accessDetailFor, startBillingBackground } = await import('@/lib/platform-billing');
+  startBillingBackground();
+  const detail = await accessDetailFor(user.tenantId).catch(() => null);
   // requireTenantContext pins then releases the GUC. Re-enter for the tenants
   // row — RLS tenants_isolation needs app.current_tenant_id (BUG-0053 / HTTP-102).
   return withTenantContext(user.tenantId, async () => {
@@ -176,8 +187,8 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       .where(eq(tenants.id, user.tenantId))
       .limit(1);
     if (!t) throw new Error('Tenant not found.');
-    const accessState: 'full' | 'read_only' | 'suspended' =
-      t.status === 'read_only' ? 'read_only' : t.status === 'suspended' ? 'suspended' : 'full';
+    // The database's one decision (company status and subscription), as the context opened with it.
+    const accessState = await tenantAccessState(user.tenantId);
     const { companyProfiles } = await import('@bookone/db');
     const [profile] = await db()
       .select({
@@ -211,6 +222,8 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     const { NAV_ACCESS_ALIASES } = await import('@/lib/nav-access-aliases');
     for (const [label, from] of Object.entries(NAV_ACCESS_ALIASES)) accessByLabel[label] = accessByLabel[from] ?? 'none';
     accessByLabel.AgentBridge = accessByLabel['Purchase Settings'] ?? 'none';
+    // BookOne subscription (P0b): owners and admins see it; it is BookOne's record, so read only.
+    accessByLabel.Subscription = user.role === 'owner' || user.role === 'admin' || user.platformRole === 'super_admin' ? 'read' : 'none';
     if (accessByLabel.AgentBridge === 'none' && (accessByLabel['Document Inbox'] ?? 'none') !== 'none') {
       accessByLabel.AgentBridge = 'read';
     }
@@ -240,8 +253,11 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       jobSlug: user.jobSlug,
       accessByLabel,
       accessState,
-      accessReason: accessState === 'full' ? null : (t.accessReason ?? null),
-      accessNote: accessState === 'full' ? null : (t.accessNote ?? null),
+      accessReason: accessState === 'full' ? null : (detail ? detail.reason : (t.accessReason ?? null)),
+      accessNote: accessState === 'full' ? null : (detail ? detail.note : (t.accessNote ?? null)),
+      accessSource: accessState === 'full' ? null : (detail?.source ?? 'company'),
+      subscriptionStatus: detail?.subscriptionStatus ?? null,
+      trialEndsAt: detail?.trialEndsAt ?? null,
       landingHref: landingHrefForAccess(access),
       agentBridgeEnabled: await loadAgentBridgeEnabled(user.tenantId),
       aiAssistant,

@@ -25,6 +25,7 @@ import {
   tenants,
   transactions,
   users,
+  moveSubscription,
   platformDb,
   withTenantContext,
 } from '@bookone/db';
@@ -457,6 +458,9 @@ export async function incorporateSoleToCompany(input: {
         .update(users)
         .set({ tenantId: company.id })
         .where(eq(users.id, user.id));
+
+      // P0b: the company takes over the sole proprietorship's subscription (or its extra-company place).
+      await moveSubscription(tx, soleTenantId, company.id, user.id);
 
       // Archive sole — history retained
       await tx

@@ -9,7 +9,8 @@ import { NAV_SUITES } from '../../../apps/web/src/lib/nav-suites';
 // tax was built in v2.52.0 and never appeared in the menu until v2.58.0.
 describe('every menu item has an access rule', () => {
   const screens = new Set(SCREEN_DEFS.map((s) => s.label));
-  const special = new Set<string>(['Documentation', 'AgentBridge', ...CONTROL_ROOM_NAV_LABELS]);
+  // Subscription (P0b): BookOne's record, not a company screen; owners and admins see it (getTenantInfo sets it).
+  const special = new Set<string>(['Documentation', 'AgentBridge', 'Subscription', ...CONTROL_ROOM_NAV_LABELS]);
 
   it('each item is a catalog screen, an alias of one, or a special item', () => {
     const items = NAV_SUITES.filter((s) => !s.superAdminOnly).flatMap((s) => s.items.filter((i) => i.href).map((i) => i.label));

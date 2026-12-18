@@ -20,6 +20,9 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SelectField } from '@/components/ui/select-field';
 import { TextAreaField } from '@/components/ui/text-field';
 import { OPERATOR_ACCESS_REASONS, accessReasonLabel, companyStatusLabel } from '@/lib/access-state';
+import { reasonsFor, subscriptionReasonLabel } from '@/lib/billing-words';
+import type { SubscriptionDetail } from '@/lib/platform-billing';
+import { SubscriptionPanel } from '@/components/control-room/subscription-panel';
 
 const CREATE_TABS = [
   { id: 'profile', label: 'Profile' },
@@ -33,6 +36,7 @@ const EDIT_TABS = [
   { id: 'modules', label: 'Plan & modules' },
   { id: 'users', label: 'Users' },
   { id: 'status', label: 'Status' },
+  { id: 'subscription', label: 'Subscription' },
 ] as const;
 
 type CreateTab = (typeof CREATE_TABS)[number]['id'];
@@ -86,6 +90,8 @@ function ModuleChecks({
 
 export function CompanyCreateForm() {
   const [tab, setTab] = useState<CreateTab>('profile');
+  const [subscription, setSubscription] = useState<'trial' | 'complimentary'>('trial');
+  const [subscriptionReason, setSubscriptionReason] = useState('');
   const [plan, setPlan] = useState('starter');
   const [modules, setModules] = useState(() => modulesForPlan('starter'));
   const [pending, startTransition] = useTransition();
@@ -220,6 +226,34 @@ export function CompanyCreateForm() {
                 Owner signs in at /login with this email (Better Auth).
               </div>
             </div>
+            <SelectField
+              id="company-subscription"
+              name="subscription"
+              label="Subscription"
+              value={subscription}
+              onChange={(v) => setSubscription(v === 'complimentary' ? 'complimentary' : 'trial')}
+              options={[
+                { value: 'trial', label: 'Free trial' },
+                { value: 'complimentary', label: 'Complimentary (no charge)' },
+              ]}
+              help={
+                subscription === 'trial'
+                  ? 'The licence for the trial days set in Control Room → Billing; then read-only until it subscribes.'
+                  : 'Every module, no invoices and no end date, until BookOne changes it. For partner learning companies and BookOne\'s own.'
+              }
+            />
+            {subscription === 'complimentary' ? (
+              <SelectField
+                id="company-subscription-reason"
+                name="subscriptionReason"
+                label="Why complimentary"
+                value={subscriptionReason}
+                onChange={setSubscriptionReason}
+                required
+                placeholder="Choose a reason…"
+                options={reasonsFor('complimentary').map((r) => ({ value: r, label: subscriptionReasonLabel(r) }))}
+              />
+            ) : null}
           </div>
         </div>
 
@@ -248,8 +282,20 @@ export function CompanyCreateForm() {
   );
 }
 
-export function CompanyEditForm({ company }: { company: PlatformCompanyDetail }) {
+export function CompanyEditForm({
+  company,
+  subscription = null,
+}: {
+  company: PlatformCompanyDetail;
+  /** BookOne subscription that covers the company (P0b); null when it has none. */
+  subscription?: SubscriptionDetail | null;
+}) {
   const [tab, setTab] = useState<EditTab>('profile');
+  // `#subscription` (or another tab id) in the address opens that tab, as on other record screens.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (EDIT_TABS.some((t) => t.id === id)) setTab(id as EditTab);
+  }, []);
   const [plan, setPlan] = useState(company.plan);
   const [modules, setModules] = useState(company.modules);
   const [entityKind, setEntityKind] = useState(company.entityKind || 'company');
@@ -347,8 +393,18 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
         </div>
       </div>
 
+      {/* Outside the form: its dialogs have their own fields, and Enter in them must not save the company. */}
+      {tab === 'subscription' ? (
+        <div className="party-form-body">
+          <div className="party-tab-panel">
+            <SubscriptionPanel tenantId={company.id} tenantName={company.name} subscription={subscription} />
+          </div>
+        </div>
+      ) : null}
+
       <form
         className="party-form-body"
+        style={tab === 'subscription' ? { display: 'none' } : undefined}
         onSubmit={(e: FormEvent<HTMLFormElement>) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
@@ -647,7 +703,7 @@ export function CompanyEditForm({ company }: { company: PlatformCompanyDetail })
           </div>
         </div>
 
-        {tab !== 'users' && tab !== 'status' ? (
+        {tab !== 'users' && tab !== 'status' && tab !== 'subscription' ? (
           <div className="party-form-footer">
             <span style={{ color: 'var(--ink-muted)', fontSize: 13 }}>{company.name}</span>
             <Button variant="primary" type="submit" disabled={pending} style={{ marginLeft: 'auto' }}>

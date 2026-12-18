@@ -12935,6 +12935,16 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .cr-ai-stack { display: grid; gap: 12px; }
 .cr-ai-head-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; color: var(--ink-muted); font-size: 13px; }
 .cr-ai-head-sum strong { color: var(--ink); }
+/* Control Room → Billing (P0b, v2.73.0) */
+.cr-billing-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; color: var(--ink-muted); font-size: 13px; }
+.cr-billing-head strong { color: var(--ink); }
+.cr-billing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.cr-billing-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.cr-billing .ux-filter-row { align-items: flex-end; }
+.cr-billing .ux-filter-row .cr-billing-search { flex: 1 1 260px; max-width: 420px; min-width: 200px; margin: 0; }
+.cr-billing .ux-filter-row .field { margin: 0; }
+@media (max-width: 900px) { .cr-billing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .cr-billing-grid { grid-template-columns: minmax(0, 1fr); } .cr-billing-actions > * { flex: 1; } }
 .cr-ai-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .cr-ai-tile { display: grid; gap: 4px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); min-width: 0; }
 .cr-ai-tile span { color: var(--ink-muted); font-size: 13px; }
@@ -13259,6 +13269,18 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .access-banner a {
   font-weight: 650;
   white-space: nowrap;
+}
+.subscription-includes {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.access-banner.is-info {
+  border-left-color: var(--info);
+  background: var(--info-soft);
 }
 .access-suspended {
   min-height: 100dvh;

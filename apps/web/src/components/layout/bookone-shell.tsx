@@ -25,6 +25,7 @@ import { COMPANY_TAB_LABELS, CompanyTabs } from '@/components/layout/company-tab
 import { CASHBOOK_NAV_ITEM, NAV_SUITES, type NavItem } from '@/lib/nav-suites';
 import { filterVisibleSuites, suiteIdForActiveLabel } from '@/lib/nav-visibility';
 import { accessReasonLabel } from '@/lib/access-state';
+import { daysUntil } from '@/lib/billing-words';
 
 export type { NavItem };
 
@@ -154,6 +155,29 @@ export interface TenantLite {
   accessState?: 'full' | 'read_only' | 'suspended';
   accessReason?: string | null;
   accessNote?: string | null;
+  accessSource?: 'company' | 'subscription' | null;
+  /** BookOne subscription (P0b): its status and, for a trial, when it ends. */
+  subscriptionStatus?: string | null;
+  trialEndsAt?: string | null;
+}
+
+/** A note as a sentence: operators may leave off the full stop. */
+const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
+/** The last week of a free trial: how long is left, and where to see the subscription. Owners and admins only. */
+function TrialNotice({ tenant }: { tenant: TenantLite }) {
+  if (tenant.accessState && tenant.accessState !== 'full') return null;
+  if (tenant.subscriptionStatus !== 'trial' || !tenant.trialEndsAt) return null;
+  if (tenant.userRole !== 'owner' && tenant.userRole !== 'admin') return null;
+  const left = daysUntil(tenant.trialEndsAt);
+  if (left === null || left > 7) return null;
+  return (
+    <div className="access-banner is-info" role="status">
+      <strong>{left <= 1 ? 'Your free trial ends today.' : `Your free trial ends in ${left} days.`}</strong>{' '}
+      <span>After that the company becomes read-only until it subscribes. Nothing is deleted. </span>
+      <Link href="/company/subscription">Subscription</Link>
+    </div>
+  );
 }
 
 /** Shown on every screen while the company is read-only: why, what still works, and the way out. */
@@ -161,6 +185,7 @@ function AccessBanner({ tenant }: { tenant: TenantLite }) {
   if (!tenant.accessState || tenant.accessState === 'full') return null;
   const why = accessReasonLabel(tenant.accessReason);
   const suspended = tenant.accessState === 'suspended';
+  const fromSubscription = tenant.accessSource === 'subscription';
   return (
     <div className="access-banner" role="status">
       <strong>
@@ -171,12 +196,22 @@ function AccessBanner({ tenant }: { tenant: TenantLite }) {
         {suspended
           ? 'Its people cannot open the books; you see this because you work for BookOne. '
           : 'You can see, print and export everything, but nothing can be changed. '}
-        {tenant.accessNote ? `${tenant.accessNote} ` : ''}
-        {suspended ? '' : 'Contact BookOne support to make it active again.'}
+        {tenant.accessNote && tenant.accessReason !== 'trial_ended' ? `${sentence(tenant.accessNote)} ` : ''}
+        {suspended
+          ? ''
+          : tenant.accessReason === 'trial_ended'
+            ? 'Contact BookOne to subscribe; everything comes back as it was.'
+            : 'Contact BookOne support to make it active again.'}
       </span>
-      {tenant.userRole === 'owner' ? (
+      {fromSubscription && (tenant.userRole === 'owner' || tenant.userRole === 'admin') ? (
         <>
           {' '}
+          <Link href="/company/subscription">Subscription</Link>
+        </>
+      ) : null}
+      {tenant.userRole === 'owner' ? (
+        <>
+          {fromSubscription ? ' · ' : ' '}
           <Link href="/company/backup">Download a backup</Link>
         </>
       ) : null}
@@ -374,6 +409,7 @@ export function BookOneShell({
           </div>
         </header>
         {tenant ? <AccessBanner tenant={tenant} /> : null}
+        {tenant ? <TrialNotice tenant={tenant} /> : null}
         {COMPANY_TAB_LABELS.has(active) ? <CompanyTabs active={active} accessByLabel={tenant?.accessByLabel} /> : null}
         {children}
       </main>

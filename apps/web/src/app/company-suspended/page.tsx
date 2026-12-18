@@ -5,6 +5,7 @@ import { signOutCurrentUser } from '@/app/actions/auth-session';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { WorkspaceSwitcher } from '@/components/layout/workspace-switcher';
 import { accessReasonLabel } from '@/lib/access-state';
+import { accessDetailFor } from '@/lib/platform-billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,14 +21,16 @@ export default async function CompanySuspendedPage() {
 
   const company = await withTenantContext(tenantId, async () => {
     const [row] = await db()
-      .select({ name: tenants.name, reason: tenants.accessReason, note: tenants.accessNote })
+      .select({ name: tenants.name })
       .from(tenants)
       .where(eq(tenants.id, tenantId))
       .limit(1);
     return row ?? null;
   }).catch(() => null);
 
-  const why = accessReasonLabel(company?.reason);
+  // The company's own status or its BookOne subscription (P0b): whichever suspended it says why.
+  const detail = await accessDetailFor(tenantId).catch(() => null);
+  const why = accessReasonLabel(detail?.reason);
   return (
     <main className="access-suspended">
       <div className="access-suspended-card ux-card">
@@ -35,7 +38,7 @@ export default async function CompanySuspendedPage() {
           <BrandLockup />
           <h1>{company?.name ?? 'This company'} is suspended</h1>
           {why ? <p className="access-suspended-why">{why}</p> : null}
-          {company?.note ? <p>{company.note}</p> : null}
+          {detail?.note ? <p>{detail.note}</p> : null}
           <p>
             Nobody can open the books while the company is suspended. Nothing has been deleted: everything is kept and comes back as it was
             when the company is active again.

@@ -93,6 +93,7 @@ export const NAV_HINTS: Record<string, string> = {
   'Inventory Settings': 'How stock is counted and valued.',
   'Rental Settings': 'Rules for renting items out.',
   Backup: 'Download or restore a copy of your company.',
+  Subscription: 'Your BookOne licence: its status, trial and companies.',
   Jobs: 'What each role is allowed to do.',
   // Control room
   Overview: 'Health of the whole platform.',
@@ -101,6 +102,7 @@ export const NAV_HINTS: Record<string, string> = {
   Access: 'Everyone who can sign in, across all companies.',
   'ERP Health Check': 'CoreGuard checks that the books and stock agree.',
   AI: 'AI providers, models, defaults and budgets for every company.',
+  Billing: 'Prices, subscriptions and trials for every company.',
 };
 
 export function navHint(label: string): string | null {

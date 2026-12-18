@@ -21,6 +21,7 @@ export const CONTROL_ROOM_NAV_LABELS = [
   'Access',
   'ERP Health Check',
   'AI',
+  'Billing',
 ] as const;
 
 export function keepNavItem(args: {

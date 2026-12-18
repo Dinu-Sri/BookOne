@@ -11,6 +11,8 @@ import {
   isNull,
   platformDb,
   sql,
+  startTrialSubscription,
+  tenantAccessState,
   tenantMemberships,
   tenantRoles,
   tenants,
@@ -246,6 +248,9 @@ async function ensureBookOneUser(email: string, name: string): Promise<SessionUs
       })),
     );
 
+    // P0b: a new customer starts a free trial of the licence (design 6.3).
+    await startTrialSubscription(tx, tenant.id, createdUser.id);
+
     return createdUser;
   });
 
@@ -370,7 +375,10 @@ export async function requireTenantContext(): Promise<SessionUser> {
     if (!tenant || tenant.voidedAt) throw new Error('Workspace is not available.');
     // BookOne operators keep Control Room when their own current company is suspended (the access gate); its books stay
     // closed to them too, because every connection to a suspended company is read-only and its screens redirect.
-    if (tenant.status === 'suspended' && user.platformRole !== 'super_admin') throw new Error('Workspace is suspended.');
+    // The access state is the database's one decision: the company's own status and its subscription (P0b).
+    if (user.platformRole !== 'super_admin' && (await tenantAccessState(user.tenantId)) === 'suspended') {
+      throw new Error('Workspace is suspended.');
+    }
     return user;
   });
 }

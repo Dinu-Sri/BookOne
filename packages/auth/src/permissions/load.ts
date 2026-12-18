@@ -4,6 +4,7 @@ import {
   db,
   eq,
   isNull,
+  tenantAccessState,
   tenantMembershipRoles,
   tenantMemberships,
   tenantPermissionOverrides,
@@ -61,8 +62,10 @@ async function loadAccessForUserInner(userId: string, tenantId: string, platform
     .where(eq(tenants.id, tenantId))
     .limit(1);
   if (!tenant || tenant.voidedAt) return null;
-  if (tenant.status === 'suspended') return null;
-  const accessState: 'full' | 'read_only' = tenant.status === 'read_only' ? 'read_only' : 'full';
+  // The database's one decision (company status and subscription, P0b); this runs inside the company's context.
+  const gate = await tenantAccessState(tenantId);
+  if (gate === 'suspended') return null;
+  const accessState: 'full' | 'read_only' = gate === 'read_only' ? 'read_only' : 'full';
 
   const [membership] = await db()
     .select({

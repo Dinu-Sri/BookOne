@@ -323,6 +323,33 @@ A **banner** in the ERP shows every non-full state in plain words, with the reas
 | Operators | Keep Control Room when their own current company is suspended; its books stay closed to them | Same |
 | History | Every change is recorded in `tenant_access_events` by the database (guard G26), shown in Control Room; check CG-R10 finds anything posted while a company was blocked | Billing writes the same events with reasons `billing`, `trial_ended`, `paused`, `cancelled` |
 
+### 6.11 What P0b built: prices, subscriptions and trials (2026-12-18, v2.73.0)
+
+Billing is built in two slices (owner's decision). **P0b** (this one): prices, subscriptions, trials, statuses that drive the access gate, Control Room → Billing and the company's Subscription page. **P0c** (next): the platform billing company (GC-014), invoices, payments and dunning. Until P0c nothing is invoiced; a trial that ends makes the company read-only, and the way out is "contact BookOne".
+
+**Migration 096_platform_billing.sql** (instead of the reserved 090–094, which P0a and later migrations used):
+
+| Table | What it holds |
+|---|---|
+| `platform_products` | licence, extra_company, extra_website, ai_pack_small / medium / large (1,000 / 5,500 / 12,000 credits) |
+| `platform_prices` | product × audience (public, wholesale) × period (month, year, once) × amount × effective_from. Never updated or deleted; a change is a new row from a date, not backdated before the current one. AI packs are public and once only (credits are sold by BookOne only, 6.5) |
+| `platform_subscriptions` | one per licence company: status, billing period, billing owner (direct only in P0b), trial end, period dates, pause, reason, note, who changed it |
+| `platform_subscription_items` | add-ons: an extra company names its company (one per company, never a company that has its own subscription); only the end date may be set, once |
+| `platform_subscription_events` | every status change, written by the database, immutable |
+| `platform_billing_settings` | trial days (14), VAT rate (18 %) |
+
+**Statuses and the gate.** `trial`, `active`, `past_due`, `complimentary` → full; `read_only`, `paused`, `cancelled` → read-only; `suspended` → suspended. `tenant_access_state` now returns the stricter of the company's own status (6.10) and its subscription's; an extra company follows the subscription it is on (`tenant_subscription_id`). A company with no subscription stays full (Control Room lists them). `tenant_access_detail` says which one decided and why, for the banner and the suspended page.
+
+**Complimentary** (owner's decision): a status set by an operator with a reason (customer from before billing, partner demo or learning company, BookOne's own, promotion). Every company that was not voided or archived that existed when 096 first ran was made complimentary with reason `existing_customer`, once.
+
+**Trials.** Sign-up starts a trial (`platform_start_trial`) with the trial days in force and the current public monthly licence price. A company added from Settings becomes an extra company on its parent's subscription (`platform_attach_extra_company`); incorporation moves the sole proprietorship's subscription or place to the new company (`platform_move_subscription`). Control Room's New company asks: free trial, or complimentary with a reason. A trial that has ended becomes `read_only` with reason `trial_ended`, both by a job every 10 minutes and at once when the company is opened.
+
+**Guard G26 (migration 096) and check CG-R10 (revision 2).** The database refuses unknown statuses, a status that needs a reason without one, a trial without an end date or returning to trial, non-direct billing, a subscription for a company that is an extra company, deletes, changed history and edited prices. CG-R10 now reads subscription history too, and finds a trial ended more than a day ago that is still a trial.
+
+**Screens.** Control Room → **Billing** (Subscriptions with status filters, Prices with current / upcoming / earlier and a New price form, Settings) and Companies → (company) → **Subscription** (status, trial end, billing period, extra companies, history; Change status, Extend trial, Billing period, Start free trial, Make complimentary). ERP **Settings → Subscription** (owners and admins): status, trial end, what the licence includes, the companies on it, history and "contact BookOne". The access banner names a subscription reason and links to it; a calm notice shows the last seven days of a trial.
+
+**Not in P0b:** invoices, payments, dunning and the reseller billing owner (P0c and F3); extra website slots are recorded as a product but not enforced; the plan (starter / growth / pro) and module ceilings are unchanged, so "one licence, everything included" is a price, not yet a change to which modules a company has.
+
 ## 7. Foundation F2: partner registry and onboarding
 
 ### 7.1 Application

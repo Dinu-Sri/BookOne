@@ -1,3 +1,14 @@
+## 2026-12-18 — BookOne prices, subscriptions and trials (P0b, v2.73.0, item 12)
+
+Owner: "deployed. start P0 billing". Owner decisions: existing and partner learning companies are **complimentary**; billing ships in two slices, P0b now and P0c (invoices, payments, dunning) next. Changes:
+- **Prices:** licence, extra company, extra website and AI credit packs, public and partner, monthly, yearly or once. A change is a new price from a date; earlier prices are kept. Control Room → Billing → Prices.
+- **Subscriptions:** one per licence company: free trial, active, payment due, read-only, paused, suspended, cancelled or complimentary. The access gate takes the stricter of the company's own status and its subscription's. Extra companies follow the subscription they are on.
+- **Trials:** sign-up starts a 14-day trial (a setting). When it ends the company becomes read-only at once, by a job every 10 minutes and when the company is opened. A notice shows in the last seven days.
+- **Complimentary:** every company that existed when migration 096 first ran; operators can make others complimentary with a reason. A new company made in Control Room starts a trial or is complimentary.
+- **Screens:** Control Room → Billing (Subscriptions, Prices, Settings); Companies → Subscription tab; ERP Settings → Subscription. The banner names a subscription reason.
+- **CoreGuard 2.25.0:** migration 096, guard G26 for prices and subscriptions, check CG-R10 revision 2.
+CHG-20261218-platform-billing-p0b.md.
+
 ## 2026-12-18 — Fix: new companies in Control Room and the CoreGuard pilot clean-up after the access gate (v2.72.1)
 
 - Control Room → new company opened a read-only connection (an unknown company reads as suspended); that call now ignores the access state.

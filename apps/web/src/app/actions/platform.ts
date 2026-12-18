@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation';
 import { DEFAULT_CHART_OF_ACCOUNTS, classifiedSeedValues } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import { OPERATOR_ACCESS_REASONS } from '@/lib/access-state';
+import { reasonsFor } from '@/lib/billing-words';
+import { startSubscription } from '@/lib/platform-billing';
 import {
   accounts,
   companyProfiles,
@@ -456,6 +458,12 @@ export async function createPlatformCompanyFromForm(formData: FormData): Promise
   const ownerName = String(formData.get('ownerName') ?? '').trim() || ownerEmail.split('@')[0] || 'Owner';
   if (!name) throw new Error('Company name is required.');
   if (!ownerEmail || !ownerEmail.includes('@')) throw new Error('Owner email is required.');
+  // P0b: a new company starts a free trial, or is complimentary with a reason (design 6.11).
+  const subscriptionKind = String(formData.get('subscription') ?? 'trial').trim() === 'complimentary' ? 'complimentary' : 'trial';
+  const subscriptionReason = String(formData.get('subscriptionReason') ?? '').trim() || null;
+  if (subscriptionKind === 'complimentary' && !(reasonsFor('complimentary') as readonly string[]).includes(subscriptionReason ?? '')) {
+    throw new Error('Choose why the company is complimentary.');
+  }
 
   const modules = modulesFromForm(formData, plan);
 
@@ -545,7 +553,14 @@ export async function createPlatformCompanyFromForm(formData: FormData): Promise
     targetTenantId: tenantId,
     action: 'tenant.create',
     summary: `Created company ${name} (${slug})`,
-    meta: { plan, environment, modules, ownerEmail },
+    meta: { plan, environment, modules, ownerEmail, subscription: subscriptionKind, subscriptionReason },
+  });
+  await startSubscription({
+    tenantId,
+    kind: subscriptionKind,
+    reason: subscriptionReason,
+    note: subscriptionKind === 'complimentary' ? 'Set when the company was created' : '',
+    actorUserId: actor.id,
   });
 
   revalidatePath('/control-room');

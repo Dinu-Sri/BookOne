@@ -33,6 +33,7 @@ import {
   tenants,
   transactions,
   users,
+  attachExtraCompany,
   platformDb,
   withTenantContext,
 } from '@bookone/db';
@@ -983,6 +984,9 @@ export async function createCompany(formData: FormData): Promise<void> {
       newValues: { name: parsed.name, slug: parsed.slug },
       notes: 'Created additional company and seeded chart of accounts.',
     });
+
+    // P0b: the new company is an extra company on the subscription of the company it was made from (design 6.6).
+    await attachExtraCompany(tx, user.tenantId, createdTenant.id, user.id);
   });
 
   if (createdId) {

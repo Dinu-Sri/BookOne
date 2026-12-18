@@ -89,6 +89,11 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g00_gate_movements', 'inventory_movements', '090'),
   t('cg_g00_gate_allocations', 'settlement_allocations', '090'),
   t('cg_g00_gate_documents', 'business_documents', '090'),
+  t('cg_g26_prices', 'platform_prices', '096'),
+  t('cg_g26_subscription', 'platform_subscriptions', '096'),
+  t('cg_g26_subscription_history', 'platform_subscriptions', '096'),
+  t('cg_g26_subscription_events', 'platform_subscription_events', '096'),
+  t('cg_g26_subscription_items', 'platform_subscription_items', '096'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -168,6 +173,11 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_tenant_history', '090'),
   f('trg_g26_access_events', '090'),
   f('trg_g26_gate', '090'),
+  f('trg_g26_prices', '096'),
+  f('trg_g26_subscription', '096'),
+  f('trg_g26_subscription_history', '096'),
+  f('trg_g26_subscription_events', '096'),
+  f('trg_g26_subscription_items', '096'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

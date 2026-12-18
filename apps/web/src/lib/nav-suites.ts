@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   FileText,
   Globe,
   Globe2,
@@ -204,6 +205,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Asset Settings', icon: Armchair, href: '/company/assets' },
       { label: 'AI Settings', icon: Sparkles, href: '/company/ai' },
       { label: 'Backup', icon: Archive, href: '/company/backup' },
+      { label: 'Subscription', icon: CreditCard, href: '/company/subscription' },
     ],
   },
   {
@@ -217,6 +219,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Modules', icon: SlidersHorizontal, href: '/control-room/modules' },
       { label: 'Access', icon: ShieldCheck, href: '/control-room/access' },
       { label: 'AI', icon: Sparkles, href: '/control-room/ai' },
+      { label: 'Billing', icon: CreditCard, href: '/control-room/billing' },
       { label: 'ERP Health Check', icon: CheckCircle2, href: '/control-room/health-check' },
     ],
   },

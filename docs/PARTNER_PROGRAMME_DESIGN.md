@@ -1,7 +1,8 @@
 # Partner programme: referrers, support partners, resellers and the services marketplace (roadmap item 12)
 
 > Owner instruction 2026-12-14: "pls implement detailed design doc for this. highly detailed without missing anything." Goal: more BookOne sales and a community around BookOne that earns at several levels. People who bring a customer earn commission. Firms with their own clients give first-line support, or resell BookOne. Partner firms sell their services to BookOne customers from inside BookOne, paid directly to the partner.
-> Status: design, not built. Owner decisions in section 29 (D1–D4, 2026-12-14); open questions, each with a recommended default, in section 30.
+> Status: design, not built. Owner decisions in section 29 (D1–D5, 2026-12-14; D6–D11, 2026-12-18); open questions, each with a recommended default, in section 30.
+> Pricing (owner, 2026-12-18): **one BookOne licence with everything in it**, LKR 7,500 a month to the public and LKR 5,000 a month to partners, before VAT. Extra companies and extra brand websites are add-ons. AI usage runs on **AI credits**: a monthly allowance in every licence, and top-ups that only BookOne sells, straight to the company. Sections 6.5–6.10.
 > Golden: proposed new golden company GC-014 "BookOne platform" (section 25.4). It covers subscription invoices and payments, commission accruals, withholding tax on payouts, clawbacks and marketplace fee invoices, all posted in BookOne's own company. A customer's books gain no new posting: a marketplace purchase arrives as an ordinary purchase bill the customer confirms.
 > Not legal or tax advice. Section 20 lists the laws this design is built to respect. BookOne's business-law and accounting/tax partners confirm each point before release P1 goes to production.
 
@@ -13,7 +14,7 @@ Four partner roles, run from one **Partner Hub**:
 |---|---|---|---|
 | **Referrer** | Introduces a company that becomes a paying BookOne customer | A commission on what the customer pays BookOne, **for as long as the customer stays and pays** (D1) | BookOne pays the referrer from its own revenue |
 | **Support partner** | Gives its clients first-line help (setup, training, "how do I…") and escalates to BookOne | A support share of what the client pays BookOne, plus whatever support fee it charges the client itself | Client pays BookOne; BookOne pays the share. Client pays the partner's own fee to the partner directly |
-| **Reseller** | Sells BookOne to its clients and bills them itself (D2: both support and reseller models) | The difference between its own price and BookOne's wholesale price | Client pays the reseller; the reseller pays BookOne wholesale |
+| **Reseller** | Sells BookOne to its clients and bills them itself, at any price, alone or bundled with its support, and may sell a smaller package (D2, D11) | The difference between its own price and BookOne's wholesale price (LKR 5,000 a licence a month, 6.5) | Client pays the reseller; the reseller pays BookOne wholesale. AI credits are the exception: the client buys them from BookOne (D8) |
 | **Service provider** | Sells its services (accounting and tax, legal, import, digital marketing and web, managed IT, hardware) to BookOne customers through the marketplace | Its own price. BookOne earns a platform fee from the provider | Customer pays the provider directly. **BookOne never receives or holds the customer's money** (D3, agent model). The provider pays BookOne's fee on a monthly statement |
 
 One partner organisation may hold several roles. The accounting and tax firm could refer customers, support them and sell bookkeeping. Every role is approved separately, has its own terms and is shown separately in the Hub.
@@ -27,7 +28,9 @@ What it does for BookOne:
 
 ## 2. What is there today (2026-12-14, v2.67.0)
 
-- **Companies and plans.** `tenants.plan` (`starter`, `growth`, `pro`) is a label set in Control Room. There is **no subscription billing**: no prices, invoices, payments or dunning in the platform. Commission depends on what a customer pays, so platform billing is foundation work (section 6).
+- **Companies and plans.** `tenants.plan` (`starter`, `growth`, `pro`) is a label set in Control Room, and `tenants.modules` switches modules on or off. `modulesForPlan` (`packages/auth/src/permissions/ceiling.ts`) gives each plan a module set, and the server refuses writes to a module that is off. There is **no subscription billing**: no prices, invoices, payments, trials or dunning in the platform. Commission depends on what a customer pays, so platform billing is foundation work (section 6). The three plans are replaced by the one licence (6.5); the module switches stay, for partners (6.8).
+- **Suspension.** Control Room can suspend a company (`tenants.status`). Today this is checked only for ERP sign-in and permission loading. A suspended company's shop, Commerce API keys and AgentBridge tokens keep working, and there is no read-only state. The access gate (6.10) closes this.
+- **AI budgets.** Control Room → AI holds a monthly AI budget per plan (`platform_ai_settings.plan_budgets`, checked by CG-X03). It becomes the licence's AI credit allowance (6.7).
 - **People and access.**
   - `users` and `tenant_memberships` (role, `primary_role_id`, status).
   - Jobs and permissions from `ACCESS_CONTROL_DESIGN.md` (`tenant_roles`, `tenant_role_permissions`, `tenant_membership_roles`, `tenant_membership_scopes` for brand and location scope, invites).
@@ -118,32 +121,50 @@ Any one of these would trigger a review:
 
 Until then, one platform. If the split comes, the platform tables move with their own database role first; the boundary in 5.2 is drawn so that this is a move, not a rewrite.
 
-## 6. Foundation F1: platform billing
+## 6. Foundation F1: the licence and platform billing
 
 Commission is a share of what a customer actually pays, so BookOne must first record what each company is charged and pays.
 
+What BookOne sells, in short (owner, 2026-12-18; details in 6.5–6.10):
+
+| Item | Public price (direct) | Partner price (wholesale) | Sold by | Counts for commission |
+|---|---|---|---|---|
+| **BookOne licence**: one company, everything included | LKR 7,500 a month | LKR 5,000 a month | BookOne, or a reseller at its own price | Yes |
+| **Extra company** (add-on) | Setting; default LKR 3,750 a month | Setting; default LKR 2,500 a month | BookOne, or a reseller at its own price | Yes |
+| **Extra brand website** (add-on; one is in the licence) | Setting; default LKR 2,500 a month | Setting; default LKR 1,650 a month | BookOne, or a reseller at its own price | Yes |
+| **AI credits** (allowance in the licence; top-ups) | Price list per pack | **Not sold to partners** | **BookOne only, straight to the company** | No |
+
+All prices are before VAT. Yearly billing is 10 times the monthly price (two months free). Every amount is a versioned setting in Control Room → Billing; the figures above are the defaults.
+
 ### 6.1 What it records
 
-- **Plans and prices** (`platform_plans`, `platform_prices`). Plan code, module bundle, monthly and yearly price, VAT treatment, currency LKR. Prices are versioned and never edited: a new price starts on a date.
+- **Products and prices** (`platform_products`, `platform_prices`).
+  - Products: the licence (`licence`), the add-ons (`extra_company`, `extra_website`) and the AI credit packs (`ai_pack_*`).
+  - A price names its product, its **audience** (`public` or `wholesale`), its period (monthly or yearly; one-off for AI packs), amount, VAT treatment and currency (LKR).
+  - Prices are versioned and never edited: a new price starts on a date. A subscription keeps its price version until the next renewal after a new price starts, and the company is told 30 days before (setting).
+  - AI credit packs have only a public price: no wholesale price exists, so they cannot be put on a reseller's invoice (G26 part 7).
 - **Subscriptions** (`platform_subscriptions`). One per customer company:
-  - plan, price version, period (monthly or yearly), status (`trial`, `active`, `past_due`, `paused`, `cancelled`);
+  - the licence, its price version, period (monthly or yearly), status (`trial`, `active`, `past_due`, `read_only`, `paused`, `suspended`, `cancelled`);
+  - **add-ons** as separate items (`platform_subscription_items`: product, quantity, price version, start and end), so an extra website can be added mid-period and prorated;
   - **billing owner**: `direct` (the company pays BookOne) or `reseller` (a reseller pays wholesale, section 11);
   - trial end, current period start and end, cancel-at-period-end flag;
   - discounts (referral welcome discount, promotions) as separate rows with start and end.
 - **Platform invoices** (`platform_invoices`). One per company per period (or one per reseller per month).
   - The invoice **is** a sales invoice in the platform billing company. The row links to that `business_documents` row; numbers, VAT and posting come from the ordinary sales path.
-  - Each invoice line names the company and the plan or module, so a reseller's monthly invoice still shows each client.
+  - Each invoice line names the company and the product (licence or add-on), so a reseller's monthly invoice still shows each client and each add-on.
+  - AI credit purchases are invoiced on their own, always to the company itself (6.7), never on a licence invoice.
 - **Platform payments** (`platform_payments`). Linked to the payment recorded in the platform billing company. Method (bank transfer, card through BookOne's own gateway account, cheque), received date, **cleared date** (money actually in BookOne's bank), and refunds and chargebacks as separate rows.
-- **Dunning.** Reminders at 3, 7 and 14 days. `past_due` after 14 days. Read-only after 30 days: the company can still see and export everything but not post. Suspended after 60 days. Each step is a setting. A suspended company's data is never deleted by dunning.
+- **Dunning.** Reminders at 3, 7 and 14 days. `past_due` after 14 days. **Read-only** after 30 days: the company can still see, print and export everything but not post. **Suspended** after 60 days: nobody can open the books, but the owner can still sign in to pay and to export a full backup. Each step is a setting. A company's data is never deleted by dunning, because a business must keep its books for years (Inland Revenue Act record keeping, 20.4). What each state allows is enforced by the access gate (6.10).
 
 ### 6.2 What counts toward commission (the commissionable amount)
 
 For each cleared payment:
 
-- **counts:** the plan and module amounts, after discounts, **excluding VAT**;
+- **counts:** the licence and add-on amounts actually paid, after discounts, **excluding VAT**. For a reseller's client nothing counts for referral or support share (11.4); the reseller's margin is its reward;
 - **does not count:**
   - VAT and other taxes;
-  - pass-through costs (SMS, AI usage billed at cost, payment fees passed on);
+  - **AI credits**: neither the monthly allowance nor top-ups (6.7). They are BookOne's direct sale and largely pass-through cost of AI providers;
+  - other pass-through costs (SMS, payment fees passed on);
   - hardware;
   - marketplace orders (never BookOne revenue);
   - set-up fees BookOne pays a third party for;
@@ -154,14 +175,140 @@ The rule is in one place (`packages/partners/commissionable.ts`) and has its own
 
 ### 6.3 Flows
 
-- **Sign-up.** Trial (14 days, setting) → plan choice → first invoice → payment → `active`. A referral code entered at sign-up is kept (section 9.3).
-- **Upgrade or downgrade.** Takes effect at once (upgrade, prorated) or at period end (downgrade, setting). The commissionable amount follows what is actually paid.
+- **Sign-up.** Trial (14 days, setting) with the full licence and a trial AI allowance (6.7) → choose monthly or yearly → first invoice → payment → `active`. There is no plan to choose. A referral code entered at sign-up is kept (section 9.3).
+- **Adding or removing add-ons.** Adding takes effect at once, prorated to the end of the period. Removing takes effect at period end (setting). An extra company is created only after its add-on is invoiced (6.6). The commissionable amount follows what is actually paid.
+- **Monthly to yearly.** At the next period start, or at once with the unused part of the month credited.
 - **Cancel.** At period end by default. Data stays readable for 90 days, then the company may be archived (existing tenant archive) after notices.
-- **Pause.** Seasonal businesses: up to 3 months a year (setting) at a reduced read-only rate or free. Paused months earn no commission because nothing is paid.
+- **Pause.** Seasonal businesses: up to 3 months a year (setting) at a reduced read-only rate or free. A paused company is read-only (6.10) and gets no AI allowance; purchased AI credits stay on its balance. Paused months earn no commission because nothing is paid.
 
 ### 6.4 Why build it in BookOne
 
 BookOne invoices itself in BookOne. The platform billing company is a showcase and a test bed. VAT returns, withholding certificates, bank reconciliation and CoreGuard all work on BookOne's own revenue from day one.
+
+### 6.5 The BookOne licence (owner, 2026-12-18)
+
+**One licence, everything included.** There are no plans or tiers. A business that pays for BookOne gets all of BookOne.
+
+**What one licence covers:**
+
+| | |
+|---|---|
+| Company | **One company**: one tenant, one set of books, one legal entity or sole proprietorship (D7) |
+| Modules | **All of them** (D6): accounting, sales, purchases, tax and VAT, withholding, inventory and stocktake, POS, rental, assets, cheques, loyalty, E-commerce (CommerceBridge), and every module BookOne adds later, unless the owner decides at its launch that a new module is an add-on (it would then be written into this section first) |
+| Users | **Unlimited** staff users (D7) |
+| Brands, locations, warehouses | Unlimited |
+| POS terminals | Unlimited |
+| Brand websites | **One** included (D9). More are add-ons (6.6) |
+| AI | A **monthly AI credit allowance** (6.7). More credits are bought from BookOne |
+| AgentBridge and the Commerce API | Included (their own rate limits apply) |
+| CoreGuard, backups, updates | Included |
+| Support | BookOne's help, or the company's support partner or reseller (sections 10, 11) |
+
+**Prices** (D10; settings in Control Room → Billing → Prices, versioned):
+
+| | Monthly | Yearly (two months free) |
+|---|---|---|
+| Public (direct customers) | LKR 7,500 + VAT | LKR 75,000 + VAT |
+| Wholesale (resellers, per licence) | LKR 5,000 + VAT | LKR 50,000 + VAT |
+
+- **VAT** is added at the current rate (18 % today) while BookOne is VAT-registered (Q11). Prices are shown "+ VAT" everywhere they are quoted.
+- **Fair use.** Unlimited means no counted limit. It is not a way to run several businesses in one company: a second legal entity needs its own company (an add-on or another licence). Operators can look at a company that is plainly several businesses, and ask it to split (customer terms). API and AI rate limits protect the service.
+- **Existing companies** at the change move to the licence with every module switched on. Their `tenants.plan` becomes `licence`; the old plan names stay readable in history only (`modulesForPlan('licence')` returns every module).
+
+### 6.6 Add-ons
+
+| Add-on | What it is | Default price (setting) | Notes |
+|---|---|---|---|
+| **Extra company** | Another company owned by the same customer (a second business, a group company). Each extra company has the full licence: all modules, unlimited users | Public LKR 3,750 a month (half the licence); wholesale LKR 2,500 | The first company of a customer is the licence. Every further company is an extra company on the same subscription and invoice. An extra company gets its own AI allowance (6.7) |
+| **Extra brand website** | A second or further shop website (item 11) for a brand of the company | Public LKR 2,500 a month; wholesale LKR 1,650 | The first website of a company is in its licence. A website counts while it is not closed (draft, live or paused); a closed website frees its slot. Own domains (R3) are included, no extra charge |
+
+- Add-ons follow the licence's billing period and billing owner: a reseller's client gets its add-ons on the reseller's wholesale invoice, at wholesale price, and the reseller charges its client what it likes.
+- An add-on is used only after it is on the subscription. The ERP's New company and New website actions check the slot count first and show "This needs an extra company (LKR 3,750 a month + VAT). Add it?" (a reseller's client sees "Ask {Reseller} to add it").
+- Removing an add-on: an extra company cannot be removed while it is open; the owner closes or archives it first (existing archive flow). An extra website is removed by closing a website.
+- Add-on prices are versioned like the licence's.
+
+### 6.7 AI credits (D8)
+
+AI agents (the AI panel, Ask the books, the reconciliation agent and later agents, `AI_AGENTS_DESIGN.md`) cost BookOne real money per use. They run on **AI credits**.
+
+**The unit.**
+- **1 AI credit = LKR 1** of usage at BookOne's AI price list.
+- The AI price list (Control Room → AI → Pricing) turns each model's provider cost into credits: provider cost per 1,000 tokens (input, output, cached), converted at a set exchange rate, times a markup (setting, default 1.5). It is versioned; a change applies to usage after its start.
+- Every AI call records the tokens, the price-list version and the credits used, in the company's credit ledger.
+
+**The monthly allowance.**
+- Every licence and every extra company gets an allowance each billing month: **1,000 credits** (setting; Q18). Trials get **300** for the whole trial.
+- It renews on the billing day and **does not carry over**.
+- It is used before purchased credits.
+- A company that is read-only, paused or suspended gets no allowance until it is active again.
+
+**Top-ups: bought only from BookOne, by the company itself.**
+- In the ERP: **Settings → Subscription → AI credits → Buy credits**. Packs (settings, Q18):
+
+| Pack | Credits | Price (+ VAT) |
+|---|---|---|
+| Small | 1,000 | LKR 1,000 |
+| Medium | 5,500 | LKR 5,000 (10 % more credits) |
+| Large | 12,000 | LKR 10,000 (20 % more credits) |
+
+- **Who can buy:** the company's owners and admins, and anyone with the new permission `billing.ai_credits.buy`. Never a partner member through a grant (8.7).
+- **Who sells:** BookOne only. Credits are always invoiced by BookOne to the company, **including companies billed through a reseller**. A reseller cannot buy, hold, resell or mark up credits, and AI credits never appear on a wholesale invoice (G26 part 7). A reseller's client therefore sees one kind of BookOne invoice: its AI credit purchases. The licence and add-ons it sees only from its reseller.
+- **How they pay:** card through BookOne's own gateway account once card payments exist (item 8 / R4). Until then, bank transfer: the purchase is invoiced, the credits are added when an operator records the payment, and a company may be given a credit limit (setting) to use credits before the transfer clears.
+- **Purchased credits last 12 months** from purchase (setting; the lawyer confirms under the Consumer Affairs Authority Act, Q19). The oldest are used first. They are not refundable, except where the law requires or BookOne made an error.
+- Purchased credits stay with the company if it changes reseller, moves to direct billing, or is paused.
+
+**When credits run out.**
+- Warnings at 80 % and 100 % of the allowance, and when purchased credits fall below 100 (in-app and email to owners and admins).
+- With no credits left, AI features show "You've used this month's AI credits. Buy more, or wait until {renewal date}." Nothing else in BookOne stops. A request in progress finishes; the next one is refused. BookOne never lets the balance go below zero, except by the last call's own cost (at most one call), which the next allowance or purchase covers.
+- An owner can set a monthly spending cap on purchased credits (setting, off by default), so a busy team cannot use a whole pack unnoticed.
+
+**Accounting** (in the platform billing company, 13.1). A pack sold is a contract liability ("AI credits not yet used") until the credits are used or expire; revenue is recognised as used, and on expiry. This uses the deferred revenue design (item 6, `DEFERRED_REVENUE_DESIGN.md`, account 2420). VAT is charged when the pack is invoiced. BookOne's accountant confirms both (Q11).
+
+**Replaces** the per-plan AI budget in Control Room → AI (`platform_ai_settings.plan_budgets`): the budget becomes the allowance, and CG-X03 (spend within budget) is revised to check usage against allowance plus purchased credits.
+
+### 6.8 Module switches for partner clients (D11)
+
+- **Direct customers** always have every module. Only the owner can hide a module they don't use from the menu (a display choice, not a licence change).
+- **A reseller may switch modules off for a client** to sell it a smaller package at a lower price of its own. It does this from the Hub (Clients → {client} → Modules), within its reseller admin grant (11.5). This uses the existing module ceiling (`tenants.modules`, `canWriteModule`): what is off cannot be written by anyone, and existing records stay readable.
+- **The wholesale price does not change** with the modules switched on (D11). One licence costs the reseller LKR 5,000 whatever it switches off; its margin is in what it charges.
+- The client sees, on the switched-off module: "{Reseller} has not included this in your package. Ask {Reseller} to add it." It never sees BookOne's prices on that screen.
+- A support partner (not a reseller) cannot switch modules; the client's own owners decide.
+- **When the client leaves the reseller** (11.6), every module switches back on.
+- Every module switch is recorded in the company's audit log and `platform_audit_events`, with the reseller member who made it.
+
+### 6.9 What partners can and cannot sell
+
+| | Reseller | Support partner | Referrer |
+|---|---|---|---|
+| The licence at its own price | **Yes** (pays LKR 5,000 wholesale) | No (client pays BookOne LKR 7,500) | No (client pays BookOne) |
+| Add-ons at its own price | **Yes** (pays wholesale) | No | No |
+| A smaller package (modules switched off) | **Yes** (6.8) | No | No |
+| Its own support, training and set-up, at its own price | Yes | Yes (10.3) | — |
+| Bundling licence and support in one price | **Yes**, on its own invoice | No: support is its own invoice; the licence is BookOne's | — |
+| AI credits | **No** (D8) | **No** | **No** |
+| Earns | Its margin | Support share (10.3) + its own fees | Referral commission (9.4) |
+
+### 6.10 The access gate: what each company may do
+
+One function decides, for every request into a company, whether it is **full**, **read-only** or **suspended**, and why. It reads the subscription status (6.3), the company's own status (an operator can suspend for abuse) and, for reseller clients, the reseller protection state (11.6). It is the only place this decision is made.
+
+| State | When | What works |
+|---|---|---|
+| **Full** | `trial`, `active`, `past_due` (reminders shown) | Everything |
+| **Read-only** | `read_only` (dunning), `paused`, a cancelled company's 90 days, a trial that ended without payment (for 90 days) | Sign in, see, search, print and export everything; reports; pay BookOne. **No** posting or changes; shop shows "closed for now" and takes no orders; Commerce API and AgentBridge read-only; AI uses purchased credits only, read-only tools only |
+| **Suspended** | `suspended` (dunning), an operator suspension, a cancelled company after 90 days until archived | The owner can sign in to a billing-only page: pay, download invoices, and export a full backup. Nothing else. Shop shows "closed"; Commerce API keys and AgentBridge tokens are refused (401 with a clear reason); background jobs skip the company |
+
+**Where it is enforced** (every way into a company; each with a test):
+
+1. ERP sessions and server actions (`requireTenantContext`, `loadPermissions`), so read-only is a write ceiling for every module.
+2. **The database itself.** A posting into a company that is not full is refused by a guard (G26 part 8), so no code path, worker or bug can post past the gate.
+3. The Storefront API and shop (`storefront_resolve_host` and checkout).
+4. Commerce API keys (`authenticateCommerceRequest`).
+5. AgentBridge OAuth tokens and MCP calls.
+6. Background jobs (commerce sync, recurring documents, reminders, AI agents): suspended companies are skipped, read-only companies run only read jobs.
+7. Partner external memberships (8.8): they follow the company's state.
+
+A **banner** in the ERP shows every non-full state in plain words, with the reason and the way out ("Pay now", "Contact {Reseller}"). A reseller's client in a reseller-overdue state stays **full** (11.6): the client is never punished for the reseller's debt within the protection rules.
 
 ## 7. Foundation F2: partner registry and onboarding
 
@@ -298,17 +445,17 @@ BookOne's second line is the partner organisation of kind `bookone`. It requests
 
 ### 8.7 Limits
 
-- **External memberships do not count against the plan's user limit** (D4). Each company has a cap on active external memberships (default 10, setting) so the rule cannot be used to avoid paying for users.
+- **Users are unlimited in the licence** (6.5, D7), so external memberships cost nothing either (D4). Each company still has a cap on active external memberships (default 10, setting): it limits how many outside people can be in a company's books at once, a security limit, not a price.
 - A partner member can hold external memberships in many companies, one per company.
-- External members never see or change: the company's subscription and payment method, the owner list, other partners' grants, the access log (except their own actions), or danger-zone actions. These stay with the company's own owners even if a job would otherwise include them.
+- External members never see or change: the company's subscription and payment method, **AI credit purchases** (they may use the company's AI within their job, which spends its credits, but never buy credits), the owner list, other partners' grants, the access log (except their own actions), or danger-zone actions. These stay with the company's own owners even if a job would otherwise include them.
 
 ### 8.8 Edge cases
 
 - **The customer revokes while the partner is mid-way through an entry.** The next request fails and nothing half-posts: posting is one transaction. The partner sees the ended-access page. Unsaved form data is lost; the partner agreement covers this.
 - **Two grants overlap** (a ticket grant and an engagement grant). The membership uses the wider job while both are live. When one ends, it falls back to the remaining one, re-computed in the same transaction.
-- **The customer company is suspended for non-payment.** Grants stay but act read-only (the company is read-only for everyone).
+- **The customer company is read-only or suspended for non-payment** (6.10). Grants stay. In a read-only company they act read-only, as for everyone. In a suspended company nobody, including partners, can open the books.
 - **The partner member is also a staff member of the customer.** Their own membership and the external one are separate. The ERP asks which one to use when they open the company, and the banner shows which.
-- **A grant is requested for a module the company does not have.** Refused at request time, with the reason.
+- **A grant is requested for a module a reseller has switched off for the company** (6.8). Refused at request time, with the reason.
 - **A company has no owner who can approve** (owner left). Existing owner-recovery process first; a grant cannot be approved until an owner exists.
 - **Clock skew.** Start and end are checked against database time, never the browser's.
 
@@ -329,11 +476,11 @@ Versioned. A new version applies to **new** attributions from its start date. An
 |---|---|---|
 | Referral commission rate | **15 %** of the commissionable amount (6.2) | Lifetime (D1), so the rate is set lower than a 12-month programme would be |
 | Commission lasts | **For as long as the customer company pays** (D1) | Ends only when the customer stops paying for good, or for the reasons in 9.9 |
-| Welcome discount for the referred company | 20 % off the first 3 paid months | Reduces the commissionable amount, because commission is on what is actually paid |
+| Welcome discount for the referred company | 20 % off the licence for the first 3 paid months | Reduces the commissionable amount, because commission is on what is actually paid. Not on AI credits |
 | Attribution window (link) | 90 days from the click | |
 | Registered lead valid for | 90 days, renewable once with evidence of contact | |
 | Hold before commission is payable | 45 days after the payment cleared | Covers the refund window and most card chargebacks |
-| Yearly plans | Commission accrues when paid, released in 12 monthly parts | Limits clawback risk on yearly refunds |
+| Yearly billing | Commission accrues when paid, released in 12 monthly parts | Limits clawback risk on yearly refunds |
 | Minimum payout | LKR 5,000; smaller balances roll over | |
 | Payout day | The 10th of each month, for amounts released by the end of the previous month | |
 | Win-back | A company that left more than 12 months ago may be attributed again | Before that, it returns to its old attribution or to none |
@@ -371,12 +518,12 @@ Every cleared platform payment of an attributed company:
 1. **Accrue.**
    - Commission = commissionable amount × rate, half a cent up (`coreguard.half_up_share`, the same rounding as everywhere else).
    - Recorded with: the attribution, the payment, the basis, the rate, the terms version, `accrued_at`.
-2. **Release** at the payment's cleared date plus the hold (45 days). For yearly plans, one twelfth each month.
+2. **Release** at the payment's cleared date plus the hold (45 days). For yearly billing, one twelfth each month.
 3. **Pay** in the next payout run (9.6).
 
 Customer payment events and their effect:
 
-- **Plan change:** commission follows what is actually paid.
+- **Add-ons added or removed:** commission follows what is actually paid for the licence and add-ons. AI credit purchases earn nothing (6.2).
 - **Unpaid invoice:** nothing accrues until it is paid. A late payment accrues when it clears.
 - **Pause:** nothing paid, nothing earned. Commission resumes with payments.
 - **Cancellation:** commission stops with the last paid period. If the company returns within 12 months, commission resumes for the same referrer.
@@ -480,7 +627,7 @@ Checked automatically at attribution and before every payout. Anything matched g
 **Referred company**
 
 1. Arrives by link (cookie) or enters a code at sign-up ("Have a referral code?").
-2. Sees the welcome discount on the plan screen and on its invoices ("Welcome discount from {Partner}'s referral").
+2. Sees the welcome discount on the licence screen and on its invoices ("Welcome discount from {Partner}'s referral").
 3. Settings → Subscription shows "You joined through {Partner}", with "Not right?" for 30 days and "Hide my name from my referrer".
 
 **Operator**
@@ -521,7 +668,7 @@ First-line support for its clients: setup, data import, training, "how do I…",
 
 | Setting | Default | Notes |
 |---|---|---|
-| Support share | **20 %** of the client's commissionable amount while the link is active | Paid like commission (9.4–9.7) in its own account and statement lines |
+| Support share | **20 %** of the client's commissionable amount (licence and add-ons, never AI credits; 6.2) while the link is active | Paid like commission (9.4–9.7) in its own account and statement lines. On the public price of LKR 7,500 this is LKR 1,500 a month a client |
 | Quality gate | Satisfaction (CSAT) at least 80 % and first-response target met on at least 85 % of tickets over the last 90 days | Below it for 2 quarters: a warning, then the share drops to 10 % until back above |
 | Cap with referral | Referral + support share ≤ 35 % (9.2) | If one partner is both referrer and support partner it earns both, within the cap |
 | Reseller clients | No support share | The reseller's margin covers support |
@@ -552,7 +699,8 @@ The support partner may also charge the client its own fee for support, training
 
 For each client:
 
-- plan and subscription status, renewal date, dunning stage;
+- licence and add-ons, subscription status, renewal date, dunning stage and access state (6.10);
+- AI credit use this month against the allowance (a number only; the partner cannot buy credits for the client);
 - setup progress (company details, opening balances, first invoice, bank reconciliation started);
 - activity (logins and documents last 7 and 30 days, numbers only);
 - open CoreGuard findings (count and severity only, without detail unless a grant is active);
@@ -603,9 +751,10 @@ A reseller buys BookOne at a wholesale price and sells it to its clients at its 
 
 | Setting | Default | Notes |
 |---|---|---|
-| Wholesale discount | **30 %** off the list price | Per plan; a terms version per tier if wanted |
+| Wholesale price | **LKR 5,000 a licence a month** (+ VAT), LKR 50,000 a year; add-ons at their wholesale prices (6.6) | A fixed amount, not a percentage (D10). The same whatever modules the reseller switches off for a client (D11). Versioned; a new wholesale price applies from a client's next period after 60 days' notice to the reseller |
 | Minimum to qualify | 5 active paying clients within 6 months of approval | Below it, back to support partner terms |
-| Retail price | **The reseller sets it freely.** BookOne may publish a suggested price, never a required one | Competition law (20.8) |
+| Retail price | **The reseller sets it freely**, for the licence alone or bundled with its support, training and set-up, and for smaller packages (6.8). It may charge less than wholesale. BookOne publishes its own public price (LKR 7,500) and never requires a resale price | Competition law (20.8) |
+| AI credits | **Not part of reselling** (D8). The client buys them from BookOne | 6.7 |
 | Billing | BookOne invoices the reseller monthly for each active client (one invoice, a line per client) | From the platform billing company |
 | Payment due | 14 days | |
 | Grace before client protection | 30 days overdue | Then 11.6 applies |
@@ -615,18 +764,19 @@ A reseller buys BookOne at a wholesale price and sells it to its clients at its 
 
 - A client company's subscription has **billing owner = reseller** (`platform_subscriptions.billing_owner`, `reseller_partner_id`).
 - New companies: the reseller creates the company from the Hub (Clients → New client company), or the company accepts the reseller's invitation. The company's owner must accept the customer terms themselves; the reseller cannot accept them for the client.
-- The client never sees BookOne's price or a BookOne invoice. It sees "Billed by {Reseller}" on Settings → Subscription, with the reseller's contact.
+- The client never sees BookOne's licence price, the wholesale price or a BookOne licence invoice. It sees "Billed by {Reseller}" on Settings → Subscription, with the reseller's contact, its package (the modules on) and its add-ons.
+- The one BookOne invoice such a client gets is for **AI credits it buys itself** (6.7). Settings → Subscription → AI credits shows the allowance, the balance and BookOne's packs.
 - **Billing owner changes only at a period boundary**, with both sides told.
 
 ### 11.4 Money
 
-- BookOne → reseller: one monthly invoice of wholesale amounts for each client active in the month (prorated for starts and stops).
+- BookOne → reseller: one monthly invoice of wholesale amounts for each client active in the month: the licence and each add-on (prorated for starts and stops). Yearly clients are invoiced in the month their year starts. No AI credits ever appear on it.
 - Reseller → client: the reseller's own invoices, in its own company (it is expected to run its own company on BookOne; required if it also sells in the marketplace).
 - **No referral commission on reseller clients and no support share.** The margin is the reseller's whole reward. If a reseller client later moves to direct billing, a referral attribution can start for the reseller from that date if the terms say so (default yes, at the referral rate).
 
 ### 11.5 Reseller access to clients
 
-- **Reseller admin grant**, standing while the link lasts: manage the client's users and invites, see subscription status and usage. **No books.**
+- **Reseller admin grant**, standing while the link lasts: manage the client's users and invites; see subscription status, add-ons and AI credit use; **switch modules on or off** for the client's package (6.8); add or remove add-ons. **No books.**
 - Books access only with a support or engagement grant the client approves (section 8), as for any partner.
 
 ### 11.6 Client protection
@@ -635,10 +785,12 @@ The client is never held hostage by a reseller.
 
 - **Reseller overdue 30 days:**
   - its clients see a notice: "Your provider's account is overdue. Your company is safe. To keep working without interruption, you can pay BookOne directly";
-  - the client can switch to direct billing at once, with nothing lost;
+  - the client can switch to direct billing at once, with nothing lost, at BookOne's public price (LKR 7,500, which may be more than its reseller charged; the notice says so);
+  - the client stays **full** (6.10) during the protection period;
   - dunning on the reseller continues.
 - **Reseller overdue 60 days, or terminated:**
   - every client moves to direct billing with a 30-day grace (no read-only) to set up payment;
+  - every module the reseller had switched off switches back on (6.8);
   - BookOne contacts each client.
 - **Client leaves the reseller** (wants to go direct, or to another reseller): at the next period boundary, with notice to the reseller. The reseller cannot block it.
 - **Data:** always the client's. The reseller has no export or delete rights over a client company unless the client grants them.
@@ -648,18 +800,21 @@ The client is never held hostage by a reseller.
 **Reseller**
 
 1. Approved as reseller → Hub → **Clients** (with a Billing column).
-2. Create a client company (name, entity kind, plan; the owner's email gets an invitation to accept terms and set a password) or invite an existing company to move its billing.
-3. See each client's plan, status, usage and health. Change a client's plan (the client's owner is told).
+2. Create a client company (name, entity kind, package: the modules on, and any add-ons; the owner's email gets an invitation to accept terms and set a password) or invite an existing company to move its billing.
+3. See each client's package, add-ons, status, AI credit use and health. Change a client's package or add-ons (the client's owner is told; a change applies at once and shows on the next wholesale invoice).
 4. **Money → Wholesale invoices:** BookOne's monthly invoices, statements, payment instructions. Pay by bank transfer or BookOne's own card payment link (BookOne's own revenue).
 
 **Client**
 
-Settings → Subscription shows the reseller and its contact, "Move to direct billing", and "Change provider".
+Settings → Subscription shows the reseller and its contact, the package and add-ons, AI credits (buy from BookOne), "Move to direct billing", and "Change provider".
 
 ### 11.8 Edge cases (resellers)
 
 - **A reseller sells below wholesale.** Its own business; BookOne does not set resale prices.
-- **A reseller's client wants a feature on a higher plan.** The reseller changes the plan; the next wholesale invoice reflects it.
+- **A reseller's client wants a module its package leaves out.** It asks the reseller, which switches it on (and may charge more). The wholesale price does not change (D11).
+- **A reseller's client wants another company or website.** The reseller adds the add-on; the next wholesale invoice has it.
+- **A reseller asks to buy AI credits for its clients, or a client asks its reseller for credits.** Not possible (D8). The client buys them in Settings → Subscription → AI credits.
+- **A reseller sells the licence for less than LKR 5,000.** Allowed; it still pays wholesale.
 - **A reseller disputes a wholesale invoice line** (a client it says it doesn't have). Ticket to BookOne billing with the line. A credit note if BookOne agrees.
 - **A reseller's client was previously a direct customer with a referral attribution.** The attribution ends when billing moves (9.4); the referrer is told.
 - **A reseller is also a referrer.** Its own referrals that become direct customers earn commission. Its reseller clients do not.
@@ -750,7 +905,7 @@ The money goes straight from the customer to the provider. BookOne never appears
 ### 12.6 Invoices: the provider is the seller
 
 - **The provider issues the invoice**, in its own name, VAT number and numbering. It is a sales invoice in the provider's own BookOne company, created when the payment is verified (or when a quote is accepted for M3), and confirmed by the provider's finance member. Or it is created automatically if the provider turns that on.
-- **Providers must run their company on BookOne** to sell in the marketplace. A free **Partner company** plan, limited to Sales, Purchase, Tax, Accounting and Banking, is given if they don't already pay. Reasons:
+- **Providers must run their company on BookOne** to sell in the marketplace. A free **partner licence** for the partner's own company is given if it doesn't already pay: the full licence (6.5) at no charge while the partner is active, for its own books only (not for clients), with the normal AI allowance. Every partner role gets it (support partners and resellers run their own books on BookOne too). Reasons:
   - invoices are correct and numbered in the provider's own sequence;
   - VAT is right;
   - the customer's purchase bill draft can be produced reliably;
@@ -867,7 +1022,7 @@ Control Room → Marketplace:
 - **A partner orders its own service for its own company.** Allowed. No review, and no fee if the operator marks it as internal.
 - **A listing's price changes while a customer is checking out.** The order uses the version shown when the order was placed. A stale version is refused at payment with "This service has changed; please review it again".
 - **A company orders the same subscription service twice.** Warned; allowed if confirmed (two branches, for example).
-- **The order needs a module the company doesn't have** (an E-commerce website service without the E-commerce module). Shown before ordering, with the option to turn the module on (plan permitting).
+- **The order needs a module the company doesn't have on** (a reseller switched it off, 6.8, or the order is for an extra website the company has no slot for). Shown before ordering, with the way to get it: ask the reseller, or add the add-on.
 
 ## 13. Money and postings
 
@@ -877,8 +1032,11 @@ All postings go through the ordinary document and ledger paths (`createCommercia
 
 | Event | Document | Entry |
 |---|---|---|
-| Subscription invoice (direct customer) | Sales invoice to the customer company (party) | Dr Receivable · Cr Subscription revenue · Cr VAT output |
-| Wholesale invoice (reseller) | Sales invoice to the reseller (party), a line per client | Dr Receivable · Cr Subscription revenue (wholesale) · Cr VAT output |
+| Subscription invoice (direct customer) | Sales invoice to the customer company (party): licence and add-on lines | Dr Receivable · Cr Subscription revenue · Cr VAT output. A yearly invoice is a contract liability released monthly (item 6, 2420) |
+| Wholesale invoice (reseller) | Sales invoice to the reseller (party), a line per client and add-on | Dr Receivable · Cr Subscription revenue (wholesale) · Cr VAT output |
+| AI credit pack sold | Sales invoice to the company (party), always direct | Dr Receivable (or Bank) · Cr AI credits not yet used (contract liability, 2420) · Cr VAT output |
+| AI credits used (monthly, from the credit ledger) | Journal | Dr AI credits not yet used · Cr AI revenue |
+| AI credits expired | Journal | Dr AI credits not yet used · Cr AI revenue (breakage), as the accountant confirms (Q11) |
 | Customer or reseller pays | Receipt | Dr Bank (or the gateway clearing account of item 8) · Cr Receivable |
 | Refund or chargeback | Credit note and refund payment | Reverse of the above |
 | Commission and support share accrued (monthly run) | Journal per partner per month | Dr Partner commission expense (referral / support share) · Cr Partner commissions payable |
@@ -893,6 +1051,8 @@ Accounting points for BookOne's accountant (open question Q11):
 
 - **Commission costs.** Lifetime commission tied to each payment is expensed as the matching revenue is earned. Whether any part counts as an incremental cost of obtaining a contract (capitalised and amortised) is the accountant's call. The design keeps the data to do either.
 - **Revenue.** Marketplace fees are BookOne's revenue (agent model), never the gross order value.
+- **AI credits.** Revenue when used or expired; unused purchased credits are a liability. The free monthly allowance is not a sale and has no entry; its cost is BookOne's AI provider cost.
+- **Subscription revenue** is recognised over the period it covers (yearly invoices monthly).
 
 ### 13.2 In the provider's company
 
@@ -916,7 +1076,9 @@ A partner running its own company on BookOne gets its commission statement as a 
 |---|---|---|
 | Partner organisation | applied → active ↔ suspended → terminated | terminated |
 | Partner role | applied → active ↔ suspended → ended | ended |
-| Subscription | trial → active ↔ past_due → (read_only) → suspended; active ↔ paused; any → cancelled | cancelled |
+| Subscription | trial → active ↔ past_due → read_only → suspended; active ↔ paused; any → cancelled; trial → read_only (trial ended unpaid) | cancelled |
+| Subscription item (add-on) | active → ended (at period end, or when its company or website closes) | ended |
+| AI credit lot (purchase or allowance) | open → used up / expired | used up, expired |
 | Attribution | pending (before first payment) → active → ended (reason) / void (fraud, dispute) | ended, void |
 | Commission entry | written once; kinds accrue, release, clawback, adjust, payout, withholding | every row |
 | Payout run | draft → approved → sent → paid / partly_returned | paid |
@@ -936,13 +1098,19 @@ Platform tables are protected by row-level security for Hub sessions (`app.curre
 
 ### 15.1 Migration 090: platform billing and partner registry (P0)
 
-- `platform_plans` (code, name, modules jsonb, active), `platform_prices` (plan, period, amount, VAT rule, effective_from; immutable).
+- `platform_products` (code: `licence`, `extra_company`, `extra_website`, `ai_pack_small` / `_medium` / `_large`; kind: licence / addon / ai_pack; credits for packs; active).
+- `platform_prices` (product, audience `public` | `wholesale`, period `month` | `year` | `once`, amount, VAT rule, effective_from; immutable). No `wholesale` price may exist for an AI pack (G26 part 7).
+- `platform_subscription_items` (subscription, product, quantity, price version, starts_at, ends_at, related tenant or website id).
 - `platform_subscriptions`:
-  - tenant (unique), plan, price, period, status;
+  - tenant (unique; the licence's first company), licence price version, period, status (`trial`, `active`, `past_due`, `read_only`, `paused`, `suspended`, `cancelled`);
   - trial_ends_at, current_period_start / end, cancel_at_period_end, paused_until;
   - billing_owner (`direct` | `reseller`), reseller_partner_id;
   - created_at, updated_at.
 - `platform_subscription_events` (append-only state history).
+- `ai_credit_lots` (tenant, source `allowance` | `purchase` | `trial` | `adjustment`, credits, purchase invoice id, starts_at, expires_at). A purchase lot names a paid or credit-limited AI pack invoice to the same company.
+- `ai_credit_ledger` (tenant, lot, kind `grant` | `use` | `expire` | `adjust`, credits, AI call id, price-list version, tokens, at; append-only, G26 part 7).
+- `ai_price_list` (version, model, credits per 1,000 input / output / cached tokens, FX rate, markup, effective_from; immutable).
+- `tenants.plan` gets the value `licence`; `modulesForPlan('licence')` returns every module (6.5).
 - `platform_discounts` (subscription, kind, percent or amount, starts, ends, source: referral_welcome / promotion / manual with approver).
 - `platform_invoices` (tenant or reseller partner, period, `document_id` in the platform billing company, amounts ex-VAT, VAT, total, commissionable amount, status).
 - `platform_payments`:
@@ -1012,7 +1180,7 @@ Platform tables are protected by row-level security for Hub sessions (`app.curre
 ### 15.4 Migration 093: resellers (P3)
 
 - `platform_subscriptions.billing_owner` / `reseller_partner_id` come into use. Billing owner changes only at period boundaries (G26 part 5).
-- `reseller_invoice_lines` (platform invoice, tenant, plan, days active, wholesale amount).
+- `reseller_invoice_lines` (platform invoice, tenant, product (licence or add-on), quantity, days active, wholesale amount). Never an AI pack (G26 part 7).
 - `reseller_overdue_events` (partner, stage, at), driving 11.6.
 
 ### 15.5 Migration 094: marketplace (P4)
@@ -1072,7 +1240,8 @@ Every screen follows `UI_DESIGN_RULEBOOK.md`:
 | Company → **Access** | Active · Requests · Past · Access log | 8.4 |
 | Company → **Support partner** | My partner · Directory · Invitations | 10.2 |
 | Help → **Get help** | New ticket · My tickets · Ticket | 10.4 (the existing Help menu gains it) |
-| Settings → **Subscription** | Plan · Invoices · Payment method · Joined through · Billed by | 6.3, 9.3, 11.3 |
+| Settings → **Subscription** | Licence · Add-ons · **AI credits** (allowance, balance, use by feature and person, Buy credits, spending cap) · Invoices · Payment method · Joined through · Billed by | 6.3, 6.5–6.7, 9.3, 11.3 |
+| Banner (any non-full state) | "Your BookOne is read-only until the invoice of {date} is paid. Pay now" and the like | 6.10 |
 | User menu → **Invite and earn** | Join · Code and link (opens the Hub after joining) | 9.12 |
 | Document Inbox | Bill drafts from marketplace providers | 12.3 step 9 |
 | Banner (external sessions) | "You are in {Company}'s books as {Partner}…" | 8.3 |
@@ -1083,7 +1252,7 @@ Every screen follows `UI_DESIGN_RULEBOOK.md`:
 |---|---|
 | Overview | Earnings this month, next payout, open tickets, orders needing action, clients needing attention, expiring documents |
 | Referrals | Links and codes · Leads · Referred companies · Disputes |
-| Clients | All clients (support and reseller) · Client health · New client company (resellers) · Invitations |
+| Clients | All clients (support and reseller) · Client health · New client company (resellers) · Package and add-ons (resellers, 6.8) · Invitations |
 | Tickets | Queue · Ticket · Escalated |
 | Services | Listings · Orders · Quotes · Reviews · Disputes |
 | Money | Earnings (commission and support share) · Payouts and statements · Withholding certificates · Fee statements · Wholesale invoices |
@@ -1099,7 +1268,7 @@ A context switcher (top right) for people in several partner organisations, and 
 |---|---|
 | Partners | Applications · Partners · Roles and tiers · Documents expiring · Members |
 | Programme terms | Roles · Versions · Categories (fees) |
-| Billing | Plans and prices · Subscriptions · Platform invoices · Dunning |
+| Billing | Products and prices (public and wholesale) · Subscriptions and add-ons · Platform invoices · AI credits (packs, price list, company balances, adjustments with four eyes) · Dunning · Access states |
 | Referrals | Attributions · Manual attribution (four eyes) · Disputes · Fraud review |
 | Money runs | Commission runs · Payout runs (four eyes) · Returns |
 | Support | Second-line queue · Service levels by partner · Quality warnings · Emergency access (two operators) |
@@ -1125,6 +1294,9 @@ Email first (P0, `packages/notify`, the provider chosen at build time and config
 | Fee statement issued / overdue / listings paused | Provider finance |
 | Reseller overdue — client protection notice | Reseller; its clients' owners |
 | Dunning stages | Customer owners (or reseller) |
+| Access state changed (read-only, suspended, full again) | Customer owners; the reseller for its clients |
+| AI allowance 80 % and 100 % used; purchased credits low; credits expiring in 30 days; credit purchase receipt | Customer owners and admins |
+| Price change ahead (30 days to customers, 60 days to resellers) | Customer owners; resellers |
 
 ## 18. CoreGuard (Rule Zero)
 
@@ -1159,6 +1331,8 @@ Money (commissions, payouts, fees, subscription revenue) and access to customer 
    - A paid run and its lines never change.
 5. **Billing owner** (093). A company billed through a reseller has an active reseller link. The billing owner changes only at a period boundary. The total partner share of one payment is within the cap.
 6. **Terms.** Programme and category terms and their acceptances are never changed or deleted.
+7. **AI credits** (090). `ai_credit_ledger` is never changed or deleted. A `use` never takes a company's balance below zero by more than that one call's cost. A purchase lot names a paid (or credit-limited) AI pack invoice of the same company. No `wholesale` price exists for an AI pack, and no AI pack line is on a reseller's invoice. Prices and the AI price list are never changed, only superseded.
+8. **The access gate in the database** (090). A posting (journal entry, commercial document, stock movement) into a company whose access state is not full is refused, whatever the caller. The maintenance path used by operators is logged.
 
 **G27: access grants** (migration 092)
 
@@ -1195,6 +1369,8 @@ Money (commissions, payouts, fees, subscription revenue) and access to customer 
 | CG-R06 | An attribution whose partner shares a member, registration number, NIC, phone, bank account or card fingerprint with the company; two active attributions for one company | high | P1 |
 | CG-R07 | A paid order without payment evidence or with a payee that is not the provider; a fee statement that does not match its orders; a refunded order without a fee credit; a provider invoice that differs from the order | high | P4 |
 | CG-R08 | A company billed through a reseller whose link has ended, or whose reseller is suspended beyond the grace period; a support share accrued without an active support link | warning | P3 |
+| CG-R09 | AI credits: the contract liability in the platform billing company differs from open purchased credits; a company's ledger balance differs from its lots; usage with no price-list version; an AI pack on a reseller invoice | high | P0 |
+| CG-R10 | Access gate: a posting in a company while it was read-only or suspended; a company past its dunning dates still full; a reseller client made read-only inside its protection period | critical | P0 |
 
 **Registration** (as every family): ratchet, registry test, manifest, labels and error map (G26–G28 wording), `KNOWN_ERRORS.md`, `IMPLEMENTATION_GUIDE.md`, `CHANGELOG.md`, financial surface (the new money and access files), ruleset lock.
 
@@ -1249,7 +1425,7 @@ Money (commissions, payouts, fees, subscription revenue) and access to customer 
 
 ### 19.7 Customer data never used for partner selling
 
-Platform data about a company (plan, activity counts, findings counts) is shown to its own support partner or reseller only. It is never used to target customers for other partners. Service suggestions (12.3) use only the company's own settings, inside the company's own session.
+Platform data about a company (package, add-ons, access state, activity counts, findings counts, AI credit use) is shown to its own support partner or reseller only. It is never used to target customers for other partners. Service suggestions (12.3) use only the company's own settings, inside the company's own session.
 
 ## 20. Compliance
 
@@ -1286,7 +1462,7 @@ The laws below shape the design. BookOne's lawyer and accounting partners confir
 
 | Risk | Control |
 |---|---|
-| **Lifetime commission liability** (D1) grows with every customer | Lower lifetime rate (15 %); total share cap (35 %); commission only on cleared, net-of-VAT payments; quarterly report of commission as a share of revenue per plan, with an alert above a set ratio; terms allow changes for new attributions |
+| **Lifetime commission liability** (D1) grows with every customer | Lower lifetime rate (15 %); total share cap (35 %); commission only on cleared, net-of-VAT payments; quarterly report of commission as a share of licence and add-on revenue, with an alert above a set ratio; terms allow changes for new attributions |
 | Clawback after payout (refunds, chargebacks) | 45-day hold; yearly plans released monthly; netting against future commission; repayment above a threshold |
 | Fraud (self-referral, shells, fake reviews, collusion) | Rules in 9.8, CG-R06, payout holds, manual review, four eyes on manual changes and large runs |
 | Paying the wrong account (account takeover) | Verified accounts in the partner's own name; two-factor re-confirmation; 7-day payout pause after changes; notices to old and new contacts |
@@ -1369,7 +1545,7 @@ Breaches lead to a warning, suspension or termination, depending on severity. Fr
 - **BookOne staff as partners.** Not allowed while employed (7.5). BookOne's own support is the `bookone` partner organisation.
 - **Customer company closes** (business closed). Subscription cancelled; attribution ends; client links end; grants end; open orders follow cancellation rules; data retained as the archive policy says.
 - **Company archived and restored** (tenant backup). Partner data is not restored (15.6). The restored company starts clean; an operator can re-link with evidence.
-- **Plan downgrade removes a module a grant uses.** The grant stays but acts only within the remaining modules (module ceiling). The partner sees "This company no longer has {module}".
+- **A reseller switches off a module a grant uses** (6.8). The grant stays but acts only within the remaining modules (module ceiling). The partner sees "This company no longer has {module}".
 - **Operator mistakes.** Every operator change is in `platform_audit_events`. Money changes need four eyes; access changes are reversible (revoke) and logged.
 - **Time zones and dates.** All dates are Colombo time for runs, statements and service levels. Timestamps are stored in UTC.
 - **Large customers with many companies** (groups). Each company has its own grants and orders. A group-level partner relationship is not in v1.
@@ -1382,7 +1558,10 @@ Every release brings its tests first (Rule Zero for money and access), then the 
 
 ### 25.1 Unit (`packages/partners`)
 
-- Commissionable amount: every inclusion and exclusion, discounts, credit notes.
+- Commissionable amount: every inclusion and exclusion, discounts, credit notes, AI credits never counting.
+- Licence and add-on pricing: proration, yearly, price versions, wholesale versus public, slot counting for extra companies and websites.
+- AI credits: allowance renewal, oldest-lot-first use, expiry, the one-call overrun, spending cap, price-list versions.
+- Access gate: every subscription state to full / read-only / suspended, and reseller protection.
 - Commission maths: half-up rounding at every boundary, yearly releases, caps.
 - Attribution: source priority, windows, locks, win-back, same-owner rule, every exclusion.
 - Grant validity: times, statuses, overlap rule, sensitive jobs, caps.
@@ -1413,6 +1592,9 @@ Events, each with an expected entry in the platform billing company:
 8. Wholesale invoice to a reseller.
 9. Marketplace fee statement with a refund credit.
 10. VAT-registered partner's commission invoice.
+11. Licence with an extra company and an extra website, monthly, invoiced and paid.
+12. AI credit pack sold, part used in the month, the rest expiring 12 months later.
+13. A reseller's wholesale invoice for two clients, one with a smaller package (same wholesale amount).
 
 Answer keys go to expert certification (`EXPERT_CERTIFICATION_DESIGN.md`).
 
@@ -1436,7 +1618,8 @@ Commission run over 100,000 payments; payout run over 10,000 partners; grant che
 ## 26. AgentBridge and AI
 
 - **Later, not in v1:** a partner API on the AgentBridge OAuth pattern (consent, scopes, token scopes intersected with current grants), so a partner's own tools can read the clients they hold grants for.
-- **The built-in AI** (item 9) may help support partners draft ticket replies and summarise a client's setup state. It runs only inside a grant's job and logs to the same access log. The AI suggests; a person sends.
+- **The built-in AI** (item 9) may help support partners draft ticket replies and summarise a client's setup state. It runs only inside a grant's job and logs to the same access log. The AI suggests; a person sends. It spends the client company's AI credits, shown under the partner member's name in the company's credit use.
+- **AI credits** (6.7) replace the per-plan AI budget of `AI_AGENTS_DESIGN.md`. CG-X03 is revised with P0.
 - AI never decides attributions, payouts, disputes or grants.
 
 ## 27. ERP docs pages
@@ -1446,7 +1629,8 @@ New help pages (in the BookOne docs design):
 - Who can see my books (grants, the access log, revoking);
 - Support partners (choosing, changing, getting help);
 - Invite and earn (how referral works, the welcome discount);
-- Subscription and billing (plans, invoices, dunning, billed by a reseller).
+- Your BookOne licence (what is included, add-ons, invoices, read-only and suspended, billed by a reseller);
+- AI credits (the monthly allowance, buying credits, what uses them, spending caps).
 
 The Partner Hub has its own help: programme rules, payouts and withholding, the code of conduct, listing guidelines, the academy.
 
@@ -1454,10 +1638,11 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 
 | Release | What | Migration | CoreGuard |
 |---|---|---|---|
-| **P0** | Foundations: the platform billing company; plans, prices, subscriptions, platform invoices and payments, dunning (section 6); two-factor sign-in; notifications; partner registry, onboarding, documents, agreements, the Hub shell (section 7). Legal agreements drafted and confirmed | 090 | G26 parts 1 and 6 |
+| **P0a** | **The access gate** (6.10): full / read-only / suspended in one function, enforced at every way in and in the database; banner; billing-only page. Built first, on today's `tenants.status`, so suspension already works everywhere before billing exists | 090 (part) | G26 part 8; CG-R10 |
+| **P0** | Foundations: the platform billing company; the licence, add-ons and prices (6.5, 6.6); subscriptions, platform invoices and payments, dunning (section 6); AI credits (6.7); two-factor sign-in; notifications; partner registry, onboarding, documents, agreements, the Hub shell (section 7). Legal agreements drafted and confirmed | 090 | G26 parts 1, 6 and 7; CG-R09 |
 | **P1** | Referral programme: codes, links, leads, attribution, disputes, commission ledger, monthly runs, payouts with withholding, statements, fraud review (section 9) | 091 | G26 parts 2–4; CG-R01–R04, CG-R06 |
 | **P2** | Access grants and support partners: grants, external memberships, the access log, Company → Access, support links, tickets, service levels, escalation, client health, certification v1, emergency access (sections 8, 10) | 092 | G27; CG-R05 |
-| **P3** | Resellers: billing owner, wholesale invoices, client creation, reseller admin grant, client protection (section 11) | 093 | G26 part 5; CG-R08 |
+| **P3** | Resellers: billing owner, wholesale invoices, client creation, reseller admin grant, packages (module switches, 6.8), client protection (section 11) | 093 | G26 part 5; CG-R08 |
 | **P4** | Marketplace v1: categories, listings and review, fixed-price and subscription-service orders, M1 on providers' own gateway accounts and M2 bank transfer, provider invoices in their BookOne companies, customer bill drafts, cancellations and refunds, disputes, reviews, fee statements (section 12) | 094 | G28; CG-R07 |
 | **P5** | Marketplace v2 and community: quotes and change orders, provider performance ranking, public directory on the website, academy courses and tiers, Sinhala and Tamil, partner API | none new expected | as needed |
 
@@ -1477,12 +1662,18 @@ Each release follows the definition of done in `ROADMAP_REMAINING.md`. Before ea
 | D1 | **Referral commission is recurring for as long as the customer stays with BookOne** | Lifetime commission on every cleared payment (9.4); safeguards in 9.2 (rate, cap, hold) and 21 |
 | D2 | **Both support partner and reseller models** | Sections 10 and 11; a partner can hold either role, not both for the same client |
 | D3 | **Agent model; BookOne does not hold money; best compliance** | Providers are sellers of record and are paid directly (12.5); BookOne invoices only its fee (12.8); G28 part 5 |
-| D4 | **External partner members do not count against the plan's user limit** (recommendation accepted) | Separate cap on external memberships per company (8.7, G27 part 6) |
+| D4 | **External partner members do not count against the plan's user limit** (recommendation accepted). Since D7 users are unlimited, so this holds for every company | Separate security cap on external memberships per company (8.7, G27 part 6) |
 | D5 | Recommendations in this design are accepted as the defaults ("i ll move with your recommendations") | Every default below and in the tables is a versioned setting; open questions keep their recommended default unless changed |
+| D6 | **One simple subscription with the whole system** (2026-12-18: "we provide all system as one simple subscription") | The licence (6.5) replaces the Starter, Growth and Pro plans |
+| D7 | **One licence = one company, with everything included: unlimited users, brands, locations and POS terminals** (2026-12-18: "yes. include everything") | 6.5; external memberships keep only their security cap (8.7) |
+| D8 | **AI agents run on credits: a monthly allowance, and more bought directly from BookOne inside the platform. Credits are never given to or sold through partners** (2026-12-18: "ai credit is a direct buy from us. it is not given to partners") | 6.7; AI credits never count for commission or support share (6.2); G26 part 7 |
+| D9 | **One brand website is included; more are an add-on. Extra companies and extra AI credits are add-ons** (2026-12-18, recommendation accepted) | 6.6 |
+| D10 | **Public price LKR 7,500 a licence a month; partner (wholesale) price LKR 5,000; prices before VAT; yearly gets two months free** (2026-12-18, recommendation accepted for VAT and yearly) | 6.5, 11.2 |
+| D11 | **Partners sell the licence however they like: their own price, bundled with their support, or a smaller package with modules switched off. The wholesale price stays the same whatever they switch off** (2026-12-18, recommendation accepted) | 6.8, 6.9, 11.2 |
 
 ## 30. Open questions (recommended answer first; it is the default if not changed)
 
-1. **Q1 Rates.** Referral 15 % lifetime; support share 20 %; reseller wholesale discount 30 %; marketplace fee 10 % (hardware 5 %, legal flat). Or different numbers from BookOne's margins?
+1. **Q1 Rates.** Referral 15 % lifetime (LKR 1,125 a month on a LKR 7,500 licence); support share 20 % (LKR 1,500); reseller wholesale LKR 5,000 (decided, D10); marketplace fee 10 % (hardware 5 %, legal flat). A partner that is both referrer and support partner for one client earns 35 % (the cap), LKR 2,625 a month, against a reseller's LKR 2,500 margin at the public price. Confirm the referral and support rates against BookOne's margins.
 2. **Q2 Terms changes and leaving.**
    - Existing attributions keep their rate.
    - Terms may change for them only with 90 days' notice and only where the agreement allows.
@@ -1495,13 +1686,18 @@ Each release follows the definition of done in `ROADMAP_REMAINING.md`. Before ea
 7. **Q7 Self-billing.** Partners issue their own invoices (BookOne generates the draft). BookOne self-bills only if the Inland Revenue Department allows it.
 8. **Q8 Unclaimed commission** (no valid payout details for 24 months). Kept as owed. What happens after is decided by the lawyer; no forfeiture by default.
 9. **Q9 Death of an individual referrer.** Released amounts paid to the estate. Attributions end at the date of death unless the referrer named a successor in the Hub (offered, optional).
-10. **Q10 Providers must run their company on BookOne.** Yes, with a free Partner company plan. Exceptions only by operator approval, with invoices uploaded per order.
+10. **Q10 Providers must run their company on BookOne.** Yes, with a free partner licence (12.6). Exceptions only by operator approval, with invoices uploaded per order.
 11. **Q11 Accounting for commission.** Expensed with the matching revenue (13.1); the accountant confirms. Also confirm BookOne's VAT registration status for fees.
 12. **Q12 Two-factor method.** Authenticator app by default; SMS fallback.
 13. **Q13 Public directory.** Yes, opt-in per partner, on the BookOne website, from P5. Inside the ERP from P2.
 14. **Q14 Hosting location.** Confirm where production data is hosted, for the Personal Data Protection Act's transfer rules, and record it in the privacy notice.
-15. **Q15 External membership cap.** 10 per company. Raise per plan if needed.
+15. **Q15 External membership cap.** 10 per company, a security limit. An operator can raise it for one company.
 16. **Q16 Sinhala and Tamil.** After launch; strings ready from P0.
+17. **Q17 Add-on prices.** Extra company LKR 3,750 public / 2,500 wholesale; extra brand website LKR 2,500 / 1,650. Or other amounts?
+18. **Q18 AI credit amounts.** 1 credit = LKR 1 of usage at a 1.5 markup on provider cost; allowance 1,000 credits a month per company (300 for a trial); packs of 1,000 / 5,500 / 12,000 credits for LKR 1,000 / 5,000 / 10,000. Set after measuring real use in the pilot companies: the allowance should cover a typical small business's month.
+19. **Q19 Credit expiry and refunds.** Purchased credits last 12 months and are not refundable except where the law requires or BookOne erred. The lawyer confirms under the Consumer Affairs Authority Act, and the accountant confirms the breakage accounting (13.1).
+20. **Q20 Trial end.** A trial that ends unpaid becomes read-only for 90 days (data kept, export open), then suspended. Or suspended at once?
+21. **Q21 Founding customers.** Companies already using BookOne before billing starts: 3 months free on the licence, then the public price, with notice. Or a lower founding price kept for a time?
 
 ## 31. Not in this design
 

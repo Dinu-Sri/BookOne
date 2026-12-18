@@ -1,3 +1,13 @@
+## 2026-12-18 — Licence and pricing model in the partner programme design (roadmap item 12)
+
+Owner: "pls write those in detail to partner program design with all relevent changes". docs/PARTNER_PROGRAMME_DESIGN.md, new sections 6.5–6.10 and decisions D6–D11:
+- **One licence, everything included:** one company, every module, unlimited users, locations and POS terminals, one brand website. It replaces the Starter, Growth and Pro plans.
+- **Prices:** LKR 7,500 a month to the public and LKR 5,000 wholesale to partners, both + VAT. Yearly is 10 months' price. The wholesale price is the same whatever modules a reseller switches off for a client.
+- **Add-ons:** an extra company and an extra brand website, each with public and wholesale prices.
+- **AI credits:** a monthly allowance in every licence. Top-ups are sold only by BookOne, straight to the company, never through partners. They never count for commission or support share.
+- **Access gate:** full, read-only or suspended, enforced at every way into a company and in the database (release P0a). This closes today's gaps: a suspended company's shop, Commerce API keys and AgentBridge tokens still work.
+- **Reserved:** G26 parts 7–8 and checks CG-R09–R10. Open questions Q17–Q21 cover add-on prices, credit amounts, expiry, trial end and founding customers.
+
 ## 2026-12-17 — Brand websites R2d: the shop app, search, preview links, `__Host-` cookie (v2.71.0, item 11)
 
 Owner: "Start R2d". Changes:

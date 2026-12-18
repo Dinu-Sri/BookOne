@@ -240,6 +240,16 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
       for (const tenantId of tenantIds) {
         await sql`SELECT set_config('app.current_tenant_id', ${tenantId}, false)`;
         await sql`SELECT set_config('app.tenant_id', ${tenantId}, false)`;
+        // BookOne invoices (migration 097) to or from the company: they name its documents and subscription, so they go first.
+        const invoices = await sql<{ t: string | null }[]>`SELECT to_regclass('public.platform_invoices')::text AS t`;
+        if (invoices[0]?.t) {
+          const mine = sql`SELECT id FROM platform_invoices WHERE tenant_id = ${tenantId} OR billing_tenant_id = ${tenantId}`;
+          await sql`DELETE FROM platform_dunning_events WHERE invoice_id IN (${mine})`;
+          await sql`DELETE FROM platform_payments WHERE invoice_id IN (${mine})`;
+          await sql`DELETE FROM platform_invoice_lines WHERE invoice_id IN (${mine}) OR related_tenant_id = ${tenantId}`;
+          await sql`DELETE FROM platform_invoices WHERE tenant_id = ${tenantId} OR billing_tenant_id = ${tenantId}`;
+          await sql`UPDATE platform_billing_settings SET billing_tenant_id = NULL WHERE billing_tenant_id = ${tenantId}`;
+        }
         const commerceTable = await sql<{ t: string | null }[]>`SELECT to_regclass('public.commerce_connections')::text AS t`;
         if (commerceTable[0]?.t) {
           // Newer commerce tables (WP0-WP7); some may not exist on older databases.

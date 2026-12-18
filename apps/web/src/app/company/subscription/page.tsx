@@ -2,17 +2,24 @@ import { redirect } from "next/navigation";
 import { getTenantInfo } from "@/app/actions/workspace";
 import { BookOneShell } from "@/components/layout/bookone-shell";
 import { SubscriptionHistory } from "@/components/company/subscription-history";
+import { ChoosePlan } from "@/components/company/choose-plan";
 import { Badge } from "@/components/ui/bookone-ui";
 import {
   daysUntil,
   formatPriceText,
+  invoiceStatusLabel,
+  invoiceStatusTone,
+  longDate,
   periodLabel,
+  periodSpan,
   subscriptionStatusLabel,
   subscriptionStatusMeaning,
   subscriptionStatusTone,
 } from "@/lib/billing-words";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { listPrices, subscriptionForTenant } from "@/lib/platform-billing";
+import { invoiceSettings, listPlatformInvoices } from "@/lib/platform-invoices";
+import Link from "next/link";
 
 export const metadata = { title: "Subscription" };
 export const dynamic = "force-dynamic";
@@ -29,7 +36,8 @@ const day = (iso: string | null) =>
 
 /**
  * Settings → Subscription (P0b, docs/PARTNER_PROGRAMME_DESIGN.md 6.5, 6.11): the company's BookOne licence, what it
- * includes, its trial and the companies on it. Read only: BookOne keeps the subscription. Owners and admins.
+ * includes, its trial and the companies on it. P0c (6.3, 6.12): the owner chooses monthly or yearly and gets the first
+ * invoice; BookOne's invoices, how to pay them, and a printable copy. BookOne keeps the subscription. Owners and admins.
  */
 export default async function CompanySubscriptionPage() {
   let tenant;
@@ -45,10 +53,14 @@ export default async function CompanySubscriptionPage() {
   )
     redirect("/?denied=1");
 
-  const [sub, prices] = await Promise.all([
+  const [sub, prices, invoicing] = await Promise.all([
     subscriptionForTenant(tenant.id),
     listPrices().catch(() => []),
+    invoiceSettings().catch(() => null),
   ]);
+  // A company sees only invoices addressed to it (an extra company's go to its licence company).
+  const invoices = sub && sub.tenantId === tenant.id ? await listPlatformInvoices({ tenantId: tenant.id }) : [];
+  const openInvoices = invoices.filter((i) => i.status === "open");
   const current = (code: string, period: string) =>
     prices.find(
       (p) =>
@@ -65,6 +77,15 @@ export default async function CompanySubscriptionPage() {
     (i) => i.productCode === "extra_company" && !i.endsAt,
   );
   const left = sub?.status === "trial" ? daysUntil(sub.trialEndsAt) : null;
+  const everPaid = invoices.some((i) => i.status === "paid");
+  const canChoosePlan =
+    Boolean(sub) &&
+    !isExtra &&
+    Boolean(invoicing?.billingTenantId) &&
+    openInvoices.length === 0 &&
+    (sub?.status === "trial" ||
+      (sub?.status === "read_only" && sub?.reason === "trial_ended") ||
+      (sub?.status === "active" && !everPaid));
 
   return (
     <BookOneShell active="Subscription" tenant={tenant}>
@@ -219,21 +240,113 @@ export default async function CompanySubscriptionPage() {
           </section>
         ) : null}
 
-        {sub?.status === "complimentary" ? null : (
+        {sub?.status === "complimentary" || isExtra || !sub ? null : (
           <section className="ux-card">
             <div className="ux-card-head">
               <h2>Paying BookOne</h2>
+              {openInvoices.length > 0 ? (
+                <Badge tone="warning">{openInvoices.length} to pay</Badge>
+              ) : null}
             </div>
-            <div className="ux-card-body">
-              <p className="ux-muted">
-                Invoices and online payment are coming. To subscribe, change how
-                you are billed or ask about your account, contact BookOne
-                support. If a BookOne partner set BookOne up for you, contact
-                them first.
-              </p>
+            <div className="ux-card-body stack" style={{ gap: 14 }}>
+              {canChoosePlan && licenceMonth && licenceYear ? (
+                <>
+                  <p className="ux-muted">
+                    Choose how you want to be billed. BookOne issues your first
+                    invoice now
+                    {sub.status === "trial" ? ", for the period that starts when your trial ends" : ""}
+                    ; paying it keeps everything working.
+                  </p>
+                  <ChoosePlan
+                    monthly={`${formatPriceText(licenceMonth.amount)} + VAT`}
+                    yearly={`${formatPriceText(licenceYear.amount)} + VAT`}
+                    canChoose={tenant.userRole === "owner" || isPlatformAdmin(tenant)}
+                  />
+                </>
+              ) : null}
+              {openInvoices.map((i) => (
+                <div className="ux-row" key={i.id}>
+                  <div className="ux-row-text">
+                    <strong>
+                      Invoice {i.documentNumber}: {formatPriceText(i.balance)} due{" "}
+                      {longDate(i.dueDate)}
+                    </strong>
+                    <span>
+                      {i.daysOverdue > 0
+                        ? `${i.daysOverdue} days overdue. After ${invoicing?.readOnlyAfterDays ?? 30} days the company becomes read-only; nothing is ever deleted.`
+                        : "Pay by the due date to keep everything working."}
+                    </span>
+                  </div>
+                  <Link className="button secondary" href={`/company/subscription/invoices/${i.id}`}>
+                    View invoice
+                  </Link>
+                </div>
+              ))}
+              {openInvoices.length > 0 && invoicing?.howToPay ? (
+                <div>
+                  <h3 className="billing-invoice-subtitle">How to pay</h3>
+                  <p className="billing-how-to-pay">{invoicing.howToPay}</p>
+                  <p className="ux-muted">
+                    Quote the invoice number as the reference. BookOne records
+                    your payment and the company stays (or becomes) active.
+                  </p>
+                </div>
+              ) : null}
+              {!canChoosePlan && openInvoices.length === 0 ? (
+                <p className="ux-muted">
+                  {everPaid
+                    ? "Nothing to pay. BookOne sends the next invoice when this period ends."
+                    : "To subscribe, change how you are billed or ask about your account, contact BookOne support. If a BookOne partner set BookOne up for you, contact them first."}
+                </p>
+              ) : null}
             </div>
           </section>
         )}
+
+        {invoices.length > 0 ? (
+          <section className="ux-card subscription-invoices">
+            <div className="ux-card-head">
+              <h2>Invoices</h2>
+              <span>{invoices.length}</span>
+            </div>
+            <div className="ux-card-body">
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Invoice</th>
+                      <th>Period</th>
+                      <th>Due</th>
+                      <th className="th-num">Total</th>
+                      <th>Status</th>
+                      <th aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((i) => (
+                      <tr key={i.id}>
+                        <td className="billing-nowrap">{i.documentNumber}</td>
+                        <td className="asset-wrap">{periodSpan(i.periodStart, i.periodEnd) || "—"}</td>
+                        <td className="billing-nowrap">{longDate(i.dueDate)}</td>
+                        <td className="td-num">{formatPriceText(i.total)}</td>
+                        <td>
+                          <Badge tone={invoiceStatusTone(i.status, i.daysOverdue)}>
+                            {invoiceStatusLabel(i.status, i.daysOverdue, i.paidAmount)}
+                          </Badge>
+                        </td>
+                        <td className="cr-billing-row-actions">
+                          <Link className="button ghost cr-billing-row-btn" href={`/company/subscription/invoices/${i.id}`}>
+                            View
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {sub && sub.history.length > 0 ? (
           <section className="ux-card">

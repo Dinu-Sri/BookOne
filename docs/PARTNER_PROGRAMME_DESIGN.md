@@ -350,6 +350,36 @@ Billing is built in two slices (owner's decision). **P0b** (this one): prices, s
 
 **Not in P0b:** invoices, payments, dunning and the reseller billing owner (P0c and F3); extra website slots are recorded as a product but not enforced; the plan (starter / growth / pro) and module ceilings are unchanged, so "one licence, everything included" is a price, not yet a change to which modules a company has.
 
+### 6.12 What P0c built: invoices, payments and dunning (2026-12-18, v2.74.0)
+
+The second billing slice. BookOne now invoices its customers, records what they pay and chases what they owe.
+
+**BookOne invoices itself in BookOne.** An operator chooses the **billing company** in Control Room → Billing → Settings (a full company with the income account, default 4000, and the bank account, default 1100). Every BookOne invoice is an ordinary posted **sales invoice of that company**: its numbering, its VAT (a tax invoice when it is VAT-registered), its books (Dr receivable, Cr income and VAT). Every payment is an ordinary **receipt allocated to that invoice** (Dr bank, card 1200 or cash 1000; Cr receivable). A void is a **sales return** against the invoice. Nothing about the money lives only in platform tables: the billing company's books are the record, and the platform tables point at them.
+
+**Migration 097_platform_invoices.sql** (the numbers 090–094 reserved in 6.1 were used by earlier releases):
+
+| Table / setting | What it holds |
+|---|---|
+| `platform_billing_settings` (new columns) | billing company, days to pay (7), reminders (3, 7, 14 days overdue), past due after 14, read-only after 30, suspended after 60 days (kept in that order), income and bank account codes, how to pay (shown to customers) |
+| `platform_invoices` | subscription, company, billing company, the sales invoice it is (unique), number, kind (`subscription`; `ai_credits` reserved for the AI credits slice), period, issue and due dates, subtotal, VAT, total, paid, status `open` / `paid` / `void`, void reason. One live subscription invoice per subscription and period |
+| `platform_invoice_lines` | licence and add-ons at the public price on the first day of the period |
+| `platform_payments` | payment, refund or chargeback; bank transfer, card, cheque or cash; amount, received and cleared dates, reference; the receipt transaction it is |
+| `platform_dunning_events` | the dunning step each invoice reached, once per step, never changed |
+
+**Guard G26 part 2 (CoreGuard 2.26.0).** The database refuses an invoice that is not a posted sales invoice of the billing company with the same subtotal, VAT and total; an invoice to the billing company itself, to a complimentary or cancelled subscription or to the wrong company; lines that do not add up (checked at commit); a changed invoice (only `paid_amount` and status move, and status is derived); a void with money on it or without a reason, or reopened; a payment without its receipt allocated to the invoice for the same amount, or more than is owed; a refund or chargeback above what was paid; a deleted payment or a cleared date set twice or before it was received; changed dunning history.
+
+**Paying.** When an invoice becomes paid the database moves the subscription's period to the invoice's and makes a trial, a past-due company, or one read-only or suspended for billing or an ended trial **active again**, once nothing else is overdue. Cheques and cards stay uncleared until an operator marks them cleared; bank transfers and cash clear on the day received.
+
+**Renewals and dunning** run in the 10-minute billing job. A subscription whose period ends within the days to pay gets its next invoice. `platform_run_dunning` records the latest reminder that is due and moves an overdue subscription forward only: past due, then read-only, then suspended, with reason `billing` and a note naming the invoice. It never touches complimentary, paused or cancelled subscriptions, or ones an operator made read-only or suspended for another reason. Reminders are recorded; sending them is the notifications slice.
+
+**CG-R10 revision 3** also finds an open invoice more than read-only-after-days (+1) overdue whose subscription is still active or past due, which means dunning did not run.
+
+**Screens.** Control Room → Billing → **Invoices** (record a payment, the invoices with View / Pay / Void, the payments with Mark cleared) and **Settings** (invoicing). Companies → (company) → Subscription lists the company's BookOne invoices and has **Issue invoice now** (the next period not yet invoiced). ERP **Settings → Subscription**: a company on trial, active, or read-only because its trial ended **chooses monthly or yearly and gets its first invoice at once**; open invoices, how to pay, and every invoice with a printable view (Print or save as PDF). The suspended page shows what is unpaid and how to pay.
+
+**Retry safety.** Posting the sales invoice and linking it are two steps. Each posted document carries a reference for its subscription, period and attempt in its notes; if linking fails, the next attempt links that document instead of posting another.
+
+**Not in P0c:** refunds and chargebacks have no screen yet (the database supports them); AI credit invoices (next slice); sending reminders (notifications slice); the reseller billing owner (F3); the golden company GC-014 (25.4) as a replayable scenario, because the golden language has no platform billing events yet (guard tests cover its events 1 and 11); the invoice prints with the platform layout, not the billing company's print design; export from the suspended page.
+
 ## 7. Foundation F2: partner registry and onboarding
 
 ### 7.1 Application

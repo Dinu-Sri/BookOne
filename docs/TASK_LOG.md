@@ -1,3 +1,14 @@
+## 2026-12-18 — BookOne invoices, payments and dunning (P0c, v2.74.0, item 12)
+
+Owner: "Start P0c". The second billing slice. Changes:
+- **Billing company:** an operator chooses the BookOne company whose books hold every BookOne invoice and payment (Control Room → Billing → Settings, with days to pay, reminder and dunning days and how to pay).
+- **Invoices:** each is an ordinary posted sales invoice of the billing company (its numbering and VAT): the licence and open add-ons at the public price for the period. A customer on trial, active, or read-only after the trial chooses monthly or yearly in Settings → Subscription and gets the first invoice at once. Renewals are issued before the period ends. Printable view.
+- **Payments:** bank transfer, card, cheque or cash, posted as a receipt allocated to the invoice; cheques and cards are marked cleared later. A paid invoice moves the period on and makes the company active again.
+- **Void:** an unpaid invoice is credited with a sales return and stays on record.
+- **Dunning:** reminders at 3, 7 and 14 days overdue are recorded; past due at 14, read-only at 30, suspended at 60 days (settings). The suspended page shows what is unpaid and how to pay.
+- **CoreGuard 2.26.0:** migration 097, guard G26 part 2 for invoices, payments and dunning, check CG-R10 revision 3.
+CHG-20261218-platform-billing-p0c.md.
+
 ## 2026-12-18 — BookOne prices, subscriptions and trials (P0b, v2.73.0, item 12)
 
 Owner: "deployed. start P0 billing". Owner decisions: existing and partner learning companies are **complimentary**; billing ships in two slices, P0b now and P0c (invoices, payments, dunning) next. Changes:

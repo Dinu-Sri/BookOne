@@ -23,6 +23,7 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/lib/coreguard-health.ts` | 1 | Health check screens (super admin only). |
 | `apps/web/src/lib/golden-review.ts` | 11 | Expert review screens: decisions, experts and library (platform tables, no company data). |
 | `apps/web/src/lib/platform-billing.ts` | 1 | BookOne subscriptions, prices and trials (P0b): platform tables across companies, Control Room and the company's own Subscription page. |
+| `apps/web/src/lib/platform-invoices.ts` | 1 | BookOne invoices, payments and dunning (P0c): platform invoice tables, the billing company's chosen accounts and documents across companies; Control Room, the billing job and the company's own Subscription page. Postings go through the ordinary sales and receipt paths in the billing company's own tenant context. |
 | `apps/web/src/lib/review-session.ts` | 4 | Reviewer sessions: their own cookie and table, apart from company sign-in. |
 | `packages/auth/src/auth.ts` | 1 | Better Auth's own tables (sign-in, sessions). |
 | `packages/auth/src/create-login.ts` | 8 | Makes a login or sets its password in the sign-in tables. |

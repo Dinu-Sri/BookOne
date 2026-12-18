@@ -94,6 +94,11 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_subscription_history', 'platform_subscriptions', '096'),
   t('cg_g26_subscription_events', 'platform_subscription_events', '096'),
   t('cg_g26_subscription_items', 'platform_subscription_items', '096'),
+  t('cg_g26_platform_invoice', 'platform_invoices', '097'),
+  t('cg_g26_platform_invoice_lines_sum', 'platform_invoices', '097'),
+  t('cg_g26_platform_invoice_lines', 'platform_invoice_lines', '097'),
+  t('cg_g26_platform_payment', 'platform_payments', '097'),
+  t('cg_g26_dunning_events', 'platform_dunning_events', '097'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -178,6 +183,11 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_subscription_history', '096'),
   f('trg_g26_subscription_events', '096'),
   f('trg_g26_subscription_items', '096'),
+  f('trg_g26_platform_invoice', '097'),
+  f('trg_g26_platform_invoice_lines_sum', '097'),
+  f('trg_g26_platform_invoice_lines', '097'),
+  f('trg_g26_platform_payment', '097'),
+  f('trg_g26_dunning_events', '097'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

@@ -200,8 +200,10 @@ function AccessBanner({ tenant }: { tenant: TenantLite }) {
         {suspended
           ? ''
           : tenant.accessReason === 'trial_ended'
-            ? 'Contact BookOne to subscribe; everything comes back as it was.'
-            : 'Contact BookOne support to make it active again.'}
+            ? 'Choose a plan in Subscription and pay the invoice; everything comes back as it was.'
+            : tenant.accessReason === 'billing'
+              ? 'Pay the open BookOne invoice (Subscription) to make it active again.'
+              : 'Contact BookOne support to make it active again.'}
       </span>
       {fromSubscription && (tenant.userRole === 'owner' || tenant.userRole === 'admin') ? (
         <>

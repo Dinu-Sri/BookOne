@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import {
+  issueInvoiceAction,
   setBillingPeriodAction,
   setSubscriptionStatusAction,
   setTrialEndAction,
@@ -21,6 +22,10 @@ import {
   OPERATOR_SUBSCRIPTION_STATUSES,
   daysUntil,
   formatPriceText,
+  invoiceStatusLabel,
+  invoiceStatusTone,
+  longDate,
+  periodSpan,
   periodLabel,
   productLabel,
   reasonsFor,
@@ -31,8 +36,9 @@ import {
   subscriptionStatusTone,
 } from '@/lib/billing-words';
 import type { SubscriptionDetail } from '@/lib/platform-billing';
+import type { PlatformInvoiceRow } from '@/lib/platform-invoices';
 
-type Dialog = 'status' | 'trial' | 'period' | 'start-trial' | 'start-complimentary' | null;
+type Dialog = 'status' | 'trial' | 'period' | 'start-trial' | 'start-complimentary' | 'invoice' | null;
 
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo' }) : '';
@@ -42,10 +48,12 @@ export function SubscriptionPanel({
   tenantId,
   tenantName,
   subscription,
+  invoices = [],
 }: {
   tenantId: string;
   tenantName: string;
   subscription: SubscriptionDetail | null;
+  invoices?: PlatformInvoiceRow[];
 }) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -238,9 +246,65 @@ export function SubscriptionPanel({
       </div>
 
       <div className="field field-full">
+        <label>BookOne invoices</label>
+        {invoices.length === 0 ? (
+          <small style={{ color: 'var(--ink-soft)' }}>
+            {sub.status === 'complimentary' ? 'None: a complimentary company is not invoiced.' : 'None yet.'}
+          </small>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Invoice</th>
+                  <th>Period</th>
+                  <th>Due</th>
+                  <th className="th-num">Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((i) => (
+                  <tr key={i.id}>
+                    <td>
+                      <Link href={`/control-room/billing/invoices/${i.id}`}>{i.documentNumber}</Link>
+                    </td>
+                    <td className="asset-wrap">{periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
+                    <td className="billing-nowrap">{longDate(i.dueDate)}</td>
+                    <td className="td-num billing-nowrap">{formatPriceText(i.total)}</td>
+                    <td>
+                      <Badge tone={invoiceStatusTone(i.status, i.daysOverdue)}>{invoiceStatusLabel(i.status, i.daysOverdue, i.paidAmount)}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {sub.status !== 'complimentary' && sub.status !== 'cancelled' ? (
+          <div className="cluster" style={{ gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+            <Button variant="secondary" type="button" onClick={() => open('invoice')}>
+              Issue invoice now
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="field field-full">
         <label>History</label>
         <SubscriptionHistory rows={sub.history} showActor />
       </div>
+
+      <ConfirmDialog
+        open={dialog === 'invoice'}
+        title="Issue an invoice now?"
+        message={`BookOne posts a sales invoice to ${tenantName} in the billing company for the next ${sub.billingPeriod === 'year' ? 'year' : 'month'} not yet invoiced (from today, or from the end of the last invoiced period): the licence and every open add-on at the public price on its first day. Paying it makes the subscription active.`}
+        confirmLabel="Issue invoice"
+        tone="primary"
+        busy={pending}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => submit(issueInvoiceAction, { subscriptionId: sub.id }, 'Invoice issued')}
+      />
 
       <ConfirmDialog
         open={dialog === 'status'}

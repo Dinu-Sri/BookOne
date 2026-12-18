@@ -379,6 +379,8 @@ async function allocateDocumentPaymentBody(
     /** Withholding tax kept from this bill's payment (docs/WITHHOLDING_TAX_DESIGN.md); the bill is settled by `amount` in full. */
     withheld?: { amount: number; rateBp: number; kind: string | null };
   },
+  /** BookOne's own billing (platform-invoices.ts) posts a receipt in the platform billing company without a session there. */
+  opts?: { alreadyAuthorized?: boolean },
 ): Promise<string> {
   await pgClient()`
     select id from business_documents
@@ -423,8 +425,10 @@ async function allocateDocumentPaymentBody(
   if (!isInvoice && !isApBill) {
     throw new Error('Payments can only be allocated to sales invoices, returned cheques, customer debit notes or purchase bills.');
   }
-  await assertPermission(isInvoice ? 'sales.payments.write' : 'purchase.payments.write', 'write');
-  await assertDimensionScope({ locationId: document.locationId, brandId: document.brandId });
+  if (!opts?.alreadyAuthorized) {
+    await assertPermission(isInvoice ? 'sales.payments.write' : 'purchase.payments.write', 'write');
+    await assertDimensionScope({ locationId: document.locationId, brandId: document.brandId });
+  }
   const balanceDue = Number(document.balanceDue);
   if (!isTwoDecimalCurrencyAmount(parsed.amount)) {
     throw new Error(PAYMENT_INVALID_AMOUNT_MESSAGE);
@@ -567,6 +571,36 @@ export async function allocateDocumentPayment(input: z.infer<typeof allocationIn
     const message = userMessageForError(error, 'Could not allocate payment.');
     return { ok: false, error: message };
   }
+}
+
+/**
+ * BookOne bills its customers in BookOne (docs/PARTNER_PROGRAMME_DESIGN.md 6.12): a payment to BookOne is an ordinary
+ * receipt of the platform billing company, allocated to the sales invoice behind the BookOne invoice. Called only by
+ * apps/web/src/lib/platform-invoices.ts (Control Room → Billing). Returns the receipt transaction.
+ */
+export async function receivePaymentForPlatformInvoice(
+  user: { id: string; tenantId: string },
+  input: { documentId: string; paymentDate: string; paymentAccountCode: string; amount: number; operationKey: string },
+): Promise<string> {
+  // A server action can be called from a browser: only a signed-in BookOne operator records a payment to BookOne.
+  const session = await requireTenantContext();
+  if (session.platformRole !== 'super_admin' && session.role !== 'super_admin') {
+    throw new Error('Payments to BookOne are recorded by BookOne operators.');
+  }
+  if (session.id !== user.id) throw new Error('You do not have permission to do that.');
+  return withTenantContext(user.tenantId, () =>
+    oncePerForm(
+      { tenantId: user.tenantId, operationKey: input.operationKey, kind: 'payment', request: { ...input, operationKey: undefined } },
+      async () => ({
+        ok: true as const,
+        transactionId: await allocateDocumentPaymentBody(
+          user,
+          { ...input, operationKey: childKey(input.operationKey, 'entry') },
+          { alreadyAuthorized: true },
+        ),
+      }),
+    ),
+  ).then((result) => result.transactionId);
 }
 
 export async function allocateDocumentPaymentFromForm(formData: FormData): Promise<void> {

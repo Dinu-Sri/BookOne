@@ -60,11 +60,15 @@ export async function accessDetailFor(tenantId: string): Promise<AccessDetail | 
 
 const INTERVAL_MS = 10 * 60 * 1000;
 
-/** Ends every trial that is over (read-only, reason trial_ended). Returns how many. */
+/** Ends every trial that is over (read-only, reason trial_ended), issues renewals and runs dunning. Returns how many changes. */
 export async function runBillingHousekeepingOnce(): Promise<number> {
   try {
     const rows = await sqlp()`SELECT public.platform_expire_trials(NULL) AS n`;
-    return Number(rows[0]?.n ?? 0);
+    // P0c: renewals are invoiced and unpaid invoices dunned (lib/platform-invoices.ts).
+    const { runInvoicingOnce } = await import('@/lib/platform-invoices');
+    const invoicing = await runInvoicingOnce();
+    if (invoicing.failures.length > 0) console.error('[billing] renewals not invoiced:', invoicing.failures.join('; '));
+    return Number(rows[0]?.n ?? 0) + invoicing.renewals + invoicing.dunning;
   } catch (error) {
     if (missingBilling(error)) return 0;
     throw error;

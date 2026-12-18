@@ -2,6 +2,15 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.26.0
+
+- Guard G26 part 1 continued (migration `097_platform_invoices.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 6.1, 6.3, 6.4 and 6.12, roadmap item 12 release P0c): BookOne's own invoices, payments and dunning.
+  - Invoices (`trg_g26_platform_invoice`, `trg_g26_platform_invoice_lines_sum`, `trg_g26_platform_invoice_lines`): a platform invoice names a posted sales invoice of the platform billing company with the same amount before VAT, VAT and total; the total is the amount plus VAT; it is for the company that holds the subscription, never the billing company itself, never a complimentary or cancelled subscription; a subscription invoice names its billing period, one per period (a void one frees it); not due before it is issued; it starts open and unpaid. Once issued nothing changes but what has been paid (always the sum of its payments, less refunds and chargebacks; the status follows) and a void, which needs a reason, is final and is refused once anything was paid. Never deleted. Its lines add up to the amount before VAT at commit (a deferred constraint trigger), each is quantity × unit price, written only with the invoice, never changed or deleted.
+  - Payments (`trg_g26_platform_payment`): a payment names a receipt (`transactions`) of the billing company allocated to the invoice's sales invoice (`settlement_allocations`) for the same amount, and never more than is due; refunds and chargebacks are their own rows, never more than was paid; the cleared date is set once, on or after the received date; nothing else changes and nothing is deleted. A void invoice takes no payment.
+  - Dunning (`trg_g26_dunning_events`): `platform_dunning_events`, written by `platform_run_dunning`, is never changed or deleted. The steps are settings (`platform_billing_settings`: reminders 3, 7, 14 days; past due 14, read-only 30, suspended 60; kept in order by a CHECK). Dunning only moves a subscription forward, from active or a billing hold; an operator's decision is left alone. Paying an invoice in full moves a trial or a billing hold back to active once nothing else is overdue.
+  - Thirty-five guard tests (`platform-invoices-g26.postgres.test.ts`), including GC-014 golden events #1 (a monthly licence invoiced and paid) and #11 (licence, extra company and extra website on one invoice).
+- CG-R10 revision 3: also finds a BookOne invoice unpaid past the read-only step while the company still has full access. One new detector case.
+
 ## 2.25.0
 
 - Guard G26 parts 1 and 7 (migration `096_platform_billing.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 6.1, 6.5, 6.6 and 6.11, roadmap item 12 release P0b): the BookOne licence, prices and subscriptions.

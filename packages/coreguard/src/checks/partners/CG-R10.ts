@@ -6,16 +6,17 @@ import { defineCheck, s } from '../define';
  * from before the guard). It reads both histories the database writes itself: the company's own status
  * (tenant_access_events) and its subscription's (platform_subscription_events), and takes the stricter at each moment.
  * Revision 2 also finds a trial that ended more than a day ago and still gives full access (design 6.11: the billing
- * job moves it to read-only).
+ * job moves it to read-only). Revision 3 (migration 097) also finds an unpaid BookOne invoice past the read-only step
+ * (Control Room → Billing → Settings) while the company still has full access (design 6.1: dunning).
  */
 export const CG_R10 = defineCheck({
   id: 'CG-R10',
-  revision: 2,
+  revision: 3,
   title: 'Posting while the company was read-only or suspended',
   explain:
-    'A journal entry, document, stock movement or settlement was created while the company was read-only or suspended, when nothing may be posted; or a trial ended more than a day ago and the company still has full access.',
+    'A journal entry, document, stock movement or settlement was created while the company was read-only or suspended, when nothing may be posted; or a trial ended more than a day ago, or a BookOne invoice is unpaid past the read-only step, and the company still has full access.',
   remediation:
-    'Find out how it was posted (Control Room → audit, and the CoreGuard bypass log). If it should not exist, reverse it once the company is active again. For an ended trial, check the billing job ran, then make the company read-only or give it a subscription in Control Room → Companies → Subscription.',
+    'Find out how it was posted (Control Room → audit, and the CoreGuard bypass log). If it should not exist, reverse it once the company is active again. For an ended trial, check the billing job ran, then make the company read-only or give it a subscription in Control Room → Companies → Subscription. For an unpaid invoice, check the billing job ran; record the payment, void the invoice, or let dunning make the company read-only.',
   area: 'platform',
   severity: 'critical',
   scope: 'tenant',
@@ -56,9 +57,22 @@ SELECT p.kind, p.ref, b.to_status AS state, to_char(p.created_at AT TIME ZONE 'A
 UNION ALL
 SELECT 'trial', s.id::text, 'trial_ended', to_char(s.trial_ends_at AT TIME ZONE 'Asia/Colombo', 'YYYY-MM-DD HH24:MI')
   FROM platform_subscriptions s
- WHERE s.tenant_id = $1 AND s.status = 'trial' AND s.trial_ends_at < now() - interval '1 day'`,
+ WHERE s.tenant_id = $1 AND s.status = 'trial' AND s.trial_ends_at < now() - interval '1 day'
+UNION ALL
+SELECT 'dunning', i.document_number, s.status, to_char(i.due_date, 'YYYY-MM-DD')
+  FROM platform_invoices i
+  JOIN platform_subscriptions s ON s.id = i.subscription_id
+  JOIN platform_billing_settings b ON b.id = 1
+ WHERE i.tenant_id = $1 AND i.status = 'open' AND s.status IN ('active', 'past_due')
+   AND i.due_date + b.read_only_after_days + 1 < current_date`,
   subjectKey: (row) => `${s(row.kind)}:${s(row.ref)}`,
   toFinding: (row) => {
+    if (s(row.kind) === 'dunning') {
+      return {
+        subject: { kind: 'dunning', ref: s(row.ref), state: s(row.state) },
+        message: `BookOne invoice ${s(row.ref)} fell due on ${s(row.at)}, is unpaid past the read-only step, and the company still has full access.`,
+      };
+    }
     if (s(row.kind) === 'trial') {
       return {
         subject: { kind: 'trial', ref: s(row.ref), state: 'trial_ended' },

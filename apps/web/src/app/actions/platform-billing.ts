@@ -12,6 +12,15 @@ import {
   startSubscription,
   writeBillingAudit,
 } from '@/lib/platform-billing';
+import {
+  choosePlan,
+  issueSubscriptionInvoice,
+  markPaymentCleared,
+  recordPlatformPayment,
+  saveInvoiceSettings,
+  voidPlatformInvoice,
+} from '@/lib/platform-invoices';
+import { paymentMethodLabel } from '@/lib/billing-words';
 
 /**
  * Control Room → Billing and Companies → Subscription (P0b, docs/PARTNER_PROGRAMME_DESIGN.md 6.11). Super admin only;
@@ -32,6 +41,7 @@ const field = (fd: FormData, name: string) => String(fd.get(name) ?? '').trim();
 function refresh(tenantId?: string | null) {
   revalidatePath('/control-room/billing');
   if (tenantId) revalidatePath(`/control-room/companies/${tenantId}`);
+  revalidatePath('/company/subscription');
 }
 
 async function run(fn: () => Promise<void>): Promise<Result> {
@@ -162,5 +172,139 @@ export async function saveBillingSettingsAction(fd: FormData): Promise<Result> {
       meta: { trialDays, vatRateBp },
     });
     refresh();
+  });
+}
+
+// ---------- BookOne invoices and payments (P0c, docs/PARTNER_PROGRAMME_DESIGN.md 6.12) ----------
+
+const wholeDays = (fd: FormData, name: string) => {
+  const raw = field(fd, name);
+  if (!/^\d{1,3}$/.test(raw)) throw new Error('Days are whole numbers.');
+  return Number.parseInt(raw, 10);
+};
+
+export async function saveInvoiceSettingsAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const billingTenantId = field(fd, 'billingTenantId') || null;
+    if (billingTenantId && !UUID.test(billingTenantId)) throw new Error('Choose the billing company.');
+    const reminderText = field(fd, 'reminderDays');
+    const reminderDays = reminderText
+      ? reminderText.split(/[,\s]+/).filter(Boolean).map((d) => {
+          if (!/^\d{1,3}$/.test(d)) throw new Error('Reminders are days, separated by commas, for example 3, 7, 14.');
+          return Number.parseInt(d, 10);
+        })
+      : [];
+    const input = {
+      billingTenantId,
+      paymentTermsDays: wholeDays(fd, 'paymentTermsDays'),
+      reminderDays,
+      pastDueAfterDays: wholeDays(fd, 'pastDueAfterDays'),
+      readOnlyAfterDays: wholeDays(fd, 'readOnlyAfterDays'),
+      suspendedAfterDays: wholeDays(fd, 'suspendedAfterDays'),
+      incomeAccountCode: field(fd, 'incomeAccountCode').slice(0, 20),
+      bankAccountCode: field(fd, 'bankAccountCode').slice(0, 20),
+      howToPay: field(fd, 'howToPay').slice(0, 1000),
+      actorUserId: actor.id,
+    };
+    await saveInvoiceSettings(input);
+    await writeBillingAudit({
+      actorUserId: actor.id,
+      tenantId: null,
+      action: 'billing.invoice_settings',
+      summary: `Invoicing: ${input.paymentTermsDays} days to pay; reminders ${reminderDays.join(', ') || 'none'}; past due ${input.pastDueAfterDays}, read-only ${input.readOnlyAfterDays}, suspended ${input.suspendedAfterDays}`,
+      meta: { ...input, actorUserId: undefined },
+    });
+    refresh();
+  });
+}
+
+export async function issueInvoiceAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const subscriptionId = field(fd, 'subscriptionId');
+    if (!UUID.test(subscriptionId)) throw new Error('Subscription not found.');
+    const periodStart = field(fd, 'periodStart') || null;
+    const issued = await issueSubscriptionInvoice({ subscriptionId, periodStart, actorUserId: actor.id });
+    await writeBillingAudit({
+      actorUserId: actor.id,
+      tenantId: issued.tenantId,
+      action: 'billing.invoice',
+      summary: `Issued BookOne invoice ${issued.documentNumber}`,
+      meta: { subscriptionId, invoiceId: issued.invoiceId, periodStart },
+    });
+    refresh(issued.tenantId);
+  });
+}
+
+export async function recordPaymentAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const invoiceId = field(fd, 'invoiceId');
+    if (!UUID.test(invoiceId)) throw new Error('Invoice not found.');
+    const input = {
+      invoiceId,
+      amount: field(fd, 'amount'),
+      method: field(fd, 'method'),
+      receivedOn: field(fd, 'receivedOn'),
+      reference: field(fd, 'reference'),
+      operationKey: field(fd, 'operationKey'),
+      actorUserId: actor.id,
+    };
+    const paid = await recordPlatformPayment(input);
+    await writeBillingAudit({
+      actorUserId: actor.id,
+      tenantId: paid.tenantId,
+      action: 'billing.payment',
+      summary: `Payment of LKR ${input.amount} for ${paid.documentNumber} (${paymentMethodLabel(input.method)})`,
+      meta: { invoiceId, amount: input.amount, method: input.method, receivedOn: input.receivedOn, reference: input.reference || null },
+    });
+    refresh(paid.tenantId);
+  });
+}
+
+export async function markPaymentClearedAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const paymentId = field(fd, 'paymentId');
+    if (!UUID.test(paymentId)) throw new Error('Payment not found.');
+    const clearedOn = field(fd, 'clearedOn');
+    const { tenantId } = await markPaymentCleared({ paymentId, clearedOn });
+    await writeBillingAudit({ actorUserId: actor.id, tenantId, action: 'billing.payment_cleared', summary: `Payment cleared on ${clearedOn}`, meta: { paymentId, clearedOn } });
+    refresh(tenantId);
+  });
+}
+
+export async function voidInvoiceAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const invoiceId = field(fd, 'invoiceId');
+    if (!UUID.test(invoiceId)) throw new Error('Invoice not found.');
+    const reason = field(fd, 'reason').slice(0, 300);
+    const { tenantId } = await voidPlatformInvoice({ invoiceId, reason, actorUserId: actor.id });
+    await writeBillingAudit({ actorUserId: actor.id, tenantId, action: 'billing.invoice_void', summary: `Voided a BookOne invoice: ${reason}`, meta: { invoiceId, reason } });
+    refresh(tenantId);
+  });
+}
+
+/**
+ * The company's owner chooses monthly or yearly (Settings → Subscription): the first invoice is issued now. Works in a
+ * read-only company too (an ended trial), because it changes only BookOne's records and BookOne's own books.
+ */
+export async function choosePlanAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const user = await requireTenantContext();
+    const operator = user.platformRole === 'super_admin' || user.role === 'super_admin';
+    if (!operator && user.role !== 'owner') throw new Error('Only the company\'s owner can choose the plan.');
+    const period = field(fd, 'period') === 'year' ? 'year' : 'month';
+    const issued = await choosePlan({ tenantId: user.tenantId, period, actorUserId: null });
+    await writeBillingAudit({
+      actorUserId: user.id,
+      tenantId: user.tenantId,
+      action: 'subscription.choose_plan',
+      summary: `Chose ${period === 'year' ? 'yearly' : 'monthly'} billing; invoice ${issued.documentNumber} issued`,
+      meta: { period, invoiceId: issued.invoiceId },
+    });
+    refresh(user.tenantId);
   });
 }

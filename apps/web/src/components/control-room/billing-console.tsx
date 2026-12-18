@@ -3,25 +3,42 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
-import { addPriceAction, saveBillingSettingsAction } from '@/app/actions/platform-billing';
+import {
+  addPriceAction,
+  markPaymentClearedAction,
+  recordPaymentAction,
+  saveBillingSettingsAction,
+  saveInvoiceSettingsAction,
+  voidInvoiceAction,
+} from '@/app/actions/platform-billing';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { DateField } from '@/components/ui/date-field';
 import { withFormPending } from '@/components/ui/form-busy';
 import { PagedTable } from '@/components/ui/paged-table';
 import { SelectField } from '@/components/ui/select-field';
-import { AmountField, SearchField, TextField } from '@/components/ui/text-field';
+import { AmountField, SearchField, TextAreaField, TextField } from '@/components/ui/text-field';
 import {
+  PAYMENT_METHODS,
   SUBSCRIPTION_STATUSES,
   audienceLabel,
   daysUntil,
+  dunningStepLabel,
   formatPriceText,
+  invoiceStatusLabel,
+  invoiceStatusTone,
+  longDate,
+  paymentKindLabel,
+  paymentMethodLabel,
+  periodSpan,
   periodLabel,
   productLabel,
   subscriptionStatusLabel,
   subscriptionStatusTone,
 } from '@/lib/billing-words';
 import type { BillingSettings, PriceRow, SubscriptionListRow } from '@/lib/platform-billing';
+import type { BillingCompanyOption, InvoiceSettings, PlatformInvoiceRow, PlatformPaymentRow } from '@/lib/platform-invoices';
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -328,6 +345,359 @@ export function BillingSettingsForm({ settings }: { settings: BillingSettings })
         <div className="cr-billing-actions">
           <Button variant="primary" type="button" disabled={pending} onClick={save}>
             {pending ? 'Saving…' : 'Save settings'}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------- BookOne invoices and payments (P0c) ----------
+
+const todayInColombo = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+/** Every BookOne invoice: record a payment, void an unpaid one, see what dunning did. */
+export function BillingInvoices({ invoices, payments, billingReady }: { invoices: PlatformInvoiceRow[]; payments: PlatformPaymentRow[]; billingReady: boolean }) {
+  const { pending, submit } = useSubmit();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('open');
+  const [payFor, setPayFor] = useState('');
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState('bank_transfer');
+  const [receivedOn, setReceivedOn] = useState(todayInColombo());
+  const [reference, setReference] = useState('');
+  const [operationKey, setOperationKey] = useState(newKey);
+  const [voiding, setVoiding] = useState<PlatformInvoiceRow | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [clearing, setClearing] = useState<PlatformPaymentRow | null>(null);
+  const [clearedOn, setClearedOn] = useState(todayInColombo());
+
+  const open = invoices.filter((i) => i.status === 'open');
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return invoices.filter((i) => {
+      if (q && !i.tenantName.toLowerCase().includes(q) && !i.documentNumber.toLowerCase().includes(q)) return false;
+      if (filter === 'open') return i.status === 'open';
+      if (filter === 'overdue') return i.status === 'open' && i.daysOverdue > 0;
+      if (filter === 'paid' || filter === 'void') return i.status === filter;
+      return true;
+    });
+  }, [invoices, query, filter]);
+  const count = (fn: (i: PlatformInvoiceRow) => boolean) => invoices.filter(fn).length;
+  const filterOptions = [
+    { value: 'open', label: `Unpaid (${count((i) => i.status === 'open')})` },
+    { value: 'overdue', label: `Overdue (${count((i) => i.status === 'open' && i.daysOverdue > 0)})` },
+    { value: 'paid', label: `Paid (${count((i) => i.status === 'paid')})` },
+    { value: 'void', label: `Void (${count((i) => i.status === 'void')})` },
+    { value: 'all', label: `All invoices (${invoices.length})` },
+  ];
+  const chosen = open.find((i) => i.id === payFor);
+
+  function choose(id: string) {
+    setPayFor(id);
+    const inv = open.find((i) => i.id === id);
+    setAmount(inv ? inv.balance : '');
+  }
+  function record() {
+    const fd = new FormData();
+    fd.set('invoiceId', payFor);
+    fd.set('amount', amount);
+    fd.set('method', method);
+    fd.set('receivedOn', receivedOn);
+    fd.set('reference', reference);
+    fd.set('operationKey', operationKey);
+    submit(recordPaymentAction, fd, 'Payment recorded', () => {
+      setPayFor('');
+      setAmount('');
+      setReference('');
+      setOperationKey(newKey());
+    });
+  }
+  function confirmVoid() {
+    if (!voiding) return;
+    const fd = new FormData();
+    fd.set('invoiceId', voiding.id);
+    fd.set('reason', voidReason);
+    submit(voidInvoiceAction, fd, 'Invoice voided and credited', () => {
+      setVoiding(null);
+      setVoidReason('');
+    });
+  }
+  function confirmCleared() {
+    if (!clearing) return;
+    const fd = new FormData();
+    fd.set('paymentId', clearing.id);
+    fd.set('clearedOn', clearedOn);
+    submit(markPaymentClearedAction, fd, 'Payment marked cleared', () => setClearing(null));
+  }
+
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      {!billingReady ? (
+        <div className="access-banner is-info" role="status">
+          Choose the billing company in Settings before BookOne can issue invoices.
+        </div>
+      ) : null}
+      <section className="ux-card">
+        <div className="ux-card-head">
+          <h2>Record a payment</h2>
+          <span>Posted as a receipt in the billing company</span>
+        </div>
+        <div className="ux-card-body">
+          {open.length === 0 ? (
+            <div className="ux-empty">
+              <p>No invoice is waiting to be paid.</p>
+            </div>
+          ) : (
+            <>
+              <div className="cr-billing-grid">
+                <SelectField
+                  id="pay-invoice"
+                  label="Invoice"
+                  value={payFor}
+                  onChange={choose}
+                  searchable
+                  placeholder="Choose an unpaid invoice"
+                  options={open.map((i) => ({ value: i.id, label: `${i.documentNumber} · ${i.tenantName} · ${formatPriceText(i.balance)} due` }))}
+                />
+                <AmountField id="pay-amount" label="Amount received" currency="LKR" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                <SelectField
+                  id="pay-method"
+                  label="How it was paid"
+                  value={method}
+                  onChange={setMethod}
+                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: paymentMethodLabel(m) }))}
+                />
+                <DateField id="pay-received" label="Received on" value={receivedOn} onChange={setReceivedOn} required />
+                <TextField id="pay-reference" label="Reference (optional)" value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} placeholder="Bank reference or cheque number" />
+              </div>
+              {chosen ? (
+                <p className="ux-muted cr-billing-note">
+                  {chosen.tenantName}: {formatPriceText(chosen.total)} invoiced, {formatPriceText(chosen.paidAmount)} paid. A cheque or card payment stays
+                  uncleared until you mark it cleared.
+                </p>
+              ) : null}
+              <div className="cr-billing-actions">
+                <Button variant="primary" type="button" disabled={pending || !payFor || !amount || !receivedOn} onClick={record}>
+                  {pending ? 'Recording…' : 'Record payment'}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="ux-card">
+        <div className="ux-card-head">
+          <h2>Invoices</h2>
+          <span>{shown.length === invoices.length ? `${invoices.length} invoice${invoices.length === 1 ? '' : 's'}` : `${shown.length} of ${invoices.length}`}</span>
+        </div>
+        <div className="ux-card-body stack" style={{ gap: 12 }}>
+          <div className="ux-filter-row">
+            <SearchField id="invoice-search" label="Search" showLabel className="cr-billing-search" value={query} onChange={setQuery} placeholder="Search by company or number…" />
+            <SelectField id="invoice-filter" label="Show" value={filter} onChange={setFilter} options={filterOptions} />
+          </div>
+          {shown.length === 0 ? (
+            <div className="ux-empty">
+              <p>{invoices.length === 0 ? 'BookOne has not issued an invoice yet.' : 'No invoice matches. Choose All invoices.'}</p>
+            </div>
+          ) : (
+            <PagedTable
+              className="table"
+              head={
+                <tr>
+                  <th>Invoice</th>
+                  <th>Company</th>
+                  <th>Period</th>
+                  <th>Due</th>
+                  <th className="th-num">Total</th>
+                  <th className="th-num">Balance</th>
+                  <th>Status</th>
+                  <th aria-label="Actions" />
+                </tr>
+              }
+              rows={shown.map((i) => (
+                <tr key={i.id}>
+                  <td className="billing-nowrap">{i.documentNumber}</td>
+                  <td className="asset-wrap">
+                    <Link href={`/control-room/companies/${i.tenantId}#subscription`}>{i.tenantName}</Link>
+                  </td>
+                  <td className="asset-wrap">{periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
+                  <td className="billing-nowrap">{longDate(i.dueDate)}</td>
+                  <td className="td-num">{formatPriceText(i.total)}</td>
+                  <td className="td-num">{i.status === 'void' ? '—' : formatPriceText(i.balance)}</td>
+                  <td className="asset-wrap">
+                    <Badge tone={invoiceStatusTone(i.status, i.daysOverdue)}>{invoiceStatusLabel(i.status, i.daysOverdue, i.paidAmount)}</Badge>
+                    {i.status === 'open' && i.lastStep ? <small className="ux-muted"> · {dunningStepLabel(i.lastStep)}</small> : null}
+                    {i.status === 'void' && i.voidReason ? <small className="ux-muted"> · {i.voidReason}</small> : null}
+                  </td>
+                  <td className="cr-billing-row-actions">
+                    <Link className="button ghost cr-billing-row-btn" href={`/control-room/billing/invoices/${i.id}`}>
+                      View
+                    </Link>
+                    {i.status === 'open' ? (
+                      <>
+                        <Button variant="ghost" className="cr-billing-row-btn" type="button" onClick={() => choose(i.id)}>
+                          Pay
+                        </Button>
+                        {i.paidAmount === '0.00' || i.paidAmount === '0' ? (
+                          <Button variant="ghost" className="cr-billing-row-btn" type="button" onClick={() => setVoiding(i)}>
+                            Void
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            />
+          )}
+        </div>
+      </section>
+
+      <section className="ux-card">
+        <div className="ux-card-head">
+          <h2>Payments</h2>
+          <span>{payments.length} recorded</span>
+        </div>
+        <div className="ux-card-body">
+          {payments.length === 0 ? (
+            <div className="ux-empty">
+              <p>No payment recorded yet.</p>
+            </div>
+          ) : (
+            <PagedTable
+              className="table"
+              head={
+                <tr>
+                  <th>Received</th>
+                  <th>Company</th>
+                  <th>Invoice</th>
+                  <th>How</th>
+                  <th className="th-num">Amount</th>
+                  <th>Cleared</th>
+                  <th aria-label="Actions" />
+                </tr>
+              }
+              rows={payments.map((p) => (
+                <tr key={p.id}>
+                  <td className="billing-nowrap">{longDate(p.receivedOn)}</td>
+                  <td className="asset-wrap">{p.tenantName}</td>
+                  <td className="billing-nowrap">{p.documentNumber}</td>
+                  <td className="asset-wrap">
+                    {p.kind === 'payment' ? paymentMethodLabel(p.method) : paymentKindLabel(p.kind)}
+                    {p.reference ? <small className="ux-muted"> · {p.reference}</small> : null}
+                  </td>
+                  <td className="td-num">{p.kind === 'payment' ? '' : '−'}{formatPriceText(p.amount)}</td>
+                  <td>{p.clearedOn ? longDate(p.clearedOn) : <Badge tone="warning">Not yet</Badge>}</td>
+                  <td className="cr-billing-row-actions">
+                    {!p.clearedOn ? (
+                      <Button variant="ghost" className="cr-billing-row-btn" type="button" onClick={() => setClearing(p)}>
+                        Mark cleared
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            />
+          )}
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(voiding)}
+        title={voiding ? `Void invoice ${voiding.documentNumber}?` : 'Void invoice?'}
+        message="BookOne posts a credit note for it in the billing company. A void invoice stays on record and cannot be reopened."
+        confirmLabel="Void invoice"
+        busy={pending}
+        onConfirm={confirmVoid}
+        onCancel={() => setVoiding(null)}
+      >
+        <TextField id="void-reason" label="Why" value={voidReason} maxLength={300} onChange={(e) => setVoidReason(e.target.value)} required placeholder="For example, issued with the wrong period" />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={Boolean(clearing)}
+        title="Mark the payment cleared?"
+        message={clearing ? `${formatPriceText(clearing.amount)} from ${clearing.tenantName}, received ${longDate(clearing.receivedOn)}. The cleared day is set once.` : ''}
+        confirmLabel="Mark cleared"
+        tone="primary"
+        busy={pending}
+        onConfirm={confirmCleared}
+        onCancel={() => setClearing(null)}
+      >
+        <DateField id="cleared-on" label="Cleared on" value={clearedOn} onChange={setClearedOn} required />
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+/** Where BookOne bills from, how long customers have to pay, and the dunning steps (design 6.1). */
+export function InvoiceSettingsForm({ settings, companies }: { settings: InvoiceSettings; companies: BillingCompanyOption[] }) {
+  const { pending, submit } = useSubmit();
+  const [billing, setBilling] = useState(settings.billingTenantId ?? '');
+  const [terms, setTerms] = useState(String(settings.paymentTermsDays));
+  const [reminders, setReminders] = useState(settings.reminderDays.join(', '));
+  const [pastDue, setPastDue] = useState(String(settings.pastDueAfterDays));
+  const [readOnly, setReadOnly] = useState(String(settings.readOnlyAfterDays));
+  const [suspended, setSuspended] = useState(String(settings.suspendedAfterDays));
+  const [income, setIncome] = useState(settings.incomeAccountCode);
+  const [bank, setBank] = useState(settings.bankAccountCode);
+  const [howToPay, setHowToPay] = useState(settings.howToPay);
+  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 3);
+
+  function save() {
+    const fd = new FormData();
+    fd.set('billingTenantId', billing);
+    fd.set('paymentTermsDays', terms);
+    fd.set('reminderDays', reminders);
+    fd.set('pastDueAfterDays', pastDue);
+    fd.set('readOnlyAfterDays', readOnly);
+    fd.set('suspendedAfterDays', suspended);
+    fd.set('incomeAccountCode', income);
+    fd.set('bankAccountCode', bank);
+    fd.set('howToPay', howToPay);
+    submit(saveInvoiceSettingsAction, fd, 'Invoicing settings saved');
+  }
+
+  return (
+    <section className="ux-card">
+      <div className="ux-card-head">
+        <h2>Invoicing</h2>
+        <span>BookOne invoices itself in BookOne</span>
+      </div>
+      <div className="ux-card-body">
+        <div className="cr-billing-grid">
+          <SelectField
+            id="invoice-billing-company"
+            label="Billing company"
+            value={billing}
+            onChange={setBilling}
+            searchable
+            placeholder="Choose the company that issues BookOne's invoices"
+            options={companies.map((c) => ({ value: c.id, label: c.name }))}
+            help="Invoices are posted there as ordinary sales invoices: its numbers, its VAT, its books."
+          />
+          <TextField id="invoice-income" label="Income account" value={income} maxLength={20} onChange={(e) => setIncome(e.target.value)} help="In the billing company, for example 4000." />
+          <TextField id="invoice-bank" label="Bank account" value={bank} maxLength={20} onChange={(e) => setBank(e.target.value)} help="Where transfers and cheques are received. Cards go to 1200, cash to 1000." />
+          <TextField id="invoice-terms" label="Days to pay" inputMode="numeric" value={terms} onChange={(e) => setTerms(digits(e.target.value))} help="From the day the invoice is issued." />
+          <TextField id="invoice-reminders" label="Reminders (days overdue)" value={reminders} onChange={(e) => setReminders(e.target.value)} help="Separated by commas, for example 3, 7, 14." />
+          <TextField id="invoice-past-due" label="Past due after (days)" inputMode="numeric" value={pastDue} onChange={(e) => setPastDue(digits(e.target.value))} />
+          <TextField id="invoice-read-only" label="Read-only after (days)" inputMode="numeric" value={readOnly} onChange={(e) => setReadOnly(digits(e.target.value))} help="The company can still read and export everything." />
+          <TextField id="invoice-suspended" label="Suspended after (days)" inputMode="numeric" value={suspended} onChange={(e) => setSuspended(digits(e.target.value))} help="Only billing stays open. Nothing is ever deleted." />
+        </div>
+        <TextAreaField
+          id="invoice-how-to-pay"
+          label="How to pay (shown to customers)"
+          rows={3}
+          maxLength={1000}
+          value={howToPay}
+          onChange={(e) => setHowToPay(e.target.value)}
+          placeholder="Bank, branch, account name and number; quote the invoice number as the reference."
+        />
+        <div className="cr-billing-actions">
+          <Button variant="primary" type="button" disabled={pending} onClick={save}>
+            {pending ? 'Saving…' : 'Save invoicing'}
           </Button>
         </div>
       </div>

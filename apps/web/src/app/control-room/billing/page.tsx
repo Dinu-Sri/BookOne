@@ -1,19 +1,21 @@
 import { redirect } from 'next/navigation';
 import { getTenantInfo } from '@/app/actions/workspace';
-import { BillingPrices, BillingSettingsForm, BillingSubscriptions } from '@/components/control-room/billing-console';
+import { BillingInvoices, BillingPrices, BillingSettingsForm, BillingSubscriptions, InvoiceSettingsForm } from '@/components/control-room/billing-console';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge } from '@/components/ui/bookone-ui';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { daysUntil, formatPriceText } from '@/lib/billing-words';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 import { billingSettings, listPrices, listSubscriptions } from '@/lib/platform-billing';
+import { billingCompanyOptions, invoiceSettings, listPlatformInvoices, listPlatformPayments } from '@/lib/platform-invoices';
 
 export const metadata = { title: 'Billing · Control Room' };
 export const dynamic = 'force-dynamic';
 
 /**
  * Control Room → Billing (P0b, docs/PARTNER_PROGRAMME_DESIGN.md 6.1, 6.5, 6.11): every company's subscription, the
- * licence and add-on prices (versioned) and the billing settings. Invoices and payments come in P0c.
+ * licence and add-on prices (versioned) and the billing settings. P0c (6.12): BookOne's invoices and payments, posted
+ * in the platform billing company, and the invoicing and dunning settings.
  */
 export default async function ControlRoomBillingPage() {
   let tenant;
@@ -24,7 +26,17 @@ export default async function ControlRoomBillingPage() {
   }
   if (!isPlatformAdmin(tenant)) redirect('/');
 
-  const [subscriptions, prices, settings] = await Promise.all([listSubscriptions(), listPrices(), billingSettings()]);
+  const [subscriptions, prices, settings, invoicing, companies, invoices, payments] = await Promise.all([
+    listSubscriptions(),
+    listPrices(),
+    billingSettings(),
+    invoiceSettings(),
+    billingCompanyOptions(),
+    listPlatformInvoices(),
+    listPlatformPayments(),
+  ]);
+  const overdue = invoices.filter((i) => i.status === 'open' && i.daysOverdue > 0).length;
+  const unpaid = invoices.filter((i) => i.status === 'open').length;
   const endingSoon = subscriptions.filter((s) => s.status === 'trial' && (daysUntil(s.trialEndsAt) ?? 99) <= 7).length;
   const without = subscriptions.filter((s) => !s.status).length;
   const attention = endingSoon + without;
@@ -55,13 +67,20 @@ export default async function ControlRoomBillingPage() {
           }
           tabs={[
             { id: 'subscriptions', label: 'Subscriptions', count: attention || undefined, tone: attention ? 'warning' : undefined },
+            { id: 'invoices', label: 'Invoices', count: unpaid || undefined, tone: overdue ? 'warning' : undefined },
             { id: 'prices', label: 'Prices', count: upcoming || undefined },
             { id: 'settings', label: 'Settings' },
           ]}
           panels={{
             subscriptions: <BillingSubscriptions rows={subscriptions} />,
+            invoices: <BillingInvoices invoices={invoices} payments={payments} billingReady={Boolean(invoicing.billingTenantId)} />,
             prices: <BillingPrices prices={prices} />,
-            settings: <BillingSettingsForm settings={settings} />,
+            settings: (
+              <div className="stack" style={{ gap: 16 }}>
+                <InvoiceSettingsForm settings={invoicing} companies={companies} />
+                <BillingSettingsForm settings={settings} />
+              </div>
+            ),
           }}
         />
       </div>

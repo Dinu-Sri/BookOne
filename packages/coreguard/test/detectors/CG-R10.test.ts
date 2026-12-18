@@ -4,7 +4,8 @@ import { detector } from '../detector';
 
 /**
  * CG-R10: nothing is posted while a company is read-only or suspended (migration 090; design 6.10), whether its own
- * status or its subscription (migration 096) blocked it; and no trial stays open more than a day after it ended.
+ * status or its subscription (migration 096) blocked it; no trial stays open more than a day after it ended; and no
+ * company keeps full access with a BookOne invoice unpaid past the read-only step (migration 097).
  */
 const setStatus = (status: string, reason: string | null, tenant: string) =>
   `UPDATE tenants SET status = '${status}', access_reason = ${reason ? `'${reason}'` : 'NULL'} WHERE id = '${tenant}'`;
@@ -15,6 +16,8 @@ const trialId = randomUUID();
 const setSub = (status: string, reason: string | null) =>
   `UPDATE platform_subscriptions SET status = '${status}', status_reason = ${reason ? `'${reason}'` : 'NULL'} WHERE id = '${subId}'`;
 const txId = randomUUID();
+const dueSub = randomUUID();
+const dueInvoice = randomUUID();
 
 detector('CG-R10', [
   {
@@ -79,5 +82,19 @@ detector('CG-R10', [
       await must(h, 'admin', `UPDATE platform_subscriptions SET trial_ends_at = now() - interval '2 days' WHERE id = '${trialId}'`);
     },
     expect: () => [{ subject: { kind: 'trial', ref: trialId, state: 'trial_ended' }, difference: null }],
+  },
+  {
+    name: 'finds an unpaid BookOne invoice past the read-only step while the company still has full access, and not a recent one',
+    plant: async (h, c) => {
+      await must(h, 'admin', `INSERT INTO platform_subscriptions(id,tenant_id,status) VALUES ('${dueSub}','${c.tenant}','active')`);
+      const row = (id: string, number: string, due: string) =>
+        `INSERT INTO platform_invoices(id,subscription_id,tenant_id,billing_tenant_id,document_id,document_number,kind,billing_period,period_start,period_end,issue_date,due_date,subtotal,tax_total,total)
+         VALUES ('${id}','${dueSub}','${c.tenant}','${c.tenant}','${c.docs.invoice}','${number}','subscription','month',${due}::date - 7,${due}::date + 23,${due}::date - 7,${due},1000,180,1180);`;
+      // Planted past the guards (the platform login, which bypasses row-level security, on the maintenance path).
+      const plant = (body: string) => must(h, 'admin', `BEGIN; SET LOCAL bookone.ledger_maintenance = 'coreguard_corruption'; ${body} COMMIT;`);
+      await plant(row(dueInvoice, 'BO-OLD', `(current_date - 40)`));
+      await plant(row(randomUUID(), 'BO-NEW', `(current_date - 3)`).replace(`'${c.docs.invoice}'`, `'${c.docs.creditNote}'`));
+    },
+    expect: () => [{ subject: { kind: 'dunning', ref: 'BO-OLD', state: 'active' }, difference: null }],
   },
 ]);

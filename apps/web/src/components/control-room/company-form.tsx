@@ -23,6 +23,7 @@ import { OPERATOR_ACCESS_REASONS, accessReasonLabel, companyStatusLabel } from '
 import { reasonsFor, subscriptionReasonLabel } from '@/lib/billing-words';
 import type { SubscriptionDetail } from '@/lib/platform-billing';
 import { SubscriptionPanel } from '@/components/control-room/subscription-panel';
+import type { PlatformInvoiceRow } from '@/lib/platform-invoices';
 
 const CREATE_TABS = [
   { id: 'profile', label: 'Profile' },
@@ -285,10 +286,13 @@ export function CompanyCreateForm() {
 export function CompanyEditForm({
   company,
   subscription = null,
+  invoices = [],
 }: {
   company: PlatformCompanyDetail;
   /** BookOne subscription that covers the company (P0b); null when it has none. */
   subscription?: SubscriptionDetail | null;
+  /** BookOne invoices addressed to this company (P0c). */
+  invoices?: PlatformInvoiceRow[];
 }) {
   const [tab, setTab] = useState<EditTab>('profile');
   // `#subscription` (or another tab id) in the address opens that tab, as on other record screens.
@@ -397,7 +401,7 @@ export function CompanyEditForm({
       {tab === 'subscription' ? (
         <div className="party-form-body">
           <div className="party-tab-panel">
-            <SubscriptionPanel tenantId={company.id} tenantName={company.name} subscription={subscription} />
+            <SubscriptionPanel tenantId={company.id} tenantName={company.name} subscription={subscription} invoices={invoices} />
           </div>
         </div>
       ) : null}

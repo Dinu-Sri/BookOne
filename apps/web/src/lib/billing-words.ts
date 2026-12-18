@@ -162,3 +162,54 @@ export function daysUntil(iso: string | null | undefined, now: Date = new Date()
   if (Number.isNaN(at)) return null;
   return Math.ceil((at - now.getTime()) / 86_400_000);
 }
+
+// ---------- BookOne invoices and payments (P0c) ----------
+
+export const PAYMENT_METHODS = ['bank_transfer', 'cheque', 'card', 'cash'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+const METHOD_LABELS: Record<string, string> = { bank_transfer: 'Bank transfer', cheque: 'Cheque', card: 'Card', cash: 'Cash' };
+export function paymentMethodLabel(method: string): string {
+  return METHOD_LABELS[method] ?? method;
+}
+
+const PAYMENT_KIND_LABELS: Record<string, string> = { payment: 'Payment', refund: 'Refund', chargeback: 'Chargeback' };
+export function paymentKindLabel(kind: string): string {
+  return PAYMENT_KIND_LABELS[kind] ?? kind;
+}
+
+const INVOICE_STATUS_LABELS: Record<string, string> = { open: 'Unpaid', paid: 'Paid', void: 'Void' };
+export function invoiceStatusLabel(status: string, daysOverdue = 0, paidAmount?: string): string {
+  if (status === 'open' && daysOverdue > 0) return `Overdue ${daysOverdue} day${daysOverdue === 1 ? '' : 's'}`;
+  if (status === 'open' && paidAmount && /[1-9]/.test(paidAmount)) return 'Part paid';
+  return INVOICE_STATUS_LABELS[status] ?? status;
+}
+export function invoiceStatusTone(status: string, daysOverdue = 0): 'success' | 'warning' | 'danger' | 'neutral' {
+  if (status === 'paid') return 'success';
+  if (status === 'void') return 'neutral';
+  return daysOverdue > 0 ? 'danger' : 'warning';
+}
+
+/** What dunning last did: "Reminder (7 days)", "Made past due", ... */
+export function dunningStepLabel(step: string | null | undefined): string {
+  if (!step) return '';
+  const reminder = /^reminder_(\d+)$/.exec(step);
+  if (reminder) return `Reminder sent (${reminder[1]} days)`;
+  return { past_due: 'Made past due', read_only: 'Made read-only', suspended: 'Suspended' }[step] ?? step;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-12-01" → "1 Dec 2026" (no time zone involved). */
+export function longDate(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
+  if (!m) return String(iso ?? '');
+  return `${String(parseInt(m[3]!, 10))} ${MONTHS[parseInt(m[2]!, 10) - 1] ?? m[2]} ${m[1]}`;
+}
+
+/** "1 Dec 2026 to 31 Dec 2026" for a period whose end is the first day after it. */
+export function periodSpan(start: string | null, endExclusive: string | null): string {
+  if (!start || !endExclusive) return '';
+  const end = new Date(`${endExclusive}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() - 1);
+  return `${longDate(start)} to ${longDate(end.toISOString().slice(0, 10))}`;
+}

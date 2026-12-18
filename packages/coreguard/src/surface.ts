@@ -37,6 +37,8 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   // BookOne websites (R2c): the Storefront API takes orders and their quotes (design section 10).
   'apps/web/src/lib/storefront-api.ts',
   'apps/web/src/app/api/storefront/**',
+  // BookOne bills its customers in BookOne (P0c): invoices and payments posted in the platform billing company.
+  'apps/web/src/lib/platform-invoices.ts',
   'packages/db/src/schema/accounts.ts',
   'packages/db/src/schema/withholding.ts',
   'packages/db/src/schema/transactions.ts',

@@ -1,3 +1,8 @@
+## 2026-12-19 — Fix: websites move to the current shop base domain (v2.75.2)
+
+- A website's BookOne address was saved with the base domain of the day it was made (before v2.71.0 the web service never got `STOREFRONT_BASE_DOMAIN`, so it was `bookone.lk`). Opening Websites or the website now adds `{name}.{current base}` as primary and removes the old BookOne address (kept for history, audit-logged); a brand's own domain stays primary.
+- CHG: `docs/changes/CHG-20261219-website-base-domain.md`.
+
 ## 2026-12-19 — Fix: keep the BookOne invoice tables out of the schema push (v2.75.1)
 
 - The image builds for P0c and AI credits failed the drizzle push lock: the four P0c billing tables were not excluded from the schema push on start. They are now; nothing was deployed.

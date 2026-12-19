@@ -16,5 +16,5 @@ export async function websitesAccess(from: string) {
   const level = tenant.accessByLabel?.['Commerce API'] ?? 'none';
   if (level === 'none') redirect(tenant.landingHref ?? '/?denied=1');
   if (tenant.modules?.ecommerce === false) redirect(`${tenant.landingHref ?? '/'}?denied=1`);
-  return { tenant, tenantId: user.tenantId, canWrite: jobCanWrite(tenant, 'Commerce API') };
+  return { tenant, tenantId: user.tenantId, userId: user.id, canWrite: jobCanWrite(tenant, 'Commerce API') };
 }

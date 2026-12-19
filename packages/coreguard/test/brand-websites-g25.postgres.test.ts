@@ -220,6 +220,20 @@ describe.skipIf(!runPostgres)('G25 brand websites', () => {
       await must(h, 'app', inTenant(T, host({ site: s, host: 'p1.bookone.lk', primary: true })));
       expect(await h.exec('app', inTenant(T, host({ site: s, host: 'www.p1.lk', primary: true })))).toMatch(/storefront_site_hosts_primary_uq/);
     });
+    it('moves to a new base domain by adding the new address and removing the old one, never by editing it', async () => {
+      const { conn, site: s } = await newSite({ status: 'live', name: 'moving-shop' });
+      const old = id();
+      const next = id();
+      await must(h, 'app', inTenant(T, host({ id: old, site: s, host: 'moving-shop.bookone.lk', primary: true })));
+      expect(await h.exec('app', inTenant(T, `UPDATE storefront_site_hosts SET host = 'moving-shop.clossyan.com' WHERE id = '${old}'`))).toMatch(G25);
+      // The order the app uses: add the new address, remove the old one, then make the new one primary.
+      await must(h, 'app', inTenant(T, host({ id: next, site: s, host: 'moving-shop.clossyan.com' })));
+      await must(h, 'app', inTenant(T, `UPDATE storefront_site_hosts SET status = 'removed', is_primary = false WHERE id = '${old}'`));
+      await must(h, 'app', inTenant(T, `UPDATE storefront_site_hosts SET is_primary = true WHERE id = '${next}'`));
+      expect(await h.scalar('app', `SELECT connection_id::text FROM storefront_resolve_host('moving-shop.clossyan.com')`)).toBe(conn);
+      expect(await h.scalar('app', `SELECT count(*) FROM storefront_resolve_host('moving-shop.bookone.lk')`)).toBe('0');
+      expect(await asTenant(T, `SELECT count(*) FROM storefront_site_hosts WHERE site_id = '${s}'`)).toBe('2');
+    });
     it('is lower case', async () => {
       const s = await liveSite();
       expect(await h.exec('app', inTenant(T, host({ site: s, host: 'Shop.bookone.lk' })))).toMatch(/storefront_site_hosts_host_ck/);

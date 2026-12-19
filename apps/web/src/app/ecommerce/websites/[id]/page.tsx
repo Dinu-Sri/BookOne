@@ -4,7 +4,7 @@ import { SITE_TEMPLATES, SRI_LANKA_DISTRICTS, publishChecklist, starterPages } f
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { WebsiteEditor, type EditorSite, type EditorTemplate } from '@/components/commerce/website-editor';
 import { storefrontApiEnabled } from '@/lib/storefront-api';
-import { getWebsite, storefrontShopsOpen } from '@/lib/storefront-sites';
+import { getWebsite, moveWebsitesToBaseDomain, storefrontShopsOpen } from '@/lib/storefront-sites';
 import { websitesAccess } from '../access';
 
 export const metadata = { title: 'Website' };
@@ -14,9 +14,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The site editor (design section 9): Design, Pages, Delivery and payment, Products, Domains, Publish. */
 export default async function WebsitePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { tenant, tenantId, canWrite } = await websitesAccess(`/ecommerce/websites/${id}`);
+  const { tenant, tenantId, userId, canWrite } = await websitesAccess(`/ecommerce/websites/${id}`);
   if (!UUID.test(id)) notFound();
-  const site = await withTenantContext(tenantId, () => getWebsite(tenantId, id));
+  const site = await withTenantContext(tenantId, async () => {
+    await moveWebsitesToBaseDomain(tenantId, userId);
+    return getWebsite(tenantId, id);
+  });
   if (!site) notFound();
   const checklist = publishChecklist({
     productCount: site.products,

@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { db, sql } from '@bookone/db';
+import { db, sql, tenantAccessState } from '@bookone/db';
 import {
   DEFAULT_TEMPLATE_ID,
   defaultSettings,
@@ -48,6 +48,53 @@ export type WebsiteListRow = {
   createdAt: string;
   publishedAt: string | null;
 };
+
+/**
+ * Moves each open website's BookOne address onto the current base domain (STOREFRONT_BASE_DOMAIN). An address is saved once
+ * when the website is made and never edited (G25), so a website made on another base domain (staging before the web service
+ * got the setting in v2.71.0, or after the base domain changed) keeps an address nothing answers on. The new address is
+ * added, BookOne addresses on other domains are removed (kept for history), and the new one becomes primary when the website
+ * has no primary left; a brand's own domain stays primary. Each step can be repeated, so an interrupted move finishes next
+ * time. Only a company with full access is changed. Returns how many websites moved.
+ */
+export async function moveWebsitesToBaseDomain(tenantId: string, userId: string | null): Promise<number> {
+  if ((await tenantAccessState(tenantId)) !== 'full') return 0;
+  const base = storefrontBaseDomain();
+  const sites = await rows<{ id: string; site_name: string }>(sql`
+    SELECT s.id, s.site_name FROM storefront_sites s
+     WHERE s.tenant_id = ${tenantId}::uuid AND s.voided_at IS NULL AND s.status <> 'closed'
+       AND (NOT EXISTS (SELECT 1 FROM storefront_site_hosts h WHERE h.site_id = s.id AND h.status <> 'removed' AND h.kind = 'subdomain'
+                          AND h.host = s.site_name || '.' || ${base})
+            OR EXISTS (SELECT 1 FROM storefront_site_hosts h WHERE h.site_id = s.id AND h.status <> 'removed' AND h.kind = 'subdomain'
+                          AND h.host <> s.site_name || '.' || ${base})
+            OR NOT EXISTS (SELECT 1 FROM storefront_site_hosts h WHERE h.site_id = s.id AND h.status <> 'removed' AND h.is_primary))`);
+  let moved = 0;
+  for (const s of sites) {
+    try {
+      const target = siteHost(String(s.site_name), base);
+      const id = String(s.id);
+      await db().execute(sql`
+        INSERT INTO storefront_site_hosts (tenant_id, site_id, host, kind, is_primary, status, last_check_at)
+        SELECT ${tenantId}::uuid, ${id}::uuid, ${target}, 'subdomain', false, 'active', now()
+         WHERE NOT EXISTS (SELECT 1 FROM storefront_site_hosts WHERE site_id = ${id}::uuid AND host = ${target} AND status <> 'removed')`);
+      const removed = await rows<{ host: string }>(sql`
+        UPDATE storefront_site_hosts SET status = 'removed', is_primary = false, updated_at = now()
+         WHERE site_id = ${id}::uuid AND kind = 'subdomain' AND status <> 'removed' AND host <> ${target} RETURNING host`);
+      await db().execute(sql`
+        UPDATE storefront_site_hosts SET is_primary = true, updated_at = now()
+         WHERE site_id = ${id}::uuid AND host = ${target} AND status <> 'removed'
+           AND NOT EXISTS (SELECT 1 FROM storefront_site_hosts p WHERE p.site_id = ${id}::uuid AND p.is_primary AND p.status <> 'removed')`);
+      if (userId && removed.length) {
+        await auditWebsite(tenantId, userId, id, 'UPDATE', { address: target, removed: removed.map((r) => String(r.host)) },
+          `BookOne address moved to ${target} (base domain ${base})`);
+      }
+      moved += 1;
+    } catch (error) {
+      console.error('[websites] could not move a website to the base domain', error);
+    }
+  }
+  return moved;
+}
 
 export async function listWebsites(tenantId: string): Promise<WebsiteListRow[]> {
   const list = await rows(sql`

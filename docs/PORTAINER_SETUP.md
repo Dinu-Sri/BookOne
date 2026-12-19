@@ -96,6 +96,7 @@ Below each variable, I explain what it is and how to get/generate it.
 |----------|-------|------------|
 | `BETTER_AUTH_SECRET` | `output-of-openssl` | Generate: `openssl rand -base64 32` |
 | `MFA_ENCRYPTION_KEY` | `output-of-openssl` (optional) | Two-factor secrets at rest: `openssl rand -base64 32`. Unset = derived from `BETTER_AUTH_SECRET`. Set it once and keep it: changing it (or the auth secret when it is unset) makes everyone set up their authenticator again. |
+| `PARTNER_DATA_KEY` | `output-of-openssl` (optional) | Partner NIC, registration and bank account numbers at rest: `openssl rand -base64 32`. Unset = derived from `BETTER_AUTH_SECRET`. Set it once and keep it: changing it (or the auth secret when it is unset) makes the stored numbers unreadable, and partners must enter them again. |
 | `BETTER_AUTH_URL` | `https://bookone.clossyan.com` | Your domain |
 | `GOOGLE_CLIENT_ID` | `...apps.googleusercontent.com` | Google Cloud OAuth client |
 | `GOOGLE_CLIENT_SECRET` | `...` | Google Cloud OAuth client secret |

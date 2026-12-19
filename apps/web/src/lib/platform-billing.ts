@@ -82,6 +82,8 @@ export function startBillingBackground() {
   if (process.env.BILLING_BACKGROUND === 'off') return;
   if (process.env.NEXT_PHASE === 'phase-production-build') return;
   void runBillingHousekeepingOnce().catch(() => undefined);
+  // Notifications (migration 102) are sent by the same process, every minute.
+  void import('@/lib/notify').then((m) => m.startNotifyBackground()).catch(() => undefined);
   g.__bookoneBillingBackground = setInterval(() => {
     void runBillingHousekeepingOnce().catch(() => undefined);
   }, INTERVAL_MS);

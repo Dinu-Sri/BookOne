@@ -88,6 +88,8 @@ What it does for BookOne:
 
 The same pattern as the brand websites (`apps/storefront`): a separate app, one platform.
 
+**As built in v2.79.0 (P0 registry slice).** The Hub is served by `apps/web` under `/hub`, with its own shell, menu and branding ("BookOne Partners") and the same sign-in, not yet as a separate `apps/partners` image. That keeps one deployment while the Hub has a handful of screens, and it moves to its own app and address unchanged when it grows (the screens use only `/hub` routes and their own components). Hub reads and writes go through the platform login in one module (`apps/web/src/lib/partners.ts`), and every call names the partner and checks the person's membership and Hub role first. The `app.current_partner_id` row-level security policies of migration 102 are in place for when the Hub gets its own database login.
+
 ### 5.2 Where things live
 
 - **Platform tables** (new, section 15). They are not owned by one customer company: partner organisations, members, roles, terms, attributions, commission ledger, payouts, client links, grants, tickets, listings, orders, statements.
@@ -1746,6 +1748,8 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 | **P3** | Resellers: billing owner, wholesale invoices, client creation, reseller admin grant, packages (module switches, 6.8), client protection (section 11) | 093 | G26 part 5; CG-R08 |
 | **P4** | Marketplace v1: categories, listings and review, fixed-price and subscription-service orders, M1 on providers' own gateway accounts and M2 bank transfer, provider invoices in their BookOne companies, customer bill drafts, cancellations and refunds, disputes, reviews, fee statements (section 12) | 094 | G28; CG-R07 |
 | **P5** | Marketplace v2 and community: quotes and change orders, provider performance ranking, public directory on the website, academy courses and tiers, Sinhala and Tamil, partner API | none new expected | as needed |
+
+**P0 and P1 are shipped in three releases:** v2.79.0 (migration 102: notifications, the partner registry, documents, payout accounts, agreements, the Hub shell, Control Room → Partners; G26 terms guards), v2.80.0 (migration 103: referral codes, links, leads, attribution, commission ledger; G26 parts 2–3; CG-R01–R03, CG-R06) and v2.81.0 (migration 104: monthly runs, payouts with withholding, statements, fraud review; G26 part 4; CG-R04). The migration numbers in the table above were planned before the billing releases used 090–101.
 
 P1 can launch with BookOne's six partners as the first referrers while P2 is built. P4 launches with the six partners as the first providers.
 

@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.28.0
+
+- Guard G26 part 6 (migration `102_partner_registry.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 7 and 9.1, roadmap item 12 release P0, registry slice): programme terms and their acceptance, which commission and payouts will rest on.
+  - Terms (`trg_g26_programme_terms`): a version of a role's terms is never changed or deleted; its text hash is the SHA-256 of its text; versions of a role follow on (1, 2, 3 …) and a new version never takes effect before the one before it.
+  - Acceptances (`trg_g26_terms_acceptances`): an acceptance is never changed or deleted, records the hash of the text accepted (which must match the terms), and is given by an active owner or admin of the partner.
+  - The partner registry rules around them (not money, so not in the manifest; `partner-registry.postgres.test.ts`, 10 tests): a role goes live only for an active partner with a verified, unexpired identity document, the partner agreement and that role's terms accepted, and an owner with two-factor sign-in; a payout account is verified only against a verified bank letter by an operator who is not a partner member, details never change, and a changed account waits before payouts use it; a partner always keeps an active owner; partner history, documents and the email outbox are never deleted.
+- No check changed.
+
 ## 2.27.0
 
 - Guard G24 part 3 (migration `098_ai_credits.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 6.7 and 6.13, roadmap item 12 release P0 AI credits): AI credits. 1 credit = LKR 1 of usage at BookOne's AI price list (the run's LKR cost × the markup, default 1.5).

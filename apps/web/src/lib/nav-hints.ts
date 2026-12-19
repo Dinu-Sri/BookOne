@@ -103,6 +103,7 @@ export const NAV_HINTS: Record<string, string> = {
   'ERP Health Check': 'CoreGuard checks that the books and stock agree.',
   AI: 'AI providers, models, defaults and budgets for every company.',
   Billing: 'Prices, subscriptions and trials for every company.',
+  Partners: 'Partner applications, documents, payout accounts and terms.',
 };
 
 export function navHint(label: string): string | null {

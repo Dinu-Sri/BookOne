@@ -20,6 +20,7 @@
     "@bookone/agent-bridge": "workspace:*",
     "@bookone/auth": "workspace:*",
     "@bookone/commerce": "workspace:*",
+    "@bookone/partners": "workspace:*",
     "@bookone/coreguard": "workspace:*",
     "@bookone/db": "workspace:*",
     "@bookone/ledger-core": "workspace:*",

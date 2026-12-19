@@ -1,3 +1,11 @@
+## 2026-12-19 — Partner registry, Partner Hub and notifications (v2.79.0, item 12)
+
+- **Partner Hub** at `/hub` (any BookOne sign-in, no company needed; "Invite and earn" button in the top bar): apply as an individual or business, accept the Partner Agreement and Referral Terms, then turn on two-factor, add NIC or passport, bank letter and payout account. Profile, Team and Security; notifications in the Hub and by email.
+- **Control Room → Partners**: review applications, verify or reject documents and payout accounts, approve, ask for information, refuse, suspend or end; make roles live; publish new versions of the terms; see BookOne's outgoing emails; settings.
+- Identity and bank numbers encrypted (optional `PARTNER_DATA_KEY`); a role goes live only with an approved partner, a verified ID, both agreements and an owner with two-factor; a changed bank account waits 7 days before payouts.
+- Migration 102; CoreGuard 2.28.0 (G26 part 6: terms and acceptances never change).
+- CHG: `docs/changes/CHG-20261219-partner-registry.md`.
+
 ## 2026-12-19 — Two-factor: operator setting and Skip for now (v2.78.0, item 12)
 
 - Control Room → Access → **Two-factor sign-in for operators**: must use it (recommended, default) or may sign in without it, and how many days they may skip (default 7, from the first time they are asked).

@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, BookOpen, CalendarDays, Check, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, Check, ChevronDown, Handshake, LogOut, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -403,6 +403,9 @@ export function BookOneShell({
             <Button variant="secondary" className="icon" aria-label="Notifications">
               <Bell size={16} />
             </Button>
+            <Link href="/hub" className="button secondary icon" aria-label="Invite and earn" title="Invite and earn: the BookOne Partner Hub">
+              <Handshake size={16} />
+            </Link>
             <Link href="/account/security" className="button secondary icon" aria-label="Security" title="Security: two-factor sign-in">
               <ShieldCheck size={16} />
             </Link>

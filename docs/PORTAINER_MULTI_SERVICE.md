@@ -100,6 +100,7 @@ Retired: `bookone-e2e.clossyan.com` / inbuilt `/e2e`. Remove that tunnel hostnam
 |----------|--------|
 | `AUTH_SECRET` or `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `MFA_ENCRYPTION_KEY` (optional) | `openssl rand -base64 32`; two-factor secrets at rest, derived from the auth secret when unset |
+| `PARTNER_DATA_KEY` (optional) | `openssl rand -base64 32`; partner identity and bank numbers at rest, derived from the auth secret when unset |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional |
 | `CRON_SECRET` | Cron endpoints |
 | `PLATFORM_ADMIN_EMAIL` | Comma-separated emails that get Control Room |

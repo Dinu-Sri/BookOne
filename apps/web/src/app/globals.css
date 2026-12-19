@@ -13484,3 +13484,298 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
     margin-bottom: 0;
   }
 }
+
+/* A column whose children are spaced by the gap the caller sets (style={{ gap }}). Used by Control Room and the Partner Hub. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ---------- Partner Hub (docs/PARTNER_PROGRAMME_DESIGN.md 16.2) ---------- */
+.hub {
+  min-height: 100vh;
+  background: var(--bg, #f6f7f9);
+}
+.hub-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 24px;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+.hub-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hub-nav {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+.hub-nav a {
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: var(--muted, #5b6472);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hub-nav a:hover {
+  background: var(--hover, #f1f3f5);
+}
+.hub-nav a.is-active {
+  color: var(--text, #111827);
+  background: var(--hover, #f1f3f5);
+  font-weight: 600;
+}
+.hub-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-tools .button.icon {
+  position: relative;
+}
+.hub-switch {
+  width: 220px;
+}
+.hub-switch .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.hub-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--danger, #dc2626);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+.hub-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 24px;
+  background: var(--warning-bg, #fff8e6);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+.hub-banner > .hub-banner-text {
+  flex: 1;
+  min-width: 200px;
+}
+.hub-main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.hub-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hub-head h1,
+.hub-hero h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
+.hub-grid .hub-span {
+  grid-column: 1 / -1;
+}
+.hub-actions-end {
+  align-self: end;
+  padding-bottom: 22px;
+}
+.hub-upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+}
+.hub-upload > * {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.hub-upload > .button {
+  flex: 0 0 auto;
+  margin-bottom: 1px;
+}
+.hub-upload .field {
+  margin: 0;
+}
+.screen-tab-panel .hub-upload,
+.screen-tab-panel .hub-grid {
+  padding: 8px 12px 0;
+}
+.screen-tab-panel .hub-form-actions {
+  padding: 0 12px 12px;
+}
+.hub-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+}
+.hub-file .muted-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hub-terms h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.hub-terms-text {
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 6px;
+  background: var(--surface-2, #fafafa);
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.hub-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.hub-steps,
+.hub-roles,
+.hub-notes,
+.hub-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.hub-list li::before {
+  content: '✓ ';
+  color: var(--success, #15803d);
+}
+.hub-steps li,
+.hub-roles li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hub-steps li svg {
+  color: var(--muted, #9ca3af);
+  flex: none;
+}
+.hub-steps li.is-done svg {
+  color: var(--success, #15803d);
+}
+.hub-roles li > span:first-child {
+  min-width: 140px;
+}
+.hub-notes li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.hub-notes li.is-new {
+  background: var(--info-bg, #eef4ff);
+}
+.hub-notes li p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.hub-attention {
+  border-color: var(--warning, #d97706);
+}
+.hub-screen-head,
+.cr-partner-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cr-partner-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+}
+.cr-partner-detail {
+  display: contents;
+}
+.cr-partner-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cr-partner-details dt {
+  color: var(--muted, #5b6472);
+}
+.cr-partner-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .hub-top {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .hub-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .hub-tools {
+    margin-left: auto;
+  }
+  .hub-switch {
+    width: 150px;
+  }
+  .hub-main {
+    padding: 16px 12px;
+  }
+  .hub-banner {
+    padding: 10px 12px;
+  }
+  .hub-upload > .button {
+    flex-basis: 100%;
+  }
+  .hub-actions-end {
+    padding-bottom: 0;
+  }
+  .cr-partner-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .cr-partner-details dd {
+    margin-bottom: 8px;
+  }
+}

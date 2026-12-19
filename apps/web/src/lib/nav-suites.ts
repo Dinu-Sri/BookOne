@@ -39,8 +39,7 @@ import {
   Sparkles,
   Store,
   Truck,
-  Code2,
-} from 'lucide-react';
+  Code2, Handshake } from 'lucide-react';
 
 export type NavItem = {
   label: string;
@@ -220,6 +219,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Access', icon: ShieldCheck, href: '/control-room/access' },
       { label: 'AI', icon: Sparkles, href: '/control-room/ai' },
       { label: 'Billing', icon: CreditCard, href: '/control-room/billing' },
+      { label: 'Partners', icon: Handshake, href: '/control-room/partners' },
       { label: 'ERP Health Check', icon: CheckCircle2, href: '/control-room/health-check' },
     ],
   },

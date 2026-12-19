@@ -25,7 +25,7 @@ export function partnerDataKeys(env: Record<string, string | undefined> = proces
   };
 }
 
-export type PartnerField = 'nic' | 'reg_no' | 'account_no';
+export type PartnerField = 'nic' | 'reg_no' | 'account_no' | 'phone';
 
 const aad = (field: PartnerField, scope: string) => Buffer.from(`bookone-partner:${field}:${scope}`);
 

@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.29.0
+
+- Guard G26 parts 2 and 3 (migration `103_referrals.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 9.3, 9.4, 9.7, 9.10, roadmap item 12 release P1, referrals slice): who brought each company and the commission ledger.
+  - Attributions (`trg_g26_referral_attributions`): one live attribution per company, to a live referrer, at the referral terms' rate; manual ones need a reason, evidence and a second operator; never the billing company, a partner the company's own people belong to (matched by sign-in email) or one with the company's registration number; company, partner, source, rate and terms never change; it locks at the first cleared payment; ended or void is final.
+  - Commission ledger (`trg_g26_commission_entries`): append-only. Accrue: a cleared payment of the attributed company while the attribution is in force, basis = `platform_payment_commissionable` (payment × licence and add-on lines ÷ invoice total, before VAT; AI credits earn nothing), amount = basis × locked rate half a cent up (`coreguard.half_up_share`), released the terms' hold (45 days) after clearing. Release: never before the release day, never more than is left. Clawback: a refund or chargeback of the paid invoice, never more than the accrual earned. Adjust: a reason and a second operator.
+  - The commission job (`referral_run_once`): locks (or voids a self-referral), accrues, releases (a yearly payment one twelfth a month), claws back, expires leads and deletes link visits older than 120 days. Codes, leads and disputes have their own rules (not money). Eighteen tests (`referrals.postgres.test.ts`).
+- New checks (area platform, tenant scope): CG-R01 (commission missing, wrong or outside the attribution; high), CG-R02 (refund or chargeback without its clawback; high), CG-R06 (self-referral or two live attributions; high). CG-R03 (payouts beyond the released balance) comes with the payout runs.
+
 ## 2.28.0
 
 - Guard G26 part 6 (migration `102_partner_registry.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 7 and 9.1, roadmap item 12 release P0, registry slice): programme terms and their acceptance, which commission and payouts will rest on.

@@ -25,6 +25,8 @@ import { secondFactorState, twoFactorPolicy, type SecondFactorState } from './tw
 import { ensureOwnerMembership, seedJobsForTenant } from './permissions/seed-jobs';
 
 export const INVITE_COOKIE = 'bookone_invite_token';
+/** A referral code or link kept for sign-up ('code:KASUN' or 'link:KASUN'; migration 103, design 9.3). */
+export const REFERRAL_COOKIE = 'bookone_ref';
 
 export interface SessionUser {
   id: string;
@@ -87,6 +89,15 @@ export async function getAuthIdentity(): Promise<AuthIdentity | null> {
   if (!identity) return null;
   if ((await secondFactorState(identity.authUserId, identity.sessionId, false)) === 'needs_code') return null;
   return { email: identity.email, name: identity.name };
+}
+
+async function readReferralCookie(): Promise<string | null> {
+  try {
+    const value = (await cookies()).get(REFERRAL_COOKIE)?.value ?? '';
+    return /^(code|link):[A-Za-z0-9-]{4,24}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 async function hasInviteCookie(): Promise<boolean> {
@@ -206,6 +217,7 @@ async function ensureBookOneUser(email: string, name: string): Promise<SessionUs
     return null;
   }
 
+  const referral = await readReferralCookie();
   const tenantName = `${displayName}'s workspace`;
   const slug = await uniqueTenantSlug(tenantName);
   const coa = chartOfAccountsForEntity('personal');
@@ -268,6 +280,14 @@ async function ensureBookOneUser(email: string, name: string): Promise<SessionUs
 
     // P0b: a new customer starts a free trial of the licence (design 6.3).
     await startTrialSubscription(tx, tenant.id, createdUser.id);
+
+    // P1: the referral code typed at sign-up, or the last referral link (design 9.3). Never stops the sign-up: the
+    // database answers why not, and a missing migration only skips it (a savepoint).
+    if (referral) {
+      await tx
+        .transaction((sp) => sp.execute(sql`SELECT public.referral_attribute_code(${tenant.id}::uuid, ${referral}, ${createdUser.id}, NULL)`))
+        .catch(() => undefined);
+    }
 
     return createdUser;
   });

@@ -12,6 +12,7 @@ export {
   getSignInStep,
   requiresTwoFactor,
   INVITE_COOKIE,
+  REFERRAL_COOKIE,
 } from './session';
 export type { Session, SessionUser, AuthIdentity, SignInIdentity, SignInStep } from './session';
 export {

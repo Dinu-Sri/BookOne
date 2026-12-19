@@ -1,17 +1,21 @@
 import { redirect } from 'next/navigation';
 import { getTenantInfo } from '@/app/actions/workspace';
+import { authUserIdForEmail, requireTenantContext } from '@bookone/auth';
 import { OutboxList, PartnerSettingsForm, PartnersList, TermsPanel } from '@/components/control-room/partners-console';
+import { AttributionsPanel, DisputesPanel } from '@/components/control-room/referrals-console';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge } from '@/components/ui/bookone-ui';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { listOutbox } from '@/lib/notify';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 import { listPartnersForOperator, listTerms, partnerSettings } from '@/lib/partners';
+import { listAttributions, listDisputes, manualAttributionChoices } from '@/lib/referrals';
 
 export const metadata = { title: 'Partners · Control Room' };
 export const dynamic = 'force-dynamic';
 
-/** Control Room → Partners (docs/PARTNER_PROGRAMME_DESIGN.md 7, 9.2, 16.3, 17): applications, partners, terms, emails, settings. */
+/** Control Room → Partners (docs/PARTNER_PROGRAMME_DESIGN.md 7, 9.2, 16.3, 17): applications, partners, referral attributions
+ * and disputes (9.3, 9.10), terms, emails, settings. */
 export default async function ControlRoomPartnersPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   let tenant;
   try {
@@ -20,7 +24,19 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
     redirect('/login?from=/control-room/partners');
   }
   if (!isPlatformAdmin(tenant)) redirect('/');
-  const [rows, terms, settings, outbox] = await Promise.all([listPartnersForOperator(), listTerms(), partnerSettings(), listOutbox()]);
+  const [rows, terms, settings, outbox, attributions, disputes, choices] = await Promise.all([
+    listPartnersForOperator(),
+    listTerms(),
+    partnerSettings(),
+    listOutbox(),
+    listAttributions(),
+    listDisputes(),
+    manualAttributionChoices(),
+  ]);
+  const user = await requireTenantContext();
+  const me = (await authUserIdForEmail(user.email)) ?? `user:${user.id}`;
+  const proposed = attributions.filter((a) => a.status === 'proposed').length;
+  const openDisputes = disputes.filter((d) => d.status === 'open').length;
   const { tab } = await searchParams;
   const waiting = rows.filter(
     (r) => ['applied', 'needs_info'].includes(r.status) || r.roles.some((x) => x.status === 'applied') || r.waitingDocuments > 0 || r.waitingAccounts > 0,
@@ -47,6 +63,8 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
           tabs={[
             { id: 'review', label: 'To review', count: waiting || undefined, tone: waiting ? 'warning' : undefined },
             { id: 'partners', label: 'Partners', count: rows.length || undefined },
+            { id: 'attributions', label: 'Attributions', count: proposed || undefined, tone: proposed ? 'warning' : undefined },
+            { id: 'disputes', label: 'Disputes', count: openDisputes || undefined, tone: openDisputes ? 'warning' : undefined },
             { id: 'terms', label: 'Terms' },
             { id: 'emails', label: 'Emails', count: failed || undefined, tone: failed ? 'warning' : undefined },
             { id: 'settings', label: 'Settings' },
@@ -54,6 +72,8 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
           panels={{
             review: <PartnersList rows={rows} waitingOnly />,
             partners: <PartnersList rows={rows} />,
+            attributions: <AttributionsPanel rows={attributions} companies={choices.companies} partners={choices.partners} me={me} />,
+            disputes: <DisputesPanel rows={disputes} />,
             terms: <TermsPanel terms={terms} />,
             emails: <OutboxList rows={outbox} />,
             settings: <PartnerSettingsForm settings={settings} />,

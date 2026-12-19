@@ -5,11 +5,12 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signUpMessage } from '@/lib/sign-up-message';
 import { createAuthClient } from 'better-auth/react';
-import { Eye, LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { Eye, Gift, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
 import { migrateLegacyLogin } from '@/app/actions/legacy-auth';
 import { signInStepAction, skipTwoFactorSetupAction } from '@/app/actions/two-factor';
+import { rememberReferralCodeAction } from '@/app/actions/referrals';
 import { TwoFactorCodeStep, TwoFactorSetup } from '@/components/auth/two-factor';
 import { bookoneVersionLabel } from '@/lib/build-id';
 
@@ -41,6 +42,8 @@ function LoginContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // A partner's referral code (design 9.3): from their link (?ref=) or typed here.
+  const [referralCode, setReferralCode] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -52,6 +55,10 @@ function LoginContent() {
 
   useEffect(() => {
     setBrowserSearch(window.location.search);
+    const opening = new URLSearchParams(window.location.search);
+    if (opening.get('mode') === 'signup') setMode('signup');
+    const ref = opening.get('ref');
+    if (ref && /^[A-Za-z0-9-]{4,24}$/.test(ref)) setReferralCode(ref.toUpperCase());
     // Back from Google, or sent here by a page: a signed-in session that still owes its second factor continues here.
     void signInStepAction()
       .then((s) => {
@@ -118,6 +125,14 @@ function LoginContent() {
         if (password !== confirmPassword) {
           setError('Passwords do not match.');
           return;
+        }
+
+        if (referralCode.trim()) {
+          const kept = await rememberReferralCodeAction(referralCode);
+          if (!kept.ok) {
+            setError(kept.error);
+            return;
+          }
         }
 
         const name = `${firstName} ${lastName}`.trim();
@@ -318,6 +333,17 @@ function LoginContent() {
               <span>Remember me</span>
             </label>
           )}
+
+          {mode === 'signup' ? (
+            <AuthField
+              icon={<Gift size={15} />}
+              label="Referral code (optional)"
+              value={referralCode}
+              onChange={(v) => setReferralCode(v.toUpperCase())}
+              placeholder="From a BookOne partner, if you have one"
+              testId="signup-referral-code"
+            />
+          ) : null}
 
           {error ? <p className="auth-error">{error}</p> : null}
           {message ? <p className="auth-message">{message}</p> : null}

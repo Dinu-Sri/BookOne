@@ -13636,6 +13636,12 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .screen-tab-panel .hub-form-actions {
   padding: 0 12px 12px;
 }
+/* Inside a card the card body already pads the form. */
+.screen-tab-panel .ux-card-body .hub-upload,
+.screen-tab-panel .ux-card-body .hub-grid,
+.screen-tab-panel .ux-card-body .hub-form-actions {
+  padding: 0;
+}
 .hub-file {
   display: flex;
   align-items: center;
@@ -13743,6 +13749,83 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* Partner Hub → Referrals and Settings → Subscription → Referral code (P1, migration 103) */
+.hub-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.hub-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.screen-tab-panel .cr-commission {
+  padding: 12px;
+}
+.hub-stat {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  min-width: 0;
+}
+.hub-stat span {
+  color: var(--muted, #5b6472);
+  font-size: 0.85rem;
+}
+.hub-stat strong {
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.hub-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--warning-bg, #fff7e6);
+}
+.hub-howto {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.hub-inline-form,
+.referral-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+.hub-inline-form > .field,
+.referral-code-row > .field {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+}
+.hub-inline-form > .button,
+.referral-code-row > .button {
+  flex: 0 0 auto;
+  margin-bottom: 1px;
+}
+.screen-tab-panel .hub-inline-form,
+.screen-tab-panel .hub-referrals-overview {
+  padding: 8px 12px 0;
+}
+.hub-link-cell code {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.hub-row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
 @media (max-width: 760px) {
   .hub-top {
     flex-wrap: wrap;
@@ -13765,7 +13848,9 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
   .hub-banner {
     padding: 10px 12px;
   }
-  .hub-upload > .button {
+  .hub-upload > .button,
+  .hub-inline-form > .button,
+  .referral-code-row > .button {
     flex-basis: 100%;
   }
   .hub-actions-end {

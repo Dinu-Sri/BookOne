@@ -4,6 +4,7 @@ import { PartnerScreen } from '@/components/control-room/partners-console';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 import { partnerForOperator } from '@/lib/partners';
+import { partnerCommission } from '@/lib/referrals';
 
 export const metadata = { title: 'Partner · Control Room' };
 export const dynamic = 'force-dynamic';
@@ -30,11 +31,12 @@ export default async function ControlRoomPartnerPage({
   if (!UUID.test(id)) notFound();
   const p = await partnerForOperator(id);
   if (!p) notFound();
+  const commission = await partnerCommission(p.id);
   return (
     <BookOneShell active="Partners" tenant={tenant}>
       <div className="workspace ux-page">
         <h1 className="sr-only">{p.legalName}</h1>
-        <PartnerScreen partner={p} initial={tab} />
+        <PartnerScreen partner={p} initial={tab} commission={commission} />
       </div>
     </BookOneShell>
   );

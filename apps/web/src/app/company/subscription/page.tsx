@@ -4,6 +4,8 @@ import { BookOneShell } from "@/components/layout/bookone-shell";
 import { SubscriptionHistory } from "@/components/company/subscription-history";
 import { ChoosePlan } from "@/components/company/choose-plan";
 import { BuyAiCredits } from "@/components/company/buy-ai-credits";
+import { ReferralCard } from "@/components/company/referral-card";
+import { companyReferral } from "@/lib/referrals";
 import { pgClient, withTenantContext } from "@bookone/db";
 import { aiMonth } from "@/lib/ai-budget";
 import { creditMeter, dayLabel, fmtCredits, readCredits } from "@/lib/ai-credits";
@@ -68,6 +70,8 @@ export default async function CompanySubscriptionPage() {
     withTenantContext(tenant.id, () => readCredits(pgClient(), tenant.id, month)).catch(() => null),
   ]);
   const lots = await listAiCreditLots(tenant.id);
+  // P1: who the company joined through (design 9.3); an extra company follows its licence company.
+  const referral = await companyReferral(tenant.id).catch(() => null);
   // A company sees the invoices addressed to it: its licence (an extra company's go to its licence company) and its own AI
   // credits.
   const invoices = sub ? await listPlatformInvoices({ tenantId: tenant.id }) : [];
@@ -407,6 +411,14 @@ export default async function CompanySubscriptionPage() {
               ) : null}
             </div>
           </section>
+        ) : null}
+
+        {referral && sub && sub.tenantId === tenant.id && sub.status !== "complimentary" ? (
+          <ReferralCard
+            attribution={referral.attribution}
+            canEnterCode={referral.canEnterCode}
+            canEdit={tenant.userRole === "owner" || tenant.userRole === "admin" || isPlatformAdmin(tenant)}
+          />
         ) : null}
 
         {invoices.length > 0 ? (

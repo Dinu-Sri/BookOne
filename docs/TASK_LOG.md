@@ -1,3 +1,13 @@
+## 2026-12-19 — Referrals and commission ledger (v2.80.0, item 12)
+
+- **Partner Hub → Referrals**: Overview, Codes and links (a default code; up to 20 campaign codes; link `/r/CODE`), Leads (register a business by registration number or phone, 90 days, renew once), Companies, Earnings (owners, admins and finance).
+- **Sign-up**: a referral link remembers its code for 90 days; the sign-up form has **Referral code (optional)**. The company is attributed at its first sign-in; a registered lead with the same registration number wins over a code or link.
+- **Settings → Subscription**: "You joined through …", **Add code** before the first payment, **Not right?** (a dispute to BookOne), **Hide our name**.
+- **Control Room → Partners**: Attributions (record a referral by hand with a reason and evidence, approved by a second operator; void or end) and Disputes (uphold or reject); each partner gets a **Commission** tab.
+- **Commission**: earned when a payment clears (licence and add-ons before VAT × the locked rate), released after 45 days (a yearly payment one twelfth a month), taken back on refunds and chargebacks; never for the company's own people. Payouts come in v2.81.0.
+- Migration 103; CoreGuard 2.29.0 (G26 parts 2 and 3; checks CG-R01, CG-R02, CG-R06).
+- CHG: `docs/changes/CHG-20261219-referrals.md`.
+
 ## 2026-12-19 — Partner registry, Partner Hub and notifications (v2.79.0, item 12)
 
 - **Partner Hub** at `/hub` (any BookOne sign-in, no company needed; "Invite and earn" button in the top bar): apply as an individual or business, accept the Partner Agreement and Referral Terms, then turn on two-factor, add NIC or passport, bank letter and payout account. Profile, Team and Security; notifications in the Hub and by email.

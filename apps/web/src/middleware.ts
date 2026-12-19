@@ -31,6 +31,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/review' || pathname.startsWith('/review/')) return true;
   // A custodian signs for assigned assets on their phone (fixed assets phase B): the random token in the link is the key.
   if (pathname.startsWith('/accept/')) return true;
+  // A partner's referral link (design 9.3): records the visit, keeps the code for sign-up and opens sign-up.
+  if (pathname.startsWith('/r/')) return true;
   // Sample files linked from the public docs (e.g. the practice bank statement).
   if (pathname.startsWith('/samples/')) return true;
   if (pathname === '/api/search') return true;

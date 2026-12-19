@@ -44,7 +44,11 @@ export function partnerErrorText(error: unknown): string {
   if (/partner_orgs_reg_uq/.test(message)) return 'A partner with this business registration number is already registered.';
   if (/partner_members_active_uq/.test(message)) return 'That person is already a member.';
   if (/partner_terms_acceptances_uq/.test(message)) return 'These terms were accepted already.';
-  const m = /^(?:partners|G26|notifications):\s*(.+)$/.exec(message);
+  if (/referral_codes_code_uq/.test(message)) return 'That code is taken. Choose another.';
+  if (/referral_leads_(reg|phone)_uq/.test(message)) return 'Another partner has already registered this business.';
+  if (/referral_attributions_live_uq/.test(message)) return 'This company is already attributed to a partner.';
+  if (/referral_disputes_open_uq/.test(message)) return 'A dispute about this is already open.';
+  const m = /^(?:COREGUARD )?(?:partners|G26|notifications):\s*(.+)$/.exec(message);
   if (m) return m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1) + (m[1]!.endsWith('.') ? '' : '.');
   return message;
 }

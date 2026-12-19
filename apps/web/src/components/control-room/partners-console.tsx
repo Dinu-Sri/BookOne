@@ -23,6 +23,8 @@ import { SearchField, TextAreaField, TextField } from '@/components/ui/text-fiel
 import { DOCUMENT_KIND_LABEL, HUB_ROLE_LABEL, PARTNER_STATUS, REVIEW_STATUS, ROLE_LABEL, ROLE_STATUS } from '@bookone/partners';
 import type { OutboxRow } from '@/lib/notify';
 import type { PartnerDetail, PartnerListRow, PartnerSettings, TermsRow } from '@/lib/partners';
+import type { CommissionEntryRow, CommissionTotals } from '@/lib/referrals';
+import { PartnerCommissionPanel } from '@/components/control-room/referrals-console';
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -657,7 +659,15 @@ export function PartnerHead({ partner: p }: { partner: PartnerDetail }) {
 }
 
 /** Control Room → Partners → one partner: the whole screen, so every element is made on the client. */
-export function PartnerScreen({ partner: p, initial }: { partner: PartnerDetail; initial?: string }) {
+export function PartnerScreen({
+  partner: p,
+  initial,
+  commission,
+}: {
+  partner: PartnerDetail;
+  initial?: string;
+  commission?: { totals: CommissionTotals; entries: CommissionEntryRow[] } | null;
+}) {
   const waitingDocs = p.documents.filter((d) => d.status === 'pending').length;
   const waitingAccounts = p.payoutAccounts.filter((a) => a.status === 'pending').length;
   const waitingRoles = p.roles.filter((r) => r.status === 'applied').length;
@@ -675,6 +685,7 @@ export function PartnerScreen({ partner: p, initial }: { partner: PartnerDetail;
         { id: 'documents', label: 'Documents', count: waitingDocs || undefined, tone: waitingDocs ? 'warning' : undefined },
         { id: 'bank', label: 'Bank account', count: waitingAccounts || undefined, tone: waitingAccounts ? 'warning' : undefined },
         { id: 'people', label: 'People and agreements' },
+        ...(commission ? [{ id: 'commission', label: 'Commission' }] : []),
         { id: 'history', label: 'History' },
       ]}
       panels={{
@@ -684,6 +695,7 @@ export function PartnerScreen({ partner: p, initial }: { partner: PartnerDetail;
         bank: <PartnerAccountsPanel partner={p} />,
         people: <PartnerPeoplePanel partner={p} />,
         history: <PartnerHistoryPanel partner={p} />,
+        ...(commission ? { commission: <PartnerCommissionPanel totals={commission.totals} entries={commission.entries} /> } : {}),
       }}
     />
   );

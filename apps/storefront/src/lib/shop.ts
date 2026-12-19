@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { apiGet, type CallContext } from './api';
 import { clientIp, shopHost } from './host';
 import { looksLikeToken, previewCookieName } from './preview';
-import type { Category, Product, Shop } from './types';
+import type { Category, Product, Shop, ShopPage } from './types';
 
 /** This request's address, shopper IP and staff preview token. */
 export const callContext = cache(async (): Promise<CallContext | null> => {
@@ -78,3 +78,10 @@ export async function openShop(): Promise<{ shop: Shop; ctx: CallContext } | nul
   const state = await loadShop();
   return state.kind === 'open' ? { shop: state.shop, ctx: state.ctx } : null;
 }
+
+/** One page of the website (a policy or an own page, design section 18), or null when there is none at this address. */
+export const getPage = cache(async (ctx: CallContext, slug: string): Promise<ShopPage | null> => {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) return null;
+  const r = await apiGet<{ page: ShopPage }>(ctx, `pages/${slug}`);
+  return r.ok ? r.page : null;
+});

@@ -5,7 +5,13 @@ import { requireTenantContext } from '@bookone/auth';
 import { db, withTenantContext } from '@bookone/db';
 import {
   checkSiteName,
+  MAX_SITE_PAGES,
   nextStatus,
+  PAGE_KEYS,
+  starterPages,
+  textToDoc,
+  validatePageDoc,
+  validateSitePage,
   publishChecklist,
   siteHost,
   siteTemplate,
@@ -23,7 +29,15 @@ import { probeModuleWriteDetail } from '@/lib/module-access';
 import { previewLink, shopOrigin, storefrontApiEnabled } from '@/lib/storefront-api';
 import {
   auditWebsite,
+  countSitePages,
   getWebsite,
+  insertSiteMedia,
+  insertSitePage,
+  moveSitePage,
+  siteImageIds,
+  sitePageSlugTaken,
+  updateSitePage,
+  voidSitePage,
   insertWebsite,
   lockWebsite,
   siteNameTaken,
@@ -145,15 +159,26 @@ export async function saveWebsiteDesign(id: string, input: { templateId: string;
     const settings = input.templateId === site.templateId ? input.settings : switchTemplate(input.templateId, input.settings as Record<string, string | number | boolean>);
     const checked = validateSettings(input.templateId, settings);
     if (!checked.ok) return { ok: false, error: 'Check the marked fields.', fields: checked.errors };
+    // A photo setting names a picture uploaded to this website (design section 18).
+    const images = await siteImageIds(tenantId, id);
+    const foreign = Object.entries(checked.settings).find(([k, v]) => /image$/i.test(k) && typeof v === 'string' && v && !images.has(v));
+    if (foreign) return { ok: false, error: 'Check the marked fields.', fields: { [foreign[0]]: 'Upload the photo again.' } };
     await updateWebsiteDesign(id, input.templateId, displayName, checked.settings);
     await auditWebsite(tenantId, userId, id, 'UPDATE', { templateId: input.templateId, displayName, settings: checked.settings }, 'Website design saved');
     return { ok: true };
   });
 }
 
+/**
+ * Saves the policies and contact details. What is not sent is kept; a policy's document (design section 18) is kept unless a
+ * new one is sent, and its text is written from the document.
+ */
 export async function saveWebsitePages(id: string, input: Record<string, unknown>) {
   return onSite<object>(id, 'save the pages', async ({ tenantId, userId }) => {
-    const checked = validatePages(input);
+    const current = await getWebsite(tenantId, id);
+    if (!current) return { ok: false, error: 'That website was not found.' };
+    const docs = { ...(current.pages.docs ?? {}), ...((input.docs as Record<string, unknown> | undefined) ?? {}) };
+    const checked = validatePages({ ...current.pages, ...input, docs }, { imageIds: await siteImageIds(tenantId, id) });
     if (!checked.ok) return { ok: false, error: 'Check the marked fields.', fields: checked.errors };
     await updateWebsitePages(id, checked.pages);
     await auditWebsite(tenantId, userId, id, 'UPDATE', { pages: Object.keys(checked.pages) }, 'Website pages saved');
@@ -174,6 +199,102 @@ export async function saveWebsiteDelivery(
     await updateWebsiteDelivery(id, site.connectionId, checked.delivery, input.locationId);
     await auditWebsite(tenantId, userId, id, 'UPDATE', { delivery: checked.delivery, locationId: input.locationId }, 'Website delivery and payment saved');
     return { ok: true };
+  });
+}
+
+/** The contact details shown in the shop's footer and on the contact page. */
+export async function saveWebsiteContact(id: string, input: { contactPhone: string; contactEmail: string; contactAddress: string }) {
+  return saveWebsitePages(id, { contactPhone: input.contactPhone, contactEmail: input.contactEmail, contactAddress: input.contactAddress });
+}
+
+/** One policy page from the page editor: its document, from which its text is written. */
+export async function saveWebsitePolicyPage(id: string, key: string, doc: unknown) {
+  if (!(PAGE_KEYS as readonly string[]).includes(key)) return { ok: false as const, error: 'That page was not found.' };
+  return saveWebsitePages(id, { docs: { [key]: doc } });
+}
+
+/** Fills the empty policies with BookOne's starting text, to read and change (it is not legal advice). */
+export async function fillWebsiteStarterPages(id: string): Promise<Result<{ filled: number }>> {
+  const r = await onSite<{ filled: number }>(id, 'fill the pages', async ({ tenantId, userId }) => {
+    const site = await getWebsite(tenantId, id);
+    if (!site) return { ok: false, error: 'That website was not found.' };
+    const starter = starterPages(site.brand.name, { cod: site.delivery.cod, bankTransfer: site.delivery.bankTransfer });
+    const empty = PAGE_KEYS.filter((k) => !site.pages[k].trim());
+    if (!empty.length) return { ok: true, filled: 0 };
+    const docs = { ...(site.pages.docs ?? {}) };
+    for (const k of empty) docs[k] = textToDoc(starter[k]);
+    const checked = validatePages({ ...site.pages, docs }, { imageIds: null });
+    if (!checked.ok) return { ok: false, error: 'Could not fill the pages.', fields: checked.errors };
+    await updateWebsitePages(id, checked.pages);
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { filled: empty }, 'Website pages filled with starting text');
+    return { ok: true, filled: empty.length };
+  });
+  return r;
+}
+
+export type OwnPageInput = { title: string; slug: string; status: string; placement: string; doc: unknown };
+
+/** Makes (pageId null) or saves one of the website's own pages (migration 100). */
+export async function saveWebsiteOwnPage(id: string, pageId: string | null, input: OwnPageInput): Promise<Result<{ pageId: string }>> {
+  if (pageId !== null && !UUID.test(pageId)) return { ok: false, error: 'That page was not found.' };
+  return onSite<{ pageId: string }>(id, 'save the page', async ({ tenantId, userId }) => {
+    const fields = validateSitePage(input);
+    const doc = validatePageDoc(input.doc, { imageIds: await siteImageIds(tenantId, id) });
+    if (!fields.ok) return { ok: false, error: 'Check the marked fields.', fields: fields.errors };
+    if (!doc.ok) return { ok: false, error: doc.error, fields: { body: doc.error } };
+    const page = fields.page;
+    if (await sitePageSlugTaken(id, page.slug, pageId)) {
+      return { ok: false, error: 'Check the marked fields.', fields: { slug: `Another page of this website has the address ${page.slug}.` } };
+    }
+    if (pageId === null) {
+      if ((await countSitePages(id)) >= MAX_SITE_PAGES) return { ok: false, error: `A website has at most ${MAX_SITE_PAGES} own pages. Delete one first.` };
+      const made = await insertSitePage(tenantId, id, userId, page, doc.doc);
+      await auditWebsite(tenantId, userId, id, 'UPDATE', { page: made, slug: page.slug, status: page.status }, `Website page "${page.title}" made`);
+      return { ok: true, pageId: made };
+    }
+    if (!(await updateSitePage(id, pageId, userId, page, doc.doc))) return { ok: false, error: 'That page was not found. It may have been deleted.' };
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { page: pageId, slug: page.slug, status: page.status }, `Website page "${page.title}" saved`);
+    return { ok: true, pageId };
+  });
+}
+
+export async function deleteWebsiteOwnPage(id: string, pageId: string): Promise<Result> {
+  if (!UUID.test(pageId)) return { ok: false, error: 'That page was not found.' };
+  return onSite<object>(id, 'delete the page', async ({ tenantId, userId }) => {
+    if (!(await voidSitePage(id, pageId, userId))) return { ok: false, error: 'That page was not found. It may have been deleted already.' };
+    await auditWebsite(tenantId, userId, id, 'UPDATE', { page: pageId, deleted: true }, 'Website page deleted');
+    return { ok: true };
+  });
+}
+
+export async function moveWebsiteOwnPage(id: string, pageId: string, direction: 'up' | 'down'): Promise<Result> {
+  if (!UUID.test(pageId) || (direction !== 'up' && direction !== 'down')) return { ok: false, error: 'That page was not found.' };
+  return onSite<object>(id, 'move the page', async () => {
+    await moveSitePage(id, pageId, direction);
+    return { ok: true };
+  });
+}
+
+/**
+ * Uploads a picture for the website's pages or home page (design section 18), stored as WebP and recorded in
+ * storefront_media. Returns its id and the address the editor shows it at.
+ */
+export async function uploadWebsiteImage(formData: FormData): Promise<Result<{ id: string; url: string; width: number; height: number }>> {
+  const id = String(formData.get('siteId') ?? '');
+  const file = formData.get('image');
+  if (!UUID.test(id)) return { ok: false, error: 'That website was not found.' };
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'Choose a picture.' };
+  let saved: { storageKey: string; width: number; height: number };
+  try {
+    const user = await websiteUser('write');
+    const { saveWebsiteImage } = await import('@/lib/product-image');
+    saved = await saveWebsiteImage({ tenantId: user.tenantId, siteId: id, file });
+  } catch (e) {
+    return { ok: false, error: userMessageForError(e, 'Could not upload the picture. Use a JPG, PNG or WebP of up to 12 MB.') };
+  }
+  return onSite(id, 'upload the picture', async ({ tenantId, userId }) => {
+    const mediaId = await insertSiteMedia(tenantId, id, userId, saved);
+    return { ok: true, id: mediaId, url: `/api/commerce/media/${tenantId}/s_${mediaId}/${mediaId}.webp`, width: saved.width, height: saved.height };
   });
 }
 

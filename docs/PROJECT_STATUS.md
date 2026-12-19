@@ -1,3 +1,11 @@
+## 2026-12-19 — Rich website pages and a new shop look (v2.77.0)
+
+- Websites → a website → Pages: the five policies and up to 30 pages of the owner's own, each in a page editor with headings, bold, italic, underline, lists, quote, links, pictures, tables and a line; paste from Word keeps headings, lists, links and tables. Own pages have an address (`/pages/{slug}`), published or draft, and are linked in the top menu, footer, both or not at all.
+- Pages are saved as BookOne's page document (JSON), checked on the server (safe links, the website's own pictures only, size limits) and drawn by the shop as elements, never HTML. Storefront API `GET pages/{slug}`; `GET site` adds `pageLinks` and `heroImageUrl`.
+- New shop look: header with phone menu drawer and desktop menu row, home page hero in three looks (photo upload or product collage), "why buy here" row, category tiles, featured and new products, promise band, contact card; better product cards, list, product page, two-column cart and checkout, four-column footer. New design settings: hero look and photo, benefits row, promise band.
+- Migration 100 (`storefront_pages`, `storefront_media`, RLS, no delete, no move to another website). Local browser run on bookone_test at 375, 768, 1272 and 1920 px; five layout findings fixed.
+- CHG: `docs/changes/CHG-20261219-website-pages-and-shop-look.md`.
+
 ## 2026-12-19 — Two-factor sign-in (v2.76.0, item 12)
 
 - Authenticator-app codes (TOTP) with ten recovery codes, asked once per session after the password or Google. Optional for everyone in **Account → Security** (shield button); required for Control Room operators, who set it up at their next sign-in.

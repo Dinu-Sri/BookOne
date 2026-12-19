@@ -9,7 +9,11 @@ import {
   siteHost,
   withDeliveryDefaults,
   siteTemplate,
+  type RichDoc,
   type SiteDelivery,
+  type SitePageInput,
+  type SitePagePlacement,
+  type SitePageStatus,
   type SitePages,
   type SiteSettings,
   type SiteStatus,
@@ -189,7 +193,11 @@ export type WebsiteDetail = {
   brandLocations: { id: string; name: string }[];
   hosts: WebsiteHost[];
   products: number;
+  /** The website's own pages (migration 100), without their documents. */
+  ownPages: SitePageRow[];
 };
+
+export type SitePageRow = { id: string; title: string; slug: string; status: SitePageStatus; placement: SitePagePlacement; sortOrder: number; updatedAt: string };
 
 /** Older rows (and the column default) keep only the rules list; read both shapes, with the R2c settings' defaults. */
 export function deliveryFrom(raw: unknown): SiteDelivery {
@@ -207,9 +215,10 @@ export async function getWebsite(tenantId: string, id: string): Promise<WebsiteD
       LEFT JOIN locations l ON l.id = c.location_id
      WHERE s.tenant_id = ${tenantId}::uuid AND s.id = ${id}::uuid AND s.voided_at IS NULL`);
   if (!r) return null;
-  const [hosts, locs] = await Promise.all([
+  const [hosts, locs, ownPages] = await Promise.all([
     rows(sql`SELECT id, host, kind, is_primary, status FROM storefront_site_hosts WHERE site_id = ${id}::uuid ORDER BY is_primary DESC, created_at`),
     rows(sql`SELECT id, name FROM locations WHERE tenant_id = ${tenantId}::uuid AND brand_id = ${String(r.brand_id)}::uuid AND status = 'active' AND location_type <> 'quarantine' ORDER BY name`),
+    listSitePages(tenantId, id),
   ]);
   const pages = { ...emptyPages(), ...((r.pages ?? {}) as Partial<SitePages>) };
   const template = siteTemplate(String(r.template_id));
@@ -234,7 +243,116 @@ export async function getWebsite(tenantId: string, id: string): Promise<WebsiteD
     brandLocations: locs.map((l) => ({ id: String(l.id), name: String(l.name) })),
     hosts: hosts.map((h) => ({ id: String(h.id), host: String(h.host), kind: String(h.kind) as WebsiteHost['kind'], primary: Boolean(h.is_primary), status: String(h.status) })),
     products: Number(r.products ?? 0),
+    ownPages,
   };
+}
+
+// ---------------------------------------------------------------------------
+// The website's own pages and pictures (migration 100, design section 18). Content only: nothing here moves money or stock.
+
+function pageRow(r: Row): SitePageRow {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    slug: String(r.slug),
+    status: String(r.status) as SitePageStatus,
+    placement: String(r.placement) as SitePagePlacement,
+    sortOrder: Number(r.sort_order ?? 0),
+    updatedAt: iso(r.updated_at) ?? '',
+  };
+}
+
+export async function listSitePages(tenantId: string, siteId: string): Promise<SitePageRow[]> {
+  const list = await rows(sql`
+    SELECT id, title, slug, status, placement, sort_order, updated_at FROM storefront_pages
+     WHERE tenant_id = ${tenantId}::uuid AND site_id = ${siteId}::uuid AND voided_at IS NULL
+     ORDER BY sort_order, created_at`);
+  return list.map(pageRow);
+}
+
+export async function getSitePage(tenantId: string, siteId: string, pageId: string): Promise<(SitePageRow & { body: RichDoc }) | null> {
+  const [r] = await rows(sql`
+    SELECT id, title, slug, status, placement, sort_order, updated_at, body FROM storefront_pages
+     WHERE tenant_id = ${tenantId}::uuid AND site_id = ${siteId}::uuid AND id = ${pageId}::uuid AND voided_at IS NULL`);
+  return r ? { ...pageRow(r), body: (r.body ?? { v: 1, blocks: [] }) as RichDoc } : null;
+}
+
+/** One own page by its address, for the shop. Drafts only when `withDrafts` (a staff preview). */
+export async function sitePageBySlug(tenantId: string, siteId: string, slug: string, withDrafts: boolean): Promise<(SitePageRow & { body: RichDoc }) | null> {
+  const [r] = await rows(sql`
+    SELECT id, title, slug, status, placement, sort_order, updated_at, body FROM storefront_pages
+     WHERE tenant_id = ${tenantId}::uuid AND site_id = ${siteId}::uuid AND slug = ${slug} AND voided_at IS NULL
+       AND (${withDrafts} OR status = 'published')`);
+  return r ? { ...pageRow(r), body: (r.body ?? { v: 1, blocks: [] }) as RichDoc } : null;
+}
+
+export async function sitePageSlugTaken(siteId: string, slug: string, exceptId: string | null): Promise<boolean> {
+  const [r] = await rows<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM storefront_pages
+     WHERE site_id = ${siteId}::uuid AND slug = ${slug} AND voided_at IS NULL AND (${exceptId}::uuid IS NULL OR id <> ${exceptId}::uuid)`);
+  return Number(r?.n ?? 0) > 0;
+}
+
+export async function insertSitePage(tenantId: string, siteId: string, userId: string, page: SitePageInput, body: RichDoc): Promise<string> {
+  const [r] = await rows<{ id: string }>(sql`
+    INSERT INTO storefront_pages (tenant_id, site_id, slug, title, body, status, placement, sort_order, created_by, updated_by)
+    VALUES (${tenantId}::uuid, ${siteId}::uuid, ${page.slug}, ${page.title}, ${JSON.stringify(body)}::jsonb, ${page.status}, ${page.placement},
+      (SELECT coalesce(max(sort_order), 0) + 10 FROM storefront_pages WHERE site_id = ${siteId}::uuid AND voided_at IS NULL), ${userId}::uuid, ${userId}::uuid)
+    RETURNING id`);
+  return String(r!.id);
+}
+
+export async function updateSitePage(siteId: string, pageId: string, userId: string, page: SitePageInput, body: RichDoc): Promise<boolean> {
+  const r = await rows(sql`
+    UPDATE storefront_pages SET slug = ${page.slug}, title = ${page.title}, body = ${JSON.stringify(body)}::jsonb, status = ${page.status},
+      placement = ${page.placement}, updated_by = ${userId}::uuid, updated_at = now()
+     WHERE site_id = ${siteId}::uuid AND id = ${pageId}::uuid AND voided_at IS NULL RETURNING id`);
+  return r.length > 0;
+}
+
+/** Deleting a page marks it deleted (kept for history); its address can be used again. */
+export async function voidSitePage(siteId: string, pageId: string, userId: string): Promise<boolean> {
+  const r = await rows(sql`
+    UPDATE storefront_pages SET voided_at = now(), updated_by = ${userId}::uuid, updated_at = now()
+     WHERE site_id = ${siteId}::uuid AND id = ${pageId}::uuid AND voided_at IS NULL RETURNING id`);
+  return r.length > 0;
+}
+
+/** Moves a page one place up or down in the menu and footer order. */
+export async function moveSitePage(siteId: string, pageId: string, direction: 'up' | 'down'): Promise<void> {
+  const list = await rows<{ id: string }>(sql`SELECT id FROM storefront_pages WHERE site_id = ${siteId}::uuid AND voided_at IS NULL ORDER BY sort_order, created_at`);
+  const ids = list.map((r) => String(r.id));
+  const at = ids.indexOf(pageId);
+  const to = direction === 'up' ? at - 1 : at + 1;
+  if (at < 0 || to < 0 || to >= ids.length) return;
+  [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+  for (const [i, id] of ids.entries()) {
+    await db().execute(sql`UPDATE storefront_pages SET sort_order = ${(i + 1) * 10} WHERE id = ${id}::uuid AND sort_order IS DISTINCT FROM ${(i + 1) * 10}`);
+  }
+}
+
+export async function countSitePages(siteId: string): Promise<number> {
+  const [r] = await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM storefront_pages WHERE site_id = ${siteId}::uuid AND voided_at IS NULL`);
+  return Number(r?.n ?? 0);
+}
+
+/** The pictures uploaded to a website: page documents and the home page may show only these. */
+export async function siteImageIds(tenantId: string, siteId: string): Promise<Set<string>> {
+  const list = await rows<{ id: string }>(sql`SELECT id FROM storefront_media WHERE tenant_id = ${tenantId}::uuid AND site_id = ${siteId}::uuid AND voided_at IS NULL`);
+  return new Set(list.map((r) => String(r.id)));
+}
+
+export async function insertSiteMedia(tenantId: string, siteId: string, userId: string, m: { storageKey: string; width: number; height: number }): Promise<string> {
+  const [r] = await rows<{ id: string }>(sql`
+    INSERT INTO storefront_media (tenant_id, site_id, storage_key, width, height, created_by)
+    VALUES (${tenantId}::uuid, ${siteId}::uuid, ${m.storageKey}, ${m.width}, ${m.height}, ${userId}::uuid) RETURNING id`);
+  return String(r!.id);
+}
+
+/** Where a website picture is stored, for the public media route (inside the company's row-level security). */
+export async function siteMediaKey(tenantId: string, mediaId: string): Promise<string | null> {
+  const [r] = await rows<{ storage_key: string }>(sql`SELECT storage_key FROM storefront_media WHERE tenant_id = ${tenantId}::uuid AND id = ${mediaId}::uuid AND voided_at IS NULL`);
+  return r ? String(r.storage_key) : null;
 }
 
 /** Each website channel's hold time for orders waiting for confirmation (R2c), by channel id. */

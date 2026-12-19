@@ -8,7 +8,11 @@ import {
   SITE_PAYMENT_LABELS,
   sitePaymentMethods,
   PAGE_KEYS,
+  PAGE_LABELS,
   readPreviewToken,
+  textToDoc,
+  type PageKey,
+  type RichDoc,
   signPreviewToken,
   type SiteDelivery,
   type SitePaymentMethod,
@@ -125,10 +129,29 @@ export async function turnstileOk(token: unknown, ip: string | null, fetchImpl: 
 }
 
 /** What a shop may know about its website. No staff names, ids of other records, or settings it does not use. */
+/** A website picture's public address (design section 18). */
+export function siteImageUrl(mediaBase: string, id: string): string {
+  return `${mediaBase}/s_${id}/${id}.webp`;
+}
+
+/** A page document with its pictures' addresses filled in, for the shop. */
+export function withImageUrls(doc: RichDoc, mediaBase: string): RichDoc {
+  return { v: 1, blocks: doc.blocks.map((b) => (b.type === 'img' ? { ...b, url: siteImageUrl(mediaBase, b.id) } : b)) };
+}
+
+/** A policy page (about, delivery, returns, privacy, terms) as a document: the one edited in the page editor, else its text. */
+export function policyDoc(site: WebsiteDetail, key: PageKey): RichDoc | null {
+  const doc = site.pages.docs?.[key];
+  if (doc && doc.blocks.length) return doc;
+  const text = (site.pages[key] ?? '').trim();
+  return text ? textToDoc(text) : null;
+}
+
 export function publicSite(
   site: WebsiteDetail,
   shop: { currency: string; vat: { registered: boolean; ratePercent: number; onDelivery?: boolean } },
   preview = false,
+  mediaBase = '',
 ) {
   const primary = site.hosts.find((h) => h.primary && h.status === 'active') ?? site.hosts.find((h) => h.status === 'active') ?? null;
   const locations = new Map(site.brandLocations.map((l) => [l.id, l.name]));
@@ -143,7 +166,15 @@ export function publicSite(
     preview: preview && site.status !== 'live',
     templateId: site.templateId,
     settings: site.settings,
+    /** The home page photo's address, when one is uploaded (design section 18). */
+    heroImageUrl: typeof site.settings.heroImage === 'string' && site.settings.heroImage && mediaBase ? siteImageUrl(mediaBase, site.settings.heroImage) : null,
     pages,
+    /** The website's own pages to link: published ones, and drafts too in a staff preview. */
+    pageLinks: site.ownPages
+      .filter((p) => p.status === 'published' || (preview && site.status !== 'live'))
+      .filter((p) => p.placement !== 'none')
+      .map((p) => ({ title: p.title, slug: p.slug, placement: p.placement, draft: p.status === 'draft' })),
+    policyTitles: Object.fromEntries(PAGE_KEYS.map((k) => [k, PAGE_LABELS[k]])),
     contact: { phone: site.pages.contactPhone || null, email: site.pages.contactEmail || null, address: site.pages.contactAddress || null },
     brand: { name: site.brand.name },
     primaryHost: primary?.host ?? null,

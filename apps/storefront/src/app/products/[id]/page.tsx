@@ -5,6 +5,7 @@ import { AddToCart, type BuyOption } from '@/components/add-to-cart';
 import { buyables, productJsonLd, related, safeJson } from '@/lib/catalog';
 import { whatsappLink } from '@/lib/links';
 import { getProduct, listProducts, openShop } from '@/lib/shop';
+import { CashIcon, ReturnIcon, TruckIcon } from '@/components/icons';
 import { ProductGrid } from '@/templates/mobile-shop/product-card';
 import { strings } from '@/templates/mobile-shop/strings';
 import { str } from '@/templates/mobile-shop/theme';
@@ -42,15 +43,20 @@ export default async function ProductPage({ params }: { params: Params }) {
   const wa = whatsappLink(str(shop.settings, 'whatsappNumber'), t.whatsappProduct(p.name, url));
   const more = related(p, all);
 
+  const cod = shop.payments.some((m) => m.method === 'cod');
+  const hasReturns = Boolean(shop.pages.returns?.trim());
+
   return (
-    <article className="sh-product">
+    <article className="sh-wrap sh-product">
       {/* Data, not a script: browsers do not run JSON-LD, so it needs no nonce. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJson(productJsonLd(p, url, shop.currency)) }} />
       <nav className="sh-crumbs" aria-label="Breadcrumb">
+        <Link href="/">{t.home}</Link>
+        <span aria-hidden> / </span>
         <Link href="/products">{t.shop}</Link>
         {p.categories[0] ? (
           <>
-            {' / '}
+            <span aria-hidden> / </span>
             <Link href={`/products?category=${encodeURIComponent(p.categories[0].id)}`}>{p.categories[0].name}</Link>
           </>
         ) : null}
@@ -60,7 +66,7 @@ export default async function ProductPage({ params }: { params: Params }) {
           {photos.length ? (
             <ul className="sh-gallery-track">
               {photos.map((img, i) => (
-                <li key={img.id}>
+                <li key={img.id} id={`photo-${i + 1}`}>
                   <img src={img.url} alt={img.alt ?? p.name} width={img.width || 800} height={img.height || 800} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" {...(i === 0 ? { fetchPriority: 'high' as const } : {})} />
                 </li>
               ))}
@@ -70,33 +76,62 @@ export default async function ProductPage({ params }: { params: Params }) {
               {p.name.slice(0, 1)}
             </div>
           )}
-          {photos.length > 1 ? <p className="sh-gallery-hint sh-muted">{`${photos.length} photos · swipe`}</p> : null}
+          {photos.length > 1 ? (
+            <ul className="sh-thumbs" aria-label="Choose a photo">
+              {photos.map((img, i) => (
+                <li key={img.id}>
+                  <a href={`#photo-${i + 1}`} aria-label={t.photoOf(i + 1, photos.length)}>
+                    <img src={img.url} alt="" width={96} height={96} loading="lazy" decoding="async" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
         <div className="sh-product-info">
-          {p.brand ? <p className="sh-muted">{p.brand.name}</p> : null}
-          <h1>{p.name}</h1>
-          <AddToCart
-            productName={p.name}
-            href={`/products/${p.id}`}
-            currency={shop.currency}
-            options={options}
-            optionName={p.options[0]?.name ?? null}
-            whatsapp={wa}
-            words={{
-              choose: t.choose('{name}'),
-              quantity: t.quantity,
-              addToCart: t.addToCart,
-              added: t.added,
-              viewCart: t.viewCart,
-              inStock: t.inStock,
-              fewLeft: t.fewLeft(0).replace('0', '{n}'),
-              outOfStock: t.outOfStock,
-              backorder: t.backorder,
-              vatIncluded: shop.vat.registered ? t.vatIncluded : '',
-              askOnWhatsApp: t.askOnWhatsApp,
-            }}
-          />
-          <p className="sh-muted sh-delivery-line">{t.deliveryLine}</p>
+          <div className="sh-buy-card">
+            {p.brand ? <p className="sh-product-brand">{p.brand.name}</p> : null}
+            <h1>{p.name}</h1>
+            <AddToCart
+              productName={p.name}
+              href={`/products/${p.id}`}
+              currency={shop.currency}
+              options={options}
+              optionName={p.options[0]?.name ?? null}
+              whatsapp={wa}
+              words={{
+                choose: t.choose('{name}'),
+                quantity: t.quantity,
+                addToCart: t.addToCart,
+                added: t.added,
+                viewCart: t.viewCart,
+                inStock: t.inStock,
+                fewLeft: t.fewLeft(0).replace('0', '{n}'),
+                outOfStock: t.outOfStock,
+                backorder: t.backorder,
+                vatIncluded: shop.vat.registered ? t.vatIncluded : '',
+                askOnWhatsApp: t.askOnWhatsApp,
+              }}
+            />
+            <ul className="sh-buy-notes">
+              <li>
+                <TruckIcon size={18} /> <span>{t.buyNotes.delivery}. {t.deliveryLine}</span>
+              </li>
+              {cod ? (
+                <li>
+                  <CashIcon size={18} /> <span>{t.buyNotes.cod}</span>
+                </li>
+              ) : null}
+              {hasReturns ? (
+                <li>
+                  <ReturnIcon size={18} />{' '}
+                  <span>
+                    <Link href="/info/returns">{t.buyNotes.returns}</Link>
+                  </span>
+                </li>
+              ) : null}
+            </ul>
+          </div>
           {paragraphs.length ? (
             <section className="sh-desc" aria-labelledby="h-desc">
               <h2 id="h-desc">{t.description}</h2>
@@ -109,7 +144,9 @@ export default async function ProductPage({ params }: { params: Params }) {
       </div>
       {more.length ? (
         <section className="sh-section" aria-labelledby="h-related">
-          <h2 id="h-related">{t.related}</h2>
+          <div className="sh-section-head">
+            <h2 id="h-related">{t.related}</h2>
+          </div>
           <ProductGrid products={more} currency={shop.currency} />
         </section>
       ) : null}

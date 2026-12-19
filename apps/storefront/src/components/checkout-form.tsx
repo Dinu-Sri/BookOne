@@ -194,6 +194,7 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
         </p>
       ) : null}
 
+      <div className="sh-checkout-main">
       <fieldset className="sh-box">
         <legend>{t.yourDetails}</legend>
         <label className="sh-field">
@@ -278,6 +279,9 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
         </div>
         {err('payment')}
       </fieldset>
+      </div>
+
+      <div className="sh-checkout-side">
 
       <section className="sh-box" aria-labelledby="h-summary" aria-busy={quoting || undefined}>
         <h2 id="h-summary">{t.summary}</h2>
@@ -329,6 +333,7 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
         <button type="submit" className="sh-btn" disabled={!quote || quoting || placing} aria-busy={placing || undefined}>
           {placing ? t.placing : t.placeOrder}
         </button>
+      </div>
       </div>
     </form>
   );

@@ -1,11 +1,12 @@
 import { notFound } from 'next/navigation';
 import { withTenantContext } from '@bookone/db';
-import { SITE_TEMPLATES, SRI_LANKA_DISTRICTS, publishChecklist, starterPages } from '@bookone/commerce';
+import { SITE_TEMPLATES, SRI_LANKA_DISTRICTS, publishChecklist } from '@bookone/commerce';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { WebsiteEditor, type EditorSite, type EditorTemplate } from '@/components/commerce/website-editor';
 import { storefrontApiEnabled } from '@/lib/storefront-api';
 import { getWebsite, moveWebsitesToBaseDomain, storefrontShopsOpen } from '@/lib/storefront-sites';
 import { websitesAccess } from '../access';
+import '../website-pages.css';
 
 export const metadata = { title: 'Website' };
 
@@ -29,7 +30,6 @@ export default async function WebsitePage({ params }: { params: Promise<{ id: st
     brandBankDetails: site.brand.bankDetails,
     shopsOpen: storefrontShopsOpen(),
   });
-  const starter = starterPages(site.brand.name, { cod: site.delivery.cod, bankTransfer: site.delivery.bankTransfer });
   return (
     <BookOneShell active="Websites" tenant={tenant}>
       <div className="workspace ux-page screen-page">
@@ -38,10 +38,10 @@ export default async function WebsitePage({ params }: { params: Promise<{ id: st
           site={site as unknown as EditorSite}
           templates={SITE_TEMPLATES as unknown as EditorTemplate[]}
           checklist={checklist}
-          starter={starter}
           districts={[...SRI_LANKA_DISTRICTS]}
           canWrite={canWrite}
           previewAvailable={storefrontApiEnabled()}
+          mediaBase={`/api/commerce/media/${tenantId}`}
         />
       </div>
     </BookOneShell>

@@ -28,7 +28,7 @@ export function CartView({ currency, words, canOrder }: { currency: string; word
     );
   }
   return (
-    <>
+    <div className="sh-cart-layout">
       <ul className="sh-cart">
         {cart.map((l) => (
           <li key={l.productId} className="sh-cart-line">
@@ -59,20 +59,25 @@ export function CartView({ currency, words, canOrder }: { currency: string; word
           </li>
         ))}
       </ul>
-      <div className="sh-sticky-total">
-        <div>
-          <span className="sh-muted">
-            {words.estimate} ({cartCount(cart)})
-          </span>
-          <strong>{formatMoney(cartEstimate(cart), currency)}</strong>
+      <aside className="sh-cart-side">
+        <div className="sh-sticky-total">
+          <div>
+            <span className="sh-muted">
+              {words.estimate} ({cartCount(cart)})
+            </span>
+            <strong>{formatMoney(cartEstimate(cart), currency)}</strong>
+          </div>
+          {canOrder ? (
+            <Link className="sh-btn" href="/checkout">
+              {words.checkout}
+            </Link>
+          ) : null}
         </div>
-        {canOrder ? (
-          <Link className="sh-btn" href="/checkout">
-            {words.checkout}
-          </Link>
-        ) : null}
-      </div>
-      <p className="sh-muted sh-note">{words.estimateNote}</p>
-    </>
+        <p className="sh-muted sh-note">{words.estimateNote}</p>
+        <Link className="sh-link-more" href="/products">
+          {words.continueShopping}
+        </Link>
+      </aside>
+    </div>
   );
 }

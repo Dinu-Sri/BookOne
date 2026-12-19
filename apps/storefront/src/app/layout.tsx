@@ -37,7 +37,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en">
       <body style={style}>
         {state.kind === 'open' ? (
-          <Shell shop={state.shop}>{children}</Shell>
+          <Shell shop={state.shop} ctx={state.ctx}>
+            {children}
+          </Shell>
         ) : state.kind === 'closed' ? (
           <Notice title={t.closedTitle} text={t.closedText(state.shop.displayName)} shop={state.shop} />
         ) : state.kind === 'missing' ? (

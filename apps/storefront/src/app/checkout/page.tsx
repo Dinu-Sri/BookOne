@@ -23,7 +23,7 @@ export default async function CheckoutPage() {
   const siteKey = (process.env.STOREFRONT_TURNSTILE_SITE_KEY ?? '').trim() || null;
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <div className="sh-narrow">
+    <div className="sh-wrap sh-checkout-page">
       {siteKey ? <script src={`${TURNSTILE_ORIGIN}/turnstile/v0/api.js`} async defer nonce={nonce} suppressHydrationWarning /> : null}
       <CheckoutForm currency={shop.currency} vat={shop.vat} delivery={shop.delivery} payments={shop.payments} turnstileSiteKey={siteKey} shopName={shop.displayName} />
     </div>

@@ -347,3 +347,24 @@ export async function storeSampleGalleryWebp(opts: { tenantId: string; productId
   });
   return imageKey;
 }
+
+/**
+ * A picture for a website page or its home page (design section 18): fit inside 2000×2000 WebP, no crop. The caller records
+ * it in `storefront_media`; the public media route serves only pictures recorded there.
+ */
+export async function saveWebsiteImage(opts: { tenantId: string; siteId: string; file: File }): Promise<{ storageKey: string; width: number; height: number }> {
+  assertImageFile(opts.file);
+  const raw = Buffer.from(await opts.file.arrayBuffer());
+  const { webp, width, height } = await processGalleryImage(raw);
+  const filename = `${opts.siteId}-${randomUUID()}.webp`;
+  const { imageKey } = await storeWebp({
+    tenantId: opts.tenantId,
+    relDir: path.join('websites', opts.tenantId),
+    filename,
+    s3Key: `tenants/${opts.tenantId}/websites/${filename}`,
+    webp,
+    processed: '2000-inside-webp',
+    extraMeta: { siteId: opts.siteId },
+  });
+  return { storageKey: imageKey, width, height };
+}

@@ -388,3 +388,30 @@ For R3: Cloudflare for SaaS turned on for the zone, `origin.bookone.lk` as the f
 - **Q6** Sinhala and Tamil shop text: in R2, or after (recommended: after; the strings are ready for it)?
 - **Q7** SMS order updates: which provider, and in which release? Recommended: after R3.
 - **Q8** Should customers have accounts (order history, saved addresses)? Recommended: later; guest checkout first.
+
+## 18. Shop look and rich pages (design note, 2026-12-19, v2.77.0)
+
+Asked for: shops that look like a professional online store, and WordPress-style pages (headings, bold and italic, lists, links, images, quotes, tables) for the policies and for pages the owner makes.
+
+**Editor approach.** BookOne's own editor, no editor library: an editable area (`contenteditable`) with a toolbar for paragraph and heading styles, bold, italic, underline, bulleted and numbered lists, quote, link, image, table and a line. It sits on the page editor screen (E-commerce → Websites → a website → Pages → a page). The browser's editing commands do the typing work. What the area holds is never saved as HTML: on save the editor reads it into BookOne's page document (below), keeping only what the document allows, and the server checks that document again. A saved page is opened by drawing its document, so it comes back clean. Pasted text from Word or a web page goes through the same reader as it comes in, so styles, scripts, frames, outside pictures and unknown tags are dropped. Tables and pictures are added as whole blocks after the current line (the browser's own HTML insert breaks a table dropped into a paragraph).
+
+**Page document, not HTML.** A page body is a small structured document (`packages/commerce/src/rich-page.ts`), JSON with a version: blocks `p`, `h2`, `h3`, `quote`, `ul`/`ol` (items of text), `table` (rows of cells, first row a heading row or not), `img` (an uploaded image id, width, height, alt text) and `hr`; text runs carry only bold, italic, underline and a link. Links are `https:`, `http:`, `mailto:`, `tel:` or a path on the shop (`/products`, `/pages/…`). Images are only those uploaded to the website (no outside image addresses), stored as WebP in BookOne's files and served from BookOne's public media address (`/api/commerce/media/{company}/s_{id}/…`). The server checks every document against these rules on save (`validatePageDoc`: kinds, lengths, at most 400 blocks and 60 KB, link schemes, image ids that belong to this website) and refuses anything else, whatever the browser sent.
+
+**Rendering safely.** The shop draws a document with React elements, one per block and run (`templates/mobile-shop/rich-doc.tsx`). It never uses `dangerouslySetInnerHTML` and never receives HTML, so a page cannot carry a script, a style or an event handler by construction (design 5.1 safeguard 3 still holds: shops run only BookOne's template code). Outside links open with `rel="noopener noreferrer nofollow"`.
+
+**Page storage.**
+- **Policies** (about, delivery, returns, privacy, terms) stay where they are, in `storefront_sites.pages`. Beside each plain text it keeps the document (`pages.docs.{key}`); the plain text is written from the document on every save, so the publish checklist, order emails and older shops keep working, and a policy saved before this change shows as paragraphs until it is edited.
+- **Own pages** get a table, `storefront_pages` (migration 100): website, title (1–120), address slug (`/pages/{slug}`; lower case letters, digits and hyphens, unique per website among pages not deleted; policy names and a few shop words reserved), document, status `draft` | `published`, where it is linked (`menu`, `footer`, `both`, `none`), order, who and when. Deleting a page marks it deleted (kept for history). At most 30 pages per website.
+- **Images** get `storefront_media` (migration 100): website, storage key, width, height, who and when. The media route serves a row of this table only.
+- Both tables have row-level security like every tenant table, and a trigger refuses a row whose website belongs to another company. No money, stock or tax moves: nothing here is on the financial surface (no new CoreGuard guard; the Postgres test covers isolation, slug uniqueness and the website check).
+
+**Storefront API.** `site` adds the published own pages as links (title, slug, placement). New `GET pages/{slug}` returns one page (a policy or an own page) with its document and image addresses filled in. A draft own page is shown only in a staff preview.
+
+**Theme sections (template 1, second look).** One template still, now laid out like a professional shop at phone, tablet and desktop sizes:
+- **Header:** announcement bar; logo text and the menu (Shop, categories, own pages marked "menu", Track order) on desktop; search; WhatsApp and cart with a count. On phones a menu button opens the same links in a drawer, and the bottom bar stays.
+- **Home:** a hero in one of three styles (split with a photo, full photo banner, or plain colour), a row of benefits (delivery, payment, returns or the owner's own three lines), shop by category tiles (each with a product photo), featured products, a promise band, new arrivals, and a closing call to order with WhatsApp.
+- **Product list:** filters in a side column on desktop and a folded panel on phones; sort; product cards with photo, sale badge, price and stock word.
+- **Product page:** gallery with thumbnails on desktop and swipe on phones; price, stock, options, quantity and add to cart in a sticky buy box; delivery and payment notes; details; related products.
+- **Cart and checkout:** two columns on desktop (items or the form on the left, the order summary sticky on the right), one column on phones with the total kept in view.
+- **Footer:** four columns (about the shop, shop links, help and policies with own pages marked "footer", contact), ways to pay, and the "Shop by BookOne" line.
+- **New settings** (template schema, so the ERP editor draws them): hero style, hero photo (uploaded), three benefit lines and on/off for the benefits and the promise band. Old websites take the defaults and look the same or better without a change.

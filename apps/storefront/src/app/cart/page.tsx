@@ -10,7 +10,7 @@ export default async function CartPage() {
   if (!open) return null;
   const t = strings();
   return (
-    <div className="sh-narrow">
+    <div className="sh-wrap sh-cart-page">
       <h1>{t.cart}</h1>
       <CartView
         currency={open.shop.currency}

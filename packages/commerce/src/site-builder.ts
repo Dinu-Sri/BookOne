@@ -6,6 +6,7 @@
  */
 import type { DeliveryRule } from './storefront-quote';
 import { moneyCents } from './storefront-quote';
+import { docToText, validatePageDoc, type RichDoc } from './rich-page';
 
 // ---------------------------------------------------------------------------
 // Templates
@@ -17,7 +18,9 @@ export type SettingField =
   | { key: string; label: string; kind: 'select'; default: string; options: { value: string; label: string }[]; help?: string }
   | { key: string; label: string; kind: 'toggle'; default: boolean; help?: string }
   | { key: string; label: string; kind: 'number'; default: number; min: number; max: number; help?: string }
-  | { key: string; label: string; kind: 'phone'; default: string; help?: string };
+  | { key: string; label: string; kind: 'phone'; default: string; help?: string }
+  /** A photo uploaded to the website (design section 18): the id of a `storefront_media` row, or empty for none. */
+  | { key: string; label: string; kind: 'image'; default: string; help?: string };
 
 export type SiteTemplate = {
   id: string;
@@ -57,6 +60,30 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
           { key: 'heroTitle', label: 'Headline', kind: 'text', default: '', max: 80, placeholder: 'e.g. Phones and accessories, delivered', help: 'Leave empty to show the brand name.' },
           { key: 'heroSubtitle', label: 'Line under the headline', kind: 'text', default: '', max: 160, placeholder: 'e.g. Cash on delivery across Sri Lanka' },
           { key: 'heroButton', label: 'Button text', kind: 'text', default: 'Shop now', max: 30 },
+          {
+            key: 'heroStyle',
+            label: 'Look',
+            kind: 'select',
+            default: 'split',
+            options: [
+              { value: 'split', label: 'Text beside a photo' },
+              { value: 'banner', label: 'Text over a full-width photo' },
+              { value: 'simple', label: 'Text on the main colour' },
+            ],
+            help: 'Without a photo, the first product photos are used.',
+          },
+          { key: 'heroImage', label: 'Photo', kind: 'image', default: '', help: 'A wide photo of your products or shop, at least 1600 pixels across.' },
+        ],
+      },
+      {
+        title: 'Why buy here',
+        fields: [
+          { key: 'showBenefits', label: 'Benefits row', kind: 'toggle', default: true, help: 'Three short lines under the top of the home page.' },
+          { key: 'benefit1', label: 'First benefit', kind: 'text', default: '', max: 40, placeholder: 'e.g. Island-wide delivery', help: 'Leave empty to use your delivery choices.' },
+          { key: 'benefit2', label: 'Second benefit', kind: 'text', default: '', max: 40, placeholder: 'e.g. Cash on delivery', help: 'Leave empty to use your ways to pay.' },
+          { key: 'benefit3', label: 'Third benefit', kind: 'text', default: '', max: 40, placeholder: 'e.g. Easy 7-day returns', help: 'Leave empty for "Help on WhatsApp" or "Easy returns".' },
+          { key: 'showPromise', label: 'Promise band', kind: 'toggle', default: true, help: 'A coloured band between the product rows.' },
+          { key: 'promiseText', label: 'Promise', kind: 'text', default: '', max: 120, placeholder: 'e.g. Every order is checked by hand before it leaves our shop.', help: 'Leave empty for a line about delivery and payment.' },
         ],
       },
       {
@@ -147,6 +174,12 @@ export function validateSettings(templateId: string, raw: Record<string, unknown
         else out[f.key] = n;
         break;
       }
+      case 'image': {
+        const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+        if (s && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s)) errors[f.key] = `${f.label}: upload the photo again.`;
+        else out[f.key] = s;
+        break;
+      }
       case 'phone': {
         const s = typeof v === 'string' ? normalisePhone(v) : '';
         if (s && !LK_MOBILE.test(s)) errors[f.key] = `${f.label}: a Sri Lankan mobile number, e.g. 077 123 4567.`;
@@ -188,7 +221,16 @@ export const PAGE_LABELS: Record<PageKey, string> = {
 export const REQUIRED_PAGES: readonly PageKey[] = ['delivery', 'returns', 'privacy', 'terms'];
 export const PAGE_MAX = 20_000;
 
-export type SitePages = Record<PageKey, string> & { contactPhone: string; contactEmail: string; contactAddress: string };
+/**
+ * The policies. Each text is kept as plain text (the publish checklist, order emails and older shops read it) and, once edited
+ * in the page editor (design section 18), as a page document in `docs`; the text is then written from the document.
+ */
+export type SitePages = Record<PageKey, string> & {
+  contactPhone: string;
+  contactEmail: string;
+  contactAddress: string;
+  docs?: Partial<Record<PageKey, RichDoc>>;
+};
 
 export function emptyPages(): SitePages {
   return { about: '', delivery: '', returns: '', privacy: '', terms: '', contactPhone: '', contactEmail: '', contactAddress: '' };
@@ -196,10 +238,27 @@ export function emptyPages(): SitePages {
 
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-export function validatePages(raw: Partial<Record<string, unknown>>): { ok: true; pages: SitePages } | { ok: false; errors: FieldErrors } {
+export function validatePages(
+  raw: Partial<Record<string, unknown>>,
+  opts: { imageIds?: ReadonlySet<string> | null } = {},
+): { ok: true; pages: SitePages } | { ok: false; errors: FieldErrors } {
   const out = emptyPages();
   const errors: FieldErrors = {};
+  const rawDocs = raw.docs && typeof raw.docs === 'object' && !Array.isArray(raw.docs) ? (raw.docs as Record<string, unknown>) : {};
+  const docs: Partial<Record<PageKey, RichDoc>> = {};
   for (const k of PAGE_KEYS) {
+    if (rawDocs[k] !== undefined && rawDocs[k] !== null) {
+      const checked = validatePageDoc(rawDocs[k], { imageIds: opts.imageIds ?? null });
+      if (!checked.ok) {
+        errors[k] = `${PAGE_LABELS[k]}: ${checked.error}`;
+        continue;
+      }
+      if (checked.doc.blocks.length) {
+        docs[k] = checked.doc;
+        out[k] = docToText(checked.doc);
+      }
+      continue;
+    }
     const s = typeof raw[k] === 'string' ? (raw[k] as string).trim() : '';
     if (s.length > PAGE_MAX) errors[k] = `${PAGE_LABELS[k]}: at most ${PAGE_MAX.toLocaleString('en-US')} characters.`;
     else if (/<\s*\/?\s*script/i.test(s)) errors[k] = `${PAGE_LABELS[k]}: scripts are not allowed.`;
@@ -214,6 +273,7 @@ export function validatePages(raw: Partial<Record<string, unknown>>): { ok: true
   const address = typeof raw.contactAddress === 'string' ? raw.contactAddress.trim() : '';
   if (address.length > 300) errors.contactAddress = 'Address: at most 300 characters.';
   else out.contactAddress = address;
+  if (Object.keys(docs).length) out.docs = docs;
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, pages: out };
 }
 
@@ -221,7 +281,7 @@ export function validatePages(raw: Partial<Record<string, unknown>>): { ok: true
  * Starting text for each page, so a shop owner edits rather than writes from nothing. It is a starting point, not legal advice:
  * the editor says to read and change it.
  */
-export function starterPages(brand: string, opts: { cod: boolean; bankTransfer: boolean }): Omit<SitePages, 'contactPhone' | 'contactEmail' | 'contactAddress'> {
+export function starterPages(brand: string, opts: { cod: boolean; bankTransfer: boolean }): Record<PageKey, string> {
   const pay = [opts.cod ? 'cash on delivery' : '', opts.bankTransfer ? 'bank transfer' : ''].filter(Boolean).join(' or ') || 'the payment methods shown at checkout';
   return {
     about: `${brand} sells quality products with delivery across Sri Lanka. Tell your customers who you are, where you are and what makes your shop different.`,

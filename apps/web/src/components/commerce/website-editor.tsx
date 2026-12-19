@@ -3,13 +3,24 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
-import { changeWebsiteStatus, saveWebsiteDelivery, saveWebsiteDesign, saveWebsitePages, websitePreviewLink } from '@/app/actions/websites';
+import {
+  changeWebsiteStatus,
+  deleteWebsiteOwnPage,
+  fillWebsiteStarterPages,
+  moveWebsiteOwnPage,
+  saveWebsiteContact,
+  saveWebsiteDelivery,
+  saveWebsiteDesign,
+  uploadWebsiteImage,
+  websitePreviewLink,
+} from '@/app/actions/websites';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { SITE_STATUS } from '@/components/commerce/websites-list';
 import { TemplatePreview } from '@/components/commerce/website-preview';
 import { askConfirm } from '@/components/ui/ask';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
+import { PagedTable } from '@/components/ui/paged-table';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { SelectField } from '@/components/ui/select-field';
 import { TextAreaField, TextField } from '@/components/ui/text-field';
@@ -26,7 +37,8 @@ export type EditorField =
   | { key: string; label: string; kind: 'select'; default: string; options: { value: string; label: string }[]; help?: string }
   | { key: string; label: string; kind: 'toggle'; default: boolean; help?: string }
   | { key: string; label: string; kind: 'number'; default: number; min: number; max: number; help?: string }
-  | { key: string; label: string; kind: 'phone'; default: string; help?: string };
+  | { key: string; label: string; kind: 'phone'; default: string; help?: string }
+  | { key: string; label: string; kind: 'image'; default: string; help?: string };
 export type EditorTemplate = { id: string; name: string; summary: string; groups: { title: string; fields: EditorField[] }[] };
 
 type Rule =
@@ -50,6 +62,7 @@ export type EditorSite = {
   brandLocations: { id: string; name: string }[];
   hosts: { id: string; host: string; kind: 'subdomain' | 'custom'; primary: boolean; status: string }[];
   products: number;
+  ownPages: { id: string; title: string; slug: string; status: 'draft' | 'published'; placement: 'menu' | 'footer' | 'both' | 'none' }[];
 };
 
 export type EditorChecklist = { items: { key: string; label: string; done: boolean; fix: string; tab: string }[]; ready: boolean };
@@ -149,9 +162,77 @@ function ColorField({ id, label, value, onChange, help, error, disabled }: { id:
   );
 }
 
-function SettingInput({ field, value, set, error, disabled }: { field: EditorField; value: Value; set: (v: Value) => void; error?: string; disabled: boolean }) {
+/** A photo for the home page: uploaded to the website (design section 18), shown small, with Change and Remove. */
+function ImageSetting({ id, label, value, set, help, error, disabled, siteId, mediaBase }: { id: string; label: string; value: string; set: (v: Value) => void; help?: string; error?: string; disabled: boolean; siteId: string; mediaBase: string }) {
+  const [uploading, setUploading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    setProblem(null);
+    await withFormPending(async () => {
+      const fd = new FormData();
+      fd.set('siteId', siteId);
+      fd.set('image', file);
+      const r = await uploadWebsiteImage(fd);
+      if (r.ok) set(r.id);
+      else setProblem(r.error);
+    });
+    setUploading(false);
+  };
+  return (
+    <div className="field site-image-field site-span-2">
+      <span className="site-image-label" id={`${id}-label`}>
+        {label}
+      </span>
+      <div className="site-image-row">
+        {value ? <img className="site-image-thumb" src={`${mediaBase}/s_${value}/${value}.webp`} alt="" /> : <span className="site-image-thumb is-empty">No photo</span>}
+        {disabled ? null : (
+          <div className="site-image-actions">
+            <label className={`button secondary${uploading ? ' is-busy' : ''}`} aria-busy={uploading || undefined}>
+              {uploading ? 'Uploading…' : value ? 'Change photo' : 'Upload photo'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden aria-labelledby={`${id}-label`} disabled={uploading} onChange={(e) => void pick(e.target.files?.[0])} />
+            </label>
+            {value ? (
+              <Button variant="ghost" type="button" onClick={() => set('')}>
+                Remove
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </div>
+      {problem || error ? (
+        <p className="form-error inline" role="alert">
+          {problem ?? error}
+        </p>
+      ) : help ? (
+        <p className="field-help">{help}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingInput({
+  field,
+  value,
+  set,
+  error,
+  disabled,
+  siteId,
+  mediaBase,
+}: {
+  field: EditorField;
+  value: Value;
+  set: (v: Value) => void;
+  error?: string;
+  disabled: boolean;
+  siteId: string;
+  mediaBase: string;
+}) {
   const id = `site-set-${field.key}`;
   switch (field.kind) {
+    case 'image':
+      return <ImageSetting id={id} label={field.label} value={String(value ?? '')} set={set} help={field.help} error={error} disabled={disabled} siteId={siteId} mediaBase={mediaBase} />;
     case 'color':
       return <ColorField id={id} label={field.label} value={String(value ?? '')} onChange={set} help={field.help} error={error} disabled={disabled} />;
     case 'text':
@@ -182,7 +263,7 @@ function SettingInput({ field, value, set, error, disabled }: { field: EditorFie
   }
 }
 
-function DesignPanel({ site, templates, canWrite }: { site: EditorSite; templates: EditorTemplate[]; canWrite: boolean }) {
+function DesignPanel({ site, templates, canWrite, mediaBase }: { site: EditorSite; templates: EditorTemplate[]; canWrite: boolean; mediaBase: string }) {
   const s = useSave();
   const [templateId, setTemplateId] = useState(site.templateId);
   const [displayName, setDisplayName] = useState(site.displayName);
@@ -223,7 +304,16 @@ function DesignPanel({ site, templates, canWrite }: { site: EditorSite; template
             </div>
             <div className="ux-card-body site-grid">
               {g.fields.map((f) => (
-                <SettingInput key={f.key} field={f} value={settings[f.key] ?? f.default} set={(v) => setSettings((x) => ({ ...x, [f.key]: v }))} error={s.fields[f.key]} disabled={locked} />
+                <SettingInput
+                  key={f.key}
+                  field={f}
+                  value={settings[f.key] ?? f.default}
+                  set={(v) => setSettings((x) => ({ ...x, [f.key]: v }))}
+                  error={s.fields[f.key]}
+                  disabled={locked}
+                  siteId={site.id}
+                  mediaBase={mediaBase}
+                />
               ))}
             </div>
           </section>
@@ -245,77 +335,173 @@ function DesignPanel({ site, templates, canWrite }: { site: EditorSite; template
             Computer
           </Button>
         </div>
-        <TemplatePreview settings={settings} shopName={displayName || site.brand.name} desktop={desktop} />
+        <TemplatePreview
+          settings={settings}
+          shopName={displayName || site.brand.name}
+          desktop={desktop}
+          heroImageUrl={typeof settings.heroImage === 'string' && settings.heroImage ? `${mediaBase}/s_${settings.heroImage}/${settings.heroImage}.webp` : null}
+        />
         <p className="site-muted">A sketch of the home page from these settings, with sample products.</p>
       </aside>
     </form>
   );
 }
 
-function PagesPanel({ site, starter, canWrite }: { site: EditorSite; starter: Record<string, string>; canWrite: boolean }) {
+const PLACEMENT_WORDS: Record<string, string> = { menu: 'Top menu', footer: 'Footer', both: 'Menu and footer', none: 'Not linked' };
+
+function PagesPanel({ site, canWrite }: { site: EditorSite; canWrite: boolean }) {
   const s = useSave();
-  const [pages, setPages] = useState<Record<string, string>>(site.pages);
+  const router = useRouter();
+  const [busy, startBusy] = useTransition();
+  const [contact, setContact] = useState({ contactPhone: site.pages.contactPhone ?? '', contactEmail: site.pages.contactEmail ?? '', contactAddress: site.pages.contactAddress ?? '' });
   const locked = !canWrite || site.status === 'closed';
-  const set = (k: string) => (v: string) => setPages((x) => ({ ...x, [k]: v }));
-  const empty = PAGES.filter((p) => !pages[p.key]?.trim());
-  const save = (e: React.FormEvent) => {
+  const set = (k: keyof typeof contact) => (v: string) => setContact((x) => ({ ...x, [k]: v }));
+  const empty = PAGES.filter((p) => !site.pages[p.key]?.trim());
+  const base = `/ecommerce/websites/${site.id}/pages`;
+  const own = site.ownPages;
+  const saveContact = (e: React.FormEvent) => {
     e.preventDefault();
-    s.run(() => saveWebsitePages(site.id, pages), 'Pages saved.');
+    s.run(() => saveWebsiteContact(site.id, contact), 'Contact details saved.');
   };
+  const fill = () => s.run(() => fillWebsiteStarterPages(site.id), 'Empty pages filled with starting text. Read and change them to fit your shop.');
+  const move = (pageId: string, direction: 'up' | 'down') =>
+    startBusy(() => {
+      void withFormPending(async () => {
+        const r = await moveWebsiteOwnPage(site.id, pageId, direction);
+        if (!r.ok) pushStatusToast({ kind: 'error', message: r.error });
+        router.refresh();
+      });
+    });
+  const remove = async (p: EditorSite['ownPages'][number]) => {
+    const ok = await askConfirm({
+      title: `Delete ${p.title}?`,
+      message: `The page leaves the website and its menu and footer links go. The address /pages/${p.slug} can be used again. BookOne keeps a copy for history.`,
+      confirmLabel: 'Delete page',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    s.run(() => deleteWebsiteOwnPage(site.id, p.id), 'Page deleted.');
+  };
+
+  const rows = [
+    ...PAGES.map((p) => {
+      const written = Boolean(site.pages[p.key]?.trim());
+      return (
+        <tr key={p.key}>
+          <td className="asset-wrap">
+            <Link href={`${base}/${p.key}`} className="site-page-name">
+              {p.label}
+            </Link>
+            <span className="site-sub">{p.required ? 'Policy · needed before publishing' : 'About your shop'}</span>
+          </td>
+          <td className="site-host">/info/{p.key}</td>
+          <td>{written ? <Badge tone="success">Written</Badge> : <Badge tone={p.required ? 'warning' : 'neutral'}>{p.required ? 'To write' : 'Empty'}</Badge>}</td>
+          <td>{written ? 'Footer' : 'Not shown'}</td>
+          <td className="site-page-actions">
+            <Link href={`${base}/${p.key}`} className="button secondary">
+              {locked ? 'View' : 'Edit'}
+            </Link>
+          </td>
+        </tr>
+      );
+    }),
+    ...own.map((p, i) => (
+      <tr key={p.id}>
+        <td className="asset-wrap">
+          <Link href={`${base}/${p.id}`} className="site-page-name">
+            {p.title}
+          </Link>
+          <span className="site-sub">Your page</span>
+        </td>
+        <td className="site-host">/pages/{p.slug}</td>
+        <td>{p.status === 'published' ? <Badge tone="success">Published</Badge> : <Badge tone="neutral">Draft</Badge>}</td>
+        <td>{PLACEMENT_WORDS[p.placement] ?? p.placement}</td>
+        <td className="site-page-actions">
+          <Link href={`${base}/${p.id}`} className="button secondary">
+            {locked ? 'View' : 'Edit'}
+          </Link>
+          {locked ? null : (
+            <>
+              <Button variant="ghost" type="button" aria-label={`Move ${p.title} up`} title="Move up" disabled={i === 0 || busy} onClick={() => move(p.id, 'up')}>
+                ↑
+              </Button>
+              <Button variant="ghost" type="button" aria-label={`Move ${p.title} down`} title="Move down" disabled={i === own.length - 1 || busy} onClick={() => move(p.id, 'down')}>
+                ↓
+              </Button>
+              <Button variant="ghost" type="button" onClick={() => void remove(p)}>
+                Delete
+              </Button>
+            </>
+          )}
+        </td>
+      </tr>
+    )),
+  ];
+
   return (
-    <form onSubmit={save} aria-label="Pages">
+    <div aria-label="Pages" className="site-pages-panel">
       <Problems error={s.error} problems={s.problems} />
       <section className="ux-card">
         <div className="ux-card-head">
-          <h2>Contact</h2>
-          <span>Shown in the footer and on the order confirmation</span>
-        </div>
-        <div className="ux-card-body site-grid">
-          <TextField id="site-phone" label="Phone" inputMode="tel" value={pages.contactPhone ?? ''} onChange={(e) => set('contactPhone')(e.target.value)} placeholder="e.g. 077 123 4567" error={s.fields.contactPhone} disabled={locked} help="Needed before publishing." />
-          <TextField id="site-email" label="Email" type="email" value={pages.contactEmail ?? ''} onChange={(e) => set('contactEmail')(e.target.value)} placeholder="e.g. hello@shop.lk" error={s.fields.contactEmail} disabled={locked} />
-          <TextField id="site-address" label="Address" value={pages.contactAddress ?? ''} maxLength={300} onChange={(e) => set('contactAddress')(e.target.value)} placeholder="e.g. 12 Main Street, Kandy" error={s.fields.contactAddress} disabled={locked} className="site-span-2" />
-        </div>
-      </section>
-      <section className="ux-card">
-        <div className="ux-card-head">
           <h2>Pages</h2>
-          <span>Delivery, returns, privacy and terms are needed before publishing</span>
+          <span>
+            Policies, about us and {own.length === 1 ? '1 page' : `${own.length} pages`} of your own · up to 30
+          </span>
         </div>
         <div className="ux-card-body">
-          {!locked && empty.length ? (
-            <p className="site-starter">
-              <Button variant="secondary" type="button" onClick={() => setPages((x) => ({ ...x, ...Object.fromEntries(empty.map((p) => [p.key, starter[p.key] ?? ''])) }))}>
-                Fill empty pages with starting text
-              </Button>
-              <span className="site-muted">Read and change it to fit your shop. It is a starting point, not legal advice.</span>
-            </p>
-          ) : null}
-          <div className="site-pages">
-            {PAGES.map((p) => (
-              <TextAreaField
-                key={p.key}
-                id={`site-page-${p.key}`}
-                label={p.required ? `${p.label} (needed)` : p.label}
-                value={pages[p.key] ?? ''}
-                rows={5}
-                maxLength={20000}
-                onChange={(e) => set(p.key)(e.target.value)}
-                help={p.help}
-                error={s.fields[p.key]}
-                disabled={locked}
-              />
-            ))}
-          </div>
+          {locked ? null : (
+            <div className="site-links site-pages-tools">
+              {own.length < 30 ? (
+                <Link href={`${base}/new`} className="button primary">
+                  New page
+                </Link>
+              ) : null}
+              {empty.length ? (
+                <Button variant="secondary" type="button" disabled={s.pending} onClick={fill}>
+                  Fill empty pages with starting text
+                </Button>
+              ) : null}
+              <span className="site-muted">
+                {empty.length ? 'Starting text is a starting point, not legal advice: read and change it. ' : ''}Own pages are for a size guide, FAQ, story or offers.
+              </span>
+            </div>
+          )}
+          <PagedTable
+            className="table site-table site-pages-table"
+            head={
+              <tr>
+                <th>Page</th>
+                <th>Address</th>
+                <th>Status</th>
+                <th>Shown in</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            }
+            rows={rows}
+          />
         </div>
       </section>
-      {locked ? null : (
-        <SaveBar error={s.error}>
-          <Button variant="primary" type="submit" disabled={s.pending} aria-busy={s.pending || undefined}>
-            Save pages
-          </Button>
-        </SaveBar>
-      )}
-    </form>
+      <form onSubmit={saveContact} aria-label="Contact" className="ux-card">
+        <div className="ux-card-head">
+          <h2>Contact</h2>
+          <span>Shown in the footer, on the contact page and on the order confirmation</span>
+        </div>
+        <div className="ux-card-body site-grid">
+          <TextField id="site-phone" label="Phone" inputMode="tel" value={contact.contactPhone} onChange={(e) => set('contactPhone')(e.target.value)} placeholder="e.g. 077 123 4567" error={s.fields.contactPhone} disabled={locked} help="Needed before publishing." />
+          <TextField id="site-email" label="Email" type="email" value={contact.contactEmail} onChange={(e) => set('contactEmail')(e.target.value)} placeholder="e.g. hello@shop.lk" error={s.fields.contactEmail} disabled={locked} />
+          <TextField id="site-address" label="Address" value={contact.contactAddress} maxLength={300} onChange={(e) => set('contactAddress')(e.target.value)} placeholder="e.g. 12 Main Street, Kandy" error={s.fields.contactAddress} disabled={locked} className="site-span-2" />
+          {locked ? null : (
+            <div className="site-span-2 site-contact-save">
+              <Button variant="secondary" type="submit" disabled={s.pending} aria-busy={s.pending || undefined}>
+                Save contact
+              </Button>
+            </div>
+          )}
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -744,18 +930,18 @@ export function WebsiteEditor({
   site,
   templates,
   checklist,
-  starter,
   districts,
   canWrite,
   previewAvailable = false,
+  mediaBase,
 }: {
   site: EditorSite;
   templates: EditorTemplate[];
   checklist: EditorChecklist;
-  starter: Record<string, string>;
   districts: readonly string[];
   canWrite: boolean;
   previewAvailable?: boolean;
+  mediaBase: string;
 }) {
   const host = site.hosts.find((h) => h.primary && h.status !== 'removed')?.host ?? null;
   const todo = checklist.items.filter((i) => !i.done && i.key !== 'open').length;
@@ -797,8 +983,8 @@ export function WebsiteEditor({
       }
       tabs={tabs}
       panels={{
-        design: <DesignPanel site={site} templates={templates} canWrite={canWrite} />,
-        pages: <PagesPanel site={site} starter={starter} canWrite={canWrite} />,
+        design: <DesignPanel site={site} templates={templates} canWrite={canWrite} mediaBase={mediaBase} />,
+        pages: <PagesPanel site={site} canWrite={canWrite} />,
         delivery: <DeliveryPanel site={site} districts={districts} canWrite={canWrite} />,
         products: <ProductsPanel site={site} />,
         domains: <DomainsPanel site={site} />,

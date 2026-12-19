@@ -7,7 +7,21 @@ type Settings = Record<string, string | number | boolean>;
 const str = (s: Settings, k: string, d = '') => (typeof s[k] === 'string' ? (s[k] as string) : d);
 const on = (s: Settings, k: string) => s[k] !== false;
 
-export function TemplatePreview({ settings, shopName, compact = false, desktop = false }: { settings: Settings; shopName: string; compact?: boolean; desktop?: boolean }) {
+export function TemplatePreview({
+  settings,
+  shopName,
+  compact = false,
+  desktop = false,
+  heroImageUrl = null,
+}: {
+  settings: Settings;
+  shopName: string;
+  compact?: boolean;
+  desktop?: boolean;
+  heroImageUrl?: string | null;
+}) {
+  const heroStyle = str(settings, 'heroStyle', 'split');
+  const benefits = [str(settings, 'benefit1') || 'Island-wide delivery', str(settings, 'benefit2') || 'Cash on delivery', str(settings, 'benefit3') || 'Easy returns'];
   const primary = str(settings, 'primaryColor', '#1f5fbf');
   const accent = str(settings, 'accentColor', '#f59e0b');
   const font = str(settings, 'font', 'Inter');
@@ -27,11 +41,24 @@ export function TemplatePreview({ settings, shopName, compact = false, desktop =
           Cart <b>2</b>
         </span>
       </div>
-      <div className="sp-hero">
-        <strong>{str(settings, 'heroTitle') || shopName}</strong>
-        {str(settings, 'heroSubtitle') ? <span>{str(settings, 'heroSubtitle')}</span> : null}
-        <em>{str(settings, 'heroButton', 'Shop now') || 'Shop now'}</em>
+      <div
+        className={`sp-hero sp-hero-${heroStyle}${heroImageUrl ? ' has-photo' : ''}`}
+        style={heroImageUrl && heroStyle === 'banner' ? { backgroundImage: `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url("${heroImageUrl}")` } : undefined}
+      >
+        <span className="sp-hero-text">
+          <strong>{str(settings, 'heroTitle') || shopName}</strong>
+          {str(settings, 'heroSubtitle') ? <span>{str(settings, 'heroSubtitle')}</span> : null}
+          <em>{str(settings, 'heroButton', 'Shop now') || 'Shop now'}</em>
+        </span>
+        {heroStyle === 'split' && heroImageUrl ? <span className="sp-hero-photo" style={{ backgroundImage: `url("${heroImageUrl}")` }} /> : null}
       </div>
+      {!compact && on(settings, 'showBenefits') ? (
+        <div className="sp-benefits">
+          {benefits.map((b) => (
+            <i key={b}>{b}</i>
+          ))}
+        </div>
+      ) : null}
       {compact
         ? null
         : sections.map((title) => (

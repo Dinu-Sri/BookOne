@@ -25,7 +25,8 @@ It is **not** a public API. Shops built by others use the Commerce API (`/api/co
 
 | Method and path | What it does |
 |---|---|
-| `GET site` | The website: name, template and settings, pages, contact details, delivery choices, ways to pay, currency and VAT, primary address. `status` is `open` or `closed_for_now` (paused). `vat.onDelivery` says whether delivery fees carry VAT (company setting, v2.70.0): the delivery choices list fees before VAT, so show them as "+ VAT" when it is true. |
+| `GET site` | The website: name, template and settings, pages (with `pageLinks`: the owner's own pages to link in the menu or footer, and `policyTitles`), `heroImageUrl` (the home page photo, or null), contact details, delivery choices, ways to pay, currency and VAT, primary address. `status` is `open` or `closed_for_now` (paused). `vat.onDelivery` says whether delivery fees carry VAT (company setting, v2.70.0): the delivery choices list fees before VAT, so show them as "+ VAT" when it is true. |
+| `GET pages/{slug}` | One page as BookOne's page document (v2.77.0, design section 18): `{ page: { kind, slug, title, doc, draft } }`. `kind` is `policy` for `about`, `delivery`, `returns`, `privacy` and `terms` (served at `/info/{slug}`), or `page` for a page of the owner's own (served at `/pages/{slug}`). A draft own page is returned only in a preview of a website that is not live. The shop draws `doc` as elements and never as HTML; pictures in it are only the website's own uploads. |
 | `GET products?cursor=&limit=&categoryId=&brandId=&q=` | Products on sale, 24 a page (up to 48), with images, variants, stock and prices. Each price has `priceWithVat` beside it. `q` (R2d): up to 8 words; a product matches when every word is in its name, short name, SKU, brand, categories, tags, or a variant's SKU or options (case ignored). |
 | `GET products/{id}` | One product on sale. |
 | `GET categories` | The categories. |

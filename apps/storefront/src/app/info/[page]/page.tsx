@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { openShop } from '@/lib/shop';
+import { getPage, openShop } from '@/lib/shop';
+import { PageView } from '@/templates/mobile-shop/page-view';
 import { strings } from '@/templates/mobile-shop/strings';
 
 const KEYS = ['about', 'delivery', 'returns', 'privacy', 'terms'];
@@ -11,20 +12,16 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: strings().pages[page] ?? strings().notFound, alternates: { canonical: `/info/${page}` } };
 }
 
-/** About and the policies (design 5.4), as plain text: shops show no company-supplied HTML (design 5.1 safeguard 3). */
+/**
+ * About and the policies (design 5.4), drawn from their page document (design section 18): headings, lists, links, pictures
+ * and tables, never HTML. A policy written before section 18 comes as paragraphs.
+ */
 export default async function InfoPage({ params }: { params: Params }) {
   const open = await openShop();
   if (!open) return null;
   const { page } = await params;
-  const text = KEYS.includes(page) ? (open.shop.pages[page] ?? '').trim() : '';
-  if (!text) notFound();
-  const t = strings();
-  return (
-    <article className="sh-narrow sh-prose">
-      <h1>{t.pages[page]}</h1>
-      {text.split(/\n{2,}/).map((para, i) => (
-        <p key={i}>{para}</p>
-      ))}
-    </article>
-  );
+  if (!KEYS.includes(page)) notFound();
+  const doc = await getPage(open.ctx, page);
+  if (!doc) notFound();
+  return <PageView page={doc} shop={open.shop} />;
 }

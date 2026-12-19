@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tenantAccessState, withTenantContext } from '@bookone/db';
-import { ALL_INCLUDES, CommerceError, commerceErrorBody, readCart, readCheckout, type CommerceActor, type CommerceService } from '@bookone/commerce';
+import { ALL_INCLUDES, PAGE_KEYS, PAGE_LABELS, CommerceError, commerceErrorBody, readCart, readCheckout, type CommerceActor, type CommerceService } from '@bookone/commerce';
 import { makeCommerceService } from '@/lib/commerce-runtime';
 import { publicOrigin } from '@/lib/public-origin';
-import { getWebsite, type WebsiteDetail } from '@/lib/storefront-sites';
+import { getWebsite, sitePageBySlug, type WebsiteDetail } from '@/lib/storefront-sites';
 import {
   limitOrThrow,
   normaliseHost,
+  policyDoc,
   previewFromHeader,
   publicSite,
   resolveStorefrontHost,
@@ -17,6 +18,7 @@ import {
   storefrontError,
   storefrontKeyOk,
   turnstileOk,
+  withImageUrls,
   withShopPrices,
 } from '@/lib/storefront-api';
 
@@ -29,6 +31,8 @@ import {
  *   GET  products             products on sale (cursor, limit, categoryId, brandId, q), prices with VAT included
  *   GET  products/{id}        one product
  *   GET  categories           categories on the website
+ *   GET  pages/{slug}         one page: a policy (about, delivery, returns, privacy, terms) or an own page, as a page
+ *                             document (design section 18); an own page in draft only in a staff preview
  *   POST quote                BookOne's price for a cart and a delivery choice
  *   POST checkout             places the order (201); a repeated checkout id returns the first order (200)
  *   POST track                "Track my order": order number and phone number
@@ -117,7 +121,7 @@ async function mediaBase(tenantId: string): Promise<string> {
 async function get({ req, route, site, service, actor, tenantId, preview }: Ctx) {
   const q = req.nextUrl.searchParams;
   if (route === 'site') {
-    return json({ ok: true, site: publicSite(site, await service.siteShopInfo(actor), preview) });
+    return json({ ok: true, site: publicSite(site, await service.siteShopInfo(actor), preview, await mediaBase(tenantId)) });
   }
   if (route === 'products') {
     const { vat } = await service.siteShopInfo(actor);
@@ -140,6 +144,20 @@ async function get({ req, route, site, service, actor, tenantId, preview }: Ctx)
     const { vat } = await service.siteShopInfo(actor);
     const product = await service.catalogProduct(actor, { id }, ALL_INCLUDES, await mediaBase(tenantId), 'published');
     return json({ ok: true, product: withShopPrices(product, vat) });
+  }
+  if (route.startsWith('pages/')) {
+    const slug = route.slice('pages/'.length);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) throw storefrontError('NOT_FOUND', 'This page was not found.', 404);
+    const base = await mediaBase(tenantId);
+    if ((PAGE_KEYS as readonly string[]).includes(slug)) {
+      const key = slug as (typeof PAGE_KEYS)[number];
+      const doc = policyDoc(site, key);
+      if (!doc) throw storefrontError('NOT_FOUND', 'This page was not found.', 404);
+      return json({ ok: true, page: { kind: 'policy', slug, title: PAGE_LABELS[key], doc: withImageUrls(doc, base), draft: false } });
+    }
+    const page = await sitePageBySlug(tenantId, site.id, slug, preview && site.status !== 'live');
+    if (!page) throw storefrontError('NOT_FOUND', 'This page was not found.', 404);
+    return json({ ok: true, page: { kind: 'own', slug: page.slug, title: page.title, doc: withImageUrls(page.body, base), draft: page.status === 'draft', updatedAt: page.updatedAt } });
   }
   if (route === 'categories') {
     return json({ ok: true, ...(await service.catalogCategories(actor, q.get('cursor'), 100)) });

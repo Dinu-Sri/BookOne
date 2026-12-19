@@ -1,6 +1,6 @@
 # CHG-20261219-website-logo-favicon — Website logo and browser icon; image build fixed for two-factor
 
-Status: done, v2.77.1.
+Status: done, v2.77.1; follow-up fixes v2.77.2.
 
 - Author/agent and date: Claude (Opus 5.5), 2026-12-19, side session of the brand-websites work. Owner request: "fix the docker image failure yourself and push it. also make sure all of our website has a default favicon as well … no place to update one manually in design pages as well, including logo."
 - Product version: 2.77.0 → 2.77.1 (patch: a design setting and a test fix; no migration). CoreGuard version unchanged.
@@ -57,3 +57,12 @@ Review checklist:
 ## Checks
 
 - See the commit: `pnpm lint`, `pnpm typecheck`, `pnpm turbo run test`, CoreGuard pilot with browser, gate against 5263499.
+
+## Follow-up fixes (v2.77.2)
+
+Found while building the WatercolorLK website on staging (v2.77.1) with the owner's go-ahead: logo, browser icon and hero picture made for the brand, formatted policies, two own pages ("Choosing a brush", "Brush care") in the menu and footer; checked at 375, 768 and 1272 px.
+
+1. **One category filled the page.** On screens 1280 px and wider the category tiles used `auto-fit`, so a shop with one category showed one tile the full width of the page (a photo about 1150 px wide). Now `auto-fill`: a lone tile keeps its column width.
+2. **Pasting a table or picture over selected text added it below** instead of replacing the selection (the block insert ignored the selection). The selection is now deleted first, as for plain text. Checked locally on bookone_test: select all, paste a heading and a table, and only the pasted blocks remain.
+
+Paths: `apps/storefront/src/app/globals.css`, `apps/web/src/components/commerce/rich-text-editor.tsx`. CoreGuard impact: none (no financial surface touched).

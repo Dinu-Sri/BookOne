@@ -1,3 +1,9 @@
+## 2026-12-19 — Fix: lone category tile and paste over a selection (v2.77.2)
+
+- A shop with one category no longer shows that tile across the whole page on wide screens.
+- In the page editor, pasting a table or picture over selected text now replaces it instead of adding below.
+- Found while building the WatercolorLK website on staging. CHG: `docs/changes/CHG-20261219-website-logo-favicon.md` (Follow-up fixes).
+
 ## 2026-12-19 — Website logo and browser icon; image build fixed for two-factor (v2.77.1)
 
 - Websites → a website → Design: new **Logo and browser icon** group. The logo replaces the shop name in the top bar; the browser icon is cut to a square (512 px). Every shop now has a browser icon: until one is uploaded it is the shop's first letter on its main colour (`/favicon.svg`, and `/favicon.ico` points to it). Storefront API `GET site` adds `logoUrl` and `faviconUrl`.

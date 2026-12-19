@@ -343,6 +343,8 @@ export const RichTextEditor = forwardRef<
     tpl.innerHTML = html;
     const nodes = Array.from(tpl.content.childNodes);
     const sel = document.getSelection();
+    // Pasting over selected text replaces it, as for plain text (the browser's delete keeps undo working).
+    if (sel?.rangeCount && !sel.isCollapsed && root.contains(sel.getRangeAt(0).commonAncestorContainer)) document.execCommand('delete');
     let top: Node | null = sel?.rangeCount ? sel.getRangeAt(0).startContainer : null;
     while (top && top.parentNode !== root) top = top.parentNode;
     if (top instanceof Element) {

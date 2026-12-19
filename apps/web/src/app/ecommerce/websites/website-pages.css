@@ -22,7 +22,11 @@
 .site-image-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .site-image-thumb { width: 168px; height: 96px; object-fit: cover; border-radius: var(--radius-md, 10px); border: 1px solid var(--line); background: var(--surface-2, #f3f4f6); }
 .site-image-thumb.is-empty { display: grid; place-items: center; color: var(--ink-muted); font-size: 12.5px; }
-.site-image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.site-image-thumb.is-logo { object-fit: contain; padding: 8px; background: #fff; }
+.site-image-thumb.is-square { width: 96px; object-fit: cover; }
+.site-image-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The file picker is a label styled as a button: give it the same box as the Button beside it. */
+.site-image-actions label.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; font-size: 13px; cursor: pointer; }
 .site-image-actions label.button { cursor: pointer; }
 .site-image-actions label.button.is-busy { opacity: 0.7; cursor: progress; }
 

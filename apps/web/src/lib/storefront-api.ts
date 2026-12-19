@@ -168,6 +168,9 @@ export function publicSite(
     settings: site.settings,
     /** The home page photo's address, when one is uploaded (design section 18). */
     heroImageUrl: typeof site.settings.heroImage === 'string' && site.settings.heroImage && mediaBase ? siteImageUrl(mediaBase, site.settings.heroImage) : null,
+    /** The logo for the top bar and the browser icon, when uploaded; without an icon the shop draws its first letter. */
+    logoUrl: typeof site.settings.logoImage === 'string' && site.settings.logoImage && mediaBase ? siteImageUrl(mediaBase, site.settings.logoImage) : null,
+    faviconUrl: typeof site.settings.faviconImage === 'string' && site.settings.faviconImage && mediaBase ? siteImageUrl(mediaBase, site.settings.faviconImage) : null,
     pages,
     /** The website's own pages to link: published ones, and drafts too in a staff preview. */
     pageLinks: site.ownPages

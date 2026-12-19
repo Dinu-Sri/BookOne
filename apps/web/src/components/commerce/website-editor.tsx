@@ -163,7 +163,7 @@ function ColorField({ id, label, value, onChange, help, error, disabled }: { id:
 }
 
 /** A photo for the home page: uploaded to the website (design section 18), shown small, with Change and Remove. */
-function ImageSetting({ id, label, value, set, help, error, disabled, siteId, mediaBase }: { id: string; label: string; value: string; set: (v: Value) => void; help?: string; error?: string; disabled: boolean; siteId: string; mediaBase: string }) {
+function ImageSetting({ id, label, value, set, help, error, disabled, siteId, mediaBase, square = false }: { id: string; label: string; value: string; set: (v: Value) => void; help?: string; error?: string; disabled: boolean; siteId: string; mediaBase: string; square?: boolean }) {
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const pick = async (file: File | undefined) => {
@@ -174,6 +174,7 @@ function ImageSetting({ id, label, value, set, help, error, disabled, siteId, me
       const fd = new FormData();
       fd.set('siteId', siteId);
       fd.set('image', file);
+      if (square) fd.set('shape', 'square');
       const r = await uploadWebsiteImage(fd);
       if (r.ok) set(r.id);
       else setProblem(r.error);
@@ -186,11 +187,11 @@ function ImageSetting({ id, label, value, set, help, error, disabled, siteId, me
         {label}
       </span>
       <div className="site-image-row">
-        {value ? <img className="site-image-thumb" src={`${mediaBase}/s_${value}/${value}.webp`} alt="" /> : <span className="site-image-thumb is-empty">No photo</span>}
+        {value ? <img className={`site-image-thumb${square ? ' is-square' : id.endsWith('logoImage') ? ' is-logo' : ''}`} src={`${mediaBase}/s_${value}/${value}.webp`} alt="" /> : <span className="site-image-thumb is-empty">{square || id.endsWith('logoImage') ? 'None' : 'No photo'}</span>}
         {disabled ? null : (
           <div className="site-image-actions">
             <label className={`button secondary${uploading ? ' is-busy' : ''}`} aria-busy={uploading || undefined}>
-              {uploading ? 'Uploading…' : value ? 'Change photo' : 'Upload photo'}
+              {uploading ? 'Uploading…' : value ? 'Change' : 'Upload'}
               <input type="file" accept="image/jpeg,image/png,image/webp" hidden aria-labelledby={`${id}-label`} disabled={uploading} onChange={(e) => void pick(e.target.files?.[0])} />
             </label>
             {value ? (
@@ -232,7 +233,7 @@ function SettingInput({
   const id = `site-set-${field.key}`;
   switch (field.kind) {
     case 'image':
-      return <ImageSetting id={id} label={field.label} value={String(value ?? '')} set={set} help={field.help} error={error} disabled={disabled} siteId={siteId} mediaBase={mediaBase} />;
+      return <ImageSetting id={id} label={field.label} value={String(value ?? '')} set={set} help={field.help} error={error} disabled={disabled} siteId={siteId} mediaBase={mediaBase} square={field.key === 'faviconImage'} />;
     case 'color':
       return <ColorField id={id} label={field.label} value={String(value ?? '')} onChange={set} help={field.help} error={error} disabled={disabled} />;
     case 'text':
@@ -340,6 +341,7 @@ function DesignPanel({ site, templates, canWrite, mediaBase }: { site: EditorSit
           shopName={displayName || site.brand.name}
           desktop={desktop}
           heroImageUrl={typeof settings.heroImage === 'string' && settings.heroImage ? `${mediaBase}/s_${settings.heroImage}/${settings.heroImage}.webp` : null}
+          logoUrl={typeof settings.logoImage === 'string' && settings.logoImage ? `${mediaBase}/s_${settings.logoImage}/${settings.logoImage}.webp` : null}
         />
         <p className="site-muted">A sketch of the home page from these settings, with sample products.</p>
       </aside>

@@ -13,12 +13,14 @@ export function TemplatePreview({
   compact = false,
   desktop = false,
   heroImageUrl = null,
+  logoUrl = null,
 }: {
   settings: Settings;
   shopName: string;
   compact?: boolean;
   desktop?: boolean;
   heroImageUrl?: string | null;
+  logoUrl?: string | null;
 }) {
   const heroStyle = str(settings, 'heroStyle', 'split');
   const benefits = [str(settings, 'benefit1') || 'Island-wide delivery', str(settings, 'benefit2') || 'Cash on delivery', str(settings, 'benefit3') || 'Easy returns'];
@@ -36,7 +38,8 @@ export function TemplatePreview({
     >
       {str(settings, 'announcement') ? <div className="sp-announce">{str(settings, 'announcement')}</div> : null}
       <div className="sp-top">
-        <span className="sp-logo">{shopName}</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <span className="sp-logo">{logoUrl ? <img src={logoUrl} alt="" /> : shopName}</span>
         <span className="sp-cart">
           Cart <b>2</b>
         </span>

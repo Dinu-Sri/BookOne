@@ -13262,6 +13262,7 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .sp-announce { background: var(--sp-accent); color: #111; padding: 4px 8px; text-align: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px; background: var(--sp-primary); color: #fff; }
 .sp-logo { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-logo img { display: block; height: 1.6em; max-width: 100%; object-fit: contain; object-position: left center; }
 .sp-cart b { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 2px; border-radius: 999px; background: var(--sp-accent); color: #111; text-align: center; }
 .sp-hero { display: grid; gap: 4px; padding: 16px 12px; background: color-mix(in srgb, var(--sp-primary) 10%, #fff); }
 .sp-hero strong { font-size: 1.35em; line-height: 1.2; overflow-wrap: anywhere; }

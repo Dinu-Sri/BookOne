@@ -40,6 +40,13 @@ export const SITE_TEMPLATES: readonly SiteTemplate[] = [
     summary: 'Built for selling on phones: a bottom menu, big buttons, a sticky cart and a WhatsApp button.',
     groups: [
       {
+        title: 'Logo and browser icon',
+        fields: [
+          { key: 'logoImage', label: 'Logo', kind: 'image', default: '', help: 'Shown in the top bar instead of the shop name. A PNG with a clear background works best.' },
+          { key: 'faviconImage', label: 'Browser icon', kind: 'image', default: '', help: 'The small icon on the browser tab and phone home screen. A square picture, at least 192 pixels; it is cut to a square. Leave empty for the first letter of the shop name on the main colour.' },
+        ],
+      },
+      {
         title: 'Colours and font',
         fields: [
           { key: 'primaryColor', label: 'Main colour', kind: 'color', default: '#1f5fbf', help: 'Buttons, the top bar and links.' },

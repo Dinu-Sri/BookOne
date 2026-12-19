@@ -19,6 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     ...(base ? { metadataBase: new URL(base), alternates: { canonical: '/' } } : {}),
     openGraph: { siteName: shop.displayName, title: shop.displayName, description, type: 'website' },
+    // The uploaded browser icon, or the shop's first letter on its main colour (app/favicon.svg).
+    icons: shop.faviconUrl
+      ? { icon: [{ url: shop.faviconUrl, type: 'image/webp' }], apple: [{ url: shop.faviconUrl }] }
+      : { icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }] },
     robots: shop.preview || state.kind === 'closed' ? { index: false, follow: false } : undefined,
   };
 }

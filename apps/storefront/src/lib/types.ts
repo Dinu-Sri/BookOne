@@ -16,6 +16,9 @@ export type Shop = {
   settings: Record<string, string | number | boolean>;
   /** The home page photo (design section 18), when one is uploaded. */
   heroImageUrl?: string | null;
+  /** The logo for the top bar, and the browser icon, when uploaded. */
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
   pages: Record<string, string>;
   /** The website's own pages to link in the menu or footer (design section 18). */
   pageLinks?: PageLink[];

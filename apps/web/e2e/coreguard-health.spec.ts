@@ -39,6 +39,8 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   rmSync(waiverFile, { force: true });
   await sql`UPDATE users SET role = ${role} WHERE email = ${owner.email}`;
+  // The login helper set up two-factor sign-in for the operator; remove it so the next run starts the same way.
+  await sql`DELETE FROM auth_user_mfa WHERE user_id IN (SELECT id FROM auth_users WHERE lower(email) = ${owner.email.toLowerCase()})`;
   await sql`DELETE FROM platform_audit_events WHERE target_tenant_id = ${tenantId} AND action LIKE 'coreguard.%'`;
   await sql`DELETE FROM coreguard.findings WHERE tenant_id = ${tenantId} AND check_id = 'CG-A02'`;
   await sql`DELETE FROM coreguard.run_requests WHERE tenant_id = ${tenantId}`;

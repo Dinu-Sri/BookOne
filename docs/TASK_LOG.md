@@ -1,3 +1,9 @@
+## 2026-12-19 — Website logo and browser icon; image build fixed for two-factor (v2.77.1)
+
+- Websites → a website → Design: new **Logo and browser icon** group. The logo replaces the shop name in the top bar; the browser icon is cut to a square (512 px). Every shop now has a browser icon: until one is uploaded it is the shop's first letter on its main colour (`/favicon.svg`, and `/favicon.ico` points to it). Storefront API `GET site` adds `logoUrl` and `faviconUrl`.
+- The Docker web image failed since v2.76.0: the browser login helper stopped at the new two-factor step for Control Room operators. The helper now sets up the authenticator from the key on screen and enters fresh codes; the health-check test removes it afterwards.
+- CHG: `docs/changes/CHG-20261219-website-logo-favicon.md`.
+
 ## 2026-12-19 — Rich website pages and a new shop look (v2.77.0)
 
 - Websites → a website → Pages: the five policies and up to 30 pages of the owner's own, each in a page editor with headings, bold, italic, underline, lists, quote, links, pictures, tables and a line; paste from Word keeps headings, lists, links and tables. Own pages have an address (`/pages/{slug}`), published or draft, and are linked in the top menu, footer, both or not at all.

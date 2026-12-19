@@ -97,8 +97,9 @@ export async function Shell({ shop, ctx, children }: { shop: Shop; ctx: CallCont
               ) : null}
             </div>
           </details>
-          <Link href="/" className="sh-brand">
-            {shop.displayName}
+          <Link href="/" className={`sh-brand${shop.logoUrl ? ' has-logo' : ''}`} aria-label={shop.logoUrl ? shop.displayName : undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {shop.logoUrl ? <img src={shop.logoUrl} alt="" /> : shop.displayName}
           </Link>
           <form className="sh-search" action="/products" method="get" role="search">
             <label className="sr-only" htmlFor="sh-q">

@@ -270,6 +270,18 @@ export async function processGalleryImage(input: Buffer): Promise<{ webp: Buffer
   return { webp: data, width: info.width, height: info.height };
 }
 
+/** A website's browser icon: cut to a centred square of 512 px (or smaller, never enlarged), transparency kept. */
+export async function processSquareIcon(input: Buffer): Promise<{ webp: Buffer; width: number; height: number }> {
+  const meta = await sharp(input).rotate().metadata();
+  const side = Math.min(512, meta.width ?? 512, meta.height ?? 512);
+  const { data, info } = await sharp(input)
+    .rotate()
+    .resize(side, side, { fit: 'cover', position: 'centre' })
+    .webp({ quality: 90, effort: 4 })
+    .toBuffer({ resolveWithObject: true });
+  return { webp: data, width: info.width, height: info.height };
+}
+
 /**
  * Save a product gallery image (Commerce WP1). Keeps the original aspect up to
  * 2000 px; websites download from the public media URL and re-host.
@@ -352,10 +364,10 @@ export async function storeSampleGalleryWebp(opts: { tenantId: string; productId
  * A picture for a website page or its home page (design section 18): fit inside 2000×2000 WebP, no crop. The caller records
  * it in `storefront_media`; the public media route serves only pictures recorded there.
  */
-export async function saveWebsiteImage(opts: { tenantId: string; siteId: string; file: File }): Promise<{ storageKey: string; width: number; height: number }> {
+export async function saveWebsiteImage(opts: { tenantId: string; siteId: string; file: File; square?: boolean }): Promise<{ storageKey: string; width: number; height: number }> {
   assertImageFile(opts.file);
   const raw = Buffer.from(await opts.file.arrayBuffer());
-  const { webp, width, height } = await processGalleryImage(raw);
+  const { webp, width, height } = opts.square ? await processSquareIcon(raw) : await processGalleryImage(raw);
   const filename = `${opts.siteId}-${randomUUID()}.webp`;
   const { imageKey } = await storeWebp({
     tenantId: opts.tenantId,

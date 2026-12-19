@@ -288,7 +288,7 @@ export async function uploadWebsiteImage(formData: FormData): Promise<Result<{ i
   try {
     const user = await websiteUser('write');
     const { saveWebsiteImage } = await import('@/lib/product-image');
-    saved = await saveWebsiteImage({ tenantId: user.tenantId, siteId: id, file });
+    saved = await saveWebsiteImage({ tenantId: user.tenantId, siteId: id, file, square: formData.get('shape') === 'square' });
   } catch (e) {
     return { ok: false, error: userMessageForError(e, 'Could not upload the picture. Use a JPG, PNG or WebP of up to 12 MB.') };
   }

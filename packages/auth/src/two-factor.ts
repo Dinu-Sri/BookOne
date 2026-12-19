@@ -33,19 +33,74 @@ function isMissingTable(error: unknown): boolean {
 
 type Row = Record<string, unknown>;
 
-/** The session's state. `required` is true for Control Room operators. Before migration 099 runs, everyone is 'ok'. */
-export async function secondFactorState(authUserId: string, sessionId: string, required: boolean): Promise<SecondFactorState> {
+export type TwoFactorPolicy = { operatorsRequired: boolean; graceDays: number };
+const DEFAULT_POLICY: TwoFactorPolicy = { operatorsRequired: true, graceDays: 7 };
+
+/** Control Room setting (migration 101): operators must use two-factor (default), with a grace period to skip for now. */
+export async function twoFactorPolicy(): Promise<TwoFactorPolicy> {
+  try {
+    const [r] = await q()<Row[]>`SELECT operators_required, grace_days FROM auth_mfa_policy WHERE id = 1`;
+    return r ? { operatorsRequired: Boolean(r.operators_required), graceDays: Number(r.grace_days) } : DEFAULT_POLICY;
+  } catch (error) {
+    if (isMissingTable(error)) return DEFAULT_POLICY;
+    throw error;
+  }
+}
+
+export async function setTwoFactorPolicy(policy: TwoFactorPolicy, operatorAuthUserId: string): Promise<void> {
+  const days = Math.max(0, Math.min(30, Math.round(policy.graceDays)));
+  await q()`UPDATE auth_mfa_policy SET operators_required = ${policy.operatorsRequired}, grace_days = ${days}, updated_by = ${operatorAuthUserId} WHERE id = 1`;
+}
+
+/**
+ * The session's state. `operator` is true for Control Room operators: they must have two-factor while the policy says so,
+ * unless this session chose "Skip for now" inside the grace period. Before migration 099 runs, everyone is 'ok'.
+ */
+export async function secondFactorState(authUserId: string, sessionId: string, operator: boolean): Promise<SecondFactorState> {
   try {
     const rows = await q()<Row[]>`
       SELECT m.id, EXISTS (SELECT 1 FROM auth_session_mfa s WHERE s.session_id = ${sessionId} AND s.mfa_id = m.id) AS verified
         FROM auth_user_mfa m WHERE m.user_id = ${authUserId} AND m.status = 'active'`;
     const active = rows[0];
     if (active) return active.verified ? 'ok' : 'needs_code';
-    return required ? 'needs_setup' : 'ok';
+    if (!operator) return 'ok';
+    if (!(await twoFactorPolicy()).operatorsRequired) return 'ok';
+    try {
+      const skipped = await q()<Row[]>`SELECT 1 FROM auth_session_mfa_skips WHERE session_id = ${sessionId} AND user_id = ${authUserId}`;
+      if (skipped.length) return 'ok';
+    } catch (error) {
+      if (!isMissingTable(error)) throw error;
+    }
+    return 'needs_setup';
   } catch (error) {
     if (isMissingTable(error)) return 'ok';
     throw error;
   }
+}
+
+/**
+ * For the setup screen: records the operator's first prompt (once; the grace period counts from it) and says how many
+ * days are left to skip. 0 means setup is required now.
+ */
+export async function skipDaysLeft(authUserId: string): Promise<number> {
+  const policy = await twoFactorPolicy();
+  if (!policy.operatorsRequired) return 30;
+  try {
+    await q()`INSERT INTO auth_mfa_prompts (user_id) VALUES (${authUserId}) ON CONFLICT (user_id) DO NOTHING`;
+    const [r] = await q()<Row[]>`
+      SELECT ceil(extract(epoch FROM (first_prompted_at + make_interval(days => ${policy.graceDays}) - now())) / 86400)::int AS left_days
+        FROM auth_mfa_prompts WHERE user_id = ${authUserId}`;
+    return Math.max(0, Number(r?.left_days ?? 0));
+  } catch (error) {
+    if (isMissingTable(error)) return 0;
+    throw error;
+  }
+}
+
+/** "Skip for now": this session opens without two-factor (refused by the database once the grace period has ended). */
+export async function skipTwoFactorSetup(authUserId: string, sessionId: string): Promise<void> {
+  if ((await skipDaysLeft(authUserId)) <= 0) throw new Error('The time to skip has ended: set up two-factor sign-in to continue.');
+  await q()`INSERT INTO auth_session_mfa_skips (session_id, user_id) VALUES (${sessionId}, ${authUserId}) ON CONFLICT (session_id) DO NOTHING`;
 }
 
 export type TwoFactorOverview = { enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number };

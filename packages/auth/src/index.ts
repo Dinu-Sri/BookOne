@@ -16,6 +16,11 @@ export {
 export type { Session, SessionUser, AuthIdentity, SignInIdentity, SignInStep } from './session';
 export {
   secondFactorState,
+  twoFactorPolicy,
+  setTwoFactorPolicy,
+  skipDaysLeft,
+  skipTwoFactorSetup,
+  type TwoFactorPolicy,
   twoFactorOverview,
   beginTwoFactorSetup,
   confirmTwoFactorSetup,

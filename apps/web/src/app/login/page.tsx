@@ -9,7 +9,7 @@ import { Eye, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
 import { migrateLegacyLogin } from '@/app/actions/legacy-auth';
-import { signInStepAction } from '@/app/actions/two-factor';
+import { signInStepAction, skipTwoFactorSetupAction } from '@/app/actions/two-factor';
 import { TwoFactorCodeStep, TwoFactorSetup } from '@/components/auth/two-factor';
 import { bookoneVersionLabel } from '@/lib/build-id';
 
@@ -48,6 +48,7 @@ function LoginContent() {
   const [error, setError] = useState('');
   // Two-factor sign-in (docs/PARTNER_PROGRAMME_DESIGN.md 19.1): after the password or Google, the session may owe a code.
   const [phase, setPhase] = useState<'form' | 'code' | 'setup'>('form');
+  const [skipDays, setSkipDays] = useState(0);
 
   useEffect(() => {
     setBrowserSearch(window.location.search);
@@ -55,7 +56,10 @@ function LoginContent() {
     void signInStepAction()
       .then((s) => {
         if (s.step === 'needs_code') setPhase('code');
-        else if (s.step === 'needs_setup') setPhase('setup');
+        else if (s.step === 'needs_setup') {
+          setSkipDays(s.skipDays);
+          setPhase('setup');
+        }
       })
       .catch(() => undefined);
   }, []);
@@ -101,6 +105,7 @@ function LoginContent() {
           }
           const step = await signInStepAction();
           if (step.step === 'needs_code' || step.step === 'needs_setup') {
+            setSkipDays(step.skipDays);
             setPhase(step.step === 'needs_code' ? 'code' : 'setup');
             setPassword('');
             return;
@@ -165,6 +170,20 @@ function LoginContent() {
     setMessage('Password reset link sent if the email exists.');
   }
 
+  async function skipSetup() {
+    setError('');
+    await withFormPending(async () => {
+      const r = await skipTwoFactorSetupAction();
+      if (!r.ok) {
+        setError(r.error);
+        setSkipDays(0);
+        return;
+      }
+      router.push(callbackURL);
+      router.refresh();
+    });
+  }
+
   async function cancelSecondStep() {
     await authClient.signOut().catch(() => undefined);
     setPhase('form');
@@ -192,15 +211,26 @@ function LoginContent() {
               </>
             ) : (
               <>
-                <p>BookOne operators sign in with a code from an authenticator app as well as the password. Set it up once now.</p>
+                <p>
+                  BookOne operators sign in with a code from an authenticator app as well as the password.{' '}
+                  {skipDays > 0
+                    ? `You can skip it for now: ${skipDays} ${skipDays === 1 ? 'day' : 'days'} left before it is needed.`
+                    : 'Set it up once now.'}
+                </p>
                 <TwoFactorSetup
                   onDone={() => {
                     router.push(callbackURL);
                     router.refresh();
                   }}
                 />
+                {skipDays > 0 ? (
+                  <Button variant="secondary" type="button" className="auth-submit" data-testid="two-factor-skip" onClick={skipSetup}>
+                    Skip for now
+                  </Button>
+                ) : null}
               </>
             )}
+            {error ? <p className="auth-error">{error}</p> : null}
             <button type="button" className="auth-link" onClick={cancelSecondStep}>
               Sign in as someone else
             </button>

@@ -13465,3 +13465,22 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .two-factor-card .two-factor-scan {
   justify-content: center;
 }
+
+.cr-twofactor-form {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 200px) auto;
+  gap: 12px;
+  align-items: end;
+}
+.cr-twofactor-form > .button {
+  margin-bottom: 22px;
+}
+@media (max-width: 720px) {
+  .cr-twofactor-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cr-twofactor-form > .button {
+    justify-self: start;
+    margin-bottom: 0;
+  }
+}

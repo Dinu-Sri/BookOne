@@ -1483,6 +1483,7 @@ Money (commissions, payouts, fees, subscription revenue) and access to customer 
   - Methods: an authenticator app (TOTP) by default; an SMS one-time code as fallback.
   - Recovery codes are shown once.
   - **Built (v2.76.0, migration 099):** authenticator app, ten recovery codes, once per session for password and Google sign-in, required for Control Room operators, optional for ERP users (Account → Security), operator reset with a reason in Control Room → Access. SMS fallback, re-confirmation and the partner-member requirement come with notifications and the Hub (CHG-20261219-two-factor-sign-in).
+  - **Operator setting (v2.78.0, migration 101):** Control Room → Access sets whether operators must use it (default) and a grace period (default 7 days from the first prompt) during which they may choose Skip for now (CHG-20261219-two-factor-skip).
 - **Re-confirmation** with the second factor: changing bank details, approving payouts, confirming M2 payments, approving sensitive grants, and changing the gateway secret.
 - **Sessions:**
   - the Hub uses its own cookie on `partners.bookone.lk` (`__Host-` prefixed, as the ERP's will be in R2d);

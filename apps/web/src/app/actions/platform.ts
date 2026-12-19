@@ -4,7 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { DEFAULT_CHART_OF_ACCOUNTS, classifiedSeedValues } from '@bookone/accounting';
-import { authUserIdForEmail, requireTenantContext, resetTwoFactorByOperator, twoFactorOnForEmails } from '@bookone/auth';
+import {
+  authUserIdForEmail,
+  requireTenantContext,
+  resetTwoFactorByOperator,
+  setTwoFactorPolicy,
+  twoFactorOnForEmails,
+  twoFactorPolicy,
+  type TwoFactorPolicy,
+} from '@bookone/auth';
 import { OPERATOR_ACCESS_REASONS } from '@/lib/access-state';
 import { reasonsFor } from '@/lib/billing-words';
 import { startSubscription } from '@/lib/platform-billing';
@@ -757,6 +765,36 @@ export async function resetUserTwoFactor(email: string, reason: string): Promise
   });
   revalidatePath('/control-room/access');
   return { ok: true };
+}
+
+/** Control Room → Access: the operator two-factor setting (migration 101). */
+export async function getTwoFactorPolicy(): Promise<TwoFactorPolicy> {
+  await requirePlatformAdmin();
+  return twoFactorPolicy();
+}
+
+export async function saveTwoFactorPolicy(
+  operatorsRequired: boolean,
+  graceDays: number,
+): Promise<{ ok: true; policy: TwoFactorPolicy } | { ok: false; error: string }> {
+  const admin = await requirePlatformAdmin();
+  const days = Number(graceDays);
+  if (!Number.isInteger(days) || days < 0 || days > 30) return { ok: false, error: 'Days to skip must be a whole number from 0 to 30.' };
+  const operatorId = await authUserIdForEmail(admin.email);
+  if (!operatorId) return { ok: false, error: 'Sign in again.' };
+  const before = await twoFactorPolicy();
+  await setTwoFactorPolicy({ operatorsRequired: Boolean(operatorsRequired), graceDays: days }, operatorId);
+  const policy = await twoFactorPolicy();
+  await writeAudit({
+    actorUserId: admin.id,
+    action: 'platform.two_factor_policy',
+    summary: policy.operatorsRequired
+      ? `Operators must use two-factor sign-in (skip for ${policy.graceDays} days)`
+      : 'Operators do not have to use two-factor sign-in',
+    meta: { before, after: policy },
+  });
+  revalidatePath('/control-room/access');
+  return { ok: true, policy };
 }
 
 export async function listModuleMatrix(): Promise<

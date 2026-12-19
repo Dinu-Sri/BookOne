@@ -7,6 +7,8 @@ import {
   getSession,
   getSignInStep,
   replaceRecoveryCodes,
+  skipDaysLeft,
+  skipTwoFactorSetup,
   turnOffTwoFactor,
   twoFactorOverview,
   type TwoFactorOverview,
@@ -26,11 +28,29 @@ function failure(error: unknown, fallback: string): { ok: false; error: string }
   return { ok: false, error: message && message.length < 200 ? message : fallback };
 }
 
-/** Where the sign-in stands, for the login page. */
-export async function signInStepAction(): Promise<{ step: 'signed_out' | 'ok' | 'needs_code' | 'needs_setup'; required: boolean; email: string }> {
+/** Where the sign-in stands, for the login page. `skipDays` > 0: an operator may still choose "Skip for now". */
+export async function signInStepAction(): Promise<{
+  step: 'signed_out' | 'ok' | 'needs_code' | 'needs_setup';
+  required: boolean;
+  email: string;
+  skipDays: number;
+}> {
   const s = await getSignInStep();
-  if (s.step === 'signed_out') return { step: 'signed_out', required: false, email: '' };
-  return { step: s.step, required: s.required, email: s.email };
+  if (s.step === 'signed_out') return { step: 'signed_out', required: false, email: '', skipDays: 0 };
+  const skipDays = s.step === 'needs_setup' ? await skipDaysLeft(s.authUserId) : 0;
+  return { step: s.step, required: s.required, email: s.email, skipDays };
+}
+
+/** "Skip for now": an operator inside the grace period opens BookOne without two-factor, for this session. */
+export async function skipTwoFactorSetupAction(): Promise<Result> {
+  try {
+    const s = await getSignInStep();
+    if (s.step !== 'needs_setup') return { ok: false, error: 'Sign in again.' };
+    await skipTwoFactorSetup(s.authUserId, s.sessionId);
+    return { ok: true };
+  } catch (error) {
+    return failure(error, 'Could not skip two-factor sign-in.');
+  }
 }
 
 export async function startTwoFactorSetupAction(): Promise<Result<{ secret: string; qr: string | null }>> {

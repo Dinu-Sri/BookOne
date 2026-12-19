@@ -21,7 +21,7 @@ import {
 } from '@bookone/db';
 import { auth } from './auth';
 import { isPlatformAdminEmail } from './platform-admin-email';
-import { secondFactorState, type SecondFactorState } from './two-factor';
+import { secondFactorState, twoFactorPolicy, type SecondFactorState } from './two-factor';
 import { ensureOwnerMembership, seedJobsForTenant } from './permissions/seed-jobs';
 
 export const INVITE_COOKIE = 'bookone_invite_token';
@@ -380,16 +380,22 @@ export type SignInStep =
 export async function getSignInStep(): Promise<SignInStep> {
   const identity = await readSignInIdentity();
   if (!identity) return { step: 'signed_out' };
-  const required = await requiresTwoFactor(identity.email);
-  const step = await secondFactorState(identity.authUserId, identity.sessionId, required);
+  const operator = await isOperatorEmail(identity.email);
+  const required = operator && (await twoFactorPolicy()).operatorsRequired;
+  const step = await secondFactorState(identity.authUserId, identity.sessionId, operator);
   return { step, email: identity.email, required, authUserId: identity.authUserId, sessionId: identity.sessionId };
 }
 
-/** Control Room operators must use two-factor sign-in (docs/PARTNER_PROGRAMME_DESIGN.md 19.1). */
-export async function requiresTwoFactor(email: string): Promise<boolean> {
+/** Is this a Control Room operator (platform admin by role or PLATFORM_ADMIN_EMAIL)? */
+async function isOperatorEmail(email: string): Promise<boolean> {
   if (isPlatformAdminEmail(email)) return true;
   const found = await findBookOneUser(email.toLowerCase().trim());
   return found?.role === 'super_admin';
+}
+
+/** Control Room operators must use two-factor sign-in while the Control Room setting says so (docs/PARTNER_PROGRAMME_DESIGN.md 19.1). */
+export async function requiresTwoFactor(email: string): Promise<boolean> {
+  return (await isOperatorEmail(email)) && (await twoFactorPolicy()).operatorsRequired;
 }
 
 export async function requireTenantContext(): Promise<SessionUser> {

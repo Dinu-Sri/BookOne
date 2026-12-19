@@ -1,3 +1,10 @@
+## 2026-12-19 — Two-factor: operator setting and Skip for now (v2.78.0, item 12)
+
+- Control Room → Access → **Two-factor sign-in for operators**: must use it (recommended, default) or may sign in without it, and how many days they may skip (default 7, from the first time they are asked).
+- The setup screen offers **Skip for now** while days are left; ordinary users are still never asked.
+- Migration 101 (policy, first prompts, session skips; the database refuses a skip after the grace period).
+- CHG: `docs/changes/CHG-20261219-two-factor-skip.md`.
+
 ## 2026-12-19 — Fix: lone category tile and paste over a selection (v2.77.2)
 
 - A shop with one category no longer shows that tile across the whole page on wide screens.

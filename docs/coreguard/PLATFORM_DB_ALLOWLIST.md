@@ -29,3 +29,4 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `packages/auth/src/create-login.ts` | 8 | Makes a login or sets its password in the sign-in tables. |
 | `packages/auth/src/legacy-login.ts` | 7 | Moves an old login to the new sign-in; the company is not known yet. |
 | `packages/auth/src/session.ts` | 2 | A new person's first workspace. |
+| `packages/auth/src/two-factor.ts` | 1 | Two-factor sign-in (authenticators, recovery codes, confirmed sessions): sign-in tables of no company, read before a company is known. |

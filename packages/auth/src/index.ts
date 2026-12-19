@@ -3,8 +3,33 @@ export { sendAuthEmail } from './email';
 export { migrateLegacyCredentials } from './legacy-login';
 export { createCredentialLogin, setCredentialPassword } from './create-login';
 export { signOut } from './sign-out';
-export { getSession, requireTenantContext, withTenantAuth, getAuthIdentity, INVITE_COOKIE } from './session';
-export type { Session, SessionUser, AuthIdentity } from './session';
+export {
+  getSession,
+  requireTenantContext,
+  withTenantAuth,
+  getAuthIdentity,
+  getSignInIdentity,
+  getSignInStep,
+  requiresTwoFactor,
+  INVITE_COOKIE,
+} from './session';
+export type { Session, SessionUser, AuthIdentity, SignInIdentity, SignInStep } from './session';
+export {
+  secondFactorState,
+  twoFactorOverview,
+  beginTwoFactorSetup,
+  confirmTwoFactorSetup,
+  confirmSignInCode,
+  replaceRecoveryCodes,
+  turnOffTwoFactor,
+  resetTwoFactorByOperator,
+  twoFactorOnForEmails,
+  authUserIdForEmail,
+  MAX_WRONG_CODES,
+  LOCK_MINUTES,
+  type SecondFactorState,
+  type TwoFactorOverview,
+} from './two-factor';
 export { isPlatformAdminEmail, platformAdminEmails } from './platform-admin-email';
 export {
   CATALOG_VERSION,

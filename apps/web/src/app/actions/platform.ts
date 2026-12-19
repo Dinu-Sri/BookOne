@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { DEFAULT_CHART_OF_ACCOUNTS, classifiedSeedValues } from '@bookone/accounting';
-import { requireTenantContext } from '@bookone/auth';
+import { authUserIdForEmail, requireTenantContext, resetTwoFactorByOperator, twoFactorOnForEmails } from '@bookone/auth';
 import { OPERATOR_ACCESS_REASONS } from '@/lib/access-state';
 import { reasonsFor } from '@/lib/billing-words';
 import { startSubscription } from '@/lib/platform-billing';
@@ -109,6 +109,8 @@ export type PlatformUserRow = {
   capabilityTier: string | null;
   tenantStatus: string;
   createdAt: string;
+  /** Two-factor sign-in is on (docs/PARTNER_PROGRAMME_DESIGN.md 19.1). */
+  twoFactor?: boolean;
 };
 
 function isSuperAdmin(user: { role: string; email: string; platformRole?: string }) {
@@ -726,7 +728,35 @@ export async function listPlatformUsers(q?: string): Promise<PlatformUserRow[]> 
         row.tenantName.toLowerCase().includes(term),
     );
   }
-  return rows.slice(0, 100);
+  const page = rows.slice(0, 100);
+  const on = await twoFactorOnForEmails(page.map((r) => r.email));
+  return page.map((r) => ({ ...r, twoFactor: on.has(r.email.toLowerCase().trim()) }));
+}
+
+/**
+ * Control Room → Access: turn off someone's two-factor sign-in when they lost their phone and their recovery codes. They
+ * sign in with the password next time (an operator is asked to set it up again). Kept in the platform history with the reason.
+ */
+export async function resetUserTwoFactor(email: string, reason: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await requirePlatformAdmin();
+  const why = String(reason ?? '').trim();
+  if (!why) return { ok: false, error: 'Give the reason: it is kept with the change.' };
+  const target = String(email ?? '').toLowerCase().trim();
+  if (target === admin.email.toLowerCase().trim()) {
+    return { ok: false, error: 'Another BookOne operator resets your own two-factor sign-in.' };
+  }
+  const [targetId, operatorId] = await Promise.all([authUserIdForEmail(target), authUserIdForEmail(admin.email)]);
+  if (!targetId || !operatorId) return { ok: false, error: 'No sign-in found for that email.' };
+  const changed = await resetTwoFactorByOperator(targetId, operatorId, why);
+  if (!changed) return { ok: false, error: 'Two-factor sign-in is not on for that person.' };
+  await writeAudit({
+    actorUserId: admin.id,
+    action: 'user.two_factor_reset',
+    summary: `Reset two-factor sign-in for ${target}`,
+    meta: { email: target, reason: why.slice(0, 300) },
+  });
+  revalidatePath('/control-room/access');
+  return { ok: true };
 }
 
 export async function listModuleMatrix(): Promise<

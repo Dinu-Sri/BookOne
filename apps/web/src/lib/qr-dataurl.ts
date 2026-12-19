@@ -1,4 +1,4 @@
-export async function toQrDataUrl(text: string): Promise<string | null> {
+export async function toQrDataUrl(text: string, width = 128): Promise<string | null> {
   if (!text) return null;
   try {
     const mod = await import('qrcode');
@@ -6,7 +6,7 @@ export async function toQrDataUrl(text: string): Promise<string | null> {
       t: string,
       o: { margin: number; width: number; errorCorrectionLevel: string },
     ) => Promise<string>;
-    return await toDataURL(text, { margin: 1, width: 128, errorCorrectionLevel: 'M' });
+    return await toDataURL(text, { margin: 1, width, errorCorrectionLevel: 'M' });
   } catch {
     return null;
   }

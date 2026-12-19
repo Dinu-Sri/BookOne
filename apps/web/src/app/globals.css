@@ -13354,3 +13354,113 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .access-suspended-hint {
   color: var(--ink-soft);
 }
+
+/* Two-factor sign-in (login step, Account → Security) */
+.auth-link {
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.auth-submit {
+  width: 100%;
+  justify-content: center;
+}
+.two-factor-step,
+.two-factor-setup,
+.two-factor-start,
+.two-factor-codes {
+  display: grid;
+  gap: 14px;
+}
+.two-factor-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.two-factor-scan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+.two-factor-scan img {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+.two-factor-key {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.two-factor-key span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.two-factor-key code,
+.two-factor-code-list code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.two-factor-code-list {
+  margin: 0;
+  padding: 12px 12px 12px 32px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 20px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted, #f7f8fa);
+}
+.two-factor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.two-factor-code-field {
+  max-width: 220px;
+}
+.two-factor-warning {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.two-factor-panel .ux-card-body > p {
+  margin: 0 0 10px;
+}
+@media (max-width: 480px) {
+  .two-factor-code-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cr-twofactor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.two-factor-start > .button,
+.two-factor-panel .ux-card-body > .button {
+  justify-self: start;
+  width: auto;
+}
+.two-factor-card .two-factor-start > p,
+.two-factor-card .two-factor-steps {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.two-factor-card .two-factor-scan {
+  justify-content: center;
+}

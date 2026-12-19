@@ -17,6 +17,8 @@ export const runPostgres =
 
 const ROOT = path.resolve(__dirname, '../../..');
 export const STEP2_MIGRATIONS = [
+  // Better Auth's tables (sign-in, sessions): 099 builds on them.
+  '005_better_auth_and_company_domains.sql',
   '060_coreguard_schema.sql',
   '061_coreguard_indexes.sql',
   '062_coreguard_guards.sql',
@@ -45,6 +47,7 @@ export const STEP2_MIGRATIONS = [
   '096_platform_billing.sql',
   '097_platform_invoices.sql',
   '098_ai_credits.sql',
+  '099_two_factor.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

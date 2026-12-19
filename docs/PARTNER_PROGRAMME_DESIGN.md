@@ -1230,6 +1230,7 @@ Platform tables are protected by row-level security for Hub sessions (`app.curre
 - `programme_terms` (role, version, rates jsonb, settings jsonb, text hash, effective_from; immutable).
 - `partner_terms_acceptances` (partner, terms version, accepted_by user, accepted_at, ip, user agent; append-only).
 - `user_mfa` (user, method, secret encrypted, enabled_at, recovery codes hashed). Used by the ERP too, optional for customers and required for partner members and Control Room operators.
+  - Built as `auth_user_mfa`, `auth_mfa_recovery_codes`, `auth_session_mfa` and `auth_mfa_attempts` (migration 099) on the sign-in login (`auth_users`), so one person has one authenticator across companies.
 - `notification_outbox` (recipient, channel, template, payload, status, attempts, sent_at).
 
 ### 15.2 Migration 091: referrals and commission (P1)
@@ -1481,6 +1482,7 @@ Money (commissions, payouts, fees, subscription revenue) and access to customer 
 - Two-factor sign-in is required for partner members and Control Room operators, and offered to every ERP user.
   - Methods: an authenticator app (TOTP) by default; an SMS one-time code as fallback.
   - Recovery codes are shown once.
+  - **Built (v2.76.0, migration 099):** authenticator app, ten recovery codes, once per session for password and Google sign-in, required for Control Room operators, optional for ERP users (Account → Security), operator reset with a reason in Control Room → Access. SMS fallback, re-confirmation and the partner-member requirement come with notifications and the Hub (CHG-20261219-two-factor-sign-in).
 - **Re-confirmation** with the second factor: changing bank details, approving payouts, confirming M2 payments, approving sensitive grants, and changing the gateway secret.
 - **Sessions:**
   - the Hub uses its own cookie on `partners.bookone.lk` (`__Host-` prefixed, as the ERP's will be in R2d);

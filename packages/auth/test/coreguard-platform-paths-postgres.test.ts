@@ -12,9 +12,17 @@ import { cleanupPilotSeed, seedPilotCompanies, type PilotSeed } from '../../../s
  */
 const runPg = process.env.COREGUARD_PILOT === '1';
 
-const who = vi.hoisted(() => ({ email: '', name: 'Pat Example', cookies: new Map<string, string>() }));
+const who = vi.hoisted(() => ({ email: '', name: 'Pat Example', authId: '', cookies: new Map<string, string>() }));
 vi.mock('server-only', () => ({}));
-vi.mock('../src/auth', () => ({ auth: { api: { getSession: async () => (who.email ? { user: { email: who.email, name: who.name } } : null) } } }));
+// Better Auth's session carries the sign-in ids; two-factor sign-in (migration 099) checks them.
+vi.mock('../src/auth', () => ({
+  auth: {
+    api: {
+      getSession: async () =>
+        who.email ? { user: { id: who.authId || `cg-auth-${who.email}`, email: who.email, name: who.name }, session: { id: `cg-sess-${who.email}` } } : null,
+    },
+  },
+}));
 vi.mock('next/headers', () => ({
   headers: async () => new Headers(),
   cookies: async () => ({
@@ -184,6 +192,26 @@ describe.skipIf(!runPg)('sign-in, workspaces and Control Room on the restricted 
 
   it('Control Room: companies, people, a new company, its history and the Health check', async () => {
     await admin`UPDATE users SET role = 'super_admin' WHERE id = ${seed.companies.alpha.owner.id}`;
+    // An operator must use two-factor sign-in: without it there is no session; with a confirmed session there is.
+    const { getSession } = await import('../src/session');
+    expect(await getSession()).toBeNull();
+    // Reuse a sign-in (and authenticator) the database already has for this person; remove only what the test adds.
+    const [existing] = await admin`SELECT id FROM auth_users WHERE lower(email) = ${who.email.toLowerCase()}`;
+    const authId = existing ? String(existing.id) : `cg-auth-${who.email}`;
+    who.authId = authId;
+    const sessionId = `cg-sess-${who.email}`;
+    if (!existing) await admin`INSERT INTO auth_users (id, name, email) VALUES (${authId}, 'Operator', ${who.email})`;
+    await admin`INSERT INTO auth_sessions (id, "userId", token, "expiresAt") VALUES (${sessionId}, ${authId}, ${randomUUID()}, now() + interval '1 day')`;
+    const [live] = await admin`SELECT id FROM auth_user_mfa WHERE user_id = ${authId} AND status = 'active'`;
+    let mfaId = live?.id as string | undefined;
+    if (!mfaId) {
+      const [made] = await admin`INSERT INTO auth_user_mfa (user_id, secret_enc) VALUES (${authId}, 'v1.aXYxMjM0NTY3OA.dGFnMTIzNDU2Nzg5MA.Y2lwaGVydGV4dA') RETURNING id`;
+      mfaId = String(made!.id);
+      await admin`UPDATE auth_user_mfa SET status = 'active', enabled_at = now(), last_step = 1 WHERE id = ${mfaId}`;
+    }
+    expect(await getSession()).toBeNull(); // on, but this session has not given its code
+    await admin`INSERT INTO auth_session_mfa (session_id, user_id, mfa_id, method) VALUES (${sessionId}, ${authId}, ${mfaId}, 'totp')`;
+    expect((await getSession())?.user.platformRole).toBe('super_admin');
     const platform = await actions('platform');
     expect((await platform.listPlatformCompanies!()).map((c: { id: string }) => c.id)).toContain(seed.companies.beta.tenantId);
     expect((await platform.listPlatformUsers!()).map((u: { email: string }) => u.email)).toContain(seed.companies.beta.owner.email);
@@ -197,6 +225,10 @@ describe.skipIf(!runPg)('sign-in, workspaces and Control Room on the restricted 
     const { requestCheck } = await actions('coreguard');
     expect(await requestCheck!(id as never)).toMatchObject({ ok: true });
     expect((await admin`DELETE FROM coreguard.run_requests WHERE tenant_id = ${id} RETURNING id`).length).toBe(1);
+    await admin`DELETE FROM auth_sessions WHERE id = ${sessionId}`;
+    if (!live) await admin`DELETE FROM auth_user_mfa WHERE id = ${mfaId}`;
+    if (!existing) await admin`DELETE FROM auth_users WHERE id = ${authId}`;
+    who.authId = '';
   });
 
   it('a shared invoice link opens without a sign-in, a wrong one does not', async () => {

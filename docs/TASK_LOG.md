@@ -1,3 +1,11 @@
+## 2026-12-19 — Two-factor sign-in (v2.76.0, item 12)
+
+- Authenticator-app codes (TOTP) with ten recovery codes, asked once per session after the password or Google. Optional for everyone in **Account → Security** (shield button); required for Control Room operators, who set it up at their next sign-in.
+- A session that owes its code opens nothing and cannot change the account; five wrong codes lock tries for 15 minutes.
+- Control Room → Access shows who has it on and can reset it with a reason (platform history).
+- Migration 099 (secrets AES-256-GCM, recovery codes HMAC, keys from the environment: optional `MFA_ENCRYPTION_KEY`).
+- CHG: `docs/changes/CHG-20261219-two-factor-sign-in.md`.
+
 ## 2026-12-19 — Fix: websites move to the current shop base domain (v2.75.2)
 
 - A website's BookOne address was saved with the base domain of the day it was made (before v2.71.0 the web service never got `STOREFRONT_BASE_DOMAIN`, so it was `bookone.lk`). Opening Websites or the website now adds `{name}.{current base}` as primary and removes the old BookOne address (kept for history, audit-logged); a brand's own domain stays primary.

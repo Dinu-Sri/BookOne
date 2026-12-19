@@ -2,8 +2,11 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { listPlatformUsers, type PlatformUserRow } from '@/app/actions/platform';
-import { Badge } from '@/components/ui/bookone-ui';
+import { listPlatformUsers, resetUserTwoFactor, type PlatformUserRow } from '@/app/actions/platform';
+import { pushStatusToast } from '@/components/layout/status-toast';
+import { askText } from '@/components/ui/ask';
+import { Badge, Button } from '@/components/ui/bookone-ui';
+import { withFormPending } from '@/components/ui/form-busy';
 import { SearchField } from '@/components/ui/text-field';
 import { entityKindLabel } from '@/lib/entity-labels';
 
@@ -28,6 +31,24 @@ export function AccessUsersScreen({ initialRows }: { initialRows: PlatformUserRo
     }, 280);
     return () => window.clearTimeout(handle);
   }, [query, router]);
+
+  async function resetTwoFactor(u: PlatformUserRow) {
+    const reason = await askText({
+      title: `Reset two-factor sign-in for ${u.name || u.email}`,
+      message: 'Their authenticator and recovery codes stop working and they sign in with the password only. Use this when they lost both.',
+      label: 'Reason (kept in the platform history)',
+      placeholder: 'Lost phone, identity checked by call',
+      confirmLabel: 'Reset',
+      tone: 'danger',
+    });
+    if (!reason?.trim()) return;
+    await withFormPending(async () => {
+      const r = await resetUserTwoFactor(u.email, reason);
+      if (!r.ok) return pushStatusToast({ kind: 'error', message: r.error });
+      pushStatusToast({ kind: 'success', message: 'Two-factor sign-in reset.' });
+      setRows((prev) => prev.map((x) => (x.id === u.id ? { ...x, twoFactor: false } : x)));
+    });
+  }
 
   return (
     <div className="workspace ux-page">
@@ -61,13 +82,14 @@ export function AccessUsersScreen({ initialRows }: { initialRows: PlatformUserRo
                 <th>Role</th>
                 <th>Home company</th>
                 <th>Type</th>
+                <th>Two-factor</th>
                 <th>Joined</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ color: 'var(--ink-muted)' }}>
+                  <td colSpan={7} style={{ color: 'var(--ink-muted)' }}>
                     No one matches that search.
                   </td>
                 </tr>
@@ -88,6 +110,20 @@ export function AccessUsersScreen({ initialRows }: { initialRows: PlatformUserRo
                       {u.tenantStatus === 'archived' ? <span className="coa-tag">Archived</span> : null}
                     </td>
                     <td>{entityKindLabel(u.entityKind, u.capabilityTier)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {u.twoFactor ? (
+                        <span className="cr-twofactor">
+                          <Badge tone="success">On</Badge>
+                          <Button variant="ghost" type="button" onClick={() => resetTwoFactor(u)}>
+                            Reset
+                          </Button>
+                        </span>
+                      ) : u.role === 'super_admin' ? (
+                        <Badge tone="warning">Not set up</Badge>
+                      ) : (
+                        <span style={{ color: 'var(--ink-muted)' }}>Off</span>
+                      )}
+                    </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toLocaleDateString('en-CA')}</td>
                   </tr>
                 ))

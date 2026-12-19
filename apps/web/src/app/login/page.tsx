@@ -9,6 +9,8 @@ import { Eye, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
 import { migrateLegacyLogin } from '@/app/actions/legacy-auth';
+import { signInStepAction } from '@/app/actions/two-factor';
+import { TwoFactorCodeStep, TwoFactorSetup } from '@/components/auth/two-factor';
 import { bookoneVersionLabel } from '@/lib/build-id';
 
 const authClient = createAuthClient();
@@ -44,9 +46,18 @@ function LoginContent() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  // Two-factor sign-in (docs/PARTNER_PROGRAMME_DESIGN.md 19.1): after the password or Google, the session may owe a code.
+  const [phase, setPhase] = useState<'form' | 'code' | 'setup'>('form');
 
   useEffect(() => {
     setBrowserSearch(window.location.search);
+    // Back from Google, or sent here by a page: a signed-in session that still owes its second factor continues here.
+    void signInStepAction()
+      .then((s) => {
+        if (s.step === 'needs_code') setPhase('code');
+        else if (s.step === 'needs_setup') setPhase('setup');
+      })
+      .catch(() => undefined);
   }, []);
 
   const callbackURL = useMemo(() => {
@@ -87,6 +98,12 @@ function LoginContent() {
               setError(retry.error.message ?? 'Could not sign in.');
               return;
             }
+          }
+          const step = await signInStepAction();
+          if (step.step === 'needs_code' || step.step === 'needs_setup') {
+            setPhase(step.step === 'needs_code' ? 'code' : 'setup');
+            setPassword('');
+            return;
           }
           router.push(callbackURL);
           router.refresh();
@@ -146,6 +163,51 @@ function LoginContent() {
       return;
     }
     setMessage('Password reset link sent if the email exists.');
+  }
+
+  async function cancelSecondStep() {
+    await authClient.signOut().catch(() => undefined);
+    setPhase('form');
+    setError('');
+  }
+
+  if (phase !== 'form') {
+    return (
+      <main className="auth-page">
+        <section className="auth-panel">
+          <div className="auth-brand">
+            <BrandLockup />
+          </div>
+          <div className="auth-card two-factor-card" data-testid="two-factor-step">
+            <h1>{phase === 'code' ? 'Two-factor sign-in' : 'Set up two-factor sign-in'}</h1>
+            {phase === 'code' ? (
+              <>
+                <p>Enter the 6-digit code from your authenticator app.</p>
+                <TwoFactorCodeStep
+                  onDone={({ usedRecovery }) => {
+                    router.push(usedRecovery ? '/account/security?recovered=1' : callbackURL);
+                    router.refresh();
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <p>BookOne operators sign in with a code from an authenticator app as well as the password. Set it up once now.</p>
+                <TwoFactorSetup
+                  onDone={() => {
+                    router.push(callbackURL);
+                    router.refresh();
+                  }}
+                />
+              </>
+            )}
+            <button type="button" className="auth-link" onClick={cancelSecondStep}>
+              Sign in as someone else
+            </button>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (

@@ -3,6 +3,8 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { organization } from 'better-auth/plugins';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { secondFactorState } from './two-factor';
 import { Pool } from 'pg';
 import { platformDatabaseUrl } from '@bookone/db';
 import { sendAuthEmail } from './email';
@@ -18,6 +20,21 @@ const authSecret = process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET ?? 
 const emailDeliveryEnabled = Boolean(process.env.RESEND_API_KEY?.trim());
 
 const baseURL = process.env.BETTER_AUTH_URL ?? process.env.AUTH_URL ?? process.env.APP_URL;
+
+const SECOND_FACTOR_GUARDED = [
+  '/change-password',
+  '/change-email',
+  '/set-password',
+  '/update-user',
+  '/delete-user',
+  '/list-sessions',
+  '/revoke-session',
+  '/revoke-other-sessions',
+  '/link-social',
+  '/unlink-account',
+  '/list-accounts',
+  '/organization/',
+];
 
 export const auth = betterAuth({
   database: new Pool(databaseUrl ? { connectionString: databaseUrl } : undefined),
@@ -86,6 +103,18 @@ export const auth = betterAuth({
           },
         }
       : {}),
+  },
+  // A session that still owes its two-factor code may only sign out or read itself: no account changes
+  // (docs/PARTNER_PROGRAMME_DESIGN.md 19.1).
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (!SECOND_FACTOR_GUARDED.some((prefix) => ctx.path.startsWith(prefix))) return;
+      const current = await getSessionFromCtx(ctx);
+      if (!current?.session) return;
+      if ((await secondFactorState(String(current.user.id), String(current.session.id), false)) === 'needs_code') {
+        throw new APIError('FORBIDDEN', { message: 'Enter the code from your authenticator app first.' });
+      }
+    }),
   },
   plugins: [
     organization({

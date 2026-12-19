@@ -49,6 +49,7 @@ services:
       - REDIS_URL=${REDIS_URL}
       - AUTH_SECRET=${AUTH_SECRET:-}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
+      - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:-}
       - AUTH_URL=${AUTH_URL:-https://bookone.clossyan.com}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL:-https://bookone.clossyan.com}
       - S3_ENDPOINT=${S3_ENDPOINT}

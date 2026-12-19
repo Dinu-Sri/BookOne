@@ -11,7 +11,7 @@ const runPg = process.env.COREGUARD_PILOT === '1';
 
 const who = vi.hoisted(() => ({ email: '' }));
 vi.mock('server-only', () => ({}));
-vi.mock('../src/auth', () => ({ auth: { api: { getSession: async () => ({ user: { email: who.email, name: 'Golden replay' } }) } } }));
+vi.mock('../src/auth', () => ({ auth: { api: { getSession: async () => ({ user: { id: `cg-auth-${who.email}`, email: who.email, name: 'Golden replay' }, session: { id: `cg-sess-${who.email}` } }) } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
 vi.mock('next/navigation', () => ({

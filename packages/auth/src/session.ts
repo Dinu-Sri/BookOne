@@ -21,6 +21,7 @@ import {
 } from '@bookone/db';
 import { auth } from './auth';
 import { isPlatformAdminEmail } from './platform-admin-email';
+import { secondFactorState, type SecondFactorState } from './two-factor';
 import { ensureOwnerMembership, seedJobsForTenant } from './permissions/seed-jobs';
 
 export const INVITE_COOKIE = 'bookone_invite_token';
@@ -62,13 +63,30 @@ async function uniqueTenantSlug(base: string): Promise<string> {
   return `${safeBase}-${Date.now()}`;
 }
 
-export async function getAuthIdentity(): Promise<AuthIdentity | null> {
+/** The Better Auth session as it is, before the second factor: only the sign-in flow uses this directly. */
+export type SignInIdentity = AuthIdentity & { authUserId: string; sessionId: string };
+
+const readSignInIdentity = cache(async function readSignInIdentity(): Promise<SignInIdentity | null> {
   const authSession = await auth.api.getSession({ headers: await headers() });
-  if (!authSession?.user?.email) return null;
+  if (!authSession?.user?.email || !authSession.session?.id) return null;
   return {
     email: authSession.user.email.toLowerCase().trim(),
     name: authSession.user.name ?? '',
+    authUserId: String(authSession.user.id),
+    sessionId: String(authSession.session.id),
   };
+});
+
+export async function getSignInIdentity(): Promise<SignInIdentity | null> {
+  return readSignInIdentity();
+}
+
+/** The signed-in person, once the session gave its second factor when they have one (docs/PARTNER_PROGRAMME_DESIGN.md 19.1). */
+export async function getAuthIdentity(): Promise<AuthIdentity | null> {
+  const identity = await readSignInIdentity();
+  if (!identity) return null;
+  if ((await secondFactorState(identity.authUserId, identity.sessionId, false)) === 'needs_code') return null;
+  return { email: identity.email, name: identity.name };
 }
 
 async function hasInviteCookie(): Promise<boolean> {
@@ -341,15 +359,38 @@ async function findBookOneUser(normalizedEmail: string): Promise<{
 
 export const getSession = cache(async function getSession(): Promise<Session | null> {
   try {
-    const identity = await getAuthIdentity();
+    const identity = await readSignInIdentity();
     if (!identity) return null;
+    // A person with two-factor on gives a code once per session first; Control Room operators must have it on.
+    if ((await secondFactorState(identity.authUserId, identity.sessionId, false)) === 'needs_code') return null;
     const user = await ensureBookOneUser(identity.email, identity.name);
     if (!user) return null;
+    if ((await secondFactorState(identity.authUserId, identity.sessionId, user.platformRole === 'super_admin')) !== 'ok') return null;
     return { user };
   } catch {
     return null;
   }
 });
+
+export type SignInStep =
+  | { step: 'signed_out' }
+  | { step: SecondFactorState; email: string; required: boolean; authUserId: string; sessionId: string };
+
+/** Where the sign-in stands: the login page asks this after a password or Google sign-in. */
+export async function getSignInStep(): Promise<SignInStep> {
+  const identity = await readSignInIdentity();
+  if (!identity) return { step: 'signed_out' };
+  const required = await requiresTwoFactor(identity.email);
+  const step = await secondFactorState(identity.authUserId, identity.sessionId, required);
+  return { step, email: identity.email, required, authUserId: identity.authUserId, sessionId: identity.sessionId };
+}
+
+/** Control Room operators must use two-factor sign-in (docs/PARTNER_PROGRAMME_DESIGN.md 19.1). */
+export async function requiresTwoFactor(email: string): Promise<boolean> {
+  if (isPlatformAdminEmail(email)) return true;
+  const found = await findBookOneUser(email.toLowerCase().trim());
+  return found?.role === 'super_admin';
+}
 
 export async function requireTenantContext(): Promise<SessionUser> {
   const session = await getSession();

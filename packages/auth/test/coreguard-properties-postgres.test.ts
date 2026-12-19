@@ -19,7 +19,7 @@ const config = { numRuns, seed, endOnFailure: process.env.COREGUARD_PROPERTY_SHR
 
 const who = vi.hoisted(() => ({ email: '' }));
 vi.mock('server-only', () => ({}));
-vi.mock('../src/auth', () => ({ auth: { api: { getSession: async () => ({ user: { email: who.email, name: 'Properties' } }) } } }));
+vi.mock('../src/auth', () => ({ auth: { api: { getSession: async () => ({ user: { id: `cg-auth-${who.email}`, email: who.email, name: 'Properties' }, session: { id: `cg-sess-${who.email}` } }) } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
 vi.mock('next/navigation', () => ({

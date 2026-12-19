@@ -1,3 +1,9 @@
+## 2026-12-19 — Fix: keep the BookOne invoice tables out of the schema push (v2.75.1)
+
+- The image builds for P0c and AI credits failed the drizzle push lock: the four P0c billing tables were not excluded from the schema push on start. They are now; nothing was deployed.
+- Turbo re-runs that lock when the push config, migrations or schema change, so a cached pass can no longer hide it.
+- CHG: `docs/changes/CHG-20261218-platform-billing-p0c.md` (Follow-up fix).
+
 ## 2026-12-18 — AI credits (v2.75.0, item 12)
 
 Owner: "once you successfully commit and push, you can start the next phase as well" (after P0c). The AI credits slice of PARTNER_PROGRAMME_DESIGN.md 6.7. Changes:

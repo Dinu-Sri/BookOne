@@ -90,3 +90,9 @@ Status: done, v2.74.0.
 - CoreGuard Postgres suite on bookone_test (`COREGUARD_REQUIRE_POSTGRES=1`): 94 files, 636 of 637 tests passed, including `platform-invoices-g26` (35) and `platform-billing-g26`. The one failure was the ratchet in `registry.test.ts`, which ran before `ratchet.json` was updated; re-run afterwards, the registry test passes (10/10).
 - `pnpm coreguard:lab` on bookone_test with `COREGUARD_PILOT=1`: migrate passed (migrations twice, the second on the owner login; platform checks clean), guards 50, flows 32, detectors 193, pilot, golden 12 and restore-agreement 12 all passed. Browser and properties are blocked locally; they run in the image workflow.
 - Gate: `npx tsx scripts/coreguard/gate.ts --base 067f0eb` on the commit.
+
+## Follow-up fix (v2.75.1)
+
+- The image and Production Check builds for 9401617 and 08eba5f failed `packages/auth/test/drizzle-push-table-filter.test.ts`: the four P0c tables (`platform_invoices`, `platform_invoice_lines`, `platform_payments`, `platform_dunning_events`) were not excluded from the drizzle-kit push in `packages/db/drizzle.config.ts`, so a push on start could have dropped them. Neither build deployed. They are now excluded (`!platform_invoice*`, `!platform_payments`, `!platform_dunning_events`); the AI credit tables were already covered by `!ai_*`.
+- The lock passed locally only because Turbo replayed a cached result: the auth package's test did not depend on files in `packages/db`. `turbo.json` now gives `@bookone/auth#test` the push config, migrations and schema as inputs; with the old filter it fails locally, with the new one it passes.
+- Checks: `pnpm turbo run test --continue --force` (12/12), `pnpm lint`, `pnpm typecheck`; gate `--base 08eba5f`.

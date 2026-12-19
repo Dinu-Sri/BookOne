@@ -48,6 +48,10 @@
         "CI"
       ]
     },
+    "@bookone/auth#test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/db/drizzle.config.ts", "$TURBO_ROOT$/packages/db/migrations/**", "$TURBO_ROOT$/packages/db/src/schema/**"],
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "AUTH_SECRET", "GITHUB_ACTIONS", "CI"]
+    },
     "@bookone/coreguard-worker#test": {
       "dependsOn": ["@bookone/coreguard#test"],
       "passThroughEnv": ["DATABASE_URL", "GITHUB_ACTIONS", "COREGUARD_REQUIRE_POSTGRES", "CI"]

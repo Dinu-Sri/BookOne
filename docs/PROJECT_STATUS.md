@@ -1,3 +1,7 @@
+## 2026-12-20 — Pricing PC-2: BookOne not VAT-registered (v2.80.3)
+
+- Live VAT on BookOne's prices set to 0. Open: choose the billing company (keep it not VAT-registered); hide "+ VAT" labels at 0 %.
+
 ## 2026-12-20 — Pricing and costing record PC-1 (v2.80.2, item 12)
 
 - `docs/pricing/PRICING_AND_COSTING.md` with `cost-model.json` and `pnpm pricing:calc`: fixed costs LKR 11,692 a month, about LKR 6,700 kept per licence, break-even 2 customers (40 with the owner paid LKR 250,000).

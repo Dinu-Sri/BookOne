@@ -31,3 +31,9 @@ Status: done, v2.80.2.
 ## Noticed, not fixed here
 
 - Control Room → AI ignores `?tab=defaults` and opens on Overview (other Control Room screens honour `?tab=`).
+
+## Follow-up, v2.80.3 (PC-2): no VAT
+
+- Owner: "Not registered, set 0". Live Control Room → Billing → Settings → VAT on BookOne's prices: 18 → 0 (reloaded: 0).
+- Recorded as PC-2 in the pricing record and cost model; tables regenerated.
+- Found: VAT on BookOne's invoices actually follows the billing company's own sales VAT settings (`vat_registered`), not the Control Room figure; the billing company is not chosen yet on live. Recorded as an open point. The "+ VAT" labels still print at 0 % (Subscription page, AI packs, Control Room header): product fix for the next release.

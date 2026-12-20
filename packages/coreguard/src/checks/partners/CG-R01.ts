@@ -33,7 +33,7 @@ due AS (
 )
 SELECT 'missing' AS kind, d.payment::text AS ref, to_char(d.cleared_on, 'YYYY-MM-DD') AS at, (d.cents / 100)::numeric(14, 2)::text AS diff
   FROM due d
- WHERE d.cents > 0 AND d.cleared_on < current_date - 1
+ WHERE d.cents > 0 AND d.cleared_on < (now() AT TIME ZONE 'Asia/Colombo')::date - 1
    AND NOT EXISTS (SELECT 1 FROM partner_commission_entries e WHERE e.kind = 'accrue' AND e.attribution_id = d.att AND e.payment_id = d.payment)
 UNION ALL
 SELECT 'wrong', e.id::text, to_char(d.cleared_on, 'YYYY-MM-DD'), ((e.amount * 100 - d.cents) / 100)::numeric(14, 2)::text

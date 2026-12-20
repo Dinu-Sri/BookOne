@@ -121,7 +121,7 @@ describe.skipIf(!runPostgres)('referrals and commission (103)', () => {
       `INSERT INTO platform_payments(id,invoice_id,tenant_id,billing_tenant_id,kind,method,amount,received_on,transaction_id)
        VALUES ('${id}','${inv.id}','${t.id}','${b.tenant}','payment','bank_transfer',${amount},'2026-12-05','${p.posting.tx}')`,
     );
-    if (cleared) await must(h, 'admin', `UPDATE platform_payments SET cleared_on = ${cleared === 'today' ? 'current_date' : `'${cleared}'`} WHERE id = '${id}'`);
+    if (cleared) await must(h, 'admin', `UPDATE platform_payments SET cleared_on = ${cleared === 'today' ? "(now() AT TIME ZONE 'Asia/Colombo')::date" : `'${cleared}'`} WHERE id = '${id}'`);
     return id;
   };
   const refund = async (t: Tenant, inv: Inv, amount: number, kind = 'refund') => {
@@ -272,7 +272,7 @@ describe.skipIf(!runPostgres)('referrals and commission (103)', () => {
       const inv = await issue(t);
       await pay(t, inv, 8850, null);
       expect(await lock(a)).toMatch(/first cleared payment/);
-      await must(h, 'admin', `UPDATE platform_payments SET cleared_on = current_date WHERE invoice_id = '${inv.id}'`);
+      await must(h, 'admin', `UPDATE platform_payments SET cleared_on = (now() AT TIME ZONE 'Asia/Colombo')::date WHERE invoice_id = '${inv.id}'`);
       expect(await lock(a)).toBeNull();
       expect(await h.exec('admin', `UPDATE referral_attributions SET rate_bp = 2000 WHERE id = '${a}'`)).toMatch(/keeps its company/);
       expect(await h.exec('admin', `UPDATE referral_attributions SET locked_at = now() WHERE id = '${a}'`)).toMatch(/moving its status/);
@@ -331,7 +331,7 @@ describe.skipIf(!runPostgres)('referrals and commission (103)', () => {
       expect(await h.exec('admin', accrueSql(r, a, p, { release: '2026-01-20' }))).toMatch(/hold/);
       expect(await h.exec('admin', accrueSql(r, a, p))).toBeNull();
       expect(
-        await h.scalar('admin', `SELECT basis::text || '/' || amount::text || '/' || (release_on - current_date)::text FROM partner_commission_entries WHERE payment_id = '${p}'`),
+        await h.scalar('admin', `SELECT basis::text || '/' || amount::text || '/' || (release_on - (now() AT TIME ZONE 'Asia/Colombo')::date)::text FROM partner_commission_entries WHERE payment_id = '${p}'`),
       ).toBe('10000.00/1500.00/45');
       expect(await h.exec('admin', accrueSql(r, a, p))).toMatch(/partner_commission_accrue_uq/);
       const e = await accrual(p);
@@ -369,7 +369,7 @@ describe.skipIf(!runPostgres)('referrals and commission (103)', () => {
         h,
         'admin',
         `BEGIN; ALTER TABLE partner_commission_entries DISABLE TRIGGER cg_g26_commission_entries;
-         UPDATE partner_commission_entries SET release_on = current_date - 1 WHERE id = '${e}';
+         UPDATE partner_commission_entries SET release_on = (now() AT TIME ZONE 'Asia/Colombo')::date - 1 WHERE id = '${e}';
          ALTER TABLE partner_commission_entries ENABLE TRIGGER cg_g26_commission_entries; COMMIT;`,
       );
       expect(await rel('1500.01')).toMatch(/never more than/);
@@ -463,7 +463,7 @@ describe.skipIf(!runPostgres)('referrals and commission (103)', () => {
         h,
         'admin',
         `BEGIN; ALTER TABLE partner_commission_entries DISABLE TRIGGER cg_g26_commission_entries;
-         UPDATE partner_commission_entries SET release_on = current_date WHERE id = '${e}';
+         UPDATE partner_commission_entries SET release_on = (now() AT TIME ZONE 'Asia/Colombo')::date WHERE id = '${e}';
          ALTER TABLE partner_commission_entries ENABLE TRIGGER cg_g26_commission_entries; COMMIT;`,
       );
       await refund(t, inv, 2950);
@@ -488,7 +488,7 @@ describe.skipIf(!runPostgres)('referrals and commission (103)', () => {
         h,
         'admin',
         `BEGIN; ALTER TABLE partner_commission_entries DISABLE TRIGGER cg_g26_commission_entries;
-         UPDATE partner_commission_entries SET release_on = current_date - 40 WHERE id = '${e}';
+         UPDATE partner_commission_entries SET release_on = (now() AT TIME ZONE 'Asia/Colombo')::date - 40 WHERE id = '${e}';
          ALTER TABLE partner_commission_entries ENABLE TRIGGER cg_g26_commission_entries; COMMIT;`,
       );
       await h.scalar('admin', `SELECT public.referral_run_once()::text`);

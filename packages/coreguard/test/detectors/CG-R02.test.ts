@@ -9,7 +9,7 @@ import { accrueSql, plant, referralWorld } from '../partner-fixtures';
 let refundId = randomUUID();
 const refundSql = (invoice: string, tenant: string, id: string = refundId, amount = 590, kind = 'refund', days = 3) =>
   `INSERT INTO platform_payments(id,invoice_id,tenant_id,billing_tenant_id,kind,method,amount,received_on)
-   VALUES ('${id}','${invoice}','${tenant}','${tenant}','${kind}','bank_transfer',${amount},current_date - ${days});`;
+   VALUES ('${id}','${invoice}','${tenant}','${tenant}','${kind}','bank_transfer',${amount},(now() AT TIME ZONE 'Asia/Colombo')::date - ${days});`;
 const clawSql = (partner: string, attribution: string, accrue: string, payment: string, amount: string) =>
   `INSERT INTO partner_commission_entries(partner_id,kind,attribution_id,accrue_id,payment_id,amount,created_by)
    VALUES ('${partner}','clawback','${attribution}','${accrue}','${payment}',${amount},'job');`;

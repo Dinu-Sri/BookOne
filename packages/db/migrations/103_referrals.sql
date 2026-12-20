@@ -452,7 +452,7 @@ BEGIN
   END IF;
 
   IF NEW.kind = 'release' THEN
-    IF current_date < acc.release_on THEN
+    IF (now() AT TIME ZONE 'Asia/Colombo')::date < acc.release_on THEN
       PERFORM coreguard.fail('G26', format('commission is not released before %s', acc.release_on));
     END IF;
     SELECT coalesce(sum(amount) FILTER (WHERE kind IN ('release', 'clawback')), 0) INTO v_done
@@ -570,11 +570,11 @@ BEGIN
   FOR r IN SELECT e.id, e.partner_id, e.attribution_id, e.amount, i.billing_period,
                   coalesce((SELECT sum(x.amount) FROM partner_commission_entries x WHERE x.accrue_id = e.id AND x.kind = 'release'), 0) AS released,
                   coalesce((SELECT sum(x.amount) FROM partner_commission_entries x WHERE x.accrue_id = e.id AND x.kind = 'clawback'), 0) AS clawed,
-                  least(12, 1 + (extract(year FROM age(current_date, e.release_on)) * 12 + extract(month FROM age(current_date, e.release_on)))::integer) AS months
+                  least(12, 1 + (extract(year FROM age((now() AT TIME ZONE 'Asia/Colombo')::date, e.release_on)) * 12 + extract(month FROM age((now() AT TIME ZONE 'Asia/Colombo')::date, e.release_on)))::integer) AS months
              FROM partner_commission_entries e
              JOIN platform_payments p ON p.id = e.payment_id
              JOIN platform_invoices i ON i.id = p.invoice_id
-            WHERE e.kind = 'accrue' AND e.release_on <= current_date LOOP
+            WHERE e.kind = 'accrue' AND e.release_on <= (now() AT TIME ZONE 'Asia/Colombo')::date LOOP
     -- A yearly payment's commission is released one twelfth a month from the release day (9.4); others all at once.
     v_take := least(
       CASE WHEN r.billing_period = 'year' THEN coreguard.half_up_share(round(r.amount * 100), r.months, 12) / 100 ELSE r.amount END - r.released,

@@ -20,7 +20,7 @@ detector('CG-R01', [
       await plant(
         h,
         `INSERT INTO platform_payments(invoice_id,tenant_id,billing_tenant_id,kind,method,amount,received_on,cleared_on)
-         VALUES ('${w.invoice}','${c.tenant}','${c.tenant}','payment','bank_transfer',100,current_date,current_date);`,
+         VALUES ('${w.invoice}','${c.tenant}','${c.tenant}','payment','bank_transfer',100,(now() AT TIME ZONE 'Asia/Colombo')::date,(now() AT TIME ZONE 'Asia/Colombo')::date);`,
       );
     },
     expect: () => [],
@@ -49,7 +49,7 @@ detector('CG-R01', [
       await plant(
         h,
         `INSERT INTO platform_payments(id,invoice_id,tenant_id,billing_tenant_id,kind,method,amount,received_on,cleared_on)
-         VALUES ('${early}','${w.invoice}','${c.tenant}','${c.tenant}','payment','bank_transfer',100,current_date - 60,current_date - 60);
+         VALUES ('${early}','${w.invoice}','${c.tenant}','${c.tenant}','payment','bank_transfer',100,(now() AT TIME ZONE 'Asia/Colombo')::date - 60,(now() AT TIME ZONE 'Asia/Colombo')::date - 60);
          ${accrueSql(w, '150.00')}
          ${accrueSql(w, '12.71', early)}`,
       );

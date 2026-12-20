@@ -1,3 +1,9 @@
+## 2026-12-20 — Referrals fix: Colombo date and help page build (v2.80.1, item 12)
+
+- Referral commission rules, the job and their checks take "today" as the Colombo date, whatever the database's time zone (CI failed when UTC and Colombo were on different days).
+- The subscription help page no longer breaks the build.
+- CHG: `docs/changes/CHG-20261220-referrals-colombo-date.md`.
+
 ## 2026-12-19 — Referrals and commission ledger (v2.80.0, item 12)
 
 - **Partner Hub → Referrals**: Overview, Codes and links (a default code; up to 20 campaign codes; link `/r/CODE`), Leads (register a business by registration number or phone, 90 days, renew once), Companies, Earnings (owners, admins and finance).

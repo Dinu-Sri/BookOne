@@ -39,7 +39,7 @@ due AS (
 SELECT d.id::text AS ref, to_char(d.received_on, 'YYYY-MM-DD') AS at,
        ((coalesce((SELECT sum(c.amount) FROM partner_commission_entries c WHERE c.kind = 'clawback' AND c.payment_id = d.id), 0) * 100 - d.cents) / 100)::numeric(14, 2)::text AS diff
   FROM due d
- WHERE d.received_on < current_date - 1
+ WHERE d.received_on < (now() AT TIME ZONE 'Asia/Colombo')::date - 1
    AND coalesce((SELECT sum(c.amount) FROM partner_commission_entries c WHERE c.kind = 'clawback' AND c.payment_id = d.id), 0) * 100 <> d.cents`,
   subjectKey: (row) => s(row.ref),
   toFinding: (row) => ({

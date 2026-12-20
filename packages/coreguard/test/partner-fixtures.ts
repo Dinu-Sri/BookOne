@@ -55,11 +55,11 @@ export async function referralWorld(h: Harness, c: Company): Promise<ReferralWor
     h,
     `INSERT INTO platform_subscriptions(id,tenant_id,status) VALUES ('${sub}','${c.tenant}','active');
      INSERT INTO platform_invoices(id,subscription_id,tenant_id,billing_tenant_id,document_id,document_number,kind,billing_period,period_start,period_end,issue_date,due_date,subtotal,tax_total,total)
-     VALUES ('${invoice}','${sub}','${c.tenant}','${c.tenant}','${c.docs.invoice}','BO-${invoice.slice(0, 6)}','subscription','month',current_date - 20,current_date + 10,current_date - 20,current_date - 13,1000,180,1180);
+     VALUES ('${invoice}','${sub}','${c.tenant}','${c.tenant}','${c.docs.invoice}','BO-${invoice.slice(0, 6)}','subscription','month',(now() AT TIME ZONE 'Asia/Colombo')::date - 20,(now() AT TIME ZONE 'Asia/Colombo')::date + 10,(now() AT TIME ZONE 'Asia/Colombo')::date - 20,(now() AT TIME ZONE 'Asia/Colombo')::date - 13,1000,180,1180);
      INSERT INTO platform_invoice_lines(invoice_id,product_code,related_tenant_id,description,quantity,unit_price,amount,sort_order)
      VALUES ('${invoice}','licence','${c.tenant}','licence',1,1000,1000,0);
      INSERT INTO platform_payments(id,invoice_id,tenant_id,billing_tenant_id,kind,method,amount,received_on,cleared_on)
-     VALUES ('${payment}','${invoice}','${c.tenant}','${c.tenant}','payment','bank_transfer',1180,current_date - 6,current_date - 5);
+     VALUES ('${payment}','${invoice}','${c.tenant}','${c.tenant}','payment','bank_transfer',1180,(now() AT TIME ZONE 'Asia/Colombo')::date - 6,(now() AT TIME ZONE 'Asia/Colombo')::date - 5);
      INSERT INTO referral_attributions(id,tenant_id,partner_id,source,terms_id,rate_bp,status,started_at,locked_at,reason,evidence,created_by,approved_by)
      SELECT '${attribution}','${c.tenant}','${r.id}','manual',id,1500,'active',now() - interval '30 days',now() - interval '5 days','Planted','Planted','operator-1','operator-2'
        FROM programme_terms WHERE role = 'referrer' AND version = 1;`,
@@ -70,4 +70,4 @@ export async function referralWorld(h: Harness, c: Company): Promise<ReferralWor
 /** An accrual for a payment (planted, so it may be wrong on purpose). */
 export const accrueSql = (w: ReferralWorld, amount: string, payment = w.payment) =>
   `INSERT INTO partner_commission_entries(id,partner_id,kind,attribution_id,payment_id,basis,rate_bp,amount,release_on,created_by)
-   VALUES ('${randomUUID()}','${w.partner}','accrue','${w.attribution}','${payment}',1000,1500,${amount},current_date + 40,'job');`;
+   VALUES ('${randomUUID()}','${w.partner}','accrue','${w.attribution}','${payment}',1000,1500,${amount},(now() AT TIME ZONE 'Asia/Colombo')::date + 40,'job');`;

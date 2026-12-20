@@ -3,7 +3,7 @@
 Status: done, v2.80.1.
 
 - Author/agent and date: Claude (Opus 5.5), 2026-12-20. Owner: "action build failed in github".
-- Product version: 2.80.0 → 2.80.1, base b9d45ee. Migration 103 changed in place (idempotent; not yet deployed, because the v2.80.0 image never built). CoreGuard stays 2.29.0; lock refreshed.
+- Product version: 2.80.0 → 2.80.1, base b9d45ee. Migration 103 changed in place (idempotent; not yet deployed, because the v2.80.0 image never built). CoreGuard 2.29.0 → 2.29.1; lock refreshed.
 - QA repository: no rule or case changed; external UX/UXW/WB refs: none; pinned QA revision unchanged.
 
 ## What failed

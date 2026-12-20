@@ -2,6 +2,10 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.29.1
+
+- G26 part 2 and the commission job (migration `103_referrals.sql`), CG-R01 and CG-R02: "today" is the Colombo date (`(now() AT TIME ZONE 'Asia/Colombo')::date`) for the release day, the monthly release of a yearly payment and the checks' one-day grace, matching the Colombo date the attribution window already used. Before, a database in another time zone could take a payment cleared today as earlier than an attribution started minutes before. No rule changed. Referral tests and detectors pass with the database a day behind and a day ahead of Colombo.
+
 ## 2.29.0
 
 - Guard G26 parts 2 and 3 (migration `103_referrals.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 9.3, 9.4, 9.7, 9.10, roadmap item 12 release P1, referrals slice): who brought each company and the commission ledger.

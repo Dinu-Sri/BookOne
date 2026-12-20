@@ -5,6 +5,8 @@ export * from './money';
 export * from './store';
 export * from './memory-store';
 export * from './validate';
+export * from './request-shape';
+export * from './review-reasons';
 export * from './service';
 export * from './openapi';
 export * from './payments';

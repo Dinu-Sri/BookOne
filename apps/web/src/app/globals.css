@@ -10627,6 +10627,13 @@ a.bih-card:hover {
   gap: 12px;
   min-width: 0;
 }
+/* An order's review reasons, one per line (Areloo issue 2). */
+.commerce-reason-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 4px;
+}
 .commerce-key-list {
   list-style: none;
   margin: 0;

@@ -9,7 +9,8 @@ info:
     Reservation endpoints stay disabled. Keep the bearer token on the server.
     Never put it in a theme file or shopper HTML. GET /products stays mapped-only.
     BookOne-first publish uses /catalog/candidates plus /catalog/acknowledge.
-    Canonical source: packages/commerce/src/openapi.ts. Dated with BookOne 2.17.0.
+    Canonical source: packages/commerce/src/openapi.ts (served as /api/commerce/v1/openapi.json, spec 1.5.0 with BookOne 2.81.0); this file is an older snapshot. Dated with BookOne 2.17.0; error codes, reviewReasons and the JSON-type rule updated with 2.81.0.
+    Every amount and quantity is a JSON string; a number where a string is expected is refused with 422 VALIDATION and details.issues (invalid_field).
 servers:
   - url: /api/commerce/v1
 security:
@@ -41,6 +42,9 @@ components:
             - RESERVATION_DISABLED
             - CURSOR_EXPIRED
             - UNSUPPORTED
+            - INSUFFICIENT_STOCK
+            - PRICE_CHANGED
+            - INTERNAL
         error: { type: string }
         requestId: { type: string }
         details: { type: object, additionalProperties: true }
@@ -258,11 +262,15 @@ components:
             - failed
         externalId: { type: string }
         reviewReason: { type: [string, "null"] }
+        reviewReasons:
+          type: array
+          items: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, field: { type: string } } }
         documentId: { type: [string, "null"] }
         documentNumber: { type: [string, "null"] }
         lastAppliedVersion: { type: [string, "null"] }
         settlement: { type: string, enum: [none, not_configured, settled] }
         replayed: { type: boolean }
+        replaced: { type: boolean }
         httpStatusIsNotAccountingAcceptance: { type: boolean, enum: [true] }
     ValidatePreview:
       type: object

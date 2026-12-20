@@ -3,8 +3,17 @@ import { createHash } from 'node:crypto';
 const MONEY = /^-?\d+(\.\d{1,2})?$/;
 const QTY = /^-?\d+$/;
 
-export function parseMoney(value: string | undefined, label: string): number {
-  const raw = (value ?? '').trim();
+/** Text the API received where a string was expected (a number or object never reaches .trim(); see request-shape.ts). */
+function text(value: unknown, label: string): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') {
+    throw Object.assign(new Error(`${label} must be a JSON string, e.g. "1" or "1500.00".`), { code: 'VALIDATION' });
+  }
+  return value.trim();
+}
+
+export function parseMoney(value: unknown, label: string): number {
+  const raw = text(value, label);
   if (!MONEY.test(raw)) {
     throw Object.assign(new Error(`${label} must be a decimal string with at most two places.`), {
       code: 'VALIDATION',
@@ -13,8 +22,8 @@ export function parseMoney(value: string | undefined, label: string): number {
   return Number(raw);
 }
 
-export function parseQty(value: string, label: string): number {
-  const raw = value.trim();
+export function parseQty(value: unknown, label: string): number {
+  const raw = text(value, label);
   if (!QTY.test(raw)) {
     throw Object.assign(new Error(`${label} must be a whole number. Fractional quantities are not supported in v1.`), {
       code: 'VALIDATION',

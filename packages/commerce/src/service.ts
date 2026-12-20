@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { CommerceError } from './errors';
 import { defaultScopes, grantedScopeNames, hashSecret, hashesEqual, issueToken, parseScopes, parseToken, redactedCredential } from './credentials';
 import { moneyString, parseMoney, parseQty, stableHash } from './money';
-import type { ApiCallRow, CommerceStore, CustomerRow, DeliveryRow, ReservationRow, WebhookRow } from './store';
+import type { ApiCallRow, CommerceEventRow, CommerceStore, CustomerRow, DeliveryRow, ReservationRow, WebhookRow } from './store';
 import {
   decryptSecret,
   encryptSecret,
@@ -15,7 +15,7 @@ import {
   WEBHOOK_RETRY_WINDOW_MS,
   WEBHOOK_ROTATION_OVERLAP_MS,
 } from './webhooks';
-import { addressText, normalizeOrderInput, orderView } from './order-view';
+import { addressText, eventView, normalizeOrderInput, orderView } from './order-view';
 import type {
   AcknowledgementItem,
   CommerceActor,
@@ -39,6 +39,8 @@ import type {
   CommerceEnvironment,
 } from './types';
 import { fail, validateEvent, validateOrderInput } from './validate';
+import { assertShape, EVENT_SHAPE, ORDER_SHAPE, RETURN_SHAPE } from './request-shape';
+import { joinReasons, REASON_SEPARATOR, reviewReasonsOf, staffMessage } from './review-reasons';
 import { normalizePaymentSettings, paymentMethodKey, resolvePaymentAccount, withSeenMethod } from './payments';
 import { CONNECTABLE_KINDS, DEFAULT_COMMIT_STOCK_METHODS, UNPAID_METHOD, type PaymentSettings } from './types';
 import { EMPTY_FULFILMENT, normalizeFulfilment, trackingUrlFor } from './fulfilment';
@@ -961,6 +963,13 @@ export class CommerceService {
 
   async validateOrder(actor: CommerceActor, input: OrderInput) {
     this.need(actor, 'order');
+    // Same 422 as POST /orders: wrong JSON types are refused before anything is checked or stored (Areloo issue 1).
+    assertShape(ORDER_SHAPE, input);
+    return this.previewOrder(actor, input);
+  }
+
+  /** The checks of an order already taken in (also a stored one from before v2.80.5, whose wrong types become plain reasons). */
+  private async previewOrder(actor: CommerceActor, input: OrderInput) {
     const mappings = await this.store.listMappings(actor.tenantId, actor.connectionId);
     const products = await this.store.listSellableProducts(actor.tenantId);
     input = normalizeOrderInput(input);
@@ -993,6 +1002,7 @@ export class CommerceService {
     this.need(actor, 'order');
     if (actor.inboundPaused) fail('INBOUND_PAUSED', 'Inbound orders are paused for this connection.');
     if (!idempotencyKey?.trim()) fail('VALIDATION', 'Idempotency-Key is required.');
+    assertShape(ORDER_SHAPE, input);
     if (!input.externalId?.trim()) fail('VALIDATION', 'Store order ID is required and is immutable.');
     input = normalizeOrderInput(input);
     const payloadHash = stableHash(input);
@@ -1016,7 +1026,16 @@ export class CommerceService {
     }
     if (existingOrder) {
       if (existingOrder.payloadHash !== payloadHash) {
-        fail('CONFLICT', 'This store order ID already exists with a different payload.');
+        // Areloo issue 5: a corrected order replaces one that is held and not posted; anything else is refused, never kept silently.
+        const refusal = await this.replaceRefusal(actor, existingOrder);
+        if (refusal) {
+          fail('CONFLICT', `This store order ID already exists with a different payload, and ${refusal.message}`, {
+            reason: refusal.reason,
+            status: existingOrder.status,
+            documentNumber: existingOrder.documentNumber,
+          });
+        }
+        return this.intakeOrder(actor, input, idempotencyKey, payloadHash, existingOrder);
       }
       if (!existingOrder.documentId && existingOrder.status === 'received') await this.finishEligiblePost(actor, existingOrder);
       const receipt = this.orderReceipt(existingOrder, 'accepted_for_processing');
@@ -1028,13 +1047,31 @@ export class CommerceService {
       return { ...receipt, replayed: true };
     }
 
-    const preview = await this.validateOrder(actor, input);
+    return this.intakeOrder(actor, input, idempotencyKey, payloadHash, null);
+  }
+
+  /** Why a held order may not be replaced by a corrected one (null: it may). */
+  private async replaceRefusal(actor: CommerceActor, order: OrderRow): Promise<{ reason: string; message: string } | null> {
+    if (order.documentId) return { reason: 'order_posted', message: `it is already posted (${order.documentNumber ?? 'invoice'}). Send events (refunded, cancelled) to change it.` };
+    if (order.status !== 'needs_review') return { reason: 'order_not_held', message: `it is ${order.status}, not held for review. Only a held order can be corrected.` };
+    if (actor.kind === 'bookone_site') return { reason: 'website_order', message: 'BookOne website orders cannot be replaced.' };
+    if ((order.fulfilment?.shipments?.length ?? 0) > 0) return { reason: 'order_dispatched', message: 'it has already been dispatched.' };
+    return null;
+  }
+
+  /** Take in a new order, or a corrected one that replaces `replacing` (held, not posted). */
+  private async intakeOrder(actor: CommerceActor, input: OrderInput, idempotencyKey: string, payloadHash: string, replacing: OrderRow | null) {
+    if (replacing) {
+      // Give back the stock the old version held; the corrected one holds its own.
+      await this.releaseHold(actor, replacing);
+    }
+    const preview = await this.previewOrder(actor, input);
     let status: OrderStatus = 'received';
     let reviewReason: string | null = null;
     const unrepresentable = this.posting.handlesStoreTax ? null : representabilityIssue(input);
     if (!preview.ok) {
       status = 'needs_review';
-      reviewReason = preview.issues.filter((i) => i.blocking).map((i) => i.message).join(' ');
+      reviewReason = joinReasons(preview.issues.filter((i) => i.blocking).map((i) => i.message));
     } else if (unrepresentable) {
       status = 'needs_review';
       reviewReason = unrepresentable;
@@ -1070,7 +1107,7 @@ export class CommerceService {
     }
 
     const order: OrderRow = {
-      id: randomUUID(),
+      id: replacing?.id ?? randomUUID(),
       tenantId: actor.tenantId,
       connectionId: actor.connectionId,
       externalId: input.externalId,
@@ -1087,7 +1124,7 @@ export class CommerceService {
       documentNumber: null,
       fulfilment: { ...EMPTY_FULFILMENT, shipments: [] },
       lastAppliedVersion: input.sourceVersion ?? null,
-      createdAt: nowIso(),
+      createdAt: replacing?.createdAt ?? nowIso(),
       updatedAt: nowIso(),
       lines: (input.lines ?? []).map((line) => ({
         id: randomUUID(),
@@ -1103,7 +1140,25 @@ export class CommerceService {
       })),
     };
 
-    await this.store.insertOrder(order);
+    if (replacing) {
+      if (!this.store.replaceHeldOrder || !(await this.store.replaceHeldOrder(order))) {
+        fail('CONFLICT', 'This store order ID already exists with a different payload, and it was posted meanwhile.', { reason: 'order_posted' });
+      }
+      await this.store.insertActivity({
+        id: randomUUID(),
+        tenantId: actor.tenantId,
+        connectionId: actor.connectionId,
+        actorUserId: actor.userId,
+        action: 'order.replaced',
+        entity: 'order',
+        entityId: order.id,
+        detail: { externalId: order.externalId, before: replacing.total, after: order.total },
+        createdAt: nowIso(),
+      });
+      await this.emitOrder(actor.tenantId, actor.connectionId, order, 'replaced');
+    } else {
+      await this.store.insertOrder(order);
+    }
     let reservationStatus: string | null = null;
     if (input.reservationId) {
       // WP3: the reservation's hold becomes this order's hold, atomically per product row.
@@ -1127,7 +1182,11 @@ export class CommerceService {
       await this.tryPostInvoice(actor, order, preview);
     }
 
-    const receipt = { ...this.orderReceipt(order, 'accepted_for_processing'), ...(input.reservationId ? { reservationId: input.reservationId, reservationStatus } : {}) };
+    const receipt = {
+      ...this.orderReceipt(order, 'accepted_for_processing'),
+      ...(input.reservationId ? { reservationId: input.reservationId, reservationStatus } : {}),
+      ...(replacing ? { replaced: true } : {}),
+    };
     await this.store.putIdempotency(actor.tenantId, actor.connectionId, idempotencyKey, {
       payloadHash,
       orderId: order.id,
@@ -1145,18 +1204,24 @@ export class CommerceService {
     this.need(actor, 'order');
     const order = await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, externalId);
     if (!order) fail('NOT_FOUND', 'Order was not found.');
-    // WP5: the receipt fields plus lines, payment, invoice and shipments.
-    return { ...this.orderReceipt(order, order.status), ...orderView(order) };
+    // WP5: the receipt fields plus lines, payment, invoice and shipments; and every event received for it (Areloo issue 3).
+    const events = (await this.store.listOrderEvents?.(actor.tenantId, actor.connectionId, order.id)) ?? [];
+    return { ...this.orderReceipt(order, order.status), ...orderView(order), events: events.map(eventView) };
   }
 
-  async applyEvent(actor: CommerceActor, externalId: string, input: OrderEventInput) {
+  /**
+   * `replay`: a waiting event applied after its order posted (it passed the version check when it arrived); `legacy` also
+   * re-applies a refund recorded before v2.80.5 on a held order and never booked.
+   */
+  async applyEvent(actor: CommerceActor, externalId: string, input: OrderEventInput, opts: { replay?: boolean; legacy?: boolean } = {}) {
     this.need(actor, 'lifecycle');
     if (actor.inboundPaused) fail('INBOUND_PAUSED', 'Inbound order events are paused for this connection.');
+    assertShape(EVENT_SHAPE, input);
     const issues = validateEvent(input);
     if (issues.length) fail('VALIDATION', issues[0]!.message, { issues });
     const order = await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, externalId);
     if (!order) fail('NOT_FOUND', 'Order was not found.');
-    if (isStaleVersion(order.lastAppliedVersion, input.sourceVersion)) {
+    if (!opts.replay && isStaleVersion(order.lastAppliedVersion, input.sourceVersion)) {
       fail('CONFLICT', 'This event is older than the last applied store version.', {
         lastAppliedVersion: order.lastAppliedVersion,
         sourceVersion: input.sourceVersion,
@@ -1164,7 +1229,12 @@ export class CommerceService {
     }
 
     const existingEvent = await this.store.getEvent(actor.tenantId, actor.connectionId, input.externalEventId);
-    if (existingEvent?.status === 'applied') return this.orderReceipt(order, order.status);
+    if (existingEvent && existingEvent.orderId !== order.id) {
+      fail('CONFLICT', `Event ${input.externalEventId} was already received for another order.`);
+    }
+    if (existingEvent?.status === 'applied' && !opts.legacy) return this.orderReceipt(order, order.status);
+    if (existingEvent?.status === 'superseded') return this.orderReceipt(order, order.status);
+    if (existingEvent?.status === 'waiting' && !opts.replay) return this.orderReceipt(order, order.status);
 
     let eventId = existingEvent?.id;
     if (!existingEvent) {
@@ -1189,6 +1259,33 @@ export class CommerceService {
         if (raced?.status === 'applied') return this.orderReceipt(order, order.status);
         eventId = raced?.id ?? eventId;
       }
+    }
+
+    // Areloo issue 3: a refund or fulfilment for an order with no invoice yet waits, shown on the order, and is applied once
+    // (by externalEventId) right after the order posts. A cancelled order never posts, so it drops them.
+    if (!order.documentId && (input.kind === 'refunded' || (input.kind === 'fulfilled' && order.status !== 'paid')) && eventId) {
+      if (order.status === 'cancelled') {
+        await this.store.updateEvent(eventId, { status: 'superseded', result: { reason: 'The order was cancelled before it was posted.' } });
+        return this.orderReceipt(order, order.status);
+      }
+      if (input.kind === 'refunded') {
+        const amount = parseMoney(input.amount ?? '0', 'Refund amount');
+        if (amount <= 0 || amount - Number(order.total) > 0.01) {
+          await this.store.updateEvent(eventId, { status: 'rejected', result: { error: 'Refund amount is not valid against the order total.' } });
+          fail('VALIDATION', `Refund amount ${moneyString(amount)} is not valid against the order total ${order.total}.`);
+        }
+        holdForReview(
+          order,
+          `Refunded by the website (${moneyString(amount)}), not posted. Cancel this order instead of confirming it; if it is posted, the refund is booked right after the invoice.`,
+        );
+      } else {
+        holdForReview(order, 'Fulfilled by the website before it was posted. It is applied once the order posts.');
+      }
+      await this.store.updateEvent(eventId, { status: 'waiting', result: { waitingFor: 'posting', status: order.status } });
+      order.updatedAt = nowIso();
+      await this.store.updateOrder(order);
+      await this.emitOrder(actor.tenantId, actor.connectionId, order, `event:${input.kind}:waiting`);
+      return this.orderReceipt(order, order.status);
     }
 
     const linesBefore = order.lines.map((line) => ({ ...line }));
@@ -1227,6 +1324,7 @@ export class CommerceService {
         }
         await this.releaseHold(actor, order);
         if (order.fulfilment) order.fulfilment.status = 'cancelled';
+        if (!order.documentId) await this.supersedeWaiting(actor, order);
       } else if (input.kind === 'paid') {
         if (order.status === 'received' || order.status === 'needs_review') {
           order.snapshot.payment = { ...(order.snapshot.payment ?? { status: 'paid' }), status: 'paid' };
@@ -1335,6 +1433,50 @@ export class CommerceService {
     const fresh = (await this.store.getOrderByExternalId(operator.tenantId, connectionId, order.externalId)) ?? order;
     await this.audit(operator, connectionId, 'order.retry', 'order', fresh.id, { externalId: fresh.externalId, status: fresh.status });
     return this.orderReceipt(fresh, fresh.status);
+  }
+
+  /** Waiting refunds and fulfilments of a cancelled, never-posted order are dropped (they have nothing to book against). */
+  private async supersedeWaiting(actor: CommerceActor, order: OrderRow) {
+    const events = (await this.store.listOrderEvents?.(actor.tenantId, actor.connectionId, order.id)) ?? [];
+    for (const e of events.filter((x) => x.status === 'waiting')) {
+      await this.store.updateEvent(e.id, { status: 'superseded', result: { reason: 'The order was cancelled before it was posted.' } });
+    }
+  }
+
+  /**
+   * The order has just posted: apply its waiting events in the order they happened, once each (Areloo issue 3), and any refund
+   * recorded before v2.80.5 while it was held and never booked. An event BookOne refuses holds the order for review (Retry).
+   */
+  private async applyWaitingEvents(actor: CommerceActor, order: OrderRow) {
+    if (!order.documentId || !this.store.listOrderEvents) return;
+    const events = await this.store.listOrderEvents(actor.tenantId, actor.connectionId, order.id);
+    const due: Array<{ event: (typeof events)[number]; legacy: boolean }> = [];
+    for (const event of events) {
+      if (event.status === 'waiting') due.push({ event, legacy: false });
+      else if (event.kind === 'refunded' && event.status === 'applied' && (event.result as { status?: string } | null)?.status === 'needs_review') {
+        const refundId = (event.payload as { externalRefundId?: string }).externalRefundId ?? event.externalEventId;
+        const refund = await this.store.getRefund(actor.tenantId, actor.connectionId, refundId);
+        if (refund && !refund.documentId) due.push({ event, legacy: true });
+      }
+    }
+    if (!due.length) return;
+    due.sort((a, b) => a.event.effectiveAt.localeCompare(b.event.effectiveAt) || (a.event.createdAt ?? '').localeCompare(b.event.createdAt ?? ''));
+    for (const { event, legacy } of due) {
+      try {
+        await this.applyEvent(actor, order.externalId, event.payload as unknown as OrderEventInput, { replay: true, legacy });
+      } catch (error) {
+        const message = staffMessage(error, 'BookOne could not apply this event.', { orderId: order.id, eventId: event.id });
+        await this.store.updateEvent(event.id, { status: 'retryable', result: { error: message, previousStatus: 'posted' } });
+        const fresh = await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, order.externalId);
+        if (fresh) {
+          holdForReview(fresh, `${event.kind === 'refunded' ? 'Refund' : 'Event'} was not booked in BookOne: ${message}`);
+          fresh.updatedAt = nowIso();
+          await this.store.updateOrder(fresh);
+        }
+      }
+    }
+    const fresh = await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, order.externalId);
+    if (fresh) Object.assign(order, fresh);
   }
 
   reservations(): never {
@@ -2038,6 +2180,7 @@ export class CommerceService {
     },
   ) {
     this.need(actor, 'lifecycle');
+    assertShape(RETURN_SHAPE, input);
     const returnId = String(input.externalReturnId ?? '').trim();
     if (!returnId) fail('VALIDATION', 'externalReturnId is required.');
     const order = await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, externalId);
@@ -2687,12 +2830,14 @@ export class CommerceService {
   async listWebOrders(operator: OperatorActor, connectionId: string) {
     await this.requireConnection(operator.tenantId, connectionId);
     const orders = await this.store.listOrders(operator.tenantId, connectionId);
-    return orders.map((order) => this.webOrderView(order));
+    const events = (await this.store.listEventsForOrders?.(operator.tenantId, connectionId, orders.map((o) => o.id))) ?? [];
+    return orders.map((order) => this.webOrderView(order, events));
   }
 
   async getWebOrder(operator: OperatorActor, connectionId: string, orderId: string) {
     const order = await this.requireWebOrder(operator, connectionId, orderId);
-    return { ...this.webOrderView(order), snapshot: order.snapshot };
+    const events = (await this.store.listOrderEvents?.(operator.tenantId, connectionId, order.id)) ?? [];
+    return { ...this.webOrderView(order, events), snapshot: order.snapshot };
   }
 
   /** Staff confirmed the order (stock already held for COD / bank transfer). */
@@ -3106,11 +3251,12 @@ export class CommerceService {
       await this.store.updateOrder(order);
       await this.emitOrder(actor.tenantId, actor.connectionId, order, 'posted');
       await this.emitStock(actor, quote.lines.map((l) => l.productId));
+      await this.applyWaitingEvents(actor, order);
       return true;
     } catch (error) {
       if (consumed) await this.store.settleCommitments?.(actor.tenantId, order.id, 'active');
       order.status = 'needs_review';
-      order.reviewReason = error instanceof Error ? error.message : 'BookOne could not post this order. Nothing was posted.';
+      order.reviewReason = staffMessage(error, 'BookOne could not post this order because of an internal error; support has the details. Nothing was posted.', { orderId: order.id });
       order.updatedAt = nowIso();
       await this.store.updateOrder(order);
       return false;
@@ -3178,7 +3324,7 @@ export class CommerceService {
     };
   }
 
-  private webOrderView(order: OrderRow) {
+  private webOrderView(order: OrderRow, events: CommerceEventRow[] = []) {
     const snap = order.snapshot;
     const f = order.fulfilment ?? EMPTY_FULFILMENT;
     return {
@@ -3205,6 +3351,8 @@ export class CommerceService {
       paymentStatus: snap.payment?.status ?? 'pending',
       status: order.status,
       reviewReason: order.reviewReason,
+      reviewReasons: reviewReasonsOf(order.reviewReason),
+      events: events.filter((e) => e.orderId === order.id).map(eventView),
       fulfilment: f,
       stock: f.stock ?? 'none',
       documentNumber: order.documentNumber,
@@ -3393,10 +3541,10 @@ export class CommerceService {
       await this.store.updateOrder(order);
       return;
     }
-    const preview = await this.validateOrder(actor, input);
+    const preview = await this.previewOrder(actor, input);
     if (!preview.ok) {
       order.status = 'needs_review';
-      order.reviewReason = preview.issues.filter((i) => i.blocking).map((i) => i.message).join(' ');
+      order.reviewReason = joinReasons(preview.issues.filter((i) => i.blocking).map((i) => i.message));
       await this.store.updateOrder(order);
       return;
     }
@@ -3485,10 +3633,12 @@ export class CommerceService {
     } catch (error) {
       if (consumed) await this.store.settleCommitments?.(actor.tenantId, order.id, 'active');
       order.status = 'needs_review';
-      order.reviewReason = error instanceof Error ? error.message : 'BookOne posting failed. No duplicate journals were created.';
+      order.reviewReason = `BookOne could not post the invoice: ${staffMessage(error, 'an internal error; support has the details. No journals were created.', { orderId: order.id })}`;
       order.updatedAt = nowIso();
       await this.store.updateOrder(order);
+      return;
     }
+    await this.applyWaitingEvents(actor, order);
   }
 
   private orderReceipt(order: OrderRow, processing: string) {
@@ -3499,6 +3649,8 @@ export class CommerceService {
       status: order.status,
       externalId: order.externalId,
       reviewReason: order.reviewReason,
+      // Areloo issue 4: each reason with a stable code (posting_preview, total_mismatch, unmapped_sku, ...).
+      reviewReasons: reviewReasonsOf(order.reviewReason),
       documentId: order.documentId,
       documentNumber: order.documentNumber,
       lastAppliedVersion: order.lastAppliedVersion,

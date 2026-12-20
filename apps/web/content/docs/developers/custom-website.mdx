@@ -46,8 +46,9 @@ curl -sS -H "Authorization: Bearer $BOOKONE_KEY" "$BOOKONE_BASE/connection"
 |---|---|
 | Auth | `Authorization: Bearer bkc_…`. The key is a server secret: never put it in browser code, theme files or logs. Rotate keeps the old key valid for 24 hours; revoke ends it at once. |
 | Scopes | `catalog` (products, changes), `inventory` (stock), `order` (submit and read orders), `lifecycle` (order events). |
-| Money | Decimal string with 2 decimals: `"1250.00"`. |
-| Quantities | Decimal strings: `"2"`, `"0.5"`. |
+| Money | Decimal **string** with at most 2 decimals: `"1250.00"`, never `1250`. |
+| Quantities | Whole-number **string**: `"2"`, never `2`. Fractional quantities are not supported in v1 (the order is held for review). |
+| JSON types | **Every amount and quantity is a JSON string**, including `quantity`, `payment.amount`, `payment.gatewayFee`, `fees[].amount` and `delivery.fee`. A number, boolean or object where the spec says string is refused with `422 VALIDATION` before anything is stored (see [Wrong types are refused](#wrong-types-are-refused)). `delivery.weightGrams` is the one integer. Unknown fields are ignored; `null` on an optional field counts as not sent. |
 | Time | ISO 8601 with offset. |
 | IDs | Opaque strings. Do not parse them. |
 | Paging | `cursor` and `limit` (default 50, max 250). Responses are `{ items, nextCursor }`; `nextCursor` is `null` at the end. |
@@ -218,6 +219,38 @@ curl -sS -X POST "$BOOKONE_BASE/orders" \
 - The response is **202 Accepted** with a receipt. 202 means BookOne has the order; read `status` to see what happened. Use `POST /orders/validate` with the same body for a side-effect-free check.
 - Lost response? Send the same body with the same `Idempotency-Key`.
 
+### Wrong types are refused
+
+BookOne checks the JSON types of the whole body against the spec **before it stores anything**, on `POST /orders`, `POST /orders/validate`, `POST /orders/{externalId}/events` and `POST /orders/{externalId}/returns`. BookOne never converts a number: a float such as `0.1 + 0.2` cannot be turned back into the amount you meant. This request:
+
+```json
+{ "lines": [{ "externalLineId": "1", "sku": "ARELOO-COURSE", "quantity": 1, "unitPrice": "23900.00" }] }
+```
+
+is answered `422`, nothing is stored, and `POST /orders/validate` gives the same answer:
+
+```json
+{
+  "ok": false,
+  "code": "VALIDATION",
+  "error": "lines[0].quantity: quantity must be a string, e.g. \"1\". All amounts and quantities are JSON strings in v1.",
+  "requestId": "7d1f0c9e-1b0a-4c8e-9a51-1f2b3c4d5e6f",
+  "details": {
+    "issues": [
+      {
+        "code": "invalid_field",
+        "field": "lines[0].quantity",
+        "message": "quantity must be a string, e.g. \"1\". All amounts and quantities are JSON strings in v1.",
+        "expected": "string",
+        "received": "number"
+      }
+    ]
+  }
+}
+```
+
+`details.issues` names every wrong field at once. Send `"quantity": "1"` and the order goes through. A body that is not JSON at all is `422` with `invalid_json`.
+
 ### More order details (all optional)
 
 `displayNumber`, `channelCustomerId`, `customerId`, `customerGroup`, `shippingAddress` and `billingAddress` (`name`, `phone`, `line1`, `line2`, `city`, `district`, `province`, `postalCode`, `country`), `delivery` (`method`, `carrier`, `fee`, `weightGrams`, `notes`), `reservationId`, `discounts[]` (`code`, `type`, `amount`), `fees[]` (`kind`, `amount`), `attachments[]`, `customerNote`, `marketing`, line `listPrice` and `description`, and `payment.gatewayFee`.
@@ -230,11 +263,59 @@ curl -sS -X POST "$BOOKONE_BASE/orders" \
 | status | Meaning |
 |---|---|
 | `received` | Taken in. Waiting for payment, or the connection is in Preview |
-| `needs_review` | Staff must check it (`reviewReason` says why: stock, totals, tax, unmapped SKU). Nothing was posted |
+| `needs_review` | Held: staff must check it, or the connection is in posting preview. `reviewReasons` says why. Nothing was posted |
 | `posted` | A sales invoice exists (`documentNumber`); stock is deducted |
 | `paid`, `fulfilled`, `cancelled`, `refunded`, `partially_refunded` | Later states |
 
 `GET /orders/{externalId}` returns the same receipt plus `paymentStatus`, `stock` and `fulfilment`.
+
+### Why an order is held (`reviewReasons`)
+
+Every receipt and `GET /orders/{externalId}` carry `reviewReasons`: a list (empty when the order is not held) with one entry per reason, each with a stable `code` and a plain `message`. `reviewReason` keeps the same reasons as one text, separated by ` | `.
+
+```json
+"reviewReasons": [
+  { "code": "posting_preview", "message": "Connection posting is in preview. Enable posting after mappings are checked." },
+  { "code": "total_mismatch", "message": "Stated total 23900.00 does not match computed 22900.00.", "field": "total", "stated": "23900.00", "computed": "22900.00" }
+]
+```
+
+| code | Meaning | What your site can do |
+|---|---|---|
+| `posting_preview` | The connection is in posting preview (below). A normal hold, not a broken order | Nothing; tell your admins BookOne is still being set up |
+| `total_mismatch` | `total` differs from lines + shipping − discounts + tax (`stated`, `computed`) | Fix your totals and [send the corrected order](#correcting-a-held-order) |
+| `invalid_quantity`, `invalid_amount` | A quantity or amount could not be read (`field`), for example a fractional quantity | Send the corrected order |
+| `unmapped_sku`, `archived_sku` | The SKU (`sku`, `field`) is not a product BookOne sells on this channel | Ask BookOne staff to publish or map it |
+| `currency_mismatch`, `missing_field`, `duplicate_line_id` | The order itself is wrong | Send the corrected order |
+| `tax_not_representable` | Store tax that BookOne cannot book on this path | Ask BookOne staff |
+| `stock_unavailable` | Not enough stock in BookOne | Staff decide |
+| `payment_pending`, `payment_failed`, `payment_slip_uploaded` | Payment state (not always a hold) | Send `paid` or `payment_failed` events |
+| `refund_waiting`, `fulfilment_waiting` | Your refund or fulfilment arrived before the order was posted (`amount`) | Nothing; see [events](#events-from-your-website) |
+| `event_not_booked`, `event_invalid` | BookOne could not book a cancel or refund | Staff retry or fix it |
+| `posting_failed` | BookOne could not post the invoice (closed period, setup) | Staff fix it and retry |
+| `other` | Anything else | Show the `message` to your admins |
+
+New codes may be added in v1: treat a code you do not know like `other`.
+
+### Posting preview
+
+A new connection starts in **posting preview** (Channels → the connection → Settings → **Posting**). In preview BookOne:
+
+- **stores** every order, its lines, customer, payment and events, checks it (totals, SKUs, stock) and shows it in **E-commerce → Online orders**;
+- **never posts** anything: no invoice, no journal, no stock movement, no payment. Each order is held with `posting_preview`;
+- still answers `202` and returns receipts, so you can build and test your integration against real data.
+
+An Owner or Admin switches the connection to **Posting** once the products are mapped and a few test orders look right. Orders received during preview **stay held**: staff open each one and either **Retry posting** (it posts as it was received, then any waiting events) or **Cancel order**. Orders sent after the switch post on arrival.
+
+### Correcting a held order
+
+**Retry posting** in BookOne re-checks the stored order against BookOne's current products, mappings and settings. It never changes what your website sent, so an order held for bad data (a wrong total, a wrong type) fails the same way until you send it again.
+
+To correct it, send `POST /orders` again with the **same `externalId`**, the corrected body and a **new `Idempotency-Key`**:
+
+- If BookOne holds the order for review and has not posted it, the corrected order **replaces** it (same BookOne order, new lines and totals; any events already received stay with it). The receipt has `replaced: true` and staff see the change in the channel's Activity.
+- Otherwise BookOne answers `409 CONFLICT` and keeps the order as it is. `details.reason` says why: `order_posted` (send events instead), `order_not_held`, `order_dispatched` or `website_order`.
+- The same `Idempotency-Key` with a different body is always `409`.
 
 ### Payment methods and settlement
 
@@ -286,9 +367,20 @@ Staff work web orders on the **Orders** tab: Confirm, Mark paid, Dispatch (couri
 
 If BookOne cannot book a cancel or refund, the order moves to **needs review** with the reason and staff use **Retry**; your call still gets a receipt.
 
+**Events on an order that is not posted yet** (held for review, in posting preview, or waiting for payment):
+
+- `refunded` and `fulfilled` **wait**. The order is held with `refund_waiting` or `fulfilment_waiting`, staff see a **Refunded by website** flag, and the event shows with `status: "waiting"` in `GET /orders/{externalId}`. Nothing is booked.
+- If staff **cancel** the order, waiting events become `superseded` and nothing is ever booked (the usual end for a refunded order that was never posted).
+- If the order **posts** instead, BookOne applies its waiting events right after the invoice, in the order they happened, **once each** (keyed by `externalEventId`; a refund also by `externalRefundId`). A refunded order therefore ends with an invoice and a matching credit note.
+- A refund larger than the order total is refused with `422`.
+- `cancelled`, `paid`, `payment_failed`, `payment_pending_verification` and `address_updated` apply at once, as for a posted order.
+
+Sending the same event again is safe: it changes nothing and returns the current receipt.
+
 ### Read orders
 
 - `GET /orders/{externalId}` returns the status plus `lines` (with `fulfilledQuantity`, `refundedAmount`), `payment` (`method`, `status`, `externalRef`, `gatewayFee`), `invoice` (`documentNumber`), `shippingAddress`, `delivery`, `discounts`, `fees` and `fulfilment.shipments` (each with its `lines`).
+- `GET /orders/{externalId}` also returns `events`: every event BookOne received for the order, oldest first, each with `externalEventId`, `kind`, `status` (`applied`, `waiting`, `superseded`, `retryable`, `rejected`), `effectiveAt`, `receivedAt`, `amount`, `reason` and `note`.
 - `GET /orders?updatedSince=…&status=…&cursor=…` lists this channel's orders for nightly reconciliation.
 - `GET /orders/{externalId}/invoice` returns `{ documentNumber, issuedAt, total, pdfUrl }`. `pdfUrl` is a public page for the invoice that the customer can print or save as PDF. It does not expire.
 
@@ -353,6 +445,14 @@ do {
 A longer sample lives at `docs/commerce/quickstart-node.mjs` in the BookOne repository.
 
 ## Changelog
+
+- **2026-12-20 (BookOne 2.81.0, spec 1.5.0)**: From an end-to-end test by a custom website.
+  - Wrong JSON types (a number where the spec says string, for example `"quantity": 1`) are refused with `422 VALIDATION` and `details.issues` (`invalid_field`, `field`, `expected`, `received`) before anything is stored, on `/orders`, `/orders/validate`, events and returns. Before, such an order was taken in and held with an internal error as its reason. A body that is not JSON is `422` (it was read as an empty body).
+  - `reviewReasons` on receipts and `GET /orders/{externalId}`: each reason with a stable `code` (`posting_preview`, `total_mismatch`, `unmapped_sku`, …). A total is no longer compared when a line could not be read.
+  - Events on an order that is not posted: `refunded` and `fulfilled` wait and apply once after the order posts, or are `superseded` when it is cancelled. Before, a refund on a held order was accepted and never applied. `GET /orders/{externalId}` lists the order's `events`.
+  - A corrected `POST /orders` (same `externalId`, new body, new `Idempotency-Key`) replaces an order that is held and not posted (`replaced: true`); otherwise `409` with `details.reason`.
+  - Error code `INTERNAL` (500) for a fault in BookOne; the response carries only a plain message and `requestId`.
+  - **Breaking for v1 clients?** Only for clients that sent numbers where the spec says string: those calls were already failing (held orders) and now get `422`. Every other change adds fields or codes.
 
 - **2026-11-26 (BookOne 2.23.0)**: Reservations (`/reservations`, `reservationId` on orders), webhooks (`/webhooks`, signed, retried 24 h, delivery log), change-feed `?kinds=`, `entityId`, `occurredAt` and kinds `image`, `category`, `brand`, `reservation`, `customer` (`variant` as a filter). Orders: address, delivery, coupons, fees, attachments, note, `displayNumber`, `gatewayFee`; events `payment_pending_verification`, `payment_failed`, `address_updated`; `GET /orders`, full `GET /orders/{id}`, `/invoice`, `/returns`. Customers (`PUT/GET /customers/{id}`, `/customers/{id}/orders` incl. POS). `/inventory` adds `lowStockThreshold` and `incoming`. `include=stats`, `/catalog/related`, `/catalog/new-arrivals`, `GET /health`, `Idempotency-Key` on every write, scope aliases, API call log.
 - **2026-11-26 (BookOne 2.22.0)**: Pricing. Price lists per channel and per customer group, was prices (`compareAtPrice`), scheduled sales (`sale`), quantity prices (`tiers`) and `effectivePrice` on every price. New `GET /pricing?sku=` for up to 100 SKUs, `customerGroup=` on catalog and pricing calls, change kind `price`. `/orders/validate` adds a non-blocking `PRICE_MISMATCH` issue (the order is still accepted). Capabilities `priceExport`, `priceLists`, `salePrices`, `priceTiers`, `customerGroupPricing` are now `true`.

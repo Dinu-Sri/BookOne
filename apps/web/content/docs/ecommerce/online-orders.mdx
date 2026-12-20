@@ -45,6 +45,27 @@ A website order has no **Mark paid** button. The money is followed in receivable
 
 These arrive through the Commerce API, with the shop's own prices. BookOne posts them when the shop says they're paid. Cash on delivery and bank transfer orders hold their stock until **Mark paid**. See [Channels](/docs/ecommerce) for how each shop is connected.
 
+### Why an order is held
+
+An order the shop sent that BookOne can't post is marked **Needs review**. Open it: each reason is on its own line, such as "Connection posting is in preview", "Stated total 23900.00 does not match computed 22900.00" or "Line 1 (SKU-1): quantity must be a JSON string". Then:
+
+- **Posting preview.** A new connection only collects orders until an Owner or Admin switches it to **Posting** (Channels → the connection → Settings). Nothing is posted in preview. After the switch, open each held order and **Retry posting** or **Cancel order**.
+- **A problem with the order itself** (a wrong total, a quantity BookOne can't read). **Retry posting** checks the same order again, so it fails again. Ask the shop's developer to send the corrected order: it replaces the held one.
+- **Unmapped SKU, stock or a closed period.** Fix it in BookOne, then **Retry posting**.
+
+### What the shop sent
+
+**From the website** on the order lists every event the shop sent (paid, cancelled, refunded, fulfilled and so on), with its time, amount, the shop's reason and what BookOne did with it:
+
+| Result | Meaning |
+|---|---|
+| **Applied** | Done |
+| **Waits for posting** | The order isn't posted yet. It's applied right after the order posts |
+| **Not needed (order cancelled)** | The order was cancelled before it was posted, so there was nothing to book |
+| **Refused, retry** | BookOne couldn't book it. The order is held; fix the reason and **Retry posting** |
+
+If the shop **refunds an order that isn't posted yet**, the order shows **Refunded by website** and "Refunded by the website, not posted". **Cancel the order.** If you post it instead, BookOne books the invoice and then the refund, so the two cancel out.
+
 ## What can go wrong
 
 | You see | What it means | What to do |
@@ -53,3 +74,5 @@ These arrive through the Commerce API, with the shop's own prices. BookOne posts
 | **Not confirmed within 48 hours, so its stock was released** | Nobody confirmed it in time | Confirm it (the stock is checked again) or cancel it |
 | **Not enough stock to confirm** | The stock sold after the hold ran out | Cancel it, or receive more stock and confirm again |
 | A posting error, such as a closed period | The invoice couldn't post | Fix the cause, then confirm again; the stock stays held |
+| **Refunded by website** on an order that isn't posted | The shop refunded it before BookOne posted it | **Cancel order** |
+| **Connection posting is in preview** | The connection only collects orders for now | Switch it to Posting when ready, then **Retry posting** or cancel each held order |

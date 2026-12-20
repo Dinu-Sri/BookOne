@@ -1,5 +1,7 @@
 import { EMPTY_FULFILMENT } from './fulfilment';
 import type { OrderInput, OrderRow } from './types';
+import type { CommerceEventRow } from './store';
+import { reviewReasonsOf } from './review-reasons';
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -58,6 +60,7 @@ export function orderView(order: OrderRow, invoiceUrl?: string | null) {
     displayNumber: s.displayNumber ?? order.externalId,
     status: order.status,
     reviewReason: order.reviewReason,
+    reviewReasons: reviewReasonsOf(order.reviewReason),
     placedAt: order.placedAt,
     currency: order.currency,
     total: order.total,
@@ -98,5 +101,27 @@ export function orderView(order: OrderRow, invoiceUrl?: string | null) {
     },
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
+  };
+}
+
+/**
+ * One event received for an order, as the website and staff see it (Areloo issue 3). status: applied; waiting (until the order
+ * is posted, then applied once); superseded (the order was cancelled before posting, nothing to book); retryable (BookOne refused
+ * it, the order is held for review); rejected (invalid, nothing changed); received (being applied).
+ */
+export function eventView(e: CommerceEventRow) {
+  const p = e.payload as { reason?: string; externalRefundId?: string; restock?: boolean };
+  const result = (e.result ?? {}) as { error?: string; reason?: string };
+  return {
+    externalEventId: e.externalEventId,
+    kind: e.kind,
+    status: e.status,
+    effectiveAt: e.effectiveAt,
+    receivedAt: e.createdAt ?? null,
+    amount: e.amount,
+    reason: typeof p.reason === 'string' ? p.reason : null,
+    externalRefundId: typeof p.externalRefundId === 'string' ? p.externalRefundId : null,
+    restock: Boolean(e.restock),
+    note: result.error ?? result.reason ?? null,
   };
 }

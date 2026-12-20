@@ -77,6 +77,11 @@ export type CommerceStore = {
   insertOrder(row: OrderRow): Promise<void>;
   updateOrder(row: OrderRow): Promise<void>;
   listOrders(tenantId: string, connectionId?: string, status?: string): Promise<OrderRow[]>;
+  /**
+   * A corrected order from the website replaces a held one (same id and external id): its total, payload, snapshot and lines.
+   * Only while it has no invoice; false when it was posted meanwhile.
+   */
+  replaceHeldOrder?(row: OrderRow): Promise<boolean>;
   /** R2c: the channel's order ids that start with `prefix` (a website's order numbers of one day). */
   listExternalIds?(tenantId: string, connectionId: string, prefix: string): Promise<string[]>;
 
@@ -87,6 +92,8 @@ export type CommerceStore = {
   getEvent(tenantId: string, connectionId: string, externalEventId: string): Promise<CommerceEventRow | null>;
   /** Events for one order (retry of refused cancels/refunds, QA-1126-18). */
   listOrderEvents?(tenantId: string, connectionId: string, orderId: string): Promise<CommerceEventRow[]>;
+  /** Events of several orders, oldest first (the order screen shows each order's events). */
+  listEventsForOrders?(tenantId: string, connectionId: string, orderIds: string[]): Promise<CommerceEventRow[]>;
   updateEvent(
     id: string,
     patch: { status: string; result?: Record<string, unknown> | null },
@@ -268,6 +275,8 @@ export type CommerceEventRow = {
   restock: boolean;
   payload: Record<string, unknown>;
   result: Record<string, unknown> | null;
+  /** When BookOne received it (set by the store). */
+  createdAt?: string;
 };
 
 export type CommerceRefundRow = {

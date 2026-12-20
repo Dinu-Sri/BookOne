@@ -1,3 +1,13 @@
+## 2026-12-20 — Commerce API intake fixes from the Areloo test (v2.81.0)
+
+- **Wrong JSON types refused**: a number where the API expects a string (`"quantity": 1`) is 422 `VALIDATION` with `details.issues` (`invalid_field`, field path) before anything is stored, on `/orders`, `/orders/validate`, events and returns; a body that is not JSON is 422. Before, the order was held with "a.trim is not a function".
+- **Plain reasons with codes**: reasons name the line and field, internal errors go to the log (API code `INTERNAL`, 500), several reasons show one per line, and receipts carry `reviewReasons` (`posting_preview`, `total_mismatch`, `unmapped_sku`, …).
+- **Events on unposted orders**: a refund or fulfilment waits and is applied once after the order posts, or is dropped when it is cancelled; Online orders lists every event and flags **Refunded by website**; `GET /orders/{id}` returns `events`.
+- **Corrected orders**: the same `externalId` with a new body and key replaces a held, unposted order; otherwise 409 with `details.reason`.
+- Commerce API spec 1.5.0, developer and staff help updated; E-commerce → Websites points custom websites to Channels and Developer API.
+- CoreGuard 2.30.0: check CG-C03 (website refund for a posted order not booked).
+- CHG: `docs/changes/CHG-20261220-commerce-api-intake.md`.
+
 ## 2026-12-20 — Handoff written (v2.80.4)
 
 - `docs/HANDOFF.md`: shipped releases, slice 3 brief (v2.81.0, migration 104), open points, roadmap after it, working notes. Pointer added to `.claude/CLAUDE.md`.

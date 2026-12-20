@@ -31,6 +31,19 @@ export type WebOrderView = {
   paymentStatus: string;
   status: string;
   reviewReason: string | null;
+  /** Each reason on its own, with a code (review-reasons.ts in @bookone/commerce). */
+  reviewReasons?: Array<{ code: string; message: string }>;
+  /** Every event the website sent for the order (refunds, cancellations, payments) and what became of it. */
+  events?: Array<{
+    externalEventId: string;
+    kind: string;
+    status: string;
+    effectiveAt: string;
+    receivedAt: string | null;
+    amount: string | null;
+    reason: string | null;
+    note: string | null;
+  }>;
   fulfilment: {
     status: string;
     confirmedAt?: string | null;
@@ -80,6 +93,32 @@ const FULFIL_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
+const EVENT_KIND: Record<string, string> = {
+  paid: 'Paid',
+  cancelled: 'Cancelled',
+  fulfilled: 'Fulfilled',
+  refunded: 'Refunded',
+  payment_pending_verification: 'Bank slip uploaded',
+  payment_failed: 'Payment failed',
+  address_updated: 'Address changed',
+};
+
+const EVENT_STATUS: Record<string, { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral' | 'info' }> = {
+  applied: { text: 'Applied', tone: 'success' },
+  waiting: { text: 'Waits for posting', tone: 'warning' },
+  superseded: { text: 'Not needed (order cancelled)', tone: 'neutral' },
+  retryable: { text: 'Refused, retry', tone: 'danger' },
+  rejected: { text: 'Rejected', tone: 'danger' },
+  received: { text: 'Received', tone: 'info' },
+};
+
+/** The order's reasons, one per line; older views without the list split the text. */
+const reasonsOf = (o: WebOrderView) =>
+  o.reviewReasons?.length ? o.reviewReasons.map((r) => r.message) : (o.reviewReason ?? '').split(' | ').filter(Boolean);
+
+/** The website refunded an order BookOne has not posted (Areloo issue 3): cancel rather than confirm. */
+const refundWaiting = (o: WebOrderView) => !o.documentNumber && (o.events ?? []).some((e) => e.kind === 'refunded' && e.status === 'waiting');
+
 const STOCK_LABEL: Record<string, string> = {
   committed: 'Held for this order',
   consumed: 'Deducted on invoice',
@@ -117,6 +156,7 @@ function matches(o: WebOrderView, filter: Filter, website = false): boolean {
 
 /** What staff should do next, in words. A BookOne website's order is confirmed (which posts it) rather than retried. */
 export function nextStepFor(o: WebOrderView, website = false): string {
+  if (refundWaiting(o) && !closed(o)) return 'Refunded by the website: cancel it';
   if (website && o.status === 'needs_review' && !o.documentNumber) return 'Confirm the order';
   if (o.status === 'needs_review') return 'Check the reason, then retry';
   if (closed(o)) return '—';
@@ -296,6 +336,7 @@ export function CommerceWebOrders({
                     </td>
                     <td>
                       <Badge tone={o.status === 'needs_review' ? 'warning' : closed(o) ? 'neutral' : 'info'}>{statusText(o, website)}</Badge>{' '}
+                      {refundWaiting(o) && !closed(o) ? <Badge tone="danger">Refunded by website</Badge> : null}{' '}
                       {FULFIL_LABEL[o.fulfilment.status] ?? o.fulfilment.status}
                     </td>
                     <td>{nextStepFor(o, website)}</td>
@@ -317,9 +358,20 @@ export function CommerceWebOrders({
           <h2 className="commerce-section-title" id={`order-detail-${open.id}`}>
             Order {open.displayNumber}
           </h2>
-          {open.reviewReason ? (
+          {reasonsOf(open).length === 1 ? (
             <p className={open.status === 'needs_review' && !waiting(open, website) ? 'form-error' : 'field-help'} role="status">
-              {open.reviewReason.replace('Inventory is not committed.', 'Stock is not held for it yet.')}
+              {reasonsOf(open)[0]!.replace('Inventory is not committed.', 'Stock is not held for it yet.')}
+            </p>
+          ) : reasonsOf(open).length > 1 ? (
+            <ul className={`commerce-reason-list ${open.status === 'needs_review' && !waiting(open, website) ? 'form-error' : 'field-help'}`} role="status">
+              {reasonsOf(open).map((r) => (
+                <li key={r}>{r.replace('Inventory is not committed.', 'Stock is not held for it yet.')}</li>
+              ))}
+            </ul>
+          ) : null}
+          {refundWaiting(open) && !closed(open) ? (
+            <p className="form-error" role="alert">
+              Refunded by the website, not posted. Cancel this order; if it is posted instead, BookOne books the invoice and then the refund.
             </p>
           ) : null}
           <dl className="commerce-sync-facts">
@@ -445,6 +497,46 @@ export function CommerceWebOrders({
             </table>
           </div>
 
+          {open.events?.length ? (
+            <>
+              <h3 className="commerce-section-title">From the website</h3>
+              <div className="commerce-table-scroll" tabIndex={0} role="region" aria-label="Events from the website">
+                <table className="commerce-table">
+                  <thead>
+                    <tr>
+                      <th>Event</th>
+                      <th>When</th>
+                      <th>Amount</th>
+                      <th>Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {open.events.map((e) => (
+                      <tr key={e.externalEventId}>
+                        <td>
+                          {EVENT_KIND[e.kind] ?? e.kind}
+                          <span className="field-help"> · {e.externalEventId}</span>
+                          {e.reason ? <span className="field-help"> · {e.reason}</span> : null}
+                        </td>
+                        <td>
+                          {when(e.effectiveAt)}
+                          {e.receivedAt && e.receivedAt.slice(0, 16) !== e.effectiveAt.slice(0, 16) ? (
+                            <span className="field-help"> · received {when(e.receivedAt)}</span>
+                          ) : null}
+                        </td>
+                        <td>{e.amount ? money(e.amount, open.currency) : '—'}</td>
+                        <td>
+                          <Badge tone={EVENT_STATUS[e.status]?.tone ?? 'neutral'}>{EVENT_STATUS[e.status]?.text ?? e.status}</Badge>
+                          {e.note && e.status !== 'applied' ? <span className="field-help"> · {e.note}</span> : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+
           {open.fulfilment.shipments.length ? (
             <ul className="commerce-key-list">
               {open.fulfilment.shipments.map((s) => (
@@ -469,7 +561,7 @@ export function CommerceWebOrders({
                     <input type="hidden" name="connectionId" value={connectionId} />
                     <input type="hidden" name="orderId" value={open.id} />
                     <input type="hidden" name="tab" value="orders" />
-                    <Button type="submit" variant="primary">
+                    <Button type="submit" variant={refundWaiting(open) ? 'secondary' : 'primary'}>
                       Retry posting
                     </Button>
                   </form>

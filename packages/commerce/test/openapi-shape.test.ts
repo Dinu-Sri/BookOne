@@ -42,6 +42,6 @@ describe('OpenAPI document', () => {
     expect(JSON.stringify(COMMERCE_OPENAPI)).toContain('PRICE_MISMATCH');
     expect(JSON.stringify(COMMERCE_OPENAPI)).toContain('X-BookOne-Signature');
     expect(JSON.stringify(COMMERCE_OPENAPI)).toContain('INSUFFICIENT_STOCK');
-    expect(COMMERCE_OPENAPI.info.version).toBe('1.4.0');
+    expect(COMMERCE_OPENAPI.info.version).toBe('1.5.0');
   });
 });

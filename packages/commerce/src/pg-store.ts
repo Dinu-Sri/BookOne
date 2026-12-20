@@ -619,6 +619,51 @@ export class PostgresCommerceStore implements CommerceStore {
     }
   }
 
+  async replaceHeldOrder(row: OrderRow) {
+    return db().transaction(async (tx) => {
+      const updated = await tx
+        .update(commerceOrders)
+        .set({
+          status: row.status,
+          reviewReason: row.reviewReason,
+          currency: row.currency,
+          total: row.total,
+          payloadHash: row.payloadHash,
+          snapshotJson: row.snapshot,
+          sourceVersion: row.sourceVersion,
+          sourceTimezone: row.sourceTimezone,
+          placedAt: new Date(row.placedAt),
+          fulfilmentJson: row.fulfilment ?? EMPTY_FULFILMENT,
+          lastAppliedVersion: row.lastAppliedVersion,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(commerceOrders.tenantId, row.tenantId), eq(commerceOrders.id, row.id), isNull(commerceOrders.documentId)))
+        .returning({ id: commerceOrders.id });
+      if (!updated.length) return false;
+      await tx.delete(commerceOrderLines).where(and(eq(commerceOrderLines.tenantId, row.tenantId), eq(commerceOrderLines.orderId, row.id)));
+      if (row.lines.length) {
+        await tx.insert(commerceOrderLines).values(
+          row.lines.map((line) => ({
+            id: line.id,
+            tenantId: row.tenantId,
+            orderId: row.id,
+            connectionId: row.connectionId,
+            externalLineId: line.externalLineId,
+            sku: line.sku,
+            bookoneProductId: line.bookoneProductId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            taxAmount: line.taxAmount,
+            discountAmount: line.discountAmount,
+            restockedQty: line.restockedQty,
+            refundedAmount: line.refundedAmount,
+          })),
+        );
+      }
+      return true;
+    });
+  }
+
   async updateOrder(row: OrderRow) {
     await db()
       .update(commerceOrders)
@@ -1111,6 +1156,22 @@ export class PostgresCommerceStore implements CommerceStore {
           eq(commerceOrderEvents.tenantId, tenantId),
           eq(commerceOrderEvents.connectionId, connectionId),
           eq(commerceOrderEvents.orderId, orderId),
+        ),
+      )
+      .orderBy(asc(commerceOrderEvents.createdAt));
+    return rows.map(eventFrom);
+  }
+
+  async listEventsForOrders(tenantId: string, connectionId: string, orderIds: string[]) {
+    if (!orderIds.length) return [];
+    const rows = await db()
+      .select()
+      .from(commerceOrderEvents)
+      .where(
+        and(
+          eq(commerceOrderEvents.tenantId, tenantId),
+          eq(commerceOrderEvents.connectionId, connectionId),
+          inArray(commerceOrderEvents.orderId, orderIds),
         ),
       )
       .orderBy(asc(commerceOrderEvents.createdAt));
@@ -1690,6 +1751,7 @@ function eventFrom(row: typeof commerceOrderEvents.$inferSelect): CommerceEventR
     restock: isOn(row.restock),
     payload: (row.payloadJson as Record<string, unknown>) ?? {},
     result: (row.resultJson as Record<string, unknown> | null) ?? null,
+    createdAt: row.createdAt.toISOString(),
   };
 }
 

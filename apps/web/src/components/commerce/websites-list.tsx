@@ -178,6 +178,11 @@ export function WebsitesList({ rows, canWrite, brandsWithout }: { rows: WebsiteR
           {filtered.length > 0 ? <Pager total={filtered.length} page={safe} setPage={setPage} /> : null}
         </div>
       </Card>
+      <p className="party-filter-note">
+        Only shops made in BookOne are listed here. A website of your own (custom-built, WooCommerce) connects through{' '}
+        <Link href="/ecommerce/channels">Channels</Link> and the <Link href="/ecommerce/developer">Developer API</Link>; its orders appear in{' '}
+        <Link href="/ecommerce/orders">Online orders</Link>.
+      </p>
     </div>
   );
 }

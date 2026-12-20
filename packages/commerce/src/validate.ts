@@ -7,6 +7,9 @@ export type ValidationIssue = {
   message: string;
   field?: string;
   blocking: boolean;
+  /** total_mismatch only. */
+  stated?: string;
+  computed?: string;
 };
 
 export type ValidationResult = {
@@ -41,54 +44,71 @@ export function validateOrderInput(
   }
 
   let lineNet = 0;
+  let unreadable = false;
   const mapped: ValidationResult['mapped'] = [];
   const seenLines = new Set<string>();
-  for (const line of input.lines ?? []) {
-    if (!line.externalLineId?.trim()) push('missing_line_id', 'Each line needs an immutable store line ID.', 'lines.externalLineId');
-    else if (seenLines.has(line.externalLineId)) push('duplicate_line_id', `Line ${line.externalLineId} is duplicated.`, 'lines.externalLineId');
+  const lines = Array.isArray(input.lines) ? input.lines : [];
+  lines.forEach((line, index) => {
+    // "Line 1 (SKU-1)": staff and the website read which line and which field (Areloo issue 2).
+    const label = `Line ${index + 1}${line.sku ? ` (${line.sku})` : ''}`;
+    const at = (name: string) => `lines[${index}].${name}`;
+    if (!line.externalLineId?.trim()) push('missing_line_id', `Each line needs an immutable store line ID; ${label.toLowerCase()} has none.`, at('externalLineId'));
+    else if (seenLines.has(line.externalLineId)) push('duplicate_line_id', `Line ${line.externalLineId} is duplicated.`, at('externalLineId'));
     else seenLines.add(line.externalLineId);
     let qty = 0;
     let price = 0;
     try {
-      qty = parseQty(line.quantity, `Quantity for ${line.sku || 'line'}`);
+      qty = parseQty(line.quantity, `${label}: quantity`);
     } catch (e) {
-      push('fractional_qty', e instanceof Error ? e.message : 'Invalid quantity.', 'lines.quantity');
+      unreadable = true;
+      push(/Fractional/.test(readable(e, '')) ? 'fractional_qty' : 'invalid_quantity', readable(e, `${label}: quantity could not be read.`), at('quantity'));
     }
     try {
-      price = parseMoney(line.unitPrice, `Unit price for ${line.sku || 'line'}`);
+      price = parseMoney(line.unitPrice, `${label}: unit price`);
     } catch (e) {
-      push('invalid_price', e instanceof Error ? e.message : 'Invalid unit price.', 'lines.unitPrice');
+      unreadable = true;
+      push('invalid_price', readable(e, `${label}: unit price could not be read.`), at('unitPrice'));
     }
-    const tax = line.taxAmount ? parseMoneySafe(line.taxAmount, 'tax', push) : 0;
-    const discount = line.discountAmount ? parseMoneySafe(line.discountAmount, 'discount', push) : 0;
+    const tax = line.taxAmount ? moneyOr(line.taxAmount, `${label}: tax`, at('taxAmount'), push, () => (unreadable = true)) : 0;
+    const discount = line.discountAmount ? moneyOr(line.discountAmount, `${label}: discount`, at('discountAmount'), push, () => (unreadable = true)) : 0;
     lineNet += qty * price - discount + tax;
     const mapping = opts.mappings.find((m) => m.sku === line.sku || m.externalProductId === line.sku);
     const product = mapping
       ? opts.products.find((p) => p.id === mapping.bookoneProductId)
       : opts.products.find((p) => p.sku === line.sku);
     if (!product) {
-      push('unmapped_sku', `SKU ${line.sku} is not mapped to a BookOne product.`, 'lines.sku');
+      push('unmapped_sku', `SKU ${line.sku} (line ${index + 1}) is not mapped to a BookOne product.`, at('sku'));
       mapped.push({ sku: line.sku, productId: null, quantity: qty, unitPrice: price });
     } else if (product.archived || !product.isActive) {
-      push('archived_sku', `SKU ${line.sku} is archived in BookOne.`, 'lines.sku');
+      push('archived_sku', `SKU ${line.sku} (line ${index + 1}) is archived in BookOne.`, at('sku'));
       mapped.push({ sku: line.sku, productId: product.id, quantity: qty, unitPrice: price });
     } else {
       mapped.push({ sku: line.sku, productId: product.id, quantity: qty, unitPrice: price });
     }
-  }
+  });
 
-  const shipping = input.shippingAmount ? parseMoneySafe(input.shippingAmount, 'shipping', push) : 0;
-  const orderDiscount = input.discountAmount ? parseMoneySafe(input.discountAmount, 'order discount', push) : 0;
-  const orderTax = input.taxAmount ? parseMoneySafe(input.taxAmount, 'order tax', push) : 0;
+  const markUnreadable = () => (unreadable = true);
+  const shipping = input.shippingAmount ? moneyOr(input.shippingAmount, 'Shipping', 'shippingAmount', push, markUnreadable) : 0;
+  const orderDiscount = input.discountAmount ? moneyOr(input.discountAmount, 'Order discount', 'discountAmount', push, markUnreadable) : 0;
+  const orderTax = input.taxAmount ? moneyOr(input.taxAmount, 'Order tax', 'taxAmount', push, markUnreadable) : 0;
   let stated = 0;
   try {
     stated = parseMoney(input.total, 'Order total');
   } catch (e) {
-    push('invalid_total', e instanceof Error ? e.message : 'Invalid total.', 'total');
+    unreadable = true;
+    push('invalid_total', readable(e, 'Order total could not be read.'), 'total');
   }
   const computed = lineNet + shipping - orderDiscount + orderTax;
-  if (stated && !almostEqual(stated, computed)) {
-    push('total_mismatch', `Stated total ${stated.toFixed(2)} does not match computed ${computed.toFixed(2)}.`, 'total');
+  // A total compared with lines that could not be read says nothing (Areloo issue 1: "computed 0.00").
+  if (!unreadable && stated && !almostEqual(stated, computed)) {
+    issues.push({
+      code: 'total_mismatch',
+      message: `Stated total ${stated.toFixed(2)} does not match computed ${computed.toFixed(2)}.`,
+      field: 'total',
+      blocking: true,
+      stated: stated.toFixed(2),
+      computed: computed.toFixed(2),
+    } as ValidationIssue);
   }
   if (input.payment?.status === 'failed') {
     issues.push({
@@ -109,11 +129,17 @@ export function validateOrderInput(
   };
 }
 
-function parseMoneySafe(value: string, label: string, push: (code: string, message: string, field?: string) => void): number {
+/** Our own validation message; anything else (a bug) becomes `fallback` so staff never read "a.trim is not a function". */
+function readable(error: unknown, fallback: string): string {
+  return error instanceof Error && (error as { code?: string }).code === 'VALIDATION' ? error.message : fallback;
+}
+
+function moneyOr(value: unknown, label: string, field: string, push: (code: string, message: string, field?: string) => void, onFail: () => void): number {
   try {
     return parseMoney(value, label);
   } catch (e) {
-    push('invalid_amount', e instanceof Error ? e.message : `Invalid ${label}.`, label);
+    onFail();
+    push('invalid_amount', readable(e, `${label} could not be read.`), field);
     return 0;
   }
 }

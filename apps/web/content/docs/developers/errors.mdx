@@ -14,14 +14,15 @@ Every error body includes `ok: false`, `code`, `error`, and `requestId`.
 | `UNAUTHENTICATED` | 401 | Issue or rotate the scoped key. Prefix-only display means the secret was already shown |
 | `FORBIDDEN` | 403 | The key lacks that scope (`catalog`, `inventory`, `order`, `lifecycle`) |
 | `NOT_FOUND` | 404 | Unknown route or order `externalId` |
-| `VALIDATION` | 400 / 422 | Fix the payload or query. Empty acknowledge batches and zero-item publish are refused; `updatedSince` must be ISO 8601; at most 100 SKUs per call |
-| `CONFLICT` | 409 | Same idempotency key with a different payload, or a second acknowledge ID for one BookOne product |
+| `VALIDATION` | 400 / 422 | Fix the payload or query. A field of the wrong JSON type (a number where the spec says string, such as `"quantity": 1`) is listed in `details.issues` with `code: invalid_field` and its `field` path; nothing was stored. A body that is not JSON is `invalid_json`. Empty acknowledge batches and zero-item publish are refused; `updatedSince` must be ISO 8601; at most 100 SKUs per call |
+| `CONFLICT` | 409 | Same idempotency key with a different payload, or a second acknowledge ID for one BookOne product. A changed order whose `externalId` exists: `details.reason` is `order_posted`, `order_not_held`, `order_dispatched` or `website_order` (a held, unposted order is replaced instead) |
 | `RATE_LIMITED` | 429 | Honor `Retry-After`. The limit is 600 requests per minute per key; watch `X-RateLimit-Remaining` |
 | `INBOUND_PAUSED` / `OUTBOUND_PAUSED` | 409 | Operator unpauses inbound orders or outbound stock |
 | `ACCOUNT_BLOCKED` | 403 | The BookOne company is read-only or suspended (`details.state`). Every call is refused until BookOne makes it active again; do not retry in a loop |
 | `CURSOR_EXPIRED` | 422 | Full `/inventory` snapshot, then `/changes` without the old cursor |
 | `RESERVATION_DISABLED` | 422 | Reservations stay off. Do not retry as a checkout hold |
 | `UNSUPPORTED` | 422 | Feature is out of v1 (FX, kits, Shopify, price export) |
+| `INTERNAL` | 500 | A fault in BookOne. The response has only a plain message and `requestId`; quote the `requestId` to support. Retrying with the same `Idempotency-Key` is safe |
 
 `304 Not Modified` is not an error: your `If-None-Match` ETag still matches, keep your copy.
 

@@ -14,3 +14,11 @@ CREATE TABLE price_lists (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_
 CREATE TABLE price_list_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, price_list_id uuid NOT NULL REFERENCES price_lists(id),
   product_id uuid NOT NULL, price varchar(32), sale_price varchar(32));
 ALTER TABLE business_documents ADD COLUMN IF NOT EXISTS brand_id uuid, ADD COLUMN IF NOT EXISTS location_id uuid;
+-- Website refunds and order events (migration 050), read by CG-C03.
+CREATE TABLE commerce_order_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, connection_id uuid NOT NULL REFERENCES commerce_connections(id),
+  order_id uuid NOT NULL REFERENCES commerce_orders(id), external_event_id varchar(80) NOT NULL, kind varchar(40) NOT NULL, status varchar(20) NOT NULL,
+  source_version varchar(80), effective_at timestamptz NOT NULL, amount varchar(32), restock varchar(1) NOT NULL DEFAULT '0', payload_json jsonb NOT NULL,
+  result_json jsonb, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE commerce_refunds (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, connection_id uuid NOT NULL REFERENCES commerce_connections(id),
+  order_id uuid NOT NULL REFERENCES commerce_orders(id), external_refund_id varchar(80) NOT NULL, amount varchar(32) NOT NULL, restock varchar(1) NOT NULL DEFAULT '0',
+  document_id uuid, created_at timestamptz NOT NULL DEFAULT now());

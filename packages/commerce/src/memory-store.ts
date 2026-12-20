@@ -311,6 +311,12 @@ export class MemoryCommerceStore implements CommerceStore {
     const i = this.orders.findIndex((o) => o.id === row.id);
     if (i >= 0) this.orders[i] = structuredClone(row);
   }
+  async replaceHeldOrder(row: OrderRow) {
+    const i = this.orders.findIndex((o) => o.id === row.id && o.tenantId === row.tenantId);
+    if (i < 0 || this.orders[i]!.documentId) return false;
+    this.orders[i] = structuredClone(row);
+    return true;
+  }
   async listOrders(tenantId: string, connectionId?: string, status?: string) {
     return this.orders.filter(
       (o) => o.tenantId === tenantId && (!connectionId || o.connectionId === connectionId) && (!status || o.status === status),
@@ -330,11 +336,15 @@ export class MemoryCommerceStore implements CommerceStore {
   }
   async insertEvent(row: CommerceEventRow) {
     if (await this.getEvent(row.tenantId, row.connectionId, row.externalEventId)) return 'duplicate';
-    this.events.push({ ...row, payload: { ...row.payload }, result: row.result ? { ...row.result } : null });
+    this.events.push({ ...row, payload: { ...row.payload }, result: row.result ? { ...row.result } : null, createdAt: row.createdAt ?? new Date().toISOString() });
     return 'inserted';
   }
   async listOrderEvents(tenantId: string, connectionId: string, orderId: string) {
     return this.events.filter((e) => e.tenantId === tenantId && e.connectionId === connectionId && e.orderId === orderId);
+  }
+  async listEventsForOrders(tenantId: string, connectionId: string, orderIds: string[]) {
+    const ids = new Set(orderIds);
+    return this.events.filter((e) => e.tenantId === tenantId && e.connectionId === connectionId && ids.has(e.orderId));
   }
 
   async getEvent(tenantId: string, connectionId: string, externalEventId: string) {

@@ -14,7 +14,9 @@ export type CommerceErrorCode =
   /** A website checkout whose total differs from BookOne's quote; the shop shows the new prices (R2c). */
   | 'PRICE_CHANGED'
   /** The BookOne company is read-only or suspended (the access gate, P0a); `details.state` says which. */
-  | 'ACCOUNT_BLOCKED';
+  | 'ACCOUNT_BLOCKED'
+  /** A fault in BookOne (500); the details are in BookOne's log under the requestId, never in the response. */
+  | 'INTERNAL';
 
 export class CommerceError extends Error {
   readonly code: CommerceErrorCode;
@@ -73,6 +75,8 @@ export function httpStatusFor(code: CommerceErrorCode): number {
     case 'INSUFFICIENT_STOCK':
     case 'PRICE_CHANGED':
       return 409;
+    case 'INTERNAL':
+      return 500;
     default:
       return 400;
   }

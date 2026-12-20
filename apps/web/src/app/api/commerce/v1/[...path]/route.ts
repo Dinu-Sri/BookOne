@@ -7,6 +7,7 @@ import {
   CURL_EXAMPLES,
   RATE_LIMIT_PER_MINUTE,
   etagFor,
+  isInternalError,
   parseInclude,
   type CatalogQuery,
   type CommerceActor,
@@ -28,8 +29,30 @@ function fail(err: unknown) {
     if (err.retryAfter) headers['Retry-After'] = String(err.retryAfter);
     return json(commerceErrorBody(err), err.httpStatus, headers);
   }
+  const requestId = crypto.randomUUID();
+  if (isInternalError(err)) {
+    // A fault in BookOne: the website gets a plain message and the requestId; the error stays in the server log.
+    console.error('[commerce-api] internal error', { requestId, error: err instanceof Error ? `${err.name}: ${err.message}` : String(err) });
+    return json({ ok: false, code: 'INTERNAL', error: 'BookOne could not process this request. Quote the requestId to support.', requestId }, 500);
+  }
   const message = err instanceof Error ? err.message : 'Commerce request failed.';
-  return json({ ok: false, code: 'VALIDATION', error: message, requestId: crypto.randomUUID() }, 400);
+  return json({ ok: false, code: 'VALIDATION', error: message, requestId }, 400);
+}
+
+/** The JSON body; an empty body is {}, a body that is not JSON is refused (it used to be read as {} silently). */
+async function readBody(req: NextRequest): Promise<Record<string, unknown>> {
+  const text = await req.text();
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new CommerceError({
+      code: 'VALIDATION',
+      message: 'The request body is not valid JSON.',
+      httpStatus: 422,
+      details: { issues: [{ code: 'invalid_json', field: '(body)', message: 'The request body is not valid JSON.', expected: 'object', received: 'text' }] },
+    });
+  }
 }
 
 function notFound(): never {
@@ -120,7 +143,7 @@ async function handle(
   try {
     actor = await authenticateCommerceRequest(req.headers.get('authorization'));
     const body =
-      req.method === 'GET' || req.method === 'DELETE' ? {} : ((await req.json().catch(() => ({}))) as Record<string, unknown>);
+      req.method === 'GET' || req.method === 'DELETE' ? {} : await readBody(req);
     const a = actor;
     response = await withCommerceService(a.tenantId, async (service) => {
       const key = req.headers.get('idempotency-key')?.trim();

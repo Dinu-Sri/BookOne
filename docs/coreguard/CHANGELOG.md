@@ -2,6 +2,10 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.30.0
+
+- New check **CG-C03** (area commerce, tenant scope, high): a refund the website sent for an order BookOne has posted is booked as a credit note. It reports a `commerce_refunds` row of a posted order (invoice not voided) with no credit note, and a `refunded` event still `waiting` on a posted order, once either is more than an hour old (`not_booked`, `waiting`; the difference is the refund amount). Commerce API v1.5.0 (BookOne 2.81.0) makes a refund that arrives before its order is posted wait and applies it once right after the order posts; before, such a refund was accepted and never booked if the order was posted later. Orders that never post (held, cancelled) book nothing and are not reported. Seven detector cases (`CG-C03.test.ts`); the test fixture adds `commerce_order_events` and `commerce_refunds`. No guard changed.
+
 ## 2.29.1
 
 - G26 part 2 and the commission job (migration `103_referrals.sql`), CG-R01 and CG-R02: "today" is the Colombo date (`(now() AT TIME ZONE 'Asia/Colombo')::date`) for the release day, the monthly release of a yearly payment and the checks' one-day grace, matching the Colombo date the attribution window already used. Before, a database in another time zone could take a payment cleared today as earlier than an attribution started minutes before. No rule changed. Referral tests and detectors pass with the database a day behind and a day ahead of Colombo.

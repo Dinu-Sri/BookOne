@@ -608,6 +608,7 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-X03 | A finished AI run with no steps; a run started with no AI credits left or after the owner's monthly limit; a finished run never charged; credits that do not add up (rev 2) | warning | AI Release B; AI credits |
 | CG-C01 | A posted website order with no price quote, a quote that does not add up, or an invoice whose lines, delivery fee, VAT or total differ from its quote; a quote naming a price list the company lacks, or a product that list does not carry | high | brand websites R2 |
 | CG-C02 | An invoice of an order from a channel with a brand that does not carry that brand, or is not sold from a location of that brand | high | brand websites R2 |
+| CG-C03 | A website refund for a posted order with no credit note, or still waiting, more than an hour after it arrived | high | Commerce API 1.5.0 (2.81.0) |
 | CG-R01 | A cleared payment of an attributed company with no commission more than a day later, a commission of the wrong amount, or one for a payment that cleared when the attribution was not in force | high | partner programme P1 |
 | CG-R02 | A refund or chargeback of an invoice that earned commission whose clawbacks differ from its commissionable share at the rate (capped by what is left) | high | partner programme P1 |
 | CG-R06 | A live attribution whose partner shares a member or the registration number with the company; two live attributions for one company | high | partner programme P1 |

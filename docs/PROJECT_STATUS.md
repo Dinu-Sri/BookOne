@@ -1,3 +1,7 @@
+## 2026-12-20 — Handoff written (v2.80.4)
+
+- `docs/HANDOFF.md`: shipped releases, slice 3 brief (v2.81.0, migration 104), open points, roadmap after it, working notes. Pointer added to `.claude/CLAUDE.md`.
+
 ## 2026-12-20 — Pricing PC-2: BookOne not VAT-registered (v2.80.3)
 
 - Live VAT on BookOne's prices set to 0. Open: choose the billing company (keep it not VAT-registered); hide "+ VAT" labels at 0 %.

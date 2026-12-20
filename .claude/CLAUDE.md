@@ -1,5 +1,7 @@
 # BookOne coding-agent entry point
 
+Picking up work? Read docs/HANDOFF.md for where things stand and what is next.
+
 RULE ZERO — CoreGuard first. Read the Rule Zero section at the top of AGENTS.md before anything else.
 Changes to money, stock, tax, ledger or periods need CoreGuard rules and tests before code.
 

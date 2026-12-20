@@ -1,3 +1,9 @@
+## 2026-12-20 — New company onboarding design (v2.81.1)
+
+- `docs/ONBOARDING_DESIGN.md`: a setup questionnaire replacing the single sign-up question (11 steps, recommended defaults, decide-once warnings), the setup order, ten company paths including hybrids, departments, the accounting and tax facts to verify, a video series (before you start, set up, every day, every month) and an own video engine (scripts, Playwright recorder, English and Sinhala WebVTT subtitles, ffmpeg, freshness check).
+- Findings: the stock costing default `last` is not an LKAS 2 method; BookOne has no departments; LIFO is not allowed and is not offered.
+- Decisions D1–D8 open for the owner. Roadmap item 13.
+
 ## 2026-12-20 — Commerce API intake fixes from the Areloo test (v2.81.0)
 
 - **Wrong JSON types refused**: a number where the API expects a string (`"quantity": 1`) is 422 `VALIDATION` with `details.issues` (`invalid_field`, field path) before anything is stored, on `/orders`, `/orders/validate`, events and returns; a body that is not JSON is 422. Before, the order was held with "a.trim is not a function".

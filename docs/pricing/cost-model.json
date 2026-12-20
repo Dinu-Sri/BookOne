@@ -1,0 +1,63 @@
+{
+  "version": "PC-1",
+  "asOf": "2026-12-20",
+  "note": "Inputs of BookOne's costing. Change a number here, run `pnpm pricing:calc -- --write`, and the tables in PRICING_AND_COSTING.md are worked out again. Every change gets a new version and a line in the document's change log.",
+  "fx": {
+    "lkrPerUsd": 333,
+    "source": "Mid-market, mid-December 2026 (OFX, bestexchangerates.com: 332.5-334.6)",
+    "configuredInBookOne": 335,
+    "configuredNote": "Control Room -> AI -> Defaults -> LKR for one US dollar. Rule: this month's rate rounded up to the next 5."
+  },
+  "fixedCosts": [
+    { "id": "claude", "name": "Claude subscription (development)", "qty": 1, "unit": 20, "currency": "USD", "period": "month", "note": "Assumed; a heavier plan may be needed while building fast" },
+    { "id": "vps", "name": "Contabo Cloud VPS 4 (4 vCPU, 8 GB RAM, 100 GB SSD)", "qty": 2, "unit": 6.93, "currency": "USD", "period": "month", "note": "24-month term; list price after the term 7.70 each; setup fee and tax not included" },
+    { "id": "r2", "name": "Cloudflare R2 storage", "qty": 1, "unit": 0, "currency": "USD", "period": "month", "note": "Free under 10 GB-month, 1M writes and 10M reads a month; see unit costs for growth" },
+    { "id": "domain", "name": "Domain", "qty": 1, "unit": 5000, "currency": "LKR", "period": "year", "note": "Owner, 2026-12-20" },
+    { "id": "email", "name": "Email sending (Resend)", "qty": 1, "unit": 0, "currency": "USD", "period": "month", "note": "Free up to about 3,000 emails a month; about 20 USD a month beyond" }
+  ],
+  "people": [
+    { "id": "founder", "name": "Owner's pay (target)", "lkrPerMonth": 250000 },
+    { "id": "developer2", "name": "A second developer (later)", "lkrPerMonth": 250000 }
+  ],
+  "unitCosts": {
+    "companiesPerServerPair": 200,
+    "companiesPerServerPairNote": "Estimate for small businesses on two VPS (app and database); replace with a load-test figure",
+    "serverUnitUsd": 7.7,
+    "storageGbPerCompany": 2,
+    "storageUsdPerGb": 0.015,
+    "aiAllowanceCredits": 500,
+    "aiTrialCredits": 300,
+    "aiMarkup": 1.5,
+    "aiUsageTypical": 0.3,
+    "aiUsageWorst": 1,
+    "cardFeeRate": 0.03,
+    "commissionRate": 0.15
+  },
+  "mix": {
+    "referredShare": 0.5,
+    "cardShare": 0.5,
+    "note": "Assumed share of customers that came through a partner and that pay by card; replace with real figures once there are customers"
+  },
+  "prices": {
+    "currency": "LKR",
+    "vatPercent": 18,
+    "vatNote": "Added on top of every price below if BookOne is VAT-registered; set 0 in Control Room -> Billing -> Settings until it is",
+    "items": [
+      { "code": "licence", "name": "BookOne licence (one company, everything included)", "public": { "month": 7500, "year": 75000 }, "wholesale": { "month": 5000, "year": 50000 } },
+      { "code": "extra_company", "name": "Extra company on the licence", "public": { "month": 3750, "year": 37500 }, "wholesale": { "month": 2500, "year": 25000 } },
+      { "code": "extra_website", "name": "Extra website", "public": { "month": 2500, "year": 25000 }, "wholesale": { "month": 1650, "year": 16500 } }
+    ],
+    "aiPacks": [
+      { "code": "ai_pack_small", "credits": 1000, "price": 1000 },
+      { "code": "ai_pack_medium", "credits": 5000, "price": 5000 },
+      { "code": "ai_pack_large", "credits": 10000, "price": 10000 }
+    ]
+  },
+  "growth": [
+    { "customers": 10, "servers": 2 },
+    { "customers": 50, "servers": 2 },
+    { "customers": 200, "servers": 2 },
+    { "customers": 500, "servers": 4 },
+    { "customers": 1000, "servers": 8 }
+  ]
+}

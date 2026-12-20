@@ -20,6 +20,7 @@
     "coreguard:properties": "npx tsx scripts/coreguard/properties.ts",
     "coreguard:lab": "npx tsx apps/coreguard/src/lab/run.ts",
     "coreguard:lock": "npx tsx scripts/coreguard/lock.ts",
+    "pricing:calc": "node scripts/pricing/calc.mjs",
     "clean": "turbo clean"
   },
   "devDependencies": {

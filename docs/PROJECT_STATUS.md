@@ -1,3 +1,9 @@
+## 2026-12-20 — Pricing and costing record PC-1 (v2.80.2, item 12)
+
+- `docs/pricing/PRICING_AND_COSTING.md` with `cost-model.json` and `pnpm pricing:calc`: fixed costs LKR 11,692 a month, about LKR 6,700 kept per licence, break-even 2 customers (40 with the owner paid LKR 250,000).
+- Live: AI allowance 500 credits a month (was 1,000); AI exchange rate LKR 335 (was 300). Prices unchanged. Open: VAT registration, How to pay text.
+- CHG: `docs/changes/CHG-20261220-pricing-and-costing.md`.
+
 ## 2026-12-20 — Referrals fix: Colombo date and help page build (v2.80.1, item 12)
 
 - Referral commission rules, the job and their checks take "today" as the Colombo date, whatever the database's time zone (CI failed when UTC and Colombo were on different days).

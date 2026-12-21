@@ -663,6 +663,8 @@ async function allocatePaymentBatch(args: {
   paidBy?: PaidBy;
   /** Supplier payments: withholding tax the person kept, per bill (zero or left out = none). */
   withholding?: { documentId: string; amount: number }[];
+  /** BookOne's partner payouts (partner-payouts.ts) pay in the platform billing company without a session there. */
+  alreadyAuthorized?: boolean;
 }): Promise<{ ok: true; paidCount: number; paymentIds: string[] }> {
   const { user, kind, operationKey, allocations, paymentDate, paymentAccountCode, paidBy } = args;
   const keptByBill = new Map((args.withholding ?? []).filter((w) => w.amount > 0).map((w) => [w.documentId, w.amount]));
@@ -687,12 +689,42 @@ async function allocatePaymentBatch(args: {
             paidBy,
             withheld: withheld.get(row.documentId),
             operationKey: childKey(operationKey, String(index)),
-          }),
+          }, args.alreadyAuthorized ? { alreadyAuthorized: true } : undefined),
         );
       }
       return { ok: true as const, paidCount: allocations.length, paymentIds };
     }),
   );
+}
+
+/**
+ * BookOne pays its partners in BookOne (docs/PARTNER_PROGRAMME_DESIGN.md 9.7, 13.1): a payout is an ordinary supplier
+ * payment of the partner's commission bills in the platform billing company, with withholding tax worked out and checked
+ * as for any supplier. Called only by apps/web/src/lib/partner-payouts.ts (Control Room → Partners → Payouts). Returns the
+ * payment transactions, one per bill.
+ */
+export async function payPartnerCommissionBills(
+  user: { id: string; tenantId: string },
+  input: { paymentDate: string; paymentAccountCode: string; allocations: { documentId: string; amount: number }[]; withholding: { documentId: string; amount: number }[]; operationKey: string },
+): Promise<string[]> {
+  // A server action can be called from a browser: only a signed-in BookOne operator pays a partner.
+  const session = await requireTenantContext();
+  if (session.platformRole !== 'super_admin' && session.role !== 'super_admin') {
+    throw new Error('Partner payouts are made by BookOne operators.');
+  }
+  if (session.id !== user.id) throw new Error('You do not have permission to do that.');
+  if (!input.allocations.length) throw new Error('There is no commission bill to pay.');
+  const batch = await allocatePaymentBatch({
+    user,
+    kind: 'payment_batch',
+    operationKey: input.operationKey,
+    paymentDate: input.paymentDate,
+    paymentAccountCode: input.paymentAccountCode,
+    allocations: input.allocations,
+    withholding: input.withholding,
+    alreadyAuthorized: true,
+  });
+  return batch.paymentIds;
 }
 
 /** Pay one or more AP bills in one transaction (same bank account / date). */

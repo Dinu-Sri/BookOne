@@ -107,6 +107,12 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_terms_acceptances', 'partner_terms_acceptances', '102'),
   t('cg_g26_referral_attributions', 'referral_attributions', '103'),
   t('cg_g26_commission_entries', 'partner_commission_entries', '103'),
+  t('cg_g26_partner_billing_parties', 'partner_billing_parties', '104'),
+  t('cg_g26_payout_holds', 'partner_payout_holds', '104'),
+  t('cg_g26_commission_bookings', 'partner_commission_bookings', '104'),
+  t('cg_g26_payout_runs', 'partner_payout_runs', '104'),
+  t('cg_g26_payout_lines', 'partner_payout_lines', '104'),
+  t('cg_g26_payout_line_payments', 'partner_payout_line_payments', '104'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -204,6 +210,12 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_terms_acceptances', '102'),
   f('trg_g26_referral_attributions', '103'),
   f('trg_g26_commission_entries', '103'),
+  f('trg_g26_partner_billing_parties', '104'),
+  f('trg_g26_payout_holds', '104'),
+  f('trg_g26_commission_bookings', '104'),
+  f('trg_g26_payout_runs', '104'),
+  f('trg_g26_payout_lines', '104'),
+  f('trg_g26_payout_line_payments', '104'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

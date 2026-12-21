@@ -60,6 +60,8 @@ const ENTRY: Record<string, string> = {
   release: "Released",
   clawback: "Taken back",
   adjust: "Adjustment",
+  payout: "Paid out",
+  payout_return: "Payout returned",
 };
 
 function useWrite() {
@@ -467,7 +469,11 @@ export function PartnerCommissionPanel({
           <strong>{lkr(totals.clawedBack)}</strong>
         </div>
         <div className="hub-stat">
-          <span>Released, payable</span>
+          <span>Paid out</span>
+          <strong>{lkr(totals.paidOut)}</strong>
+        </div>
+        <div className="hub-stat">
+          <span>Payable now</span>
           <strong>{lkr(totals.balance)}</strong>
         </div>
       </div>

@@ -38,7 +38,7 @@ const LEAD: Record<string, { label: string; tone: Tone }> = {
   withdrawn: { label: 'Withdrawn', tone: 'neutral' },
 };
 const SOURCE: Record<string, string> = { lead: 'Lead', code: 'Code', link: 'Link', manual: 'Recorded by BookOne' };
-const ENTRY: Record<string, string> = { accrue: 'Earned', release: 'Released', clawback: 'Taken back', adjust: 'Adjustment' };
+const ENTRY: Record<string, string> = { accrue: 'Earned', release: 'Released', clawback: 'Taken back', adjust: 'Adjustment', payout: 'Paid out', payout_return: 'Payout returned' };
 
 /**
  * Partner Hub → Referrals (docs/PARTNER_PROGRAMME_DESIGN.md 9.1-9.4, 16.2): codes and links, registered leads, the
@@ -117,7 +117,7 @@ export function ReferralsScreen({ partnerId, data, origin, canWrite, initial }: 
               <strong>{lkr(data.totals.held)}</strong>
             </div>
             <div className="hub-stat">
-              <span>Released to you</span>
+              <span>Payable now</span>
               <strong>{lkr(data.totals.balance)}</strong>
             </div>
           </>
@@ -375,7 +375,11 @@ export function ReferralsScreen({ partnerId, data, origin, canWrite, initial }: 
           <strong>{lkr(data.totals.clawedBack)}</strong>
         </div>
         <div className="hub-stat">
-          <span>Released to you</span>
+          <span>Paid out</span>
+          <strong>{lkr(data.totals.paidOut)}</strong>
+        </div>
+        <div className="hub-stat">
+          <span>Payable now</span>
           <strong>{lkr(data.totals.balance)}</strong>
         </div>
       </div>

@@ -1,3 +1,12 @@
+## 2026-12-21 — Partner payouts, slice 3a (v2.83.0)
+
+- Migration 104: each ended month's partner commission is booked as a purchase bill (or debit note) to the partner's supplier party in the platform billing company; payout runs (draft, approve, second approval above LKR 1,000,000, bank file CSV, mark paid as ordinary supplier payments with withholding, returned transfers reversed and held); holds; payout settings. Payable balance fixed (a clawback before release no longer counted twice).
+- Control Room → Partners → Payouts; Partner Hub → Payouts and month CSV statements; Paid out and Payable now tiles.
+- CoreGuard 2.32.0: G26 part 4; CG-R03 (payout beyond the balance, balance below zero over 180 days), CG-R04 (payout without matching supplier payments, withholding, bookings, unbooked months). Browser lane: `coreguard-partner-payouts.spec.ts` with a layout check at 1920, 1366×768 and 768.
+- Layout fix found by that check: on screens up to 1024 px the status toast floats under the header instead of widening it.
+- Owner: welcome discount (20 % for 3 months) goes into slice 3b.
+- CHG: `docs/changes/CHG-20261221-partner-payouts.md`.
+
 ## 2026-12-21 — New companies start on FIFO; onboarding decisions; departments design (v2.82.0)
 
 - New companies value stock by FIFO on every creation path (sign-up, Control Room, Company → New company, sole proprietor to company keeps its method); existing companies unchanged.

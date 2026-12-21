@@ -71,6 +71,14 @@ export async function runBillingHousekeepingOnce(): Promise<number> {
     // P1: referral attribution and commission (lib/referrals.ts, migration 103).
     const { runReferralsOnce } = await import('@/lib/referrals');
     await runReferralsOnce().catch((error) => console.error('[referrals] job failed:', error instanceof Error ? error.message : error));
+    // P1: each ended month's partner commission is booked in the billing company (lib/partner-payouts.ts, migration 104).
+    const { bookCommissionMonths } = await import('@/lib/partner-payouts');
+    const booking = await bookCommissionMonths(null).catch((error) => ({ booked: 0, waiting: [error instanceof Error ? error.message : String(error)] }));
+    const g = globalThis as { __bookoneBookingLog?: number };
+    if (booking.waiting.length > 0 && Date.now() - (g.__bookoneBookingLog ?? 0) > 3_600_000) {
+      g.__bookoneBookingLog = Date.now();
+      console.warn('[partners] commission not booked:', booking.waiting.join('; '));
+    }
     return Number(rows[0]?.n ?? 0) + invoicing.renewals + invoicing.dunning;
   } catch (error) {
     if (missingBilling(error)) return 0;

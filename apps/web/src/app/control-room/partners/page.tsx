@@ -3,6 +3,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { authUserIdForEmail, requireTenantContext } from '@bookone/auth';
 import { OutboxList, PartnerSettingsForm, PartnersList, TermsPanel } from '@/components/control-room/partners-console';
 import { AttributionsPanel, DisputesPanel } from '@/components/control-room/referrals-console';
+import { PayoutsPanel } from '@/components/control-room/payouts-console';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge } from '@/components/ui/bookone-ui';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
@@ -10,12 +11,13 @@ import { listOutbox } from '@/lib/notify';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 import { listPartnersForOperator, listTerms, partnerSettings } from '@/lib/partners';
 import { listAttributions, listDisputes, manualAttributionChoices } from '@/lib/referrals';
+import { listPayoutRuns, openHolds, payablePartners, payoutRunDetail, payoutSettings } from '@/lib/partner-payouts';
 
 export const metadata = { title: 'Partners · Control Room' };
 export const dynamic = 'force-dynamic';
 
 /** Control Room → Partners (docs/PARTNER_PROGRAMME_DESIGN.md 7, 9.2, 16.3, 17): applications, partners, referral attributions
- * and disputes (9.3, 9.10), terms, emails, settings. */
+ * and disputes (9.3, 9.10), payouts (9.7), terms, emails, settings. */
 export default async function ControlRoomPartnersPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   let tenant;
   try {
@@ -24,7 +26,7 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
     redirect('/login?from=/control-room/partners');
   }
   if (!isPlatformAdmin(tenant)) redirect('/');
-  const [rows, terms, settings, outbox, attributions, disputes, choices] = await Promise.all([
+  const [rows, terms, settings, outbox, attributions, disputes, choices, payable, runs, holds, payoutSet] = await Promise.all([
     listPartnersForOperator(),
     listTerms(),
     partnerSettings(),
@@ -32,7 +34,15 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
     listAttributions(),
     listDisputes(),
     manualAttributionChoices(),
+    payablePartners(),
+    listPayoutRuns(),
+    openHolds(),
+    payoutSettings(),
   ]);
+  // The partners of the open run and the last ten runs (returned transfers are recorded from a paid run).
+  const details = await Promise.all(runs.slice(0, 10).map((r) => payoutRunDetail(r.id)));
+  const runLines = Object.fromEntries(details.filter((d) => d !== null).map((d) => [d.run.id, d.lines]));
+  const toApprove = runs.filter((r) => r.status === 'draft' || r.status === 'checked').length;
   const user = await requireTenantContext();
   const me = (await authUserIdForEmail(user.email)) ?? `user:${user.id}`;
   const proposed = attributions.filter((a) => a.status === 'proposed').length;
@@ -65,6 +75,7 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
             { id: 'partners', label: 'Partners', count: rows.length || undefined },
             { id: 'attributions', label: 'Attributions', count: proposed || undefined, tone: proposed ? 'warning' : undefined },
             { id: 'disputes', label: 'Disputes', count: openDisputes || undefined, tone: openDisputes ? 'warning' : undefined },
+            { id: 'payouts', label: 'Payouts', count: toApprove || holds.length || undefined, tone: toApprove || holds.length ? 'warning' : undefined },
             { id: 'terms', label: 'Terms' },
             { id: 'emails', label: 'Emails', count: failed || undefined, tone: failed ? 'warning' : undefined },
             { id: 'settings', label: 'Settings' },
@@ -74,6 +85,7 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
             partners: <PartnersList rows={rows} />,
             attributions: <AttributionsPanel rows={attributions} companies={choices.companies} partners={choices.partners} me={me} />,
             disputes: <DisputesPanel rows={disputes} />,
+            payouts: <PayoutsPanel payable={payable} runs={runs} lines={runLines} holds={holds} settings={payoutSet} me={me} />,
             terms: <TermsPanel terms={terms} />,
             emails: <OutboxList rows={outbox} />,
             settings: <PartnerSettingsForm settings={settings} />,

@@ -13873,3 +13873,24 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
     margin-bottom: 8px;
   }
 }
+
+/* Partner payouts (v2.83.0): Control Room → Partners → Payouts and Partner Hub → Payouts. */
+.cr-payout-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.cr-payout-actions .field { margin: 0; min-width: 180px; }
+.cr-payout-paid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.cr-payout-paid .field { margin: 0; flex: 1 1 200px; max-width: 320px; }
+.hub-notice { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md, 8px); background: var(--bg-subtle); font-size: 13px; color: var(--ink); }
+.hub-notice.warning { border-color: var(--warning-line, var(--line)); background: var(--warning-soft, var(--bg-subtle)); }
+
+/* Status toast on narrow screens (v2.83.0 layout check): the header row has no room for a long message, so the toast
+   floats just under the header instead of widening it past the screen. */
+@media (max-width: 1024px) {
+  .topbar-actions > .status-toast {
+    position: fixed;
+    top: 80px;
+    right: 16px;
+    z-index: 40;
+    max-width: calc(100vw - 32px);
+    box-shadow: var(--shadow-md);
+  }
+}

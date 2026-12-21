@@ -2,6 +2,20 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.32.0
+
+- Guard G26 part 4 (migration `104_partner_payouts.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 9.5-9.7, 13.1, roadmap item 12 release P1, payouts slice 3a): how BookOne books and pays partner commission.
+  - The partner's supplier party in the platform billing company (`trg_g26_partner_billing_parties`): belongs to the billing company, never changed or removed.
+  - Holds (`trg_g26_payout_holds`): released once, with a note; never deleted.
+  - Monthly booking (`trg_g26_commission_bookings`): one per partner per ended Colombo month, for the month's net commission (`partner_month_commission`: accruals less clawbacks plus adjustments), as a posted purchase bill (or a purchase return when negative) of the partner's supplier party for the same amount; never changed or deleted.
+  - Payout runs (`trg_g26_payout_runs`): start as an empty draft; one open at a time (unique index); approved with totals equal to the lines and every line within the payable balance; above the run's limit `checked`, then approved by another operator; paid only with the bank reference, the day and every line paid; paid and cancelled are final; a run with paid lines is not cancelled.
+  - Payout lines (`trg_g26_payout_lines`): added to a draft, to the partner's verified account once its waiting time is over, to its supplier party in the billing company, never while a hold is open and never above the payable balance; partner, account and amounts never change; removed from a draft with a reason; paid only in an approved run with supplier payments adding up to its gross and withholding; returned only after those payments are reversed.
+  - Line payments (`trg_g26_payout_line_payments`): a payment of the billing company for a commission bill of the same partner; never changed.
+  - The commission ledger gains `payout` and `payout_return` (the gross of a paid, then returned, line; once each); the other kinds are unchanged.
+  - `partner_payable_balance(_at)`: per accrual a clawback first takes back what is not yet released and only the rest comes out of what was; plus adjustments, less payouts, plus returned payouts. `partner_held_balance`. Before, the Hub subtracted every clawback from both held and payable.
+  - Fourteen tests (`partner-payouts.postgres.test.ts`).
+- New checks (area platform, tenant scope, run on the billing company): **CG-R03** (high): a payout above the payable balance just before it, or a balance below zero for more than 180 days (the design asks for a warning for the second; a check has one severity, so it is its own kind at high). **CG-R04** (critical): a paid payout line whose supplier payments do not add up, are voided or were reversed without a return; withholding that differs from the register or the partner's supplier rate and monthly threshold; a booking that differs from the month's ledger or whose bill was voided; and in the platform billing company an ended month with commission never booked (five days' grace). Three and five detector cases.
+
 ## 2.31.0
 
 - New check **CG-I09** (area inventory, tenant scope, warning): a company that holds stock (any non-zero `inventory_stock_levels` row) and values it at last cost, which LKAS 2 Inventories paragraphs 23 to 27 (SLFRS for SMEs 13.18) does not allow. A company with no `inventory_settings` row counts as last cost, as BookOne has always read it. A warning, not high: the books add up; the valuation basis is not allowed. BookOne 2.82.0 starts every new company on FIFO (owner decision D1, `docs/ONBOARDING_DESIGN.md`); existing companies are not changed, so this check tells the ones on last cost. Four detector cases (`CG-I09.test.ts`). No guard changed.

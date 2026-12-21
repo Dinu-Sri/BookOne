@@ -265,6 +265,17 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           await sql`DELETE FROM ai_credit_usage WHERE tenant_id = ${tenantId}`;
           await sql`DELETE FROM ai_credit_lots WHERE id IN (${lots})`;
         }
+        // Partner payouts (migration 104) paid from the company as billing company name its parties, bills and payments.
+        const payouts = await sql<{ t: string | null }[]>`SELECT to_regclass('public.partner_payout_runs')::text AS t`;
+        if (payouts[0]?.t) {
+          const lines = sql`SELECT l.id FROM partner_payout_lines l JOIN partner_payout_runs r ON r.id = l.run_id WHERE r.billing_tenant_id = ${tenantId}`;
+          await sql`DELETE FROM partner_commission_entries WHERE payout_line_id IN (${lines})`;
+          await sql`DELETE FROM partner_payout_line_payments WHERE line_id IN (${lines})`;
+          await sql`DELETE FROM partner_payout_lines WHERE run_id IN (SELECT id FROM partner_payout_runs WHERE billing_tenant_id = ${tenantId})`;
+          await sql`DELETE FROM partner_payout_runs WHERE billing_tenant_id = ${tenantId}`;
+          await sql`DELETE FROM partner_commission_bookings WHERE billing_tenant_id = ${tenantId}`;
+          await sql`DELETE FROM partner_billing_parties WHERE billing_tenant_id = ${tenantId}`;
+        }
         // BookOne invoices (migration 097) to or from the company: they name its documents and subscription, so they go first.
         const invoices = await sql<{ t: string | null }[]>`SELECT to_regclass('public.platform_invoices')::text AS t`;
         if (invoices[0]?.t) {

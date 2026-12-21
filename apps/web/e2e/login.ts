@@ -4,6 +4,11 @@ import { totpCode, totpStep } from '../../../packages/auth/src/totp';
 /** Authenticator keys set up in this run, by email: the helper plays the person's phone (two-factor sign-in, v2.76.0). */
 const keys = new Map<string, { secret: string; lastStep: number }>();
 
+/** A person a test gave an authenticator in the database (a partner owner must have one before the role goes live). */
+export function rememberAuthenticator(email: string, secret: string) {
+  keys.set(email, { secret, lastStep: 0 });
+}
+
 async function freshCode(email: string): Promise<string> {
   const key = keys.get(email)!;
   // A code is never accepted twice: wait for the next 30-second step after the last one used.

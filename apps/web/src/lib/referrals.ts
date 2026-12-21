@@ -256,7 +256,7 @@ async function listLeads(partnerId: string): Promise<LeadRow[]> {
 
 export type ReferralCustomerRow = { id: string; name: string; source: string; status: string; startedAt: string; lockedAt: string | null; earned: string };
 export type CommissionEntryRow = { id: string; kind: string; amount: string; basis: string | null; ratePct: string | null; company: string; releaseOn: string | null; reason: string | null; createdAt: string };
-export type CommissionTotals = { accrued: string; released: string; clawedBack: string; adjusted: string; held: string; balance: string };
+export type CommissionTotals = { accrued: string; released: string; clawedBack: string; adjusted: string; paidOut: string; held: string; balance: string };
 export type HubReferrals = {
   live: boolean;
   canSeeMoney: boolean;
@@ -270,20 +270,26 @@ export type HubReferrals = {
   entries: CommissionEntryRow[];
 };
 
-function totalsOf(rows: Array<Record<string, unknown>>): CommissionTotals {
+function totalsOf(rows: Array<Record<string, unknown>>, balances: { held: unknown; balance: unknown }): CommissionTotals {
   const sum = (kind: string) => rows.filter((r) => r.kind === kind).reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0);
-  const accrued = sum('accrue');
-  const released = sum('release');
-  const clawed = sum('clawback');
-  const adjusted = sum('adjust');
   const c = (n: number) => (n / 100).toFixed(2);
-  // Held: accrued, not yet released and not taken back. Balance: what is payable now (released less clawbacks plus
-  // adjustments); payouts come with the payout runs.
-  return { accrued: c(accrued), released: c(released), clawedBack: c(clawed), adjusted: c(adjusted), held: c(accrued - released - clawed), balance: c(released + adjusted - clawed) };
+  // Held and payable come from the database (migration 104): per accrual a clawback first takes back what is not yet
+  // released, and only the rest comes out of what was; payouts less returned payouts come off the payable balance.
+  return {
+    accrued: c(sum('accrue')),
+    released: c(sum('release')),
+    clawedBack: c(sum('clawback')),
+    adjusted: c(sum('adjust')),
+    paidOut: c(sum('payout') - sum('payout_return')),
+    held: money(balances.held),
+    balance: money(balances.balance),
+  };
 }
 
 async function ledgerFor(partnerId: string, limit = 300): Promise<{ totals: CommissionTotals; entries: CommissionEntryRow[] }> {
   const all = await sqlp()`SELECT kind, amount FROM partner_commission_entries WHERE partner_id = ${partnerId}::uuid`;
+  const [balances] = await sqlp()`
+    SELECT public.partner_held_balance(${partnerId}::uuid) AS held, public.partner_payable_balance(${partnerId}::uuid) AS balance`;
   const rows = await sqlp()`
     SELECT e.id, e.kind, e.amount, e.basis, e.rate_bp, e.release_on, e.reason, e.created_at,
            CASE WHEN a.hide_name THEN 'A company (name hidden)' ELSE coalesce(t.name, '') END AS company
@@ -293,7 +299,7 @@ async function ledgerFor(partnerId: string, limit = 300): Promise<{ totals: Comm
      WHERE e.partner_id = ${partnerId}::uuid
      ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit}`;
   return {
-    totals: totalsOf(all as unknown as Array<Record<string, unknown>>),
+    totals: totalsOf(all as unknown as Array<Record<string, unknown>>, { held: balances?.held, balance: balances?.balance }),
     entries: rows.map((r) => ({
       id: String(r.id),
       kind: String(r.kind),

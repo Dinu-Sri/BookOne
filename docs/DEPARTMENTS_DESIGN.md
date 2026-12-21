@@ -1,0 +1,103 @@
+# Departments (cost centres): design
+
+> Status: design, not built. Written 2026-12-21 (v2.82.0) from owner decision D2 in `docs/ONBOARDING_DESIGN.md`:
+> "yes we need to build department. lets follow similar approach if possible like in sage or quickbooks. this may be a big feature which require lots of tests."
+> Rule Zero: this changes what journal lines carry and what reports add up, so the CoreGuard rules in section 8 and their tests come before code.
+
+## 1. Why
+
+Many Sri Lankan companies are run by department: sales, workshop, transport, administration, a training unit. Owners want to know what each one earns and costs. BookOne has brands (trading names) and locations (places that hold stock and sell), but nothing for a department that is neither. Using locations for departments would put "Accounts department" into stock screens, transfers, the POS and websites (onboarding design, section 7).
+
+## 2. How others do it
+
+| Product | What it has | What we take |
+|---|---|---|
+| QuickBooks Online | **Classes** (and **Locations**, which can be renamed Department, Division, Store, Territory…). Turned on in settings; a class per transaction or per line; an option to warn when a line has none; Profit and Loss by Class report; classes can have sub-classes. | A setting to turn it on; per line with a default from the document; the "warn when empty" option; P&L with a column per department; one level of sub-departments. |
+| Sage 50 | **Departments** set on each nominal posting line; reports filtered or analysed by department. | One department on each ledger line; reports by department. |
+| Sage Intacct | **Dimensions** (department, location, project, class…) on every line, with rules that make a dimension required for some accounts. | Required-for-some-accounts rules; department on every line rather than on the document only. |
+| Xero | **Tracking categories** (two), with options, on each line; P&L by tracking category. | Plain naming, a short list, filters on every report. |
+
+The common shape: one optional tag on each ledger line, defaulted from the document so staff rarely pick it, required only where the company says so, and reports that split the profit and loss by it.
+
+## 3. Rules
+
+1. **Off by default.** Company → Departments: turn on "Track departments". Off, nothing changes on any screen.
+2. **A department is a tag on a ledger line**, like the existing `brand_id` and `location_id` on `journal_lines`. It is not an account and not a location; it holds no stock and no money.
+3. **Where it applies**: income and expense lines (revenue, cost of sales, expenses, other income). Balance sheet lines (bank, receivables, payables, VAT, stock, fixed assets) carry no department. A setting "Also on balance sheet lines" is left for later (expert question CA-Q20).
+4. **How it is filled** (most specific wins): the line's own choice → the document's department → the location's default department → the user's default department → none.
+5. **Required or not** (company setting): *optional*, *warn when empty* (QuickBooks), or *required* on income and expense lines; and per account "always needs a department" (Intacct) for accounts such as salaries.
+6. **Cost of sales follows the sale**: the cost of sales line of a sale takes the sale line's department; the stock side takes none.
+7. **Posted lines are not edited.** Moving an amount to another department is a **department reclassification**: a journal on the same account, one line out of department A and one into department B, net zero per account. It has a reason and is logged (same rule as every correction, decision D2 of the ledger).
+8. **One level of sub-departments** (for example Sales → Colombo sales). Reports can roll sub-departments up.
+9. **Archived departments** cannot be chosen on new entries; their history stays and reports still show them.
+10. **Brands, locations and departments are three separate tags.** A sale can be brand "Perera Paints", location "Kandy shop", department "Retail sales".
+
+## 4. Data
+
+New migration (the number after partner slice 3's migration 104).
+
+| Change | Purpose |
+|---|---|
+| `departments` (id, tenant, code, name, parent_id, status, created/archived at, by) | The list. Code and name unique per company among active rows; parent in the same company, one level. |
+| `journal_lines.department_id` | The tag on the ledger line (same company: composite foreign key). |
+| `business_document_lines.department_id`, `business_documents.department_id` | Default on the document and the line, carried to posting. |
+| Expense, Simple Entry, POS and journal entry lines: `department_id` | Same. |
+| `locations.default_department_id`, `tenant_memberships.default_department_id` | Defaults (rule 4). |
+| `department_settings` (tenant, mode: off / optional / warn / required, accounts that always need one) | Settings (rule 5). |
+| `accounts.requires_department` | Per account rule (rule 5). |
+
+## 5. Screens
+
+Every screen follows `docs/UI_DESIGN_RULEBOOK.md` (registry `SelectField`, calm screens, 10-row lists).
+
+- **Company → Departments**: list (code, name, parent, status, default for locations), New department, archive and restore. Settings section: track departments, required mode, accounts that always need one.
+- **Department field** on sales and purchase documents, expenses, Simple Entry, journal entries and POS registers (a register's location default fills it), shown only when tracking is on: one field on the document and an optional column on the lines.
+- **Reports**: Profit and loss **by department** (a column per department plus "No department" and Total); department filter on the profit and loss, general ledger, account transactions and expense reports. The report code is written for any tag, so brand and location columns come with it (neither has a report today).
+- **Reclassify** (Accounting → Department reclassification): pick lines or an account and period, move amounts between departments with a reason; preview before posting.
+- **Import**: department column in the CSV imports that take lines.
+
+## 6. Other surfaces
+
+- **AgentBridge and Commerce API**: an optional `department` code on lines; unknown or archived code refused (422).
+- **Assistant**: can answer "what did transport cost last month".
+- **Archive and restore** (tenant portable archive) include departments.
+- **Permissions**: `departments.manage`; a later option to limit a user to some departments in reports.
+
+## 7. Out of scope for the first release
+
+Budgets by department, allocation of shared costs (for example rent split by floor space) with an allocation journal, department managers and approvals, a department on balance sheet lines, more than one level of sub-departments, a second custom tag (Xero's second tracking category).
+
+## 8. CoreGuard (rules before code)
+
+Guards (database, migration):
+- **G-D1** a line's department belongs to the same company (composite foreign key) and is active on the posting date (trigger).
+- **G-D2** `journal_lines.department_id` cannot change after posting (extends the existing posted-line immutability guard).
+- **G-D3** a department reclassification nets to zero for each account and does not change any account's balance.
+
+Checks (sentinel):
+- **CG-D01** (high) the profit and loss by department adds up to the company's profit and loss for every month (departments + no department = total).
+- **CG-D02** (warning) income or expense lines without a department while the company requires one, or on an account marked "always needs a department".
+- **CG-D03** (high) a department used after it was archived, or belonging to another company.
+- **CG-D04** (warning) a department on a balance sheet line while that is off.
+- **CG-D05** (high) a reclassification that does not net to zero per account.
+
+Golden: new events in a golden company that has departments (proposed: GC-006 IT services with delivery, sales and administration), covering a sale with cost of sales split by department, expenses with defaults from location and user, a reclassification, an archived department refused, and P&L by department totals. The experts certify them through the review area (CA-Q20 asks whether balance sheet lines need a department).
+
+## 9. Tests
+
+The owner expects this to need many tests. Per release: unit tests for defaulting (rule 4) and the required rules; Postgres tests for each guard (red first: each fails on the code before it); detector tests for CG-D01 to CG-D05 (clean company, then one planted defect); posting tests on every path that writes journal lines (sales, purchases, returns, POS, expenses, Simple Entry, journals, assets, payroll later, Commerce API, AgentBridge); report tests (by-department totals equal the company total); UI tests at 1920, 1366 × 768 and 768 × 1024 with the layout check; the golden replay.
+
+## 10. Releases
+
+| Release | Content |
+|---|---|
+| DP1 | Departments list, settings, guards G-D1 to G-D3, `department_id` on journal lines and on every posting path with defaults; CG-D01 to CG-D03, CG-D05 |
+| DP2 | Profit and loss by department (and by brand and location), filters on the other reports, CG-D04 |
+| DP3 | Reclassification screen, imports, AgentBridge and Commerce API field, golden events |
+| Later | Budgets, cost allocation, department permissions in reports |
+
+## 11. Open questions
+
+1. Balance sheet lines with a department (CA-Q20): off in DP1.
+2. Should a POS register or a website order carry a department (for example "Online sales")? Proposed: yes, from the register's or the website's default.
+3. Payroll (HR module): salaries split by employee department when payroll posts; needs the HR posting design.

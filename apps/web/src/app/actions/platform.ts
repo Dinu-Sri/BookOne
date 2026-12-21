@@ -23,7 +23,9 @@ import {
   eq,
   desc,
   and,
+  inventorySettings,
   isNull,
+  NEW_COMPANY_INVENTORY_SETTINGS,
   platformDb,
   sql,
   tenantMemberships,
@@ -511,6 +513,9 @@ export async function createPlatformCompanyFromForm(formData: FormData): Promise
         baseCurrency: 'LKR',
         timezone: 'Asia/Colombo',
       });
+
+      // D1 (2026-12-21): a new company values stock by FIFO, an LKAS 2 method.
+      await tx.insert(inventorySettings).values({ tenantId: tenant.id, ...NEW_COMPANY_INVENTORY_SETTINGS });
 
       await tx.insert(accounts).values(
         DEFAULT_CHART_OF_ACCOUNTS.map((account) => ({

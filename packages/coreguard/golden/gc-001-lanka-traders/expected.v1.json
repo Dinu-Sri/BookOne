@@ -24,7 +24,15 @@
       "CA-Q9",
       "CA-Q10",
       "CA-Q11",
-      "CA-Q12"
+      "CA-Q12",
+      "CA-Q13",
+      "CA-Q14",
+      "CA-Q15",
+      "CA-Q16",
+      "CA-Q17",
+      "CA-Q18",
+      "CA-Q19",
+      "CA-Q20"
     ]
   },
   "currency": "LKR",
@@ -2853,6 +2861,54 @@
       "rule": "CF",
       "question": "Cash flow: direct method; the card batch is shown net of the merchant fee (4,875.00) as a receipt from customers. Acceptable?",
       "events": "Cash Flow"
+    },
+    {
+      "id": "CA-Q13",
+      "rule": "OB-01",
+      "question": "New companies start on FIFO. Last cost is labelled 'not compliant' with LKAS 2 paragraphs 23-27 (SLFRS for SMEs 13.18) and LIFO is not offered. Are these the right references? For a company moving from last cost to FIFO or average, what does the guide need to say (a change in accounting policy under LKAS 8 / SLFRS for SMEs s.10, restating opening stock)?",
+      "events": "Onboarding step 5; CG-I09"
+    },
+    {
+      "id": "CA-Q14",
+      "rule": "OB-01",
+      "question": "Worked example for the video: 10 tins bought at 100, then 10 at 120; 12 sold at 200. FIFO: cost of sales 1,240, stock left 960. Weighted average: cost of sales 1,320, stock left 880. Last cost: 1,440 and 960, which adds up to 2,400 against 2,200 paid. When prices rise, FIFO shows the higher profit and so the higher income tax. Correct as teaching material?",
+      "events": "Onboarding step 5"
+    },
+    {
+      "id": "CA-Q15",
+      "rule": "OB-02",
+      "question": "VAT registration for the guide: register when taxable supplies pass LKR 60 million a year (LKR 15 million a quarter); standard rate 18 % from 1 January 2024; a business that is not registered charges no VAT and adds the VAT it pays to cost. Correct for 2026/27? What should the guide say about voluntary registration and about SVAT customers?",
+      "events": "Onboarding step 3"
+    },
+    {
+      "id": "CA-Q16",
+      "rule": "OB-03",
+      "question": "Withholding tax: which payments must a typical private company withhold on in 2026/27 (service fees, rent, interest, others), at which rates and from what amount, and what certificate must it issue? The guide reads rates from BookOne's settings and will not state them as permanent.",
+      "events": "Onboarding step 3"
+    },
+    {
+      "id": "CA-Q17",
+      "rule": "OB-04",
+      "question": "Corporate income tax for the guide: standard rate 30 % for the year of assessment 1 April - 31 March, paid in quarterly instalments with a final return. Correct for 2026/27? Which other rates (for example exporters or small companies) should a setup question ask about?",
+      "events": "Onboarding steps 1-3"
+    },
+    {
+      "id": "CA-Q18",
+      "rule": "OB-05",
+      "question": "SSCL: 2.5 % of turnover once turnover passes the threshold (LKR 36 million a year from 1 July 2026). Should every business above the threshold answer an SSCL question at setup, and which turnover counts (gross, before VAT)?",
+      "events": "Onboarding step 3"
+    },
+    {
+      "id": "CA-Q19",
+      "rule": "OB-06",
+      "question": "Start date and opening balances: the guide recommends starting on the first day of the financial year and entering the closing balances of the day before (assets = liabilities + equity), with opening stock at its cost under the chosen formula. For a company starting mid-year, should it also enter income and expenses to date, or only balance sheet balances?",
+      "events": "Onboarding step 9"
+    },
+    {
+      "id": "CA-Q20",
+      "rule": "OB-07",
+      "question": "Departments: planned as an optional department (cost centre) on each journal and document line, with profit and loss by department, not as separate accounts or as stock locations (owner decision D2). Is that what Sri Lankan companies and their auditors expect? Should balance sheet lines also carry a department?",
+      "events": "Onboarding step 6; DEPARTMENTS_DESIGN.md"
     }
   ],
   "workings": [

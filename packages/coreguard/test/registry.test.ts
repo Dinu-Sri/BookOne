@@ -52,6 +52,7 @@ const GUIDE: Record<string, string> = {
   'CG-I06': 'critical',
   'CG-I07': 'high',
   'CG-I08': 'high',
+  'CG-I09': 'warning',
   'CG-I01': 'critical',
   'CG-I02': 'critical',
   'CG-P01': 'critical',

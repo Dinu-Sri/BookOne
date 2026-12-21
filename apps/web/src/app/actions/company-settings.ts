@@ -14,7 +14,9 @@ import {
   db,
   eq,
   and,
+  inventorySettings,
   isNull,
+  NEW_COMPANY_INVENTORY_SETTINGS,
   or,
   sql,
   asc,
@@ -967,6 +969,8 @@ export async function createCompany(formData: FormData): Promise<void> {
     });
 
     await tx.insert(taxProfiles).values({ tenantId: createdTenant.id });
+    // D1 (2026-12-21): a new company values stock by FIFO, an LKAS 2 method.
+    await tx.insert(inventorySettings).values({ tenantId: createdTenant.id, ...NEW_COMPANY_INVENTORY_SETTINGS });
 
     await tx.insert(accounts).values(
       DEFAULT_CHART_OF_ACCOUNTS.map((account) => ({

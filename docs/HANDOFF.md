@@ -4,14 +4,16 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.81.0** on master (Commerce API intake fixes); **CoreGuard 2.30.0**; last migration **103_referrals.sql**.
-- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 needs a redeploy** (Commerce API fixes for the Areloo connection).
+- **Product version 2.82.0** on master (FIFO default for new companies, onboarding and departments designs); **CoreGuard 2.31.0**; last migration **103_referrals.sql**.
+- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 and 2.82.0 need a redeploy** (Commerce API fixes for the Areloo connection; FIFO default and CG-I09).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
 ### Shipped, newest first
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.82.0 | New companies start on FIFO; last cost labelled not compliant with LKAS 2 paras 23–27; CG-I09; onboarding facts as expert questions (OB-01–OB-08); onboarding decisions D1–D8; departments design | — | `CHG-20261221-fifo-default-onboarding-decisions.md` |
+| 2.81.1 | New company onboarding design (`docs/ONBOARDING_DESIGN.md`) | — | — |
 | 2.81.0 | Commerce API intake fixes from the Areloo test: wrong JSON types refused (422, `details.issues`), `reviewReasons` with codes, refunds and fulfilments on unposted orders wait and apply once after posting, corrected orders replace held ones, events on Online orders; spec 1.5.0; CG-C03 | — | `CHG-20261220-commerce-api-intake.md` |
 | 2.80.2–2.80.3 | Pricing and costing record PC-1/PC-2 and `pnpm pricing:calc`; live AI allowance 500, AI LKR/USD 335, VAT on BookOne's prices 0 (not VAT-registered) | — | `CHG-20261220-pricing-and-costing.md` |
 | 2.80.1 | Referral SQL uses the Colombo date (CI failed in the evening UTC); CoreGuard 2.29.1 | 103 (edited) | `CHG-20261220-referrals-colombo-date.md` |
@@ -28,7 +30,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 Older history: `docs/TASK_LOG.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP_REMAINING.md`.
 
-## 2. Next: partner slice 3 (v2.82.0, migration 104)
+## 2. Next: partner slice 3 (v2.83.0, migration 104)
 
 The last release of P0+P1 of the partner programme. Design: `docs/PARTNER_PROGRAMME_DESIGN.md`, sections **9.5** (runs, booking, payout run, statements), **9.6** (payouts, withholding, VAT-registered partners, failed transfers), **9.7** (clawback and negative balances), **9.8** (fraud rules and review), **13.1** (postings in the platform billing company), **15.2** (`partner_payout_runs`, `partner_payout_lines`, ledger kinds `payout`, `withholding`), **18.1** G26 part 4, **18.2** CG-R03 and CG-R04, **28** (as-built notes for v2.80.0 and what moved to the next slice).
 

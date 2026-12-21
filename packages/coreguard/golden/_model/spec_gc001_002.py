@@ -27,6 +27,52 @@ CA_QUESTIONS = [
     ("CA-Q10", "SL-10", "Third-party payment by a parent company (E25b): invoice stays in the customer's name, refunds go to the payer. Any extra Sri Lankan requirement (e.g. FIU guidance) for trading companies?", "E25a-E25c3"),
     ("CA-Q11", "SL-08", "Damaged stock written off to General Expense (6800) at FIFO cost. Would you prefer cost of sales?", "E12"),
     ("CA-Q12", "CF", "Cash flow: direct method; the card batch is shown net of the merchant fee (4,875.00) as a receipt from customers. Acceptable?", "Cash Flow"),
+] + [
+    # New company onboarding (docs/ONBOARDING_DESIGN.md, owner decision D7, 2026-12-21): the facts the setup questionnaire and the
+    # videos rely on, for the experts to confirm before anything is recorded.
+    ("CA-Q13", "OB-01", "New companies start on FIFO. Last cost is labelled 'not compliant' with LKAS 2 paragraphs 23-27 (SLFRS for SMEs 13.18) "
+     "and LIFO is not offered. Are these the right references? For a company moving from last cost to FIFO or average, what does the "
+     "guide need to say (a change in accounting policy under LKAS 8 / SLFRS for SMEs s.10, restating opening stock)?", "Onboarding step 5; CG-I09"),
+    ("CA-Q14", "OB-01", "Worked example for the video: 10 tins bought at 100, then 10 at 120; 12 sold at 200. FIFO: cost of sales 1,240, stock left 960. "
+     "Weighted average: cost of sales 1,320, stock left 880. Last cost: 1,440 and 960, which adds up to 2,400 against 2,200 paid. When prices rise, "
+     "FIFO shows the higher profit and so the higher income tax. Correct as teaching material?", "Onboarding step 5"),
+    ("CA-Q15", "OB-02", "VAT registration for the guide: register when taxable supplies pass LKR 60 million a year (LKR 15 million a quarter); standard "
+     "rate 18 % from 1 January 2024; a business that is not registered charges no VAT and adds the VAT it pays to cost. Correct for 2026/27? "
+     "What should the guide say about voluntary registration and about SVAT customers?", "Onboarding step 3"),
+    ("CA-Q16", "OB-03", "Withholding tax: which payments must a typical private company withhold on in 2026/27 (service fees, rent, interest, others), at "
+     "which rates and from what amount, and what certificate must it issue? The guide reads rates from BookOne's settings and will not state them "
+     "as permanent.", "Onboarding step 3"),
+    ("CA-Q17", "OB-04", "Corporate income tax for the guide: standard rate 30 % for the year of assessment 1 April - 31 March, paid in quarterly "
+     "instalments with a final return. Correct for 2026/27? Which other rates (for example exporters or small companies) should a setup "
+     "question ask about?", "Onboarding steps 1-3"),
+    ("CA-Q18", "OB-05", "SSCL: 2.5 % of turnover once turnover passes the threshold (LKR 36 million a year from 1 July 2026). Should every business "
+     "above the threshold answer an SSCL question at setup, and which turnover counts (gross, before VAT)?", "Onboarding step 3"),
+    ("CA-Q19", "OB-06", "Start date and opening balances: the guide recommends starting on the first day of the financial year and entering the "
+     "closing balances of the day before (assets = liabilities + equity), with opening stock at its cost under the chosen formula. For a company "
+     "starting mid-year, should it also enter income and expenses to date, or only balance sheet balances?", "Onboarding step 9"),
+    ("CA-Q20", "OB-07", "Departments: planned as an optional department (cost centre) on each journal and document line, with profit and loss by "
+     "department, not as separate accounts or as stock locations (owner decision D2). Is that what Sri Lankan companies and their auditors "
+     "expect? Should balance sheet lines also carry a department?", "Onboarding step 6; DEPARTMENTS_DESIGN.md"),
+]
+
+OB_RULES = [
+    ("OB-01", "Stock cost formula", "Stock is costed by FIFO or weighted average, or by specific identification for items that are not "
+     "interchangeable. Last purchase cost and LIFO are not cost formulas. New companies start on FIFO; a company holding stock on last cost "
+     "is warned (CoreGuard CG-I09).", "LKAS 2 paras 23-27; SLFRS for SMEs 13.18", "CA-Q13, Q14"),
+    ("OB-02", "VAT registration", "A business registers for VAT when its taxable supplies pass the VAT Act threshold, then charges VAT at the standard "
+     "rate and claims input VAT on tax invoices. A business that is not registered charges no VAT and adds the VAT it pays to cost.",
+     "VAT Act No. 14 of 2002, as amended; IRD", "CA-Q15"),
+    ("OB-03", "Withholding tax", "A payer withholds income tax from the payments the Act lists, pays it to the IRD and gives the receiver a "
+     "certificate; the receiver claims it as a credit.", "Inland Revenue Act No. 24 of 2017, as amended", "CA-Q16"),
+    ("OB-04", "Corporate income tax", "A company pays income tax on its taxable profit for each year of assessment (1 April - 31 March), in "
+     "quarterly instalments with a final return.", "Inland Revenue Act No. 24 of 2017, as amended", "CA-Q17"),
+    ("OB-05", "Social Security Contribution Levy", "A business whose turnover passes the SSCL threshold pays the levy on its turnover.",
+     "Social Security Contribution Levy Act No. 25 of 2022, as amended", "CA-Q18"),
+    ("OB-06", "Start date and opening balances", "Books start on the first day of a month, best the first day of the financial year. Opening "
+     "balances are the closing balances of the day before and must balance; opening stock is at cost under the chosen formula.",
+     "Answer-key policy; LKAS 2 para 9", "CA-Q19"),
+    ("OB-07", "Departments", "A department (cost centre) is an optional tag on each line, reported in the profit and loss; it is neither an "
+     "account nor a stock location.", "BookOne decision D2 (2026-12-21)", "CA-Q20"),
 ]
 
 Q1_SNAPS = [D(2026, 4, 30), D(2026, 5, 31), D(2026, 6, 30)]
@@ -77,7 +123,7 @@ def spec_gc001():
          "the customer's name and refunds go to the payer.", "BookOne BR-2 / D9; Financial Transactions Reporting Act No. 6 of 2006 (FIU)", "CA-Q10"),
         ("SL-11", "Bank and card charges", "No input VAT on bank account fees or card merchant fees.", "Answer-key policy", "CA-Q7"),
         SL_COMMON["SL-12"],
-    ]
+    ] + OB_RULES
     return dict(
         code="GC-001", name="Golden Lanka Traders (Pvt) Ltd", folder="gc-001-lanka-traders", co=co,
         blurb="VAT-registered trader of electrical goods with a Colombo store and a Kandy branch; FIFO stock; sales, purchases, POS, advances, "
@@ -139,9 +185,18 @@ def spec_gc002():
                ("D5 / BR-6", "Month close and reopen", "A closed month rejects postings. Reopening needs a reason and is logged; the month is closed again "
                 "after the correction.", "BookOne decisions D5, BR-6", ""),
                ("SP-01", "Owner drawings", "Money the owner takes for personal use is drawings (equity), not an expense, and a financing cash flow.",
-                "SLFRS for SMEs s.6 / s.7", "")],
+                "SLFRS for SMEs s.6 / s.7", ""),
+               ("OB-08", "Kind of business", "A sole proprietor's business profit is part of the owner's own income tax return; a company is a "
+                "separate taxpayer; a partnership files its own return and the partners are taxed on their shares.",
+                "Inland Revenue Act No. 24 of 2017, as amended; Partnership Ordinance", "CA-Q2, Q3")],
         out_of_scope=["Personal income tax of the owner, VAT and SSCL (not registered).", "Stock of materials (expensed when bought)."],
-        questions=[("CA-Q1", "SP-01", "Owner drawings shown as a financing cash outflow in the cash flow statement. Acceptable for a sole proprietor?", "S07, S17")],
+        questions=[("CA-Q1", "SP-01", "Owner drawings shown as a financing cash outflow in the cash flow statement. Acceptable for a sole proprietor?", "S07, S17"),
+                   ("CA-Q2", "OB-08", "Partnerships: BookOne has no partnership kind (onboarding decision D5). Should it add one, with each partner's "
+                    "capital and current account, a profit-sharing ratio and the partnership's own tax return, or may a partnership be set up as a "
+                    "company or a sole proprietor?", "Onboarding step 1"),
+                   ("CA-Q3", "OB-08", "A sole proprietor's business profit goes into the owner's personal income tax return for the year of "
+                    "assessment 1 April - 31 March. What must BookOne give the owner for that return (profit, capital allowances, withholding "
+                    "tax credits, instalments)?", "Onboarding step 1")],
         gaps=[],
         workings=[],
     )

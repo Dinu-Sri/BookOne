@@ -185,7 +185,14 @@ export async function seedPilotCompanies(databaseUrl: string): Promise<PilotSeed
 /** Opening stock for seeded stock levels: movements (CG-I01) and the ledger entry for their value (CG-I03). */
 export async function insertPilotOpeningStock(
   sql: postgres.Sql,
-  input: { tenantId: string; userId: string; locationId: string; items: Array<{ productId: string; qty: string }> },
+  input: {
+    tenantId: string;
+    userId: string;
+    locationId: string;
+    items: Array<{ productId: string; qty: string }>;
+    /** A FIFO company (every new company from 2.82.0): the opening stock is also its first lots, at the product cost. */
+    fifoLots?: boolean;
+  },
 ): Promise<void> {
   const transactionId = randomUUID();
   const journalId = randomUUID();
@@ -198,6 +205,14 @@ export async function insertPilotOpeningStock(
                  'opening', 'Pilot opening stock', to_char(now(), 'YYYY-MM-DD')
             FROM inventory_products p WHERE p.id = ${item.productId}
       `;
+      if (input.fifoLots) {
+        await tx`
+          INSERT INTO inventory_cost_layers (tenant_id, product_id, location_id, qty_received, qty_remaining, unit_cost, received_on, source_type)
+          SELECT ${input.tenantId}::uuid, p.id, ${input.locationId}::uuid, ${item.qty}::numeric, ${item.qty}::numeric, p.unit_cost,
+                 to_char(now(), 'YYYY-MM-DD'), 'opening'
+            FROM inventory_products p WHERE p.id = ${item.productId}
+        `;
+      }
     }
     const [value] = await tx<{ amount: string }[]>`
       SELECT SUM(quantity * unit_cost)::numeric(14,2)::text AS amount FROM inventory_movements

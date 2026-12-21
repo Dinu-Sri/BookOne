@@ -6,7 +6,7 @@ Small tailoring shop, not VAT-registered, recorded with Simple Entry only; inclu
 
 - Period: 01 Apr 2026 to 31 May 2026 (financial year 1 April - 31 March)
 - Events: 23 (1 must be rejected: S21)
-- Questions for the CA: 1 (Assumptions sheet)
+- Questions for the CA: 3 (Assumptions sheet)
 
 ## Files
 

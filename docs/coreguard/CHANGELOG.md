@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.31.0
+
+- New check **CG-I09** (area inventory, tenant scope, warning): a company that holds stock (any non-zero `inventory_stock_levels` row) and values it at last cost, which LKAS 2 Inventories paragraphs 23 to 27 (SLFRS for SMEs 13.18) does not allow. A company with no `inventory_settings` row counts as last cost, as BookOne has always read it. A warning, not high: the books add up; the valuation basis is not allowed. BookOne 2.82.0 starts every new company on FIFO (owner decision D1, `docs/ONBOARDING_DESIGN.md`); existing companies are not changed, so this check tells the ones on last cost. Four detector cases (`CG-I09.test.ts`). No guard changed.
+- Golden: rules OB-01 to OB-08 and expert questions GC-001 CA-Q13 to CA-Q20 and GC-002 CA-Q2 and CA-Q3 (the onboarding facts for the experts to confirm, decision D7). No event or expected amount changed. `rules.v1.json` also gains ST-01 (stocktake), which the model already had.
+
 ## 2.30.0
 
 - New check **CG-C03** (area commerce, tenant scope, high): a refund the website sent for an order BookOne has posted is booked as a credit note. It reports a `commerce_refunds` row of a posted order (invoice not voided) with no credit note, and a `refunded` event still `waiting` on a posted order, once either is more than an hour old (`not_booked`, `waiting`; the difference is the refund amount). Commerce API v1.5.0 (BookOne 2.81.0) makes a refund that arrives before its order is posted wait and applies it once right after the order posts; before, such a refund was accepted and never booked if the order was posted later. Orders that never post (held, cancelled) book nothing and are not reported. Seven detector cases (`CG-C03.test.ts`); the test fixture adds `commerce_order_events` and `commerce_refunds`. No guard changed.

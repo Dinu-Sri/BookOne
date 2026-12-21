@@ -59,7 +59,15 @@ export async function seedCommerceFixture(databaseUrl: string, seed: PilotSeed):
         { productId, qty: '1' },
         { productId: variantId, qty: '2' },
       ],
+      fifoLots: true,
     });
+    // Like every new company from 2.82.0 (onboarding decision D1): FIFO, with the opening stock as lots. On last cost the
+    // sentinel reports CG-I09 (stock on a cost basis LKAS 2 does not allow).
+    await sql`
+      INSERT INTO inventory_settings (tenant_id, costing_method, negative_stock_policy)
+      VALUES (${tenantId}, 'fifo', 'block')
+      ON CONFLICT (tenant_id) DO UPDATE SET costing_method = EXCLUDED.costing_method, negative_stock_policy = EXCLUDED.negative_stock_policy
+    `;
     const wooConnectionId = randomUUID();
     const httpConnectionId = randomUUID();
     await sql`

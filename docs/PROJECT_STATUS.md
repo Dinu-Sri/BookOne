@@ -1,3 +1,12 @@
+## 2026-12-21 — New companies start on FIFO; onboarding decisions; departments design (v2.82.0)
+
+- New companies value stock by FIFO on every creation path (sign-up, Control Room, Company → New company, sole proprietor to company keeps its method); existing companies unchanged.
+- Company → Inventory settings labels last cost "not compliant" with LKAS 2 Inventories, paragraphs 23 to 27 (SLFRS for SMEs 13.18).
+- CoreGuard 2.31.0: CG-I09 warns a company holding stock on last cost.
+- Onboarding facts as expert questions (rules OB-01–OB-08; GC-001 CA-Q13–Q20, GC-002 CA-Q2–Q3) for the experts' review area.
+- Owner decisions D1–D8 recorded in `docs/ONBOARDING_DESIGN.md`; `docs/DEPARTMENTS_DESIGN.md` (QuickBooks classes / Sage departments style). Roadmap items 13 and 14; partner slice 3 is now v2.83.0.
+- CHG: `docs/changes/CHG-20261221-fifo-default-onboarding-decisions.md`.
+
 ## 2026-12-20 — New company onboarding design (v2.81.1)
 
 - `docs/ONBOARDING_DESIGN.md`: a setup questionnaire replacing the single sign-up question (11 steps, recommended defaults, decide-once warnings), the setup order, ten company paths including hybrids, departments, the accounting and tax facts to verify, a video series (before you start, set up, every day, every month) and an own video engine (scripts, Playwright recorder, English and Sinhala WebVTT subtitles, ffmpeg, freshness check).

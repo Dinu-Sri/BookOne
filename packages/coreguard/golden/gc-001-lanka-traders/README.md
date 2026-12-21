@@ -6,7 +6,7 @@ VAT-registered trader of electrical goods with a Colombo store and a Kandy branc
 
 - Period: 01 Apr 2026 to 30 Jun 2026 (financial year 1 April - 31 March)
 - Events: 47 (7 must be rejected: E22, E23, E25a, E25c2, E25d3, E25e1, E26c)
-- Questions for the CA: 12 (Assumptions sheet)
+- Questions for the CA: 20 (Assumptions sheet)
 
 ## Files
 

@@ -8,7 +8,9 @@ import {
   and,
   db,
   eq,
+  inventorySettings,
   isNull,
+  NEW_COMPANY_INVENTORY_SETTINGS,
   platformDb,
   sql,
   startTrialSubscription,
@@ -277,6 +279,9 @@ async function ensureBookOneUser(email: string, name: string): Promise<SessionUs
         ...classifiedSeedValues(account),
       })),
     );
+
+    // D1 (2026-12-21): a new company values stock by FIFO, an LKAS 2 method.
+    await tx.insert(inventorySettings).values({ tenantId: tenant.id, ...NEW_COMPANY_INVENTORY_SETTINGS });
 
     // P0b: a new customer starts a free trial of the licence (design 6.3).
     await startTrialSubscription(tx, tenant.id, createdUser.id);

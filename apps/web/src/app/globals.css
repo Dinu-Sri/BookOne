@@ -12260,6 +12260,8 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 /* ---- Calm settings screens (settings-kit, v2.32.0) ---- */
 .set-page .ux-split { align-items: start; }
 .set-stack { display: grid; gap: 16px; min-width: 0; }
+.set-compliance { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
+.set-compliance .badge { flex: none; }
 .pay-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
 .pay-grid.is-first { padding-top: 16px; }
 @media (max-width: 1100px) { .table.pay-table { min-width: 0; } .pay-table th, .pay-table td { padding-left: 8px; padding-right: 8px; } }

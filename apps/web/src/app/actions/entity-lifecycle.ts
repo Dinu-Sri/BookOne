@@ -15,6 +15,7 @@ import {
   companyProfiles,
   db,
   eq,
+  inventorySettings,
   isNull,
   journalEntries,
   journalLines,
@@ -26,6 +27,7 @@ import {
   transactions,
   users,
   moveSubscription,
+  NEW_COMPANY_INVENTORY_SETTINGS,
   platformDb,
   withTenantContext,
 } from '@bookone/db';
@@ -430,6 +432,12 @@ export async function incorporateSoleToCompany(input: {
 
     // Capture business balances while still on sole tenant context
     const balances = await businessDomainBalances(soleTenantId);
+    // The company keeps the stock method the sole proprietorship chose; one that never chose starts on FIFO (D1, 2026-12-21).
+    const [soleStock] = await db()
+      .select({ costingMethod: inventorySettings.costingMethod, negativeStockPolicy: inventorySettings.negativeStockPolicy })
+      .from(inventorySettings)
+      .where(eq(inventorySettings.tenantId, soleTenantId))
+      .limit(1);
 
     // Two companies and the user change together, so this step uses the platform login; the books follow in the new company's context.
     const newTenantId = await platformDb().transaction(async (tx) => {
@@ -489,6 +497,8 @@ export async function incorporateSoleToCompany(input: {
           tenantId: newTenantId,
           legalName: companyName,
         });
+
+        await db().insert(inventorySettings).values({ tenantId: newTenantId, ...(soleStock ?? NEW_COMPANY_INVENTORY_SETTINGS) });
 
         const [brand] = await db()
           .insert(brands)

@@ -1,6 +1,6 @@
 # New company onboarding: setup questionnaire and video series (design)
 
-> Status: design, not built. Written 2026-12-20 (v2.81.1) from the owner's brief.
+> Status: design, not built. Written 2026-12-20 (v2.81.1) from the owner's brief; owner decisions D1–D8 recorded 2026-12-21 (v2.82.0, section 12). D1 is built.
 > Owner's brief: a new company must be able to set BookOne up by itself. Give it an easy guide, as a video series with Sinhala and English subtitles, built with our own video engine. Plan what is essential, what comes first, based on accounting standards and Sri Lankan tax, for every kind of company, hybrids included.
 
 ## 1. The problem
@@ -23,17 +23,17 @@ Both follow the same setup order (section 5), and the help pages under `apps/web
 | Company details | Legal and trading name, country, currency, time zone, address | Company → Details |
 | Tax | TIN, VAT number, SVAT, tax office; VAT registered, rate, export rate; input VAT and apportionment; withholding tax | Tax menu |
 | What is sold | Product types `physical` (counted, cost of sales), `digital` (sold, not counted), `service`, `rental` (counted, no cost of sales) | `packages/db/src/schema/inventory.ts` |
-| Stock costing | `last` (last cost), `average` (weighted average), `fifo` (FIFO lots). **Default `last`** | Company → Inventory settings |
+| Stock costing | `last` (last cost), `average` (weighted average), `fifo` (FIFO lots). Default was `last`; **new companies start on FIFO from v2.82.0** (D1) | Company → Inventory settings |
 | Negative stock | allow or block | Inventory settings |
 | Organisation | Brands; locations (each may belong to a brand); a website sells for one brand | Company → Brands, Locations |
-| Departments | **None.** No department or cost centre anywhere | — |
+| Departments | **None yet.** Decided to build (D2): `docs/DEPARTMENTS_DESIGN.md` | — |
 | Chart of accounts | One seeded chart with protected control accounts (receivables, payables, VAT, inventory, bank, cash); own accounts can be added; opening balances by form or CSV | `docs/CHART_OF_ACCOUNTS.md` |
 | Help pages | Company setup page lists the settings, but not the order or the reasons | `getting-started/company-setup.mdx` |
 
 Three findings the series must not hide:
 
-1. **Last cost is not an allowed stock costing method.** LKAS 2 (Sri Lanka's standard, based on IAS 2) allows FIFO, weighted average and, for items that are not interchangeable, specific identification. **LIFO ("first in, last out") is not allowed** and BookOne does not offer it. Last cost is BookOne's default and the stocktake help already says it is not allowed for stock values. Section 12, decision D1.
-2. **There are no departments.** Section 7.
+1. **Last cost is not an allowed stock costing method.** LKAS 2 (Sri Lanka's standard, based on IAS 2) allows FIFO, weighted average and, for items that are not interchangeable, specific identification. **LIFO ("first in, last out") is not allowed** and BookOne does not offer it. Last cost was BookOne's default. Fixed in v2.82.0 (D1): new companies start on FIFO, the settings screen labels last cost "not compliant" with LKAS 2 paragraphs 23 to 27 (SLFRS for SMEs 13.18), and CoreGuard check CG-I09 warns a company that holds stock on last cost. Existing companies keep their method: changing it silently would revalue their stock.
+2. **There are no departments.** Section 7; decided to build them (D2).
 3. **Some choices are "decide once"** (section 5): the financial year, the VAT registration date, the costing method after the first stock movement, the start date and opening balances, and the brand and location layout once documents carry them.
 
 ## 3. Principles
@@ -96,7 +96,7 @@ Three questions, each with a "Not sure" answer that explains how to find out (th
 ### Step 5. How is your stock valued? (stock only; decide once after the first movement)
 
 - **Question:** "When you buy the same item at different prices, which cost should a sale use?"
-- **Choices:** **FIFO** (recommended for most traders, decision D1) or **weighted average**. Last cost is shown as "not allowed for financial statements" (D1). LIFO is not offered: LKAS 2 does not allow it.
+- **Choices:** **FIFO** (the default for new companies, D1) or **weighted average**. Last cost stays in the list for older companies, labelled "not compliant" with LKAS 2 paragraphs 23 to 27. LIFO is not offered: LKAS 2 does not allow it.
 - **Worked example** (used in the video, LKR): buy 10 tins at 100 in January and 10 at 120 in February; sell 12 tins at 200 each in March (sales 2,400).
 
 | Method | Cost of the 12 sold | Gross profit | 8 tins left valued at | Adds up? |
@@ -184,18 +184,21 @@ BookOne has no departments. Options:
 
 1. **Use locations as departments (not recommended).** A location holds stock and belongs to a brand: an "Accounts department" location would appear in stock screens, transfers, the POS and a website's stock source, and stock could be moved into it.
 2. **Accounts per department (works today).** "Salaries – workshop", "Salaries – transport". Fine for a few costs; it multiplies accounts quickly and does not split income.
-3. **A department (cost centre) dimension (recommended, to build).** An optional department on journal lines and on sales, purchase and expense documents (defaulting from the user or the location), with reports by department (profit and loss, expenses). It touches the ledger, so it needs its own design and CoreGuard rules first (Rule Zero). Decision D2.
+3. **A department (cost centre) tag (decided, D2).** An optional department on each income and expense line, defaulted from the document, the location or the user, with the profit and loss by department, in the way QuickBooks classes, Sage departments and Xero tracking categories work. Design and CoreGuard rules: `docs/DEPARTMENTS_DESIGN.md` (releases DP1 to DP3).
 
 **Until 3 is built**, the series says: a department that is also a place holding stock (a warehouse, a workshop with parts) is a location; any other department is tracked with its own expense accounts (option 2), and departments will come as their own feature.
 
 ## 8. Accounting and tax facts the series relies on
 
-To be checked by an accountant before recording (decision D7). Each fact is shown with its source and the date checked.
+Checked by BookOne's accounting experts before recording (D7), through the expert certification review area (`/review`): the facts are rules OB-01 to OB-08 in `packages/coreguard/golden/rules.v1.json`, with questions CA-Q13 to CA-Q20 on GC-001 Golden Lanka Traders and CA-Q2 and CA-Q3 on GC-002 Nimal Tailoring. A fact is used in a video only after its question is answered. Each fact is shown with its source and the date checked.
 
 - LKAS 2 Inventories: cost formulas FIFO or weighted average; specific identification for items that are not interchangeable; LIFO not allowed; stock at the lower of cost and net realisable value.
 - VAT: standard rate 18 % (from 1 January 2024); registration threshold and rules from IRD (link, not a figure in the video); a non-registered business does not charge VAT and cannot claim input VAT.
-- Withholding tax: which payments, which rates, certificates (from BookOne's withholding settings).
-- SSCL, SVAT changes and income tax for sole proprietors: what BookOne covers (D6).
+- Withholding tax: which payments, which rates, certificates (from BookOne's withholding settings) (CA-Q16).
+- Corporate income tax: rate, year of assessment, quarterly instalments (CA-Q17).
+- SSCL: the turnover threshold and rate (CA-Q18).
+- Sole proprietors and partnerships: how their profit is taxed (GC-002 CA-Q2, CA-Q3).
+- Taxes the series covers (D6): VAT, withholding tax, corporate income tax, and SSCL for businesses above its threshold. Employee taxes (APIT, EPF, ETF) belong to the HR module's own series.
 - The chart of accounts and opening balances follow `docs/CHART_OF_ACCOUNTS.md`.
 
 Rates and thresholds change. Videos never state a rate or threshold as permanent: the narration says "at the time of recording" and the subtitle file carries the date; the questionnaire reads current values from BookOne's settings.
@@ -237,11 +240,11 @@ Own code, no video frameworks (owner rule): a script per video, a recorder that 
 | **Script** (`tutorials/scripts/B6-stock-costing.json`) | Ordered steps. Each step: an action in BookOne (go to, click, type, wait for), the English line, the Sinhala line, how long to hold after the action. The source of truth for narration and subtitles. |
 | **Demo companies** | One per path (section 6), made by a seed script on a disposable environment (staging or local): realistic names, Sri Lankan addresses, LKR, the tin example. Reset before each recording. |
 | **Recorder** | Playwright opens BookOne at 1920 × 1080, signs in as the demo user, runs the steps, records the screen, and writes each step's start and end time. Highlights the element it clicks (a ring) and zooms on small controls. |
-| **Narration** | English: recorded by a person or text-to-speech. Sinhala: subtitles first; Sinhala narration by a person later (text-to-speech in Sinhala is not good enough yet). Each line is one audio clip; its length sets how long the step is held. |
+| **Narration** | Computer voice from a paid text-to-speech service (D3), called through BookOne's own small adapter (no SDK; owner rule: own code, fewer dependencies), so the provider can be changed. English first; a Sinhala voice if the chosen provider has a good one, otherwise Sinhala subtitles only. Each line is one audio clip, cached by its text and voice, so only changed lines are paid for again; its length sets how long the step is held. The API key is a server secret, never in the repository. |
 | **Subtitles** | WebVTT files for English and Sinhala generated from the script and the recorded timings, so they always match. A burned-in version (Noto Sans Sinhala) for platforms without subtitle tracks. |
 | **Assembler** | ffmpeg: video + narration + title card (episode, BookOne version, recording date) + end card (next video). Outputs MP4 1080p and 720p, VTT files and a thumbnail. |
 | **Freshness check** | Each video stores the BookOne version and a fingerprint of the screens it records. A CI job re-runs the scripts on new releases and reports videos whose screens changed, so they are re-recorded instead of going stale. |
-| **Publishing** | Hosting choice is decision D4 (YouTube with subtitle tracks, or our own storage and player in the help centre). Help pages and the questionnaire embed the video for their step. |
+| **Publishing** | **Bunny Stream** (D4). The engine uploads each video and its English and Sinhala caption files through the Bunny Stream API (library id and API key as server secrets), records the video id per script, and replaces the video in place when it is re-recorded, so embeds keep working. Help pages and the questionnaire show it with Bunny's embedded player (an iframe from Bunny's player domain, allowed in the content security policy), captions on by default in the reader's language. |
 
 ### 10.2 Translation
 
@@ -261,15 +264,15 @@ English lines are written first in the plain style of the help pages. Sinhala li
 | O4 | Parts C and D by path; freshness check in CI |
 | — | Departments (D2) as its own design and release, with CoreGuard rules first |
 
-## 12. Decisions needed
+## 12. Owner decisions (2026-12-21)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
-| D1 | Last cost is BookOne's default but not allowed under LKAS 2. Change the default for new companies to FIFO (or average), and show last cost as "not for financial statements"? Existing companies keep theirs, with a warning. | Yes: FIFO default for new companies with stock |
-| D2 | Departments: build a department (cost centre) dimension? | Yes, as its own release after O1; until then the guidance in section 7 |
-| D3 | Narration: English voice by a person or text-to-speech; Sinhala narration later or never (subtitles only)? | English text-to-speech first, Sinhala subtitles; a Sinhala voice once the series is stable |
-| D4 | Where videos are hosted | YouTube (free, subtitle tracks, search) with embeds in the help centre |
-| D5 | Partnerships: add an entity kind, or treat as company? | Ask the accountant |
-| D6 | SSCL, SVAT changes, sole proprietor income tax: covered by BookOne now? | List what BookOne covers; the series says plainly what it does not |
-| D7 | Who checks the accounting and tax facts and the Sinhala words before recording | A named accountant and a Sinhala reviewer |
-| D8 | Questionnaire after sign-up: required, or skippable with the checklist kept? | Skippable; the checklist stays until done |
+| D1 | Stock costing default for new companies | **FIFO.** Built in v2.82.0: every path that creates a company writes FIFO (sign-up, Control Room, another company, a sole proprietor becoming a company, which keeps the method it had); the settings screen labels last cost "not compliant" with LKAS 2 Inventories, paragraphs 23 to 27 (SLFRS for SMEs 13.18); CoreGuard CG-I09 warns a company holding stock on last cost. Existing companies are not changed. |
+| D2 | Departments | **Build them**, in the way of QuickBooks classes and Sage departments, with many tests: `docs/DEPARTMENTS_DESIGN.md`. |
+| D3 | Narration | **Computer voice from a paid text-to-speech service**, through our own adapter (section 10.1). Provider to choose; check its Sinhala voice. |
+| D4 | Video hosting | **Bunny Stream**, shown with Bunny's embedded player (section 10.1). |
+| D5 | Partnerships | **Open.** BookOne knows companies, sole proprietors and personal books, but not a partnership: two or more people running a business together without forming a company. A partnership keeps a capital and current account for each partner, splits profit by an agreed ratio and files its own tax return. The question is whether BookOne needs a partnership kind or whether partnerships set up as a company for now. Asked to the experts (GC-002 CA-Q2). |
+| D6 | Taxes the series covers | **VAT, withholding tax and corporate income tax**, plus SSCL for businesses above its threshold (it is a turnover levy most growing businesses meet). Employee taxes (APIT, EPF, ETF) go with the HR module. |
+| D7 | Who checks facts and words | **BookOne's accounting experts, through the expert certification review area**: onboarding facts are rules OB-01 to OB-08 and questions CA-Q13 to CA-Q20 (GC-001) and CA-Q2 to CA-Q3 (GC-002). Sinhala words are checked by a Sinhala-speaking reviewer through the glossary (section 10.2). |
+| D8 | Can the questionnaire be skipped? | **Yes**; the Setup checklist stays until every step is done. |

@@ -13,7 +13,9 @@
     "reviewedOn": null,
     "verdict": null,
     "pendingConfirmations": [
-      "CA-Q1"
+      "CA-Q1",
+      "CA-Q2",
+      "CA-Q3"
     ]
   },
   "currency": "LKR",
@@ -752,6 +754,18 @@
       "rule": "SP-01",
       "question": "Owner drawings shown as a financing cash outflow in the cash flow statement. Acceptable for a sole proprietor?",
       "events": "S07, S17"
+    },
+    {
+      "id": "CA-Q2",
+      "rule": "OB-08",
+      "question": "Partnerships: BookOne has no partnership kind (onboarding decision D5). Should it add one, with each partner's capital and current account, a profit-sharing ratio and the partnership's own tax return, or may a partnership be set up as a company or a sole proprietor?",
+      "events": "Onboarding step 1"
+    },
+    {
+      "id": "CA-Q3",
+      "rule": "OB-08",
+      "question": "A sole proprietor's business profit goes into the owner's personal income tax return for the year of assessment 1 April - 31 March. What must BookOne give the owner for that return (profit, capital allowances, withholding tax credits, instalments)?",
+      "events": "Onboarding step 1"
     }
   ],
   "workings": []

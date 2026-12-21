@@ -188,6 +188,54 @@
    "source": "LKAS 2"
   },
   {
+   "id": "OB-01",
+   "title": "Stock cost formula",
+   "text": "Stock is costed by FIFO or weighted average, or by specific identification for items that are not interchangeable. Last purchase cost and LIFO are not cost formulas. New companies start on FIFO; a company holding stock on last cost is warned (CoreGuard CG-I09).",
+   "source": "LKAS 2 paras 23-27; SLFRS for SMEs 13.18"
+  },
+  {
+   "id": "OB-02",
+   "title": "VAT registration",
+   "text": "A business registers for VAT when its taxable supplies pass the VAT Act threshold, then charges VAT at the standard rate and claims input VAT on tax invoices. A business that is not registered charges no VAT and adds the VAT it pays to cost.",
+   "source": "VAT Act No. 14 of 2002, as amended; IRD"
+  },
+  {
+   "id": "OB-03",
+   "title": "Withholding tax",
+   "text": "A payer withholds income tax from the payments the Act lists, pays it to the IRD and gives the receiver a certificate; the receiver claims it as a credit.",
+   "source": "Inland Revenue Act No. 24 of 2017, as amended"
+  },
+  {
+   "id": "OB-04",
+   "title": "Corporate income tax",
+   "text": "A company pays income tax on its taxable profit for each year of assessment (1 April - 31 March), in quarterly instalments with a final return.",
+   "source": "Inland Revenue Act No. 24 of 2017, as amended"
+  },
+  {
+   "id": "OB-05",
+   "title": "Social Security Contribution Levy",
+   "text": "A business whose turnover passes the SSCL threshold pays the levy on its turnover.",
+   "source": "Social Security Contribution Levy Act No. 25 of 2022, as amended"
+  },
+  {
+   "id": "OB-06",
+   "title": "Start date and opening balances",
+   "text": "Books start on the first day of a month, best the first day of the financial year. Opening balances are the closing balances of the day before and must balance; opening stock is at cost under the chosen formula.",
+   "source": "Answer-key policy; LKAS 2 para 9"
+  },
+  {
+   "id": "OB-07",
+   "title": "Departments",
+   "text": "A department (cost centre) is an optional tag on each line, reported in the profit and loss; it is neither an account nor a stock location.",
+   "source": "BookOne decision D2 (2026-12-21)"
+  },
+  {
+   "id": "OB-08",
+   "title": "Kind of business",
+   "text": "A sole proprietor's business profit is part of the owner's own income tax return; a company is a separate taxpayer; a partnership files its own return and the partners are taxed on their shares.",
+   "source": "Inland Revenue Act No. 24 of 2017, as amended; Partnership Ordinance"
+  },
+  {
    "id": "PR-01",
    "title": "Land as inventory",
    "text": "Land bought to subdivide and sell is inventory. Cost = price + stamp duty + legal fees + development (survey, roads), shared equally by the 10 plots.",
@@ -402,6 +450,12 @@
    "title": "Owner drawings",
    "text": "Money the owner takes for personal use is drawings (equity), not an expense, and a financing cash flow.",
    "source": "SLFRS for SMEs s.6 / s.7"
+  },
+  {
+   "id": "ST-01",
+   "title": "Stocktake",
+   "text": "A count compares the shelf with the books at the cut-off. Missing goods are written off at FIFO cost; damaged goods stay owned, move to a quarantine place and are written down to net realisable value (cost less value) through an expense account.",
+   "source": "LKAS 2.9, 2.28-2.34"
   }
  ]
 }

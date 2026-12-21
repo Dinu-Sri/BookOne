@@ -1768,6 +1768,15 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 - **Adjustments** are proposals in `partner_commission_adjustments`; approval writes the `adjust` ledger entry (proposer as maker, approver as checker) in the same transaction, so it lands in that month's booking.
 - **PDF statements** are a printable Hub page (the browser's Save as PDF), as BookOne invoices are, sharing one query with the CSV.
 
+**As built, v2.85.0 (migration 106, P2a):** access grants, external memberships, the access log, Company → Access and Hub → Clients (`docs/changes/CHG-20261222-access-grants.md`). P2 is split: P2a is the access grants (section 8); support partners, tickets and emergency access (8.6, section 10) follow in P2b. Differences from the design:
+- **A request is decided in place.** Approving may narrow the job or shorten the time, on the request itself (requested → active), rather than as a new grant; after that only the status changes, as designed.
+- **Memberships are made when a person opens the books** (Hub → Clients → Open books), not for every member when the grant starts. The session re-checks the grant on every request (`access_grant_live` in the membership lookup); when it fails, the person is back in their own company with the notice "Your access to {company} has ended", rather than signed out.
+- **One membership per person and company.** BookOne's unique index on live memberships stays, so a person on the company's own team cannot also be a partner's person there (8.8's two memberships). Overlapping grants: the membership follows the grant last opened and moves to another live grant when that one ends.
+- **Only ongoing work (`engagement`) is given or asked for on the screens** in P2a; tickets, orders, support, reseller admin and BookOne support come with P2b, P3 and P4. Brand and location scopes are not set yet (the column is there).
+- **Sensitive jobs** are worked out by the app from the job's write permissions (team, company settings, cashbook, reconciliation, sales and purchase payments, and the owner job) and stored on the grant; the database checks who may decide them.
+- **Notifications are in-app**: a request (to the company's owners and admins), approval, decline, access given and revoked (to the partner). Ending in 3 days, every change by a partner and email wait for P2b. The access log has no filters yet and is not partitioned by month.
+- **External members never see** the subscription, AI credit purchases or Company → Access, and never manage the team, back up, reset or close the company, whatever the job (`externalDenied` in the permission check).
+
 P1 can launch with BookOne's six partners as the first referrers while P2 is built. P4 launches with the six partners as the first providers.
 
 Each release follows the definition of done in `ROADMAP_REMAINING.md`. Before each production release:

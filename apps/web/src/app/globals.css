@@ -13331,6 +13331,11 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
   border-left-color: var(--info);
   background: var(--info-soft);
 }
+/* A partner's person in a client's books (access grants, design 8.3): always visible, never dismissed. */
+.access-banner.is-external {
+  border-left-color: var(--brand);
+  background: var(--brand-soft);
+}
 .access-suspended {
   min-height: 100dvh;
   display: grid;
@@ -13895,4 +13900,47 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
     max-width: calc(100vw - 32px);
     box-shadow: var(--shadow-md);
   }
+}
+
+/* Access grants (Company → Access, Hub → Clients; design section 8). */
+.access-find {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: 640px;
+}
+.access-find > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.access-find > .button {
+  margin-bottom: 22px;
+}
+.access-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+  gap: 12px;
+  max-width: 640px;
+}
+.access-partner-found {
+  margin: 0;
+}
+.access-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 640px;
+}
+.access-writes {
+  color: var(--warning-ink, var(--warning));
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .access-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A partner's person back from a client's books, before it has books of its own. */
+.access-banner.onboard-access-ended {
+  margin: 0 0 16px;
 }

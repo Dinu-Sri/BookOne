@@ -7,6 +7,7 @@ import {
   eq,
   isNull,
   platformDb,
+  sql,
   tenantMemberships,
   tenants,
   users,
@@ -64,6 +65,8 @@ export async function listMyWorkspaces(): Promise<WorkspaceOption[]> {
         eq(tenantMemberships.userId, user.id),
         isNull(tenantMemberships.voidedAt),
         eq(tenantMemberships.status, 'active'),
+        // A partner's person sees a client company only while its access grant is live (migration 106).
+        sql`(${tenantMemberships.kind} = 'member' OR public.access_grant_live(${tenantMemberships.grantId}, ${tenantMemberships.userId}))`,
       ),
     )
     .orderBy(tenants.name);
@@ -109,6 +112,8 @@ export async function switchWorkspace(tenantId: string): Promise<
           eq(tenantMemberships.tenantId, tenantId),
           isNull(tenantMemberships.voidedAt),
           eq(tenantMemberships.status, 'active'),
+          // A partner's person sees a client company only while its access grant is live (migration 106).
+          sql`(${tenantMemberships.kind} = 'member' OR public.access_grant_live(${tenantMemberships.grantId}, ${tenantMemberships.userId}))`,
         ),
       )
       .limit(1);

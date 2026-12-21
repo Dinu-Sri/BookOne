@@ -55,7 +55,7 @@ export {
 export { JOB_TEMPLATES, templateByKey, type JobTemplateKey } from './permissions/templates';
 export { getRequestAccess, loadAccessForUser, type LoadedAccess } from './permissions/load';
 export { grantsFromTemplateKey } from './permissions/grants';
-export { allows, resolveLevel, isReadOnlyJob } from './permissions/resolve';
+export { allows, resolveLevel, isReadOnlyJob, externalDenied } from './permissions/resolve';
 export {
   persistedGrantsFromJobForm,
   actionPermissionLevel,

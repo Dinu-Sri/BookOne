@@ -4,6 +4,7 @@ import {
   db,
   eq,
   isNull,
+  sql,
   tenantAccessState,
   tenantMembershipRoles,
   tenantMemberships,
@@ -74,6 +75,7 @@ async function loadAccessForUserInner(userId: string, tenantId: string, platform
       status: tenantMemberships.status,
       primaryRoleId: tenantMemberships.primaryRoleId,
       voidedAt: tenantMemberships.voidedAt,
+      kind: tenantMemberships.kind,
     })
     .from(tenantMemberships)
     .where(
@@ -81,6 +83,8 @@ async function loadAccessForUserInner(userId: string, tenantId: string, platform
         eq(tenantMemberships.tenantId, tenantId),
         eq(tenantMemberships.userId, userId),
         isNull(tenantMemberships.voidedAt),
+        // A partner's person counts only while its access grant is live (migration 106, design 8.2).
+        sql`(${tenantMemberships.kind} = 'member' OR public.access_grant_live(${tenantMemberships.grantId}, ${tenantMemberships.userId}))`,
       ),
     )
     .limit(1);
@@ -184,6 +188,7 @@ async function loadAccessForUserInner(userId: string, tenantId: string, platform
     legacyRole: membership.role,
     jobSlug: primary?.slug ?? membership.role ?? null,
     accessState,
+    external: membership.kind === 'external',
   };
 
   let locationIds: string[] | null = null;

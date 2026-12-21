@@ -13,5 +13,7 @@ export const auditLog = pgTable('audit_log', {
   newValues: jsonb('new_values'),
   ipAddress: varchar('ip_address', { length: 50 }),
   notes: text('notes'),
+  /** The access grant a partner's person worked under (migration 106; filled by guard G27, never by the app). */
+  viaGrantId: uuid('via_grant_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

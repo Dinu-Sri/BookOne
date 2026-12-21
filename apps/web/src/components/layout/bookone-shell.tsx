@@ -156,6 +156,10 @@ export interface TenantLite {
   accessReason?: string | null;
   accessNote?: string | null;
   accessSource?: 'company' | 'subscription' | null;
+  /** A partner's person in the company through an access grant (PARTNER_PROGRAMME_DESIGN.md 8.3). */
+  externalAccess?: { partnerName: string; job: string; endsAt: string } | null;
+  /** The company this person was in, when that access has ended. */
+  accessEndedName?: string | null;
   /** BookOne subscription (P0b): its status and, for a trial, when it ends. */
   subscriptionStatus?: string | null;
   trialEndsAt?: string | null;
@@ -178,6 +182,37 @@ function TrialNotice({ tenant }: { tenant: TenantLite }) {
       <Link href="/company/subscription">Subscription</Link>
     </div>
   );
+}
+
+const longDate = (value: string) =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo' }).format(new Date(value));
+
+/**
+ * A partner's person in the company's books (design 8.3): always shown, never dismissed. Or, once, that the access to
+ * the company this person was in has ended and it is back in its own company.
+ */
+function ExternalAccessBanner({ tenant }: { tenant: TenantLite }) {
+  if (tenant.externalAccess) {
+    const a = tenant.externalAccess;
+    return (
+      <div className="access-banner is-external" role="status">
+        <strong>
+          You are in {tenant.name}&apos;s books as {a.partnerName}.
+        </strong>{' '}
+        <span>
+          Access: {a.job}, until {longDate(a.endsAt)}. Everything you do is recorded.
+        </span>
+      </div>
+    );
+  }
+  if (tenant.accessEndedName) {
+    return (
+      <div className="access-banner is-info" role="status">
+        <strong>Your access to {tenant.accessEndedName} has ended.</strong> <span>You are back in your own company.</span>
+      </div>
+    );
+  }
+  return null;
 }
 
 /** Shown on every screen while the company is read-only: why, what still works, and the way out. */
@@ -416,6 +451,7 @@ export function BookOneShell({
             </form>
           </div>
         </header>
+        {tenant ? <ExternalAccessBanner tenant={tenant} /> : null}
         {tenant ? <AccessBanner tenant={tenant} /> : null}
         {tenant ? <TrialNotice tenant={tenant} /> : null}
         {COMPANY_TAB_LABELS.has(active) ? <CompanyTabs active={active} accessByLabel={tenant?.accessByLabel} /> : null}

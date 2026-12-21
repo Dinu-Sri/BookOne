@@ -16,6 +16,7 @@ type Partnership = { partnerId: string; name: string; status: string; hubRole: s
 const NAV = [
   { href: '/hub', label: 'Overview' },
   { href: '/hub/referrals', label: 'Referrals' },
+  { href: '/hub/clients', label: 'Clients' },
   { href: '/hub/payouts', label: 'Payouts' },
   { href: '/hub/profile', label: 'Profile' },
   { href: '/hub/team', label: 'Team' },

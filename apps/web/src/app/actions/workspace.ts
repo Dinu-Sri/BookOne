@@ -80,6 +80,10 @@ export interface TenantInfo {
   trialEndsAt?: string | null;
   /** First screen this job can open; used when a typed URL is denied. */
   landingHref?: string;
+  /** A partner's person in the company through an access grant (migration 106): the banner (design 8.3). */
+  externalAccess?: { partnerName: string; job: string; endsAt: string } | null;
+  /** The company this person was last in, when that access has ended (the session went back to its own company). */
+  accessEndedName?: string | null;
   /** Document Inbox is hidden until the company AgentBridge flag is on. */
   agentBridgeEnabled?: boolean;
   /** The header's AI button: AI on for the platform and the company, the AI module on, and this job may use the assistant. */
@@ -224,6 +228,13 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     accessByLabel.AgentBridge = accessByLabel['Purchase Settings'] ?? 'none';
     // BookOne subscription (P0b): owners and admins see it; it is BookOne's record, so read only.
     accessByLabel.Subscription = user.role === 'owner' || user.role === 'admin' || user.platformRole === 'super_admin' ? 'read' : 'none';
+    // Company → Access (who can see the books, migration 106): the people who manage the team. A partner's person in the
+    // books never sees it, its subscription or its AI credit purchases (design 8.7).
+    accessByLabel.Access = access?.allows('team.people.write', 'write') ? 'write' : access?.allows('team.people.read', 'read') ? 'read' : 'none';
+    if (user.externalGrantId) {
+      accessByLabel.Subscription = 'none';
+      accessByLabel.Access = 'none';
+    }
     if (accessByLabel.AgentBridge === 'none' && (accessByLabel['Document Inbox'] ?? 'none') !== 'none') {
       accessByLabel.AgentBridge = 'read';
     }
@@ -263,8 +274,37 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       aiAssistant,
       timezone: profile?.timezone || 'Asia/Colombo',
       baseCurrency: profile?.baseCurrency || 'LKR',
+      externalAccess: user.externalGrantId ? await loadExternalAccess(user.externalGrantId, user.tenantId, user.id) : null,
+      accessEndedName: user.externalGrantId ? null : await loadEndedAccess(user.id, user.accessEndedTenantId ?? null),
     };
   });
+}
+
+/** The banner of a partner's person in the company, and the page it opened, in the company's access log. */
+async function loadExternalAccess(grantId: string, tenantId: string, userId: string) {
+  const { headers } = await import('next/headers');
+  const { externalAccessFor } = await import('@/lib/access-grants');
+  const h = await headers();
+  // A link prefetched in the background is not a page the person opened.
+  const path = h.get('next-router-prefetch') ? null : h.get('x-bookone-pathname');
+  return externalAccessFor({ grantId, tenantId, userId, path }).catch(() => null);
+}
+
+/**
+ * The company whose access just ended for this person: the one the session left on this request, else one whose
+ * external membership ended in the last 15 minutes (the request that left it may have been a redirect).
+ */
+async function loadEndedAccess(userId: string, leftTenantId: string | null): Promise<string | null> {
+  const { platformSql } = await import('@bookone/db');
+  const [row] = await platformSql()`
+    SELECT t.name FROM tenants t
+     WHERE t.id = ${leftTenantId}
+        OR t.id = (SELECT m.tenant_id FROM tenant_memberships m
+                    WHERE m.user_id = ${userId} AND m.kind = 'external' AND m.status = 'ended'
+                      AND m.voided_at > now() - interval '15 minutes'
+                    ORDER BY m.voided_at DESC LIMIT 1)
+     LIMIT 1`.catch(() => []);
+  return row ? String(row.name) : null;
 }
 
 /** Platform AI switch and the company's AI and Ask the books switches (migration 087). A company with no settings row has them on. */

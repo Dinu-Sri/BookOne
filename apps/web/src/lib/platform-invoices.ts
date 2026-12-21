@@ -299,7 +299,7 @@ async function billingActor(billingTenantId: string, actorUserId: string | null)
   if (actorUserId) return { id: actorUserId, platformRole: 'super_admin' };
   const [owner] = await sqlp()`
     SELECT user_id FROM tenant_memberships
-     WHERE tenant_id = ${billingTenantId}::uuid AND role = 'owner' AND status = 'active' AND voided_at IS NULL
+     WHERE tenant_id = ${billingTenantId}::uuid AND role = 'owner' AND kind = 'member' AND status = 'active' AND voided_at IS NULL
      ORDER BY created_at LIMIT 1`;
   if (!owner) throw new Error('The billing company has no owner to post as.');
   return { id: String(owner.user_id), platformRole: 'user' };

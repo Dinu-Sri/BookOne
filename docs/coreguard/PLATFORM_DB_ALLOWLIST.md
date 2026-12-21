@@ -19,7 +19,9 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/app/actions/platform.ts` | 6 | Control Room lists, audit history and new companies (super admin only). |
 | `apps/web/src/app/actions/review-portal.ts` | 5 | Expert review: a reviewer signs in and records decisions. Reviewers are not company users; platform tables only. |
 | `apps/web/src/app/actions/workspace-switch.ts` | 3 | A person's own companies, and opening another one. |
+| `apps/web/src/app/actions/workspace.ts` | 1 | The name of the company a partner's person was in when its access ended (the notice in its own company, migration 106). |
 | `apps/web/src/app/review/library/[id]/file/route.ts` | 1 | Expert review: a standard from the library, for a signed-in reviewer or the super admin. |
+| `apps/web/src/lib/access-grants.ts` | 1 | Access grants (migration 106, guard G27): a grant joins a partner, its members and a company, so neither one company nor one partner owns it; Company → Access, Hub → Clients, Open books (the person's external membership in the client), the access log and the housekeeping sweep. |
 | `apps/web/src/lib/coreguard-health.ts` | 1 | Health check screens (super admin only). |
 | `apps/web/src/lib/golden-review.ts` | 11 | Expert review screens: decisions, experts and library (platform tables, no company data). |
 | `apps/web/src/lib/platform-billing.ts` | 1 | BookOne subscriptions, prices and trials (P0b): platform tables across companies, Control Room and the company's own Subscription page. |
@@ -33,5 +35,5 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `packages/auth/src/auth.ts` | 1 | Better Auth's own tables (sign-in, sessions). |
 | `packages/auth/src/create-login.ts` | 8 | Makes a login or sets its password in the sign-in tables. |
 | `packages/auth/src/legacy-login.ts` | 7 | Moves an old login to the new sign-in; the company is not known yet. |
-| `packages/auth/src/session.ts` | 2 | A new person's first workspace. |
+| `packages/auth/src/session.ts` | 3 | A new person's first workspace; and a person whose access to a client company ended goes back to its own (access grants, migration 106). |
 | `packages/auth/src/two-factor.ts` | 1 | Two-factor sign-in (authenticators, recovery codes, confirmed sessions): sign-in tables of no company, read before a company is known. |

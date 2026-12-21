@@ -1,3 +1,14 @@
+## 2026-12-22 — Partner programme P2a: access grants (v2.85.0)
+
+- Migration 106: access grants, external memberships (re-checked on every request), the access log, `audit_log.via_grant_id`, the housekeeping sweep.
+- Company → Access ("Who can see my books"): give a partner access by its email or referral code, in a job and for 7 days to 12 months; approve, narrow or decline requests; revoke; past access; the access log. Sensitive jobs need the owner and the company's name.
+- Partner Hub → Clients: referred companies and companies that gave access; Request access; Open books.
+- In the books: a banner on every screen; no subscription, AI credit purchases, team, backup, reset or closing for a partner's person; back to its own company when the access ends.
+- The team screens and the fraud scan count only the company's own people.
+- CoreGuard 2.34.0: G27; CG-R05. Browser lane gains `coreguard-access-grants.spec.ts` with layout checks.
+- Next: P2b (support partners, tickets, emergency access), then P3 (resellers).
+- CHG: `docs/changes/CHG-20261222-access-grants.md`.
+
 ## 2026-12-21 — Partner slice 3b: welcome discount, fraud review, adjustments, PDF statements (v2.84.0)
 
 - Migration 105: a referred company's licence line carries the welcome discount (20 % for its first 3 months by its terms; a yearly invoice takes the months left), on the billing company's sales invoice too, so commission is on what is paid.

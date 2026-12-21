@@ -73,3 +73,18 @@ CREATE TABLE bank_reconciliation_case_book_transactions (id uuid PRIMARY KEY DEF
 CREATE TABLE bank_reconciliation_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
   session_id uuid NOT NULL REFERENCES bank_reconciliation_sessions(id), case_id uuid REFERENCES bank_reconciliation_cases(id),
   user_id uuid NOT NULL REFERENCES users(id), action varchar(40) NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+
+-- People, jobs, memberships and the audit log, with BookOne's real columns (access grants, migration 106, read them).
+ALTER TABLE users ADD COLUMN email varchar(320), ADD COLUMN voided_at timestamptz;
+CREATE TABLE tenant_roles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), name varchar(100) NOT NULL,
+  slug varchar(60) NOT NULL, template_key varchar(60), template_version varchar(20), is_locked varchar(1) DEFAULT '0', customized_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE TABLE tenant_role_permissions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id),
+  role_id uuid NOT NULL REFERENCES tenant_roles(id), permission_key varchar(120) NOT NULL, level varchar(10) NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE TABLE tenant_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), user_id uuid NOT NULL REFERENCES users(id),
+  role varchar(50) NOT NULL DEFAULT 'owner', primary_role_id uuid, status varchar(20) NOT NULL DEFAULT 'active',
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE UNIQUE INDEX tenant_memberships_user_alive_uidx ON tenant_memberships (tenant_id, user_id) WHERE voided_at IS NULL;
+CREATE TABLE audit_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, user_id uuid NOT NULL, action varchar(50) NOT NULL,
+  table_name varchar(100) NOT NULL, record_id uuid NOT NULL, old_values jsonb, new_values jsonb, ip_address varchar(45), notes text,
+  created_at timestamptz NOT NULL DEFAULT now());

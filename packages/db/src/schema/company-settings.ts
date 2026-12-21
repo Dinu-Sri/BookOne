@@ -9,6 +9,9 @@ export const tenantMemberships = pgTable('tenant_memberships', {
   role: varchar('role', { length: 50 }).notNull().default('owner'),
   primaryRoleId: uuid('primary_role_id'),
   status: varchar('status', { length: 20 }).notNull().default('active'),
+  /** 'member' (the company's own people) or 'external' (a partner's person through an access grant, migration 106). */
+  kind: varchar('kind', { length: 10 }).notNull().default('member'),
+  grantId: uuid('grant_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   voidedAt: timestamp('voided_at', { withTimezone: true }),

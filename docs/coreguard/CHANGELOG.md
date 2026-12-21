@@ -2,6 +2,19 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.34.0
+
+- Guard G27, new (migration `106_access_grants.sql`, docs/PARTNER_PROGRAMME_DESIGN.md section 8, partner programme P2a):
+  - Access grants (`trg_g27_access_grants`): a grant is inserted as a request (`requested`, by an active owner, admin or agent of an active partner) or as access the company gives (`active`, by a person `access_grant_can_decide` allows: the owner; an admin or a team manager when the job is not sensitive), starting now and no longer than its purpose's maximum (`access_grant_settings.max_days`). Only the status changes, in order: requested → active (may narrow the job and the length), declined (with a reason) or lapsed (after `request_days`); active → revoked (with when, who and why) or expired (once past its end). Never deleted.
+  - When a grant is revoked or expires (`trg_g27_access_grants_end`), each of its memberships moves to another live grant of the same person and company, or ends.
+  - External memberships (`trg_g27_external_memberships`): `tenant_memberships.kind` `external` needs a live grant of the same company covering the person, the grant's job, and room under the cap (`external_cap`); no switching kind, no deletes, an ended one stays ended.
+  - Changes by a partner's person (`trg_g27_audit_via_grant` on `audit_log`): the row carries `via_grant_id`, writes a `write` row in the access log, and is refused when the grant is not live.
+  - The access log (`trg_g27_access_log`): append-only; written only while its grant is live; its time is the database's.
+  - Settings (`trg_g27_access_settings`): within limits; BookOne support at most 3 days; never deleted.
+  - `access_grant_live()`, `access_grant_covers()`, `access_grant_can_decide()` and `access_grants_sweep()` (expire, lapse, revoke a suspended or terminated partner's grants, end memberships of people who left the partner). `partner_shares_member()` and `partner_fraud_scan()` now count only the company's own people.
+  - Seven tests (`access-grants-g27.postgres.test.ts`).
+- New check **CG-R05** (critical, tenant scope, area platform): an external membership live while its grant is not active or over an hour past its end; an active grant over an hour past its end; an access log row outside its grant's live window. Four detector cases.
+
 ## 2.33.0
 
 - Guard G26 part 4, continued (migration `105_partner_slice_3b.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 9.2, 9.8, 9.12, partner slice 3b):

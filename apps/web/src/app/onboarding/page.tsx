@@ -20,5 +20,5 @@ export default async function OnboardingPage() {
     redirect(homePathForEntity(entityKind, tenant.capabilityTier));
   }
 
-  return <OnboardingClient />;
+  return <OnboardingClient accessEndedName={tenant.accessEndedName ?? null} />;
 }

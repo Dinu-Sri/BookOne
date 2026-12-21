@@ -32,6 +32,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G22: "Loyalty points stay as they were recorded. Points are used once, only from the customer's own points, and expire on or after their date. Correct them with an adjustment.",
   G24: "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions.",
   G26: "This company is read-only or suspended, so nothing can be posted in it. Pay BookOne's open invoice or contact BookOne support to make it active again.",
+  G27: "Your access to this company has ended, or it does not allow this. A company gives a partner access for a time and a job; ask the company to give it again.",
   G25: "A website stays on its brand, its channel and its addresses, and an order keeps the price quote it was placed at. A channel of a brand sells from that brand's locations; choose its brand before its first order.",
   G18: "An asset's history, label codes and signatures are kept as recorded, and an asset at a location of a brand belongs to that brand. Move it to change where it is.",
   G11: 'This payment is from a different party than the invoice. Record it as a third-party payment with a reason and reference.',

@@ -115,6 +115,12 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_payout_line_payments', 'partner_payout_line_payments', '104'),
   t('cg_g26_fraud_findings', 'partner_fraud_findings', '105'),
   t('cg_g26_commission_adjustments', 'partner_commission_adjustments', '105'),
+  t('cg_g27_access_grants', 'access_grants', '106'),
+  t('cg_g27_access_grants_end', 'access_grants', '106'),
+  t('cg_g27_external_memberships', 'tenant_memberships', '106'),
+  t('cg_g27_audit_via_grant', 'audit_log', '106'),
+  t('cg_g27_access_log', 'external_access_log', '106'),
+  t('cg_g27_access_settings', 'access_grant_settings', '106'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -220,6 +226,12 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_payout_line_payments', '104'),
   f('trg_g26_fraud_findings', '105'),
   f('trg_g26_commission_adjustments', '105'),
+  f('trg_g27_access_grants', '106'),
+  f('trg_g27_access_grants_end', '106'),
+  f('trg_g27_external_memberships', '106'),
+  f('trg_g27_audit_via_grant', '106'),
+  f('trg_g27_access_log', '106'),
+  f('trg_g27_access_settings', '106'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

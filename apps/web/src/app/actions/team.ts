@@ -90,7 +90,7 @@ export async function listTeamPeople() {
       .leftJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
       .where(
         and(
-          eq(tenantMemberships.tenantId, user.tenantId),
+          eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
           or(isNull(tenantMemberships.voidedAt), eq(tenantMemberships.status, 'disabled')),
         ),
       );
@@ -242,7 +242,7 @@ export async function assignJob(formData: FormData) {
         .innerJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
         .where(
           and(
-            eq(tenantMemberships.tenantId, user.tenantId),
+            eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
             isNull(tenantMemberships.voidedAt),
             eq(tenantMemberships.status, 'active'),
             eq(tenantRoles.templateKey, 'owner'),
@@ -301,7 +301,7 @@ export async function deactivateMember(formData: FormData) {
       })
       .from(tenantMemberships)
       .leftJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
-      .where(and(eq(tenantMemberships.id, membershipId), eq(tenantMemberships.tenantId, user.tenantId)))
+      .where(and(eq(tenantMemberships.id, membershipId), eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member')))
       .limit(1);
     if (!row) return { ok: false as const, error: 'Person not found.' };
     if (row.templateKey === 'owner') {
@@ -312,7 +312,7 @@ export async function deactivateMember(formData: FormData) {
         .innerJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
         .where(
           and(
-            eq(tenantMemberships.tenantId, user.tenantId),
+            eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
             isNull(tenantMemberships.voidedAt),
             eq(tenantMemberships.status, 'active'),
             eq(tenantRoles.templateKey, 'owner'),
@@ -346,7 +346,7 @@ export async function restoreMember(formData: FormData) {
         userId: tenantMemberships.userId,
       })
       .from(tenantMemberships)
-      .where(and(eq(tenantMemberships.id, membershipId), eq(tenantMemberships.tenantId, user.tenantId)))
+      .where(and(eq(tenantMemberships.id, membershipId), eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member')))
       .limit(1);
     if (!row) return { ok: false as const, error: 'Person not found.' };
     const [{ total: live }] = await db()
@@ -354,7 +354,7 @@ export async function restoreMember(formData: FormData) {
       .from(tenantMemberships)
       .where(
         and(
-          eq(tenantMemberships.tenantId, user.tenantId),
+          eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
           isNull(tenantMemberships.voidedAt),
           eq(tenantMemberships.status, 'active'),
         ),
@@ -402,7 +402,7 @@ export async function setTeamMemberPassword(formData: FormData) {
       .leftJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
       .where(
         and(
-          eq(tenantMemberships.tenantId, actor.tenantId),
+          eq(tenantMemberships.tenantId, actor.tenantId), eq(tenantMemberships.kind, 'member'),
           eq(tenantMemberships.userId, userId),
         ),
       )
@@ -447,7 +447,7 @@ export async function inviteTeamMember(formData: FormData) {
       .from(tenantMemberships)
       .where(
         and(
-          eq(tenantMemberships.tenantId, user.tenantId),
+          eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
           isNull(tenantMemberships.voidedAt),
           eq(tenantMemberships.status, 'active'),
         ),
@@ -537,7 +537,7 @@ export async function createTeamMember(formData: FormData) {
       .from(tenantMemberships)
       .where(
         and(
-          eq(tenantMemberships.tenantId, actor.tenantId),
+          eq(tenantMemberships.tenantId, actor.tenantId), eq(tenantMemberships.kind, 'member'),
           isNull(tenantMemberships.voidedAt),
           eq(tenantMemberships.status, 'active'),
         ),
@@ -591,7 +591,7 @@ export async function createTeamMember(formData: FormData) {
       await db()
         .update(tenantMemberships)
         .set({ voidedAt: new Date(), status: 'disabled', updatedAt: new Date() })
-        .where(and(eq(tenantMemberships.userId, created.id), eq(tenantMemberships.tenantId, actor.tenantId)));
+        .where(and(eq(tenantMemberships.userId, created.id), eq(tenantMemberships.tenantId, actor.tenantId), eq(tenantMemberships.kind, 'member')));
       await db().update(users).set({ voidedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, created.id));
       return { ok: false as const, error: login.error };
     }
@@ -703,7 +703,7 @@ export async function addTeamMember(formData: FormData) {
       .from(tenantMemberships)
       .where(
         and(
-          eq(tenantMemberships.tenantId, user.tenantId),
+          eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
           eq(tenantMemberships.userId, userId),
           isNull(tenantMemberships.voidedAt),
         ),
@@ -817,7 +817,7 @@ export async function removeTeamMember(formData: FormData) {
       .from(tenantMemberships)
       .where(
         and(
-          eq(tenantMemberships.tenantId, user.tenantId),
+          eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
           eq(tenantMemberships.userId, userId),
           isNull(tenantMemberships.voidedAt),
         ),
@@ -855,7 +855,7 @@ export async function voidTeam(formData: FormData) {
         .from(tenantMemberships)
         .where(
           and(
-            eq(tenantMemberships.tenantId, user.tenantId),
+            eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
             eq(tenantMemberships.userId, m.userId),
             isNull(tenantMemberships.voidedAt),
           ),
@@ -968,7 +968,7 @@ export async function getPersonAccess(userId: string) {
       .leftJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
       .where(
         and(
-          eq(tenantMemberships.tenantId, actor.tenantId),
+          eq(tenantMemberships.tenantId, actor.tenantId), eq(tenantMemberships.kind, 'member'),
           eq(tenantMemberships.userId, userId),
           isNull(tenantMemberships.voidedAt),
         ),
@@ -1076,7 +1076,7 @@ export async function savePersonScope(formData: FormData) {
       .select({ id: tenantMemberships.id, templateKey: tenantRoles.templateKey })
       .from(tenantMemberships)
       .leftJoin(tenantRoles, eq(tenantRoles.id, tenantMemberships.primaryRoleId))
-      .where(and(eq(tenantMemberships.id, membershipId), eq(tenantMemberships.tenantId, actor.tenantId)))
+      .where(and(eq(tenantMemberships.id, membershipId), eq(tenantMemberships.tenantId, actor.tenantId), eq(tenantMemberships.kind, 'member')))
       .limit(1);
     if (!membership) throw new Error('Person not found.');
     if (scopeIgnoresJob(membership.templateKey)) {
@@ -1121,7 +1121,7 @@ export async function getSeatUsage() {
       .from(tenantMemberships)
       .where(
         and(
-          eq(tenantMemberships.tenantId, user.tenantId),
+          eq(tenantMemberships.tenantId, user.tenantId), eq(tenantMemberships.kind, 'member'),
           isNull(tenantMemberships.voidedAt),
           eq(tenantMemberships.status, 'active'),
         ),

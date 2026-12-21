@@ -40,6 +40,10 @@ export interface SessionUser {
   platformRole: 'super_admin' | 'user';
   jobSlug: string | null;
   jobId: string | null;
+  /** Set when this person is in the company through a partner's access grant (migration 106, design 8.2). */
+  externalGrantId?: string | null;
+  /** The company this person was last in, when that access has ended: the session went back to its own company. */
+  accessEndedTenantId?: string | null;
 }
 
 export interface Session {
@@ -126,6 +130,7 @@ async function toSessionUser(row: {
 
   let jobSlug: string | null = null;
   let jobId: string | null = null;
+  let externalGrantId: string | null = null;
   try {
     const [membership] = await db()
       .select({
@@ -133,13 +138,26 @@ async function toSessionUser(row: {
         role: tenantMemberships.role,
         status: tenantMemberships.status,
         primaryRoleId: tenantMemberships.primaryRoleId,
+        kind: tenantMemberships.kind,
+        grantId: tenantMemberships.grantId,
       })
       .from(tenantMemberships)
       .where(andMem(tenantId, row.id))
       .limit(1);
 
+    // Access to the company it was last in has ended (a partner's grant, or it was removed): back to its own company.
+    if (!membership && tenantId !== homeTenantId && platformRole !== 'super_admin') {
+      await platformDb()
+        .update(users)
+        .set({ activeTenantId: homeTenantId })
+        .where(eq(users.id, row.id))
+        .catch(() => undefined);
+      const home = await withTenantContext(homeTenantId, () => toSessionUser({ ...row, activeTenantId: homeTenantId }));
+      return { ...home, accessEndedTenantId: tenantId };
+    }
     jobSlug = membership?.role ?? null;
     jobId = membership?.primaryRoleId ?? null;
+    externalGrantId = membership?.kind === 'external' ? (membership.grantId ?? null) : null;
     if (membership?.primaryRoleId) {
       try {
         const [role] = await db()
@@ -184,14 +202,17 @@ async function toSessionUser(row: {
     platformRole,
     jobSlug,
     jobId,
+    externalGrantId,
   };
 }
 
+/** The person's live membership: its own, or a partner's access grant that is live now (database time; design 8.2). */
 function andMem(tenantId: string, userId: string) {
   return sql`${tenantMemberships.tenantId} = ${tenantId}::uuid
     and ${tenantMemberships.userId} = ${userId}::uuid
     and ${tenantMemberships.voidedAt} is null
-    and ${tenantMemberships.status} = 'active'`;
+    and ${tenantMemberships.status} = 'active'
+    and (${tenantMemberships.kind} = 'member' or public.access_grant_live(${tenantMemberships.grantId}, ${tenantMemberships.userId}))`;
 }
 
 async function ensureBookOneUser(email: string, name: string): Promise<SessionUser | null> {

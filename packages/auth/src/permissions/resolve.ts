@@ -27,7 +27,16 @@ export type ResolveInput = {
   jobSlug?: string | null;
   /** The company's access state (PARTNER_PROGRAMME_DESIGN.md 6.10). Read-only works like the Viewer job for everyone. */
   accessState?: 'full' | 'read_only' | 'suspended';
+  /** A partner's person through an access grant (migration 106): never the team, backups or the danger zone (design 8.7). */
+  external?: boolean;
 };
+
+/** What an external member never reaches, whatever its job allows (PARTNER_PROGRAMME_DESIGN.md 8.7). */
+export const EXTERNAL_DENIED_PREFIXES = ['team.', 'company.backup.', 'company.lifecycle.', 'company.reset.'] as const;
+
+export function externalDenied(key: string): boolean {
+  return EXTERNAL_DENIED_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
 
 function rank(level: AccessLevel): number {
   if (level === 'write') return 2;
@@ -189,6 +198,7 @@ function resolveWriteOnly(input: ResolveInput, writeKey: string): AccessLevel {
 }
 
 export function allows(input: ResolveInput, key: PermissionKey | string, need: 'read' | 'write'): boolean {
+  if (input.external && externalDenied(String(key))) return false;
   const prefix = String(key).replace(/\.(read|write)$/, '');
   if (need === 'write') {
     if (isReadOnlyJob(input)) return false;

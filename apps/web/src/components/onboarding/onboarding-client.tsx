@@ -52,7 +52,8 @@ function OnboardTile({
   );
 }
 
-export function OnboardingClient() {
+/** `accessEndedName`: a partner's person whose access to a client just ended, and who has no books of its own yet. */
+export function OnboardingClient({ accessEndedName = null }: { accessEndedName?: string | null } = {}) {
   const router = useRouter();
   const [si, setSi] = useState(false);
   const [bucket, setBucket] = useState<Bucket | null>('company');
@@ -97,6 +98,14 @@ export function OnboardingClient() {
     <div className={`onboard-page ${si ? 'si-gloss-on' : ''}`}>
       <div className="onboard-wrap">
         <BrandLockup />
+        {accessEndedName ? (
+          <div className="access-banner is-info onboard-access-ended" role="status">
+            <strong>Your access to {accessEndedName} has ended.</strong>{' '}
+            <span>
+              Back to your clients in the <a href="/hub/clients">Partner Hub</a>, or set up your own books below.
+            </span>
+          </div>
+        ) : null}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <h1>What are you using BookOne for?</h1>
           <SiToggle

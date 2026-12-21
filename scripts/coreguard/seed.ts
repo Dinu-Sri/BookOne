@@ -386,6 +386,9 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM brands WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM parties WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM audit_log WHERE tenant_id = ${tenantId}`;
+        // Access grants (migration 106): the access log, then (after the memberships) the grants, which name the jobs.
+        const grants = await sql<{ t: string | null }[]>`SELECT to_regclass('public.access_grants')::text AS t`;
+        if (grants[0]?.t) await sql`DELETE FROM external_access_log WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM accounts WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_permission_overrides WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_membership_roles WHERE tenant_id = ${tenantId}`;
@@ -393,6 +396,7 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM tenant_teams WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tax_profiles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_memberships WHERE tenant_id = ${tenantId}`;
+        if (grants[0]?.t) await sql`DELETE FROM access_grants WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_roles WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM company_profiles WHERE tenant_id = ${tenantId}`;
         await sql`UPDATE users SET active_tenant_id = NULL WHERE active_tenant_id = ${tenantId}`;

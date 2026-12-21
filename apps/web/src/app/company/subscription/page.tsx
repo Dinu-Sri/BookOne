@@ -53,6 +53,8 @@ export default async function CompanySubscriptionPage() {
   } catch {
     redirect("/login?from=/company/subscription");
   }
+  // A partner's person in the books never sees the subscription or buys AI credits (access grants, design 8.7).
+  if (tenant.externalAccess) redirect("/?denied=1");
   if (
     tenant.userRole !== "owner" &&
     tenant.userRole !== "admin" &&

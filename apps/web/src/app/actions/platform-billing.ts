@@ -299,6 +299,7 @@ export async function buyAiCreditsAction(fd: FormData): Promise<Result & { docum
   const result = await run(async () => {
     const user = await requireTenantContext();
     const operator = user.platformRole === 'super_admin' || user.role === 'super_admin';
+    if (user.externalGrantId) throw new Error("Only the company's own people buy AI credits.");
     if (!operator && user.role !== 'owner' && user.role !== 'admin') throw new Error("Only the company's owner or an admin can buy AI credits.");
     const packCode = field(fd, 'pack');
     const quantity = Number.parseInt(field(fd, 'quantity') || '1', 10);

@@ -39,7 +39,7 @@ import {
   Sparkles,
   Store,
   Truck,
-  Code2, Handshake } from 'lucide-react';
+  Code2, Handshake, KeyRound } from 'lucide-react';
 
 export type NavItem = {
   label: string;
@@ -205,6 +205,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'AI Settings', icon: Sparkles, href: '/company/ai' },
       { label: 'Backup', icon: Archive, href: '/company/backup' },
       { label: 'Subscription', icon: CreditCard, href: '/company/subscription' },
+      { label: 'Access', icon: KeyRound, href: '/company/access' },
     ],
   },
   {

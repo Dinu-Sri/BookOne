@@ -83,7 +83,7 @@ async function billingUser(billing: string, actorUserId: string | null): Promise
   if (!id) {
     const [owner] = await sqlp()`
       SELECT user_id FROM tenant_memberships
-       WHERE tenant_id = ${billing}::uuid AND role = 'owner' AND status = 'active' AND voided_at IS NULL
+       WHERE tenant_id = ${billing}::uuid AND role = 'owner' AND kind = 'member' AND status = 'active' AND voided_at IS NULL
        ORDER BY created_at LIMIT 1`;
     if (!owner) throw new Error('The billing company has no owner to post as.');
     id = String(owner.user_id);
@@ -278,7 +278,8 @@ export async function payablePartners(): Promise<PayableRow[]> {
     throw error;
   }
   const min = cents(settings.minimum);
-  return rows.map((r) => {
+  // Who can be paid now comes first, then the rest, each by balance (the query's order), so a run's partners are on page one.
+  const list = rows.map((r) => {
     const balance = cents(r.balance);
     const open = cents(r.open_bills);
     const gross = Math.max(0, Math.min(balance, open));
@@ -308,6 +309,7 @@ export async function payablePartners(): Promise<PayableRow[]> {
       blocked,
     };
   });
+  return [...list.filter((r) => !r.blocked), ...list.filter((r) => r.blocked)];
 }
 
 // ---------- Withholding, per the billing company's rules ----------
@@ -658,7 +660,7 @@ export async function openHolds(): Promise<HoldRow[]> {
   try {
     const rows = await sqlp()`
       SELECT h.id, h.partner_id, o.legal_name, h.source, h.reason, h.created_at
-        FROM partner_payout_holds h JOIN partner_orgs o ON o.id = h.partner_id WHERE h.released_at IS NULL ORDER BY h.created_at`;
+        FROM partner_payout_holds h JOIN partner_orgs o ON o.id = h.partner_id WHERE h.released_at IS NULL ORDER BY h.created_at DESC`;
     return rows.map((h) => ({ id: String(h.id), partnerId: String(h.partner_id), partner: String(h.legal_name), source: String(h.source), reason: String(h.reason), createdAt: iso(h.created_at) ?? '' }));
   } catch (error) {
     if (missing(error)) return [];

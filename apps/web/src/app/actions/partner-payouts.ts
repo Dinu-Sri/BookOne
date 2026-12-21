@@ -16,6 +16,7 @@ import {
   savePayoutSettings,
   secondApprovePayoutRun,
 } from '@/lib/partner-payouts';
+import { approveAdjustment, clearFraudFinding, confirmFraudFinding, proposeAdjustment, rejectAdjustment, runFraudScan } from '@/lib/partner-review';
 
 /**
  * Partner payout writes (docs/PARTNER_PROGRAMME_DESIGN.md 9.5-9.7; migration 104): Control Room → Partners → Payouts.
@@ -123,5 +124,57 @@ export async function savePayoutSettingsAction(fd: FormData): Promise<Result> {
     const s = { minimum: field(fd, 'minimum'), secondApprovalAbove: field(fd, 'secondApprovalAbove'), expenseAccountCode: field(fd, 'expenseAccountCode'), bankAccountCode: field(fd, 'bankAccountCode') };
     await savePayoutSettings(s, operatorId);
     return { summary: `Payout settings: minimum ${s.minimum}, second approval above ${s.secondApprovalAbove}, accounts ${s.expenseAccountCode}/${s.bankAccountCode}`, message: 'Saved.' };
+  });
+}
+
+// ---------- Fraud review and commission adjustments (migration 105) ----------
+
+export async function clearFraudFindingAction(fd: FormData): Promise<Result> {
+  return operatorRun('partner.fraud_cleared', async ({ operatorId }) => {
+    const r = await clearFraudFinding(field(fd, 'findingId'), operatorId, field(fd, 'note'));
+    return {
+      summary: `Fraud finding ${field(fd, 'findingId').slice(0, 8)} cleared for partner ${r.partner.slice(0, 8)}: ${field(fd, 'note')}`,
+      message: r.released ? 'Cleared. The hold is released.' : 'Cleared.',
+    };
+  });
+}
+
+export async function confirmFraudFindingAction(fd: FormData): Promise<Result> {
+  return operatorRun('partner.fraud_confirmed', async ({ operatorId }) => {
+    const r = await confirmFraudFinding(field(fd, 'findingId'), operatorId, field(fd, 'note'));
+    return {
+      summary: `Fraud finding ${field(fd, 'findingId').slice(0, 8)} confirmed for partner ${r.partner.slice(0, 8)}: ${field(fd, 'note')}`,
+      message: 'Confirmed. The referral ends and payouts stay on hold. Take back commission with an adjustment.',
+    };
+  });
+}
+
+export async function runFraudScanAction(): Promise<Result> {
+  return operatorRun('partner.fraud_scan', async () => {
+    const found = await runFraudScan();
+    return { summary: `Fraud scan: ${found} new`, message: found ? `${found} new finding${found === 1 ? '' : 's'}.` : 'Nothing new found.' };
+  });
+}
+
+export async function proposeAdjustmentAction(fd: FormData): Promise<Result> {
+  return operatorRun('partner.adjustment_proposed', async ({ operatorId }) => {
+    const input = { partnerId: field(fd, 'partnerId'), attributionId: field(fd, 'attributionId') || null, amount: field(fd, 'amount'), reason: field(fd, 'reason') };
+    if (!input.partnerId) throw new Error('Choose the partner.');
+    const id = await proposeAdjustment(input, operatorId);
+    return { summary: `Adjustment ${id.slice(0, 8)} proposed: LKR ${input.amount} for partner ${input.partnerId.slice(0, 8)}: ${input.reason}`, message: 'Proposed. Another operator approves it.', id };
+  });
+}
+
+export async function approveAdjustmentAction(fd: FormData): Promise<Result> {
+  return operatorRun('partner.adjustment_approved', async ({ operatorId }) => {
+    const r = await approveAdjustment(field(fd, 'id'), operatorId);
+    return { summary: `Adjustment ${field(fd, 'id').slice(0, 8)} approved: LKR ${r.amount} for partner ${r.partner.slice(0, 8)}`, message: 'Approved. It counts in this month’s commission.' };
+  });
+}
+
+export async function rejectAdjustmentAction(fd: FormData): Promise<Result> {
+  return operatorRun('partner.adjustment_rejected', async ({ operatorId }) => {
+    await rejectAdjustment(field(fd, 'id'), operatorId, field(fd, 'note'));
+    return { summary: `Adjustment ${field(fd, 'id').slice(0, 8)} rejected: ${field(fd, 'note')}`, message: 'Rejected.' };
   });
 }

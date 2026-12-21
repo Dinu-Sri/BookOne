@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Badge } from '@/components/ui/bookone-ui';
 import {
   dunningStepLabel,
@@ -81,12 +82,22 @@ export function PlatformInvoiceView({ invoice, seller, howToPay }: { invoice: In
           </thead>
           <tbody>
             {invoice.lines.map((line, i) => (
-              <tr key={i}>
-                <td className="asset-wrap">{line.description}</td>
-                <td className="td-num">{line.quantity}</td>
-                <td className="td-num">{formatPriceText(line.unitPrice)}</td>
-                <td className="td-num">{formatPriceText(line.amount)}</td>
-              </tr>
+              <Fragment key={i}>
+                <tr>
+                  <td className="asset-wrap">{line.description}</td>
+                  <td className="td-num">{line.quantity}</td>
+                  <td className="td-num">{formatPriceText(line.unitPrice)}</td>
+                  <td className="td-num">{formatPriceText(line.discount ? (Number(line.amount) + Number(line.discount)).toFixed(2) : line.amount)}</td>
+                </tr>
+                {line.discount ? (
+                  <tr className="billing-invoice-discount">
+                    <td className="asset-wrap">Welcome discount</td>
+                    <td className="td-num" />
+                    <td className="td-num" />
+                    <td className="td-num">−{formatPriceText(line.discount)}</td>
+                  </tr>
+                ) : null}
+              </Fragment>
             ))}
           </tbody>
         </table>

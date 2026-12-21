@@ -2,6 +2,17 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.33.0
+
+- Guard G26 part 4, continued (migration `105_partner_slice_3b.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 9.2, 9.8, 9.12, partner slice 3b):
+  - BookOne invoice lines (`trg_g26_platform_invoice_lines`, replaced): a line is quantity × unit price less its discount. The welcome discount (`discount_kind` `referral_welcome`) is on the licence line of a subscription invoice, names the live (pending or active) attribution of the invoiced company, covers the months its terms have left (`welcome_months_used`: other invoices that are not void; a monthly invoice one, a yearly one up to twelve), and is the gross × the terms' rate × months ÷ months in the period, half a cent up (`welcome_discount_amount`). The commissionable amount already sums line amounts, so commission is on what is paid after the discount.
+  - Fraud findings (`trg_g26_fraud_findings`, new): start open; a finding of a rule that holds payouts (`shared_member`, `email_domain`, `shell_pattern`) names an open fraud hold of its partner, one for review only (`shell_company`) names none; decided once (cleared or confirmed) with a note; never deleted. One per partner, rule and company, ever (unique index). Holds gain the source `fraud`.
+  - Holds (`trg_g26_payout_holds`, replaced): 104's rules, and a fraud hold is released only when none of its findings is open.
+  - Commission adjustments (`trg_g26_commission_adjustments`, new): start as a proposal; approved or rejected once, by another operator; a rejection has a note and no entry; an approval names its `adjust` ledger entry with the same partner, amount and company, created by the proposer and approved by the approver.
+  - `partner_fraud_scan()` and `partner_fraud_hold()` (the scan the app runs before payout drafts, before the bank file and with the housekeeping).
+  - Twelve tests (`partner-slice-3b.postgres.test.ts`).
+- New checks (area platform, tenant scope): **CG-R11** (high, on the referred company): a welcome discount that differs from its terms, is on the wrong line or company, more months of discount than the terms give, or a subscription invoice issued after this release while months were left without the discount. **CG-R12** (high, on the billing company): a payout line paid while a fraud finding that holds payouts was open; an open holding finding with no open fraud hold; an approved adjustment whose ledger entry differs (or was approved by its proposer). Four and three detector cases.
+
 ## 2.32.0
 
 - Guard G26 part 4 (migration `104_partner_payouts.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 9.5-9.7, 13.1, roadmap item 12 release P1, payouts slice 3a): how BookOne books and pays partner commission.

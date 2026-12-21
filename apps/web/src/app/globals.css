@@ -12963,6 +12963,8 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .cr-billing-row-actions .cr-billing-row-btn + .cr-billing-row-btn { margin-left: 4px; }
 .cr-billing .field + .field-textarea, .cr-billing textarea { margin-top: 4px; }
 .billing-invoice { max-width: 860px; }
+/* The Hub statement: back link, title and print button line up with the statement card. */
+.hub-statement > * { max-width: 860px; }
 .billing-invoice .ux-card-body > * { min-width: 0; }
 .billing-invoice-head > div { flex: 1 1 260px; min-width: 0; }
 @media (max-width: 560px) { .billing-invoice-meta { width: 100%; } }
@@ -12987,7 +12989,7 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .subscription-plan-choice { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .subscription-plan-choice .field { min-width: 240px; margin: 0; }
 @media print {
-  .billing-invoice-actions, .sidebar, .topbar, .access-banner { display: none !important; }
+  .billing-invoice-actions, .sidebar, .topbar, .access-banner, .hub-top, .hub-nav, .hub-banner { display: none !important; }
   .billing-invoice { max-width: none; }
   .billing-invoice .table-wrap { overflow: visible; }
 }

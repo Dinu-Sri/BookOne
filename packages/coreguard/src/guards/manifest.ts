@@ -113,6 +113,8 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_payout_runs', 'partner_payout_runs', '104'),
   t('cg_g26_payout_lines', 'partner_payout_lines', '104'),
   t('cg_g26_payout_line_payments', 'partner_payout_line_payments', '104'),
+  t('cg_g26_fraud_findings', 'partner_fraud_findings', '105'),
+  t('cg_g26_commission_adjustments', 'partner_commission_adjustments', '105'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -216,6 +218,8 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_payout_runs', '104'),
   f('trg_g26_payout_lines', '104'),
   f('trg_g26_payout_line_payments', '104'),
+  f('trg_g26_fraud_findings', '105'),
+  f('trg_g26_commission_adjustments', '105'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

@@ -6,6 +6,7 @@ import { hubCan } from '@bookone/partners';
 import { decryptField, partnerDataKeys } from '@bookone/partners/crypto';
 import { invoiceSettings } from '@/lib/platform-invoices';
 import { notifyInApp } from '@/lib/notify';
+import { runFraudScan } from '@/lib/partner-review';
 
 /**
  * Partner payouts (docs/PARTNER_PROGRAMME_DESIGN.md 9.5-9.7, 13.1, 15.2; migration 104, guard G26 part 4; CoreGuard
@@ -260,6 +261,7 @@ export async function payablePartners(): Promise<PayableRow[]> {
              a.id AS account_id, a.bank_name, a.account_last4, a.usable_from,
              (a.usable_from IS NOT NULL AND a.usable_from <= (now() AT TIME ZONE 'Asia/Colombo')::date) AS account_usable,
              EXISTS (SELECT 1 FROM partner_payout_holds h WHERE h.partner_id = b.id AND h.released_at IS NULL) AS on_hold,
+             EXISTS (SELECT 1 FROM partner_payout_holds h WHERE h.partner_id = b.id AND h.released_at IS NULL AND h.source = 'fraud') AS fraud_hold,
              EXISTS (SELECT 1 FROM partner_terms_acceptances x WHERE x.partner_id = b.id AND x.terms_id =
                       (SELECT t.id FROM programme_terms t WHERE t.role = 'partner' AND t.effective_from <= (now() AT TIME ZONE 'Asia/Colombo')::date
                         ORDER BY t.version DESC LIMIT 1)) AS current_terms,
@@ -283,6 +285,7 @@ export async function payablePartners(): Promise<PayableRow[]> {
     let blocked: string | null = null;
     if (!billing) blocked = 'No billing company is chosen.';
     else if (String(r.status) !== 'active') blocked = `The partner is ${String(r.status)}.`;
+    else if (r.fraud_hold) blocked = 'Payouts are on hold for fraud review (Fraud review tab).';
     else if (r.on_hold) blocked = 'Payouts are on hold.';
     else if (!r.account_id) blocked = 'No verified payout account.';
     else if (!r.account_usable) blocked = `The new payout account can be used from ${day(r.usable_from)}.`;
@@ -428,6 +431,8 @@ export async function payoutRunDetail(runId: string): Promise<{ run: PayoutRunRo
 /** Drafts a run paying every partner that can be paid now, with the withholding due today (design 9.7). */
 export async function draftPayoutRun(operatorId: string, payDate: string, actorUserId: string): Promise<string> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(payDate)) throw new Error('Choose the pay date.');
+  // Fraud review first (design 9.8): a finding that holds a partner leaves it out of the run.
+  await runFraudScan();
   const billing = await billingTenant();
   const settings = await payoutSettings();
   const payable = (await payablePartners()).filter((p) => !p.blocked && cents(p.gross) > 0);
@@ -505,6 +510,14 @@ const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` 
 export async function payoutBankFile(runId: string, operatorId: string): Promise<{ fileName: string; csv: string }> {
   const [r] = await sqlp()`SELECT status, pay_date FROM partner_payout_runs WHERE id = ${runId}::uuid`;
   if (!r || String(r.status) !== 'approved') throw new Error('The bank file is made for an approved run.');
+  // Fraud review once more before the money goes: a partner held since the run was approved is not sent.
+  await runFraudScan();
+  const [held] = await sqlp()`
+    SELECT string_agg(DISTINCT o.legal_name, ', ') AS names
+      FROM partner_payout_lines l JOIN partner_orgs o ON o.id = l.partner_id
+     WHERE l.run_id = ${runId}::uuid AND l.status = 'included'
+       AND EXISTS (SELECT 1 FROM partner_payout_holds h WHERE h.partner_id = l.partner_id AND h.released_at IS NULL)`;
+  if (held?.names) throw new Error(`Payouts to ${String(held.names)} went on hold after this run was approved. Cancel the run and draft it again.`);
   const lines = await sqlp()`
     SELECT l.id, l.net::text AS net, l.partner_id, a.bank_name, a.branch, a.account_name, a.account_no_enc
       FROM partner_payout_lines l JOIN partner_payout_accounts a ON a.id = l.payout_account_id
@@ -723,11 +736,23 @@ const KIND_WORDS: Record<string, string> = {
   payout_return: 'Payout returned by the bank',
 };
 
+export type StatementRow = {
+  date: string;
+  what: string;
+  company: string;
+  basis: string | null;
+  ratePct: string | null;
+  amount: string;
+  withholding: string | null;
+  note: string;
+};
+export type PartnerStatement = { partner: string; month: string; opening: string; closing: string; rows: StatementRow[] };
+
 /**
- * One month's statement (design 9.11): every ledger row of the month, the company named only when it has not asked to
- * be hidden, and the opening and closing payable balance. CSV, for the partner's own books.
+ * One month's statement (design 9.5, 9.11): every ledger row of the month, the company named only when it has not asked
+ * to be hidden, and the opening and closing payable balance. The CSV and the printable page (PDF) show the same rows.
  */
-export async function partnerStatementCsv(partnerId: string, userId: string, month: string): Promise<{ fileName: string; csv: string }> {
+export async function partnerStatement(partnerId: string, userId: string, month: string): Promise<PartnerStatement> {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Choose a month.');
   const role = await memberRole(partnerId, userId);
   if (!hubCan(role, 'money')) throw new Error('Only the owner, an admin or finance can see money.');
@@ -747,27 +772,34 @@ export async function partnerStatementCsv(partnerId: string, userId: string, mon
      WHERE e.partner_id = ${partnerId}::uuid
        AND date_trunc('month', e.created_at AT TIME ZONE 'Asia/Colombo') = ${start}::date
      ORDER BY e.created_at, e.id`;
+  return {
+    partner: String(o?.legal_name ?? ''),
+    month,
+    opening: money(o?.opening),
+    closing: money(o?.closing),
+    rows: rows.map((r) => ({
+      date: day(r.created_at) ?? '',
+      what: KIND_WORDS[String(r.kind)] ?? String(r.kind),
+      company: String(r.company ?? ''),
+      basis: r.basis == null ? null : money(r.basis),
+      ratePct: r.rate_bp == null ? null : (Number(r.rate_bp) / 100).toFixed(2),
+      amount: money(r.amount),
+      withholding: r.kind === 'payout' && r.withholding ? money(r.withholding) : null,
+      note: r.reason ? String(r.reason) : '',
+    })),
+  };
+}
+
+export async function partnerStatementCsv(partnerId: string, userId: string, month: string): Promise<{ fileName: string; csv: string }> {
+  const st = await partnerStatement(partnerId, userId, month);
   const out = [
-    [`Commission statement`, String(o?.legal_name ?? ''), month].map(csvCell).join(','),
-    ['Opening payable balance', '', '', '', '', money(o?.opening)].join(','),
+    [`Commission statement`, st.partner, month].map(csvCell).join(','),
+    ['Opening payable balance', '', '', '', '', st.opening].join(','),
     ['Date', 'What', 'Company', 'Basis (LKR)', 'Rate %', 'Amount (LKR)', 'Withholding tax (LKR)', 'Note'].join(','),
   ];
-  for (const r of rows) {
-    out.push(
-      [
-        day(r.created_at) ?? '',
-        KIND_WORDS[String(r.kind)] ?? String(r.kind),
-        String(r.company ?? ''),
-        r.basis == null ? '' : money(r.basis),
-        r.rate_bp == null ? '' : (Number(r.rate_bp) / 100).toFixed(2),
-        money(r.amount),
-        r.kind === 'payout' && r.withholding ? money(r.withholding) : '',
-        r.reason ? String(r.reason) : '',
-      ]
-        .map(csvCell)
-        .join(','),
-    );
+  for (const r of st.rows) {
+    out.push([r.date, r.what, r.company, r.basis ?? '', r.ratePct ?? '', r.amount, r.withholding ?? '', r.note].map(csvCell).join(','));
   }
-  out.push(['Closing payable balance', '', '', '', '', money(o?.closing)].join(','));
+  out.push(['Closing payable balance', '', '', '', '', st.closing].join(','));
   return { fileName: `bookone-commission-${month}.csv`, csv: out.join('\r\n') + '\r\n' };
 }

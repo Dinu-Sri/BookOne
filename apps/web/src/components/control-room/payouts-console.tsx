@@ -553,19 +553,23 @@ function HoldsCard({
                   <div className="muted-line">
                     {h.source === "returned"
                       ? "Bank returned a payout"
-                      : "Operator"}
+                      : h.source === "fraud"
+                        ? "Fraud review: released when its findings are cleared"
+                        : "Operator"}
                   </div>
                 </td>
                 <td className="billing-nowrap">{date(h.createdAt)}</td>
                 <td className="hub-row-actions">
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void release(h)}
-                  >
-                    Release
-                  </Button>
+                  {h.source === "fraud" ? null : (
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void release(h)}
+                    >
+                      Release
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}

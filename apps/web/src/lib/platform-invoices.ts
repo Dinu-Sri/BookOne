@@ -124,7 +124,7 @@ export async function saveInvoiceSettings(input: {
 
 // ---------- Invoices ----------
 
-export type PlatformInvoiceLine = { description: string; quantity: number; unitPrice: string; amount: string; productCode: string };
+export type PlatformInvoiceLine = { description: string; quantity: number; unitPrice: string; amount: string; productCode: string; discount: string | null };
 
 export type PlatformInvoiceRow = {
   id: string;
@@ -213,7 +213,7 @@ export async function platformInvoice(id: string): Promise<(PlatformInvoiceRow &
      WHERE i.id = ${id}::uuid`;
   if (!row) return null;
   const lines = await sql`
-    SELECT description, quantity, unit_price, amount, product_code FROM platform_invoice_lines
+    SELECT description, quantity, unit_price, amount, product_code, discount FROM platform_invoice_lines
      WHERE invoice_id = ${id}::uuid ORDER BY sort_order, created_at`;
   return {
     ...invoiceRow(row),
@@ -223,6 +223,7 @@ export async function platformInvoice(id: string): Promise<(PlatformInvoiceRow &
       unitPrice: text(l.unit_price),
       amount: text(l.amount),
       productCode: String(l.product_code),
+      discount: Number(l.discount ?? 0) > 0 ? text(l.discount) : null,
     })),
     payments: await listPlatformPayments({ invoiceId: id }),
   };
@@ -247,7 +248,45 @@ export async function billingCompanyProfile(tenantId: string): Promise<{ name: s
   };
 }
 
-type Line = { productCode: string; priceId: string | null; relatedTenantId: string | null; description: string; cents: bigint };
+/** A line's gross is cents; a welcome discount (migration 105) comes off it: the line's amount is cents − discount. */
+type Line = {
+  productCode: string;
+  priceId: string | null;
+  relatedTenantId: string | null;
+  description: string;
+  cents: bigint;
+  discount?: { cents: bigint; months: number; attributionId: string };
+};
+
+/** half_up_share (coreguard): a × b ÷ c, half a cent up. */
+const halfUp = (a: bigint, b: bigint, c: bigint): bigint => (2n * a * b + c) / (2n * c);
+
+/**
+ * The welcome discount a referred company is due on its next invoice (docs/PARTNER_PROGRAMME_DESIGN.md 9.2; migration
+ * 105): the live attribution's terms give the rate and the months; a monthly invoice uses one month, a yearly invoice what
+ * is left (up to 12). Null when nothing is due, or before migration 105.
+ */
+async function welcomeDiscountFor(tenantId: string, period: 'month' | 'year', licenceCents: bigint): Promise<{ cents: bigint; months: number; attributionId: string; partner: string; ratePct: string } | null> {
+  try {
+    const [a] = await sqlp()`
+      SELECT a.id, coalesce(o.trading_name, o.legal_name) AS partner,
+             coalesce((t.rates->>'welcome_discount_bp')::int, 0) AS rate, coalesce((t.rates->>'welcome_discount_months')::int, 0) AS months,
+             public.welcome_months_used(a.tenant_id) AS used
+        FROM referral_attributions a JOIN programme_terms t ON t.id = a.terms_id JOIN partner_orgs o ON o.id = a.partner_id
+       WHERE a.tenant_id = ${tenantId}::uuid AND a.status IN ('pending', 'active') LIMIT 1`;
+    if (!a) return null;
+    const periodMonths = period === 'year' ? 12 : 1;
+    const left = Math.min(periodMonths, Number(a.months) - Number(a.used));
+    const rate = Number(a.rate);
+    if (rate <= 0 || left <= 0 || licenceCents <= 0n) return null;
+    const cents = halfUp(licenceCents, BigInt(rate * left), BigInt(10000 * periodMonths));
+    if (cents <= 0n) return null;
+    return { cents, months: left, attributionId: String(a.id), partner: String(a.partner), ratePct: String(rate / 100) };
+  } catch (error) {
+    if (error instanceof Error && /welcome_months_used|does not exist/.test(error.message)) return null;
+    throw error;
+  }
+}
 
 const PRODUCT_LINE: Record<string, string> = {
   licence: 'BookOne licence',
@@ -333,6 +372,15 @@ export async function issueSubscriptionInvoice(input: {
     });
   }
 
+  const welcome = await welcomeDiscountFor(tenantId, period, licence.cents);
+  if (welcome) {
+    lines[0] = {
+      ...lines[0]!,
+      description: `${lines[0]!.description} (welcome discount ${welcome.ratePct} % from ${welcome.partner}'s referral)`,
+      discount: { cents: welcome.cents, months: welcome.months, attributionId: welcome.attributionId },
+    };
+  }
+
   const [vat] = await sql`SELECT vat_registered FROM sales_settings WHERE tenant_id = ${billing}::uuid LIMIT 1`;
   const [voided] = await sql`
     SELECT count(*)::int AS n FROM platform_invoices
@@ -381,7 +429,7 @@ export async function issueSubscriptionInvoice(input: {
             description: line.description,
             quantity: 1,
             unitPrice: centsToNumber(line.cents),
-            discountAmount: 0,
+            discountAmount: line.discount ? centsToNumber(line.discount.cents) : 0,
             accountCode: settings.incomeAccountCode,
           })),
         },
@@ -396,7 +444,7 @@ export async function issueSubscriptionInvoice(input: {
            subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total
       FROM business_documents WHERE id = ${documentId}::uuid`;
   if (!doc) throw new Error('The posted invoice was not found.');
-  const linesCents = lines.reduce((sum, line) => sum + line.cents, 0n);
+  const linesCents = lines.reduce((sum, line) => sum + line.cents - (line.discount?.cents ?? 0n), 0n);
   if (toCents(String(doc.subtotal)) !== linesCents) {
     throw new Error(
       `Sales invoice ${String(doc.document_number)} in the billing company does not match today's prices: credit it there (a sales return), then issue again.`,
@@ -413,6 +461,15 @@ export async function issueSubscriptionInvoice(input: {
               ${String(doc.subtotal)}::numeric, ${String(doc.tax_total)}::numeric, ${String(doc.total)}::numeric, ${input.actorUserId}::uuid)`;
     let order = 0;
     for (const line of lines) {
+      if (line.discount) {
+        await tx`
+          INSERT INTO platform_invoice_lines (invoice_id, product_code, price_id, related_tenant_id, description, quantity, unit_price, amount, sort_order,
+                                              discount, discount_kind, discount_months, discount_attribution_id)
+          VALUES (${id}::uuid, ${line.productCode}, ${line.priceId}::uuid, ${line.relatedTenantId}::uuid, ${line.description.slice(0, 300)}, 1,
+                  ${centsToString(line.cents)}::numeric, ${centsToString(line.cents - line.discount.cents)}::numeric, ${order++},
+                  ${centsToString(line.discount.cents)}::numeric, 'referral_welcome', ${line.discount.months}, ${line.discount.attributionId}::uuid)`;
+        continue;
+      }
       await tx`
         INSERT INTO platform_invoice_lines (invoice_id, product_code, price_id, related_tenant_id, description, quantity, unit_price, amount, sort_order)
         VALUES (${id}::uuid, ${line.productCode}, ${line.priceId}::uuid, ${line.relatedTenantId}::uuid, ${line.description.slice(0, 300)}, 1,

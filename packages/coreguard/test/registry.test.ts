@@ -99,6 +99,8 @@ const GUIDE: Record<string, string> = {
   'CG-R04': 'critical',
   'CG-R06': 'high',
   'CG-R10': 'critical',
+  'CG-R11': 'high',
+  'CG-R12': 'high',
 };
 
 const detectorIds = readdirSync(path.join(__dirname, 'detectors'))

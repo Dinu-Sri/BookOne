@@ -1,3 +1,13 @@
+## 2026-12-21 — Partner slice 3b: welcome discount, fraud review, adjustments, PDF statements (v2.84.0)
+
+- Migration 105: a referred company's licence line carries the welcome discount (20 % for its first 3 months by its terms; a yearly invoice takes the months left), on the billing company's sales invoice too, so commission is on what is paid.
+- Fraud review: shared person, shared business email domain, shell companies; findings that matter hold payouts until an operator clears or confirms them (Control Room → Partners → Fraud review). Checks run before each payout draft, before the bank file, and every few minutes.
+- Commission adjustments proposed by one operator and approved by another (Control Room → Partners → Adjustments).
+- Partner Hub: printable (PDF) monthly statement beside the CSV. Settings → Subscription shows the welcome discount and the months left; BookOne invoices show it under the licence line.
+- CoreGuard 2.33.0: G26 part 4 continued; CG-R11 (welcome discount), CG-R12 (paid during fraud review, holds, adjustments). Browser lane gains `coreguard-partner-slice-3b.spec.ts` with layout checks.
+- Slice 3c (VAT-registered partners, bank layouts) waits for the accountant, the Inland Revenue Department (Q7) and the bank.
+- CHG: `docs/changes/CHG-20261221-partner-slice-3b.md`.
+
 ## 2026-12-21 — Partner payouts, slice 3a (v2.83.0)
 
 - Migration 104: each ended month's partner commission is booked as a purchase bill (or debit note) to the partner's supplier party in the platform billing company; payout runs (draft, approve, second approval above LKR 1,000,000, bank file CSV, mark paid as ordinary supplier payments with withholding, returned transfers reversed and held); holds; payout settings. Payable balance fixed (a clawback before release no longer counted twice).

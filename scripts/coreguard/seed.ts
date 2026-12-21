@@ -409,6 +409,9 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         const accessEvents = await sql<{ t: string | null }[]>`SELECT to_regclass('public.tenant_access_events')::text AS t`;
         if (accessEvents[0]?.t) await sql`DELETE FROM tenant_access_events WHERE tenant_id = ${tenantId}`;
       }
+      // Operator actions the pilot owner took in the Control Room (issuing a BookOne invoice) name it in the platform audit.
+      const platformAudit = await sql<{ t: string | null }[]>`SELECT to_regclass('public.platform_audit_events')::text AS t`;
+      if (platformAudit[0]?.t) await sql`DELETE FROM platform_audit_events WHERE actor_user_id IN (SELECT id FROM users WHERE tenant_id = ANY(${tenantIds}))`;
       // Last: a person of one company can have rows in another one.
       await sql`DELETE FROM users WHERE tenant_id = ANY(${tenantIds})`;
       await sql`DELETE FROM tenants WHERE id = ANY(${tenantIds})`;

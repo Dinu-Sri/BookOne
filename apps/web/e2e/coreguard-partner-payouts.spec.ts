@@ -5,12 +5,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { hashPassword } from 'better-auth/crypto';
 import postgres from 'postgres';
 import { encryptSecret, mfaKeys, newTotpSecret } from '../../../packages/auth/src/totp';
 import { encryptField, hashField, partnerDataKeys } from '../../../packages/partners/src/crypto';
 import { login, rememberAuthenticator } from './login';
+import { answer, checkLayout, open, toast, TOAST } from './partner-e2e';
 
 const env = (name: string) => process.env[name] ?? '';
 const owner = { email: env('COREGUARD_BROWSER_OWNER_EMAIL'), password: env('COREGUARD_BROWSER_OWNER_PASSWORD') };
@@ -95,49 +96,6 @@ async function makePartner(authUserId: string) {
              VALUES (${partnerId}, 'adjust', 10000, 'E2E commission', 'operator-e2e', 'operator-e2e-2',
                      (date_trunc('month', now() AT TIME ZONE 'Asia/Colombo') - interval '10 days') AT TIME ZONE 'Asia/Colombo')`;
   });
-}
-
-const toast = (page: Page) => page.locator('.status-toast').last();
-const TOAST = { timeout: 30_000 };
-/** Opens a page and waits until it is interactive: a click before the page is hydrated does nothing. */
-async function open(page: Page, url: string) {
-  await page.goto(url);
-  await page.waitForLoadState('networkidle');
-}
-
-/**
- * Layout check (owner rule 2026-12-08; UI rulebook: 1920, 1366×768 and tablet): nothing wider than the screen, and a
- * screenshot of each size kept with the test's results for a person to look at.
- */
-async function checkLayout(page: Page, name: string) {
-  for (const [width, height] of [[1920, 1080], [1366, 768], [768, 1024]] as const) {
-    await page.setViewportSize({ width, height });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`), fullPage: true });
-    // What sticks out past the screen, outside a container that scrolls sideways (a wide table in its scroller is fine).
-    const wide = await page.evaluate(() => {
-      const scrolls = (el: Element | null): boolean => {
-        for (let e = el; e && e !== document.body; e = e.parentElement) {
-          const o = getComputedStyle(e).overflowX;
-          if (o === 'auto' || o === 'scroll') return true;
-        }
-        return false;
-      };
-      return [...document.querySelectorAll('body *')]
-        .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && !scrolls(e.parentElement))
-        .map((e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} (${Math.round(e.getBoundingClientRect().right - window.innerWidth)}px)`)
-        .slice(0, 8);
-    });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow, `${name} at ${width}×${height} is ${overflow}px wider than the screen: ${wide.join(', ')}`).toBeLessThanOrEqual(0);
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
-}
-
-async function answer(page: Page, text: string, confirm: string) {
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill(text);
-  await dialog.getByRole('button', { name: confirm }).click();
 }
 
 test('an operator books, pays and records a returned payout; the partner sees it in the Hub', async ({ page, browser }) => {

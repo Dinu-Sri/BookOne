@@ -17,6 +17,7 @@ type Attribution = {
   hideName: boolean;
   disputeOpen: boolean;
   canDispute: boolean;
+  welcome: { ratePct: string; months: number; used: number } | null;
 };
 
 const SOURCE: Record<string, string> = {
@@ -118,7 +119,7 @@ export function ReferralCard({ attribution, canEnterCode, canEdit }: { attributi
           <div className="ux-row">
             <div className="ux-row-text">
               <strong>You joined through {attribution.partnerName}</strong>
-              <span>{SOURCE[attribution.source] ?? ''} BookOne thanks them with a share of what you pay; your price is the same.</span>
+              <span>{SOURCE[attribution.source] ?? ''} BookOne thanks them with a share of what you pay.</span>
             </div>
             {attribution.canDispute && canEdit ? (
               <Button variant="ghost" type="button" disabled={busy} onClick={() => void dispute()}>
@@ -126,6 +127,25 @@ export function ReferralCard({ attribution, canEnterCode, canEdit }: { attributi
               </Button>
             ) : null}
           </div>
+          {attribution.welcome ? (
+            <div className="ux-row">
+              <div className="ux-row-text">
+                <strong>
+                  Welcome discount: {attribution.welcome.ratePct} % off your licence for {attribution.welcome.months} months
+                </strong>
+                <span>
+                  {attribution.welcome.used >= attribution.welcome.months
+                    ? 'Used in full on your earlier invoices.'
+                    : attribution.welcome.used === 0
+                      ? 'It comes off your next invoices; a yearly invoice takes all the months at once.'
+                      : `${attribution.welcome.months - attribution.welcome.used} of ${attribution.welcome.months} months left. It comes off your next invoices.`}
+                </span>
+              </div>
+              <Badge tone={attribution.welcome.used >= attribution.welcome.months ? 'neutral' : 'success'}>
+                {attribution.welcome.used >= attribution.welcome.months ? 'Used' : 'Active'}
+              </Badge>
+            </div>
+          ) : null}
           <div className="ux-row">
             <div className="ux-row-text">
               <strong>{attribution.hideName ? 'Your name is hidden from them' : 'They see your company name'}</strong>

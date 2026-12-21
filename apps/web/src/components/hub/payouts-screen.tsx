@@ -96,9 +96,14 @@ export function PayoutsScreen({ partnerId, data, twoFactor, hasAccount }: { part
           <>
             <SelectField id="st-month" label="Month" value={month} onChange={setMonth} options={data.months.map((m) => ({ value: m, label: monthName(m) }))} />
             {twoFactor ? (
-              <a className="button secondary" href={`/api/partners/statement?partner=${partnerId}&month=${month}`}>
-                Download CSV
-              </a>
+              <span className="cr-payout-actions">
+                <a className="button secondary" href={`/hub/payouts/statement/${month}`}>
+                  View or print (PDF)
+                </a>
+                <a className="button secondary" href={`/api/partners/statement?partner=${partnerId}&month=${month}`}>
+                  Download CSV
+                </a>
+              </span>
             ) : (
               <span className="muted-line">Turn on two-factor sign-in to download statements.</span>
             )}

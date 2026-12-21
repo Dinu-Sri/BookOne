@@ -4,14 +4,15 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.83.0** on master (partner payouts, slice 3a); **CoreGuard 2.32.0**; last migration **104_partner_payouts.sql**.
-- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 to 2.83.0 need a redeploy** (Commerce API fixes for the Areloo connection; FIFO default and CG-I09; partner payouts, migration 104). Payouts need the billing company chosen on live (section 3).
+- **Product version 2.84.0** on master (partner slice 3b); **CoreGuard 2.33.0**; last migration **105_partner_slice_3b.sql**.
+- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 to 2.84.0 need a redeploy** (Commerce API fixes for the Areloo connection; FIFO default and CG-I09; partner payouts, migration 104; partner slice 3b, migration 105). Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
 ### Shipped, newest first
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.84.0 | Partner slice 3b: welcome discount (20 % off the licence for a referred company's first 3 months, on the invoice line and the billing company's sales invoice; commission on what is paid); fraud review (shared person, shared business email domain, shell companies; holds until an operator clears or confirms; Control Room → Partners → Fraud review); commission adjustments with four eyes (Control Room → Partners → Adjustments); printable (PDF) monthly statements in the Hub; CG-R11, CG-R12 | 105 | `CHG-20261221-partner-slice-3b.md` |
 | 2.83.0 | Partner slice 3a: each month's commission booked as a purchase bill to the partner's supplier party in the billing company; payout runs (draft, approve, second approval above the limit, bank file CSV, mark paid as supplier payments with withholding, returned transfers reversed and held); holds; payout settings; Hub Payouts and CSV statements; payable balance fix; CG-R03, CG-R04 | 104 | `CHG-20261221-partner-payouts.md` |
 | 2.82.0 | New companies start on FIFO; last cost labelled not compliant with LKAS 2 paras 23–27; CG-I09; onboarding facts as expert questions (OB-01–OB-08); onboarding decisions D1–D8; departments design | — | `CHG-20261221-fifo-default-onboarding-decisions.md` |
 | 2.81.1 | New company onboarding design (`docs/ONBOARDING_DESIGN.md`) | — | — |
@@ -31,20 +32,19 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 Older history: `docs/TASK_LOG.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP_REMAINING.md`.
 
-## 2. Next: partner slice 3b (v2.84.0, migration 105)
+## 2. Next: choose between partner slice 3c and P2
 
-Slice 3a (v2.83.0) built the booking, payout runs and statements; the as-built notes are in `docs/PARTNER_PROGRAMME_DESIGN.md` section 28 and `docs/changes/CHG-20261221-partner-payouts.md`. How it works: each ended month `bookCommissionMonths` (`apps/web/src/lib/partner-payouts.ts`, run by the billing housekeeping) posts the month's net commission as a purchase bill (or debit note) to the partner's supplier party in the platform billing company; a payout run pays those bills with ordinary supplier payments (`payPartnerCommissionBills` in `actions/documents.ts`), so withholding, AP ageing and certificates come from the existing features. Guard G26 part 4 (migration 104) and CG-R03, CG-R04 hold it.
+Slice 3b (v2.84.0) is built; as-built notes in `docs/PARTNER_PROGRAMME_DESIGN.md` section 28 and `docs/changes/CHG-20261221-partner-slice-3b.md`. How it fits: the welcome discount is a line discount on the licence line (`issueSubscriptionInvoice` in `lib/platform-invoices.ts`); fraud review and adjustments live in `lib/partner-review.ts` (`partner_fraud_scan()` runs before payout drafts, before the bank file and with the billing housekeeping); statements share `partnerStatement` in `lib/partner-payouts.ts`.
 
-Scope of 3b:
+What is left of the referral programme (slice 3c), each waiting on an outside answer:
 
-1. **Fraud review** (design 9.8; Control Room → Partners → Fraud review): the checks run before every payout, a finding opens a hold (`partner_payout_holds`, source `fraud` to add to its check) that an operator clears or confirms; CoreGuard first.
-2. **Commission adjustments screen** (the `adjust` kind is guarded with four eyes and has no screen; it moves the next month's booking).
-3. **PDF statements** in the Hub beside the CSV.
-4. **VAT-registered partners** (9.6): the partner's own tax invoice number on the bill and input VAT; a setting on the partner.
-5. **Welcome discount** (20 % off a referred company's first 3 months, design section 9): the owner said yes (2026-12-21). CoreGuard first: the commission basis is what the company actually paid after the discount.
-6. Bank-specific file layouts if BookOne's bank will not take the plain CSV.
+1. **VAT-registered partners** (9.6): the partner's own tax invoice number on the commission bill and input VAT. Needs the accountant to confirm input VAT on commission, and the Inland Revenue Department's answer on self-billing (open question Q7).
+2. **Bank-specific payout file layouts**, if BookOne's bank will not take the plain CSV.
+3. **Phone, bank account and card fraud matches**, once BookOne records how a company paid and a company phone.
 
-## 3. Open points found on the way (not in slice 3b unless chosen)
+If those answers are not in, start **P2** (section 4) instead.
+
+## 3. Open points found on the way (not in a slice unless chosen)
 
 - **Billing company not chosen on live** (Control Room → Billing → Settings → Billing company). No BookOne invoice can be issued until it is. Choose BookOne's own company and keep it *not* VAT-registered in its Sales settings: invoices take VAT from that company.
 - **"How to pay" text empty** on live (bank details or payment link needed before the first invoice).
@@ -53,7 +53,7 @@ Scope of 3b:
 - Repo defaults for new installs still seed AI allowance 1,000 and LKR/USD 300 (live was changed by hand); change the defaults if new installs should match PC-2.
 - Pricing record: `docs/pricing/PRICING_AND_COSTING.md` (PC-2); edit `docs/pricing/cost-model.json` and run `pnpm pricing:calc -- --write` for any cost or price change.
 
-## 4. After slice 3b (roadmap)
+## 4. After the referral programme (roadmap)
 
 From `docs/ROADMAP_REMAINING.md` and `docs/PARTNER_PROGRAMME_DESIGN.md` section 28:
 

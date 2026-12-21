@@ -367,15 +367,28 @@ export type CompanyReferral = {
     hideName: boolean;
     disputeOpen: boolean;
     canDispute: boolean;
+    /** The welcome discount of the terms (design 9.2): rate, months it lasts and months used on invoices so far. */
+    welcome: { ratePct: string; months: number; used: number } | null;
   } | null;
   canEnterCode: boolean;
 };
+
+/** Months of welcome discount the company has had on invoices that are not void (0 before migration 105). */
+async function welcomeMonthsUsed(tenantId: string): Promise<number> {
+  try {
+    const [r] = await sqlp()`SELECT public.welcome_months_used(${tenantId}::uuid) AS n`;
+    return Number(r?.n ?? 0);
+  } catch {
+    return 0;
+  }
+}
 
 export async function companyReferral(tenantId: string): Promise<CompanyReferral | null> {
   try {
     const [a] = await sqlp()`
       SELECT a.id, a.source, a.status, a.started_at, a.hide_name, coalesce(o.trading_name, o.legal_name) AS partner_name,
              coalesce((t.settings->>'dispute_days')::int, 30) AS dispute_days,
+             coalesce((t.rates->>'welcome_discount_bp')::int, 0) AS welcome_bp, coalesce((t.rates->>'welcome_discount_months')::int, 0) AS welcome_months,
              (SELECT min(p.cleared_on) FROM platform_payments p WHERE p.tenant_id = a.tenant_id AND p.kind = 'payment' AND p.cleared_on IS NOT NULL) AS first_paid,
              EXISTS (SELECT 1 FROM referral_disputes d WHERE d.attribution_id = a.id AND d.status = 'open') AS dispute_open
         FROM referral_attributions a
@@ -399,6 +412,9 @@ export async function companyReferral(tenantId: string): Promise<CompanyReferral
         hideName: Boolean(a.hide_name),
         disputeOpen: Boolean(a.dispute_open),
         canDispute: withinWindow && !a.dispute_open,
+        welcome: Number(a.welcome_bp) > 0 && Number(a.welcome_months) > 0
+          ? { ratePct: String(Number(a.welcome_bp) / 100), months: Number(a.welcome_months), used: await welcomeMonthsUsed(tenantId) }
+          : null,
       },
       canEnterCode: false,
     };

@@ -14,13 +14,16 @@ import {
 } from '@/lib/platform-billing';
 import {
   choosePlan,
+  invoiceSettings,
   issueAiCreditInvoice,
   issueSubscriptionInvoice,
   markPaymentCleared,
   recordPlatformPayment,
   saveInvoiceSettings,
+  saveResellerSettings,
   voidPlatformInvoice,
 } from '@/lib/platform-invoices';
+import { recordResellerPayment, runResellersOnce, voidResellerInvoice } from '@/lib/reseller-invoices';
 import { paymentMethodLabel } from '@/lib/billing-words';
 
 /**
@@ -262,6 +265,79 @@ export async function recordPaymentAction(fd: FormData): Promise<Result> {
       meta: { invoiceId, amount: input.amount, method: input.method, receivedOn: input.receivedOn, reference: input.reference || null },
     });
     refresh(paid.tenantId);
+  });
+}
+
+// ---------- Resellers (design 11.9): their wholesale invoices ----------
+
+export async function saveResellerSettingsAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const s = {
+      paymentDays: wholeDays(fd, 'paymentDays'),
+      directAfterDays: wholeDays(fd, 'directAfterDays'),
+      moveAfterDays: wholeDays(fd, 'moveAfterDays'),
+      graceDays: wholeDays(fd, 'graceDays'),
+    };
+    await saveResellerSettings(s, actor.id);
+    await writeBillingAudit({
+      actorUserId: actor.id,
+      tenantId: null,
+      action: 'billing.reseller_settings',
+      summary: `Resellers: ${s.paymentDays} days to pay; clients may leave after ${s.directAfterDays} days overdue and move after ${s.moveAfterDays}; first invoice after ${s.graceDays} days`,
+      meta: s,
+    });
+    refresh();
+  });
+}
+
+export async function recordResellerPaymentAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const invoiceId = field(fd, 'invoiceId');
+    if (!UUID.test(invoiceId)) throw new Error('Invoice not found.');
+    const input = {
+      invoiceId,
+      amount: field(fd, 'amount'),
+      method: field(fd, 'method'),
+      receivedOn: field(fd, 'receivedOn'),
+      reference: field(fd, 'reference'),
+      operationKey: field(fd, 'operationKey'),
+      actorUserId: actor.id,
+    };
+    const paid = await recordResellerPayment(input);
+    await writeBillingAudit({
+      actorUserId: actor.id,
+      tenantId: null,
+      action: 'billing.reseller_payment',
+      summary: `Payment of LKR ${input.amount} for wholesale invoice ${paid.documentNumber} (${paymentMethodLabel(input.method)})`,
+      meta: { invoiceId, amount: input.amount, method: input.method, receivedOn: input.receivedOn, reference: input.reference || null },
+    });
+    refresh();
+  });
+}
+
+/** What the billing job does for resellers, now: after a void, a missing price or a new billing company. */
+export async function issueResellerInvoicesAction(_fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    if (!(await invoiceSettings()).billingTenantId) throw new Error('Choose the billing company first (Settings).');
+    const { invoices, failures } = await runResellersOnce();
+    await writeBillingAudit({ actorUserId: actor.id, tenantId: null, action: 'billing.reseller_run', summary: `Wholesale invoices issued: ${invoices}${failures.length ? `; ${failures.length} not done` : ''}`, meta: { invoices, failures } });
+    refresh();
+    if (failures.length) throw new Error(`Not done: ${failures.map((f) => f.replace(/^[^:]*: /, '')).join('; ')}`);
+  });
+}
+
+export async function voidResellerInvoiceAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const actor = await requireOperator();
+    const invoiceId = field(fd, 'invoiceId');
+    if (!UUID.test(invoiceId)) throw new Error('Invoice not found.');
+    const reason = field(fd, 'reason');
+    const { documentNumber } = await voidResellerInvoice({ invoiceId, reason, actorUserId: actor.id });
+    await writeBillingAudit({ actorUserId: actor.id, tenantId: null, action: 'billing.reseller_invoice_void', summary: `Wholesale invoice ${documentNumber} voided: ${reason}`, meta: { invoiceId, reason } });
+    refresh();
   });
 }
 

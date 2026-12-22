@@ -12964,7 +12964,11 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .cr-billing .field + .field-textarea, .cr-billing textarea { margin-top: 4px; }
 .billing-invoice { max-width: 860px; }
 /* The Hub statement: back link, title and print button line up with the statement card. */
-.hub-statement > * { max-width: 860px; }
+.hub-statement { display: grid; gap: 16px; }
+.hub-statement > * { max-width: 860px; min-width: 0; width: 100%; }
+.hub-statement .ux-head-text { flex-wrap: wrap; }
+/* The printed copy has no card head, so its body pads the top. */
+.billing-invoice > .ux-card-body { padding-top: 20px; }
 .billing-invoice .ux-card-body > * { min-width: 0; }
 .billing-invoice-head > div { flex: 1 1 260px; min-width: 0; }
 @media (max-width: 560px) { .billing-invoice-meta { width: 100%; } }

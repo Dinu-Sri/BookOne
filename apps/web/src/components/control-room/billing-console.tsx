@@ -5,11 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import {
   addPriceAction,
+  issueResellerInvoicesAction,
   markPaymentClearedAction,
   recordPaymentAction,
+  recordResellerPaymentAction,
   saveBillingSettingsAction,
   saveInvoiceSettingsAction,
+  saveResellerSettingsAction,
   voidInvoiceAction,
+  voidResellerInvoiceAction,
 } from '@/app/actions/platform-billing';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -38,7 +42,7 @@ import {
   subscriptionStatusTone,
 } from '@/lib/billing-words';
 import type { BillingSettings, PriceRow, SubscriptionListRow } from '@/lib/platform-billing';
-import type { BillingCompanyOption, InvoiceSettings, PlatformInvoiceRow, PlatformPaymentRow } from '@/lib/platform-invoices';
+import type { BillingCompanyOption, InvoiceSettings, PlatformInvoiceRow, PlatformPaymentRow, ResellerSettings } from '@/lib/platform-invoices';
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -76,6 +80,7 @@ export function BillingSubscriptions({ rows }: { rows: SubscriptionListRow[] }) 
       if (!filter) return true;
       if (filter === 'none') return !r.status;
       if (filter === 'extra') return Boolean(r.extraOf);
+      if (filter === 'reseller') return Boolean(r.reseller) && !r.extraOf;
       if (filter === 'ending') return r.status === 'trial' && (daysUntil(r.trialEndsAt) ?? 99) <= 7;
       return r.status === filter && !r.extraOf;
     });
@@ -90,6 +95,7 @@ export function BillingSubscriptions({ rows }: { rows: SubscriptionListRow[] }) 
       value: s,
       label: `${subscriptionStatusLabel(s)} (${count((r) => r.status === s && !r.extraOf)})`,
     })),
+    { value: 'reseller', label: `Billed by a reseller (${count((r) => Boolean(r.reseller) && !r.extraOf)})` },
     { value: 'extra', label: `Extra companies (${count((r) => Boolean(r.extraOf))})` },
   ];
 
@@ -146,7 +152,7 @@ export function BillingSubscriptions({ rows }: { rows: SubscriptionListRow[] }) 
                       '—'
                     )}
                   </td>
-                  <td>{r.extraOf || !r.billingPeriod || r.status === 'complimentary' ? '—' : r.billingPeriod === 'year' ? 'Yearly' : 'Monthly'}</td>
+                  <td>{r.reseller && !r.extraOf ? `Through ${r.reseller}` : r.extraOf || !r.billingPeriod || r.status === 'complimentary' ? '—' : r.billingPeriod === 'year' ? 'Yearly' : 'Monthly'}</td>
                   <td>{day(r.statusChangedAt) || '—'}</td>
                 </tr>
               );
@@ -358,7 +364,12 @@ const todayInColombo = () => new Date().toLocaleDateString('en-CA', { timeZone: 
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 /** Every BookOne invoice: record a payment, void an unpaid one, see what dunning did. */
-export function BillingInvoices({ invoices, payments, billingReady }: { invoices: PlatformInvoiceRow[]; payments: PlatformPaymentRow[]; billingReady: boolean }) {
+type InvoiceRow = Omit<PlatformInvoiceRow, 'subscriptionId' | 'tenantId'> & { tenantId?: string };
+
+/** BookOne's invoices to companies, or its wholesale invoices to resellers (`wholesale`, design 11.9): the same work. */
+export function BillingInvoices({ invoices, payments, billingReady, wholesale }: { invoices: InvoiceRow[]; payments: PlatformPaymentRow[]; billingReady: boolean; wholesale?: boolean }) {
+  const pre = wholesale ? 'wholesale-' : '';
+  const who = wholesale ? 'Reseller' : 'Company';
   const { pending, submit } = useSubmit();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('open');
@@ -368,7 +379,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
   const [receivedOn, setReceivedOn] = useState(todayInColombo());
   const [reference, setReference] = useState('');
   const [operationKey, setOperationKey] = useState(newKey);
-  const [voiding, setVoiding] = useState<PlatformInvoiceRow | null>(null);
+  const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [clearing, setClearing] = useState<PlatformPaymentRow | null>(null);
   const [clearedOn, setClearedOn] = useState(todayInColombo());
@@ -384,7 +395,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
       return true;
     });
   }, [invoices, query, filter]);
-  const count = (fn: (i: PlatformInvoiceRow) => boolean) => invoices.filter(fn).length;
+  const count = (fn: (i: InvoiceRow) => boolean) => invoices.filter(fn).length;
   const filterOptions = [
     { value: 'open', label: `Unpaid (${count((i) => i.status === 'open')})` },
     { value: 'overdue', label: `Overdue (${count((i) => i.status === 'open' && i.daysOverdue > 0)})` },
@@ -407,7 +418,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
     fd.set('receivedOn', receivedOn);
     fd.set('reference', reference);
     fd.set('operationKey', operationKey);
-    submit(recordPaymentAction, fd, 'Payment recorded', () => {
+    submit(wholesale ? recordResellerPaymentAction : recordPaymentAction, fd, 'Payment recorded', () => {
       setPayFor('');
       setAmount('');
       setReference('');
@@ -419,7 +430,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
     const fd = new FormData();
     fd.set('invoiceId', voiding.id);
     fd.set('reason', voidReason);
-    submit(voidInvoiceAction, fd, 'Invoice voided and credited', () => {
+    submit(wholesale ? voidResellerInvoiceAction : voidInvoiceAction, fd, 'Invoice voided and credited', () => {
       setVoiding(null);
       setVoidReason('');
     });
@@ -453,7 +464,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
             <>
               <div className="cr-billing-grid">
                 <SelectField
-                  id="pay-invoice"
+                  id={`${pre}pay-invoice`}
                   label="Invoice"
                   value={payFor}
                   onChange={choose}
@@ -461,21 +472,21 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
                   placeholder="Choose an unpaid invoice"
                   options={open.map((i) => ({ value: i.id, label: `${i.documentNumber} · ${i.tenantName} · ${formatPriceText(i.balance)} due` }))}
                 />
-                <AmountField id="pay-amount" label="Amount received" currency="LKR" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                <AmountField id={`${pre}pay-amount`} label="Amount received" currency="LKR" value={amount} onChange={(e) => setAmount(e.target.value)} required />
                 <SelectField
-                  id="pay-method"
+                  id={`${pre}pay-method`}
                   label="How it was paid"
                   value={method}
                   onChange={setMethod}
                   options={PAYMENT_METHODS.map((m) => ({ value: m, label: paymentMethodLabel(m) }))}
                 />
-                <DateField id="pay-received" label="Received on" value={receivedOn} onChange={setReceivedOn} required />
-                <TextField id="pay-reference" label="Reference (optional)" value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} placeholder="Bank reference or cheque number" />
+                <DateField id={`${pre}pay-received`} label="Received on" value={receivedOn} onChange={setReceivedOn} required />
+                <TextField id={`${pre}pay-reference`} label="Reference (optional)" value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} placeholder="Bank reference or cheque number" />
               </div>
               {chosen ? (
                 <p className="ux-muted cr-billing-note">
-                  {chosen.tenantName}: {formatPriceText(chosen.total)} invoiced, {formatPriceText(chosen.paidAmount)} paid. A cheque or card payment stays
-                  uncleared until you mark it cleared.
+                  {chosen.tenantName}: {formatPriceText(chosen.total)} invoiced, {formatPriceText(chosen.paidAmount)} paid.
+                  {wholesale ? '' : ' A cheque or card payment stays uncleared until you mark it cleared.'}
                 </p>
               ) : null}
               <div className="cr-billing-actions">
@@ -490,17 +501,24 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
 
       <section className="ux-card">
         <div className="ux-card-head">
-          <h2>Invoices</h2>
+          <h2>{wholesale ? 'Wholesale invoices' : 'Invoices'}</h2>
           <span>{shown.length === invoices.length ? `${invoices.length} invoice${invoices.length === 1 ? '' : 's'}` : `${shown.length} of ${invoices.length}`}</span>
         </div>
         <div className="ux-card-body stack" style={{ gap: 12 }}>
           <div className="ux-filter-row">
-            <SearchField id="invoice-search" label="Search" showLabel className="cr-billing-search" value={query} onChange={setQuery} placeholder="Search by company or number…" />
-            <SelectField id="invoice-filter" label="Show" value={filter} onChange={setFilter} options={filterOptions} />
+            <SearchField id={`${pre}invoice-search`} label="Search" showLabel className="cr-billing-search" value={query} onChange={setQuery} placeholder={`Search by ${who.toLowerCase()} or number…`} />
+            <SelectField id={`${pre}invoice-filter`} label="Show" value={filter} onChange={setFilter} options={filterOptions} />
           </div>
+          {wholesale ? (
+            <div className="cr-billing-actions">
+              <Button variant="secondary" type="button" disabled={pending || !billingReady} onClick={() => submit(issueResellerInvoicesAction, new FormData(), 'Everything due is issued')}>
+                Issue what is due now
+              </Button>
+            </div>
+          ) : null}
           {shown.length === 0 ? (
             <div className="ux-empty">
-              <p>{invoices.length === 0 ? 'BookOne has not issued an invoice yet.' : 'No invoice matches. Choose All invoices.'}</p>
+              <p>{invoices.length === 0 ? wholesale ? 'None yet. BookOne issues them on the 1st of each month.' : 'BookOne has not issued an invoice yet.' : 'No invoice matches. Choose All invoices.'}</p>
             </div>
           ) : (
             <PagedTable
@@ -508,7 +526,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
               head={
                 <tr>
                   <th>Invoice</th>
-                  <th>Company</th>
+                  <th>{who}</th>
                   <th>Period</th>
                   <th>Due</th>
                   <th className="th-num">Total</th>
@@ -521,7 +539,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
                 <tr key={i.id}>
                   <td className="billing-nowrap">{i.documentNumber}</td>
                   <td className="asset-wrap">
-                    <Link href={`/control-room/companies/${i.tenantId}#subscription`}>{i.tenantName}</Link>
+                    {i.tenantId ? <Link href={`/control-room/companies/${i.tenantId}#subscription`}>{i.tenantName}</Link> : i.tenantName}
                   </td>
                   <td className="asset-wrap">{i.kind === 'ai_credits' ? 'AI credits' : periodSpan(i.periodStart, i.periodEnd) || '—'}</td>
                   <td className="billing-nowrap">{longDate(i.dueDate)}</td>
@@ -533,7 +551,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
                     {i.status === 'void' && i.voidReason ? <small className="ux-muted"> · {i.voidReason}</small> : null}
                   </td>
                   <td className="cr-billing-row-actions">
-                    <Link className="button ghost cr-billing-row-btn" href={`/control-room/billing/invoices/${i.id}`}>
+                    <Link className="button ghost cr-billing-row-btn" href={`/control-room/billing/${wholesale ? 'wholesale' : 'invoices'}/${i.id}`}>
                       View
                     </Link>
                     {i.status === 'open' ? (
@@ -556,54 +574,56 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
         </div>
       </section>
 
-      <section className="ux-card">
-        <div className="ux-card-head">
-          <h2>Payments</h2>
-          <span>{payments.length} recorded</span>
-        </div>
-        <div className="ux-card-body">
-          {payments.length === 0 ? (
-            <div className="ux-empty">
-              <p>No payment recorded yet.</p>
-            </div>
-          ) : (
-            <PagedTable
-              className="table"
-              head={
-                <tr>
-                  <th>Received</th>
-                  <th>Company</th>
-                  <th>Invoice</th>
-                  <th>How</th>
-                  <th className="th-num">Amount</th>
-                  <th>Cleared</th>
-                  <th aria-label="Actions" />
-                </tr>
-              }
-              rows={payments.map((p) => (
-                <tr key={p.id}>
-                  <td className="billing-nowrap">{longDate(p.receivedOn)}</td>
-                  <td className="asset-wrap">{p.tenantName}</td>
-                  <td className="billing-nowrap">{p.documentNumber}</td>
-                  <td className="asset-wrap">
-                    {p.kind === 'payment' ? paymentMethodLabel(p.method) : paymentKindLabel(p.kind)}
-                    {p.reference ? <small className="ux-muted"> · {p.reference}</small> : null}
-                  </td>
-                  <td className="td-num">{p.kind === 'payment' ? '' : '−'}{formatPriceText(p.amount)}</td>
-                  <td>{p.clearedOn ? longDate(p.clearedOn) : <Badge tone="warning">Not yet</Badge>}</td>
-                  <td className="cr-billing-row-actions">
-                    {!p.clearedOn ? (
-                      <Button variant="ghost" className="cr-billing-row-btn" type="button" onClick={() => setClearing(p)}>
-                        Mark cleared
-                      </Button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            />
-          )}
-        </div>
-      </section>
+      {wholesale ? null : (
+        <section className="ux-card">
+          <div className="ux-card-head">
+            <h2>Payments</h2>
+            <span>{payments.length} recorded</span>
+          </div>
+          <div className="ux-card-body">
+            {payments.length === 0 ? (
+              <div className="ux-empty">
+                <p>No payment recorded yet.</p>
+              </div>
+            ) : (
+              <PagedTable
+                className="table"
+                head={
+                  <tr>
+                    <th>Received</th>
+                    <th>Company</th>
+                    <th>Invoice</th>
+                    <th>How</th>
+                    <th className="th-num">Amount</th>
+                    <th>Cleared</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                }
+                rows={payments.map((p) => (
+                  <tr key={p.id}>
+                    <td className="billing-nowrap">{longDate(p.receivedOn)}</td>
+                    <td className="asset-wrap">{p.tenantName}</td>
+                    <td className="billing-nowrap">{p.documentNumber}</td>
+                    <td className="asset-wrap">
+                      {p.kind === 'payment' ? paymentMethodLabel(p.method) : paymentKindLabel(p.kind)}
+                      {p.reference ? <small className="ux-muted"> · {p.reference}</small> : null}
+                    </td>
+                    <td className="td-num">{p.kind === 'payment' ? '' : '−'}{formatPriceText(p.amount)}</td>
+                    <td>{p.clearedOn ? longDate(p.clearedOn) : <Badge tone="warning">Not yet</Badge>}</td>
+                    <td className="cr-billing-row-actions">
+                      {!p.clearedOn ? (
+                        <Button variant="ghost" className="cr-billing-row-btn" type="button" onClick={() => setClearing(p)}>
+                          Mark cleared
+                        </Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              />
+            )}
+          </div>
+        </section>
+      )}
 
       <ConfirmDialog
         open={Boolean(voiding)}
@@ -614,7 +634,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
         onConfirm={confirmVoid}
         onCancel={() => setVoiding(null)}
       >
-        <TextField id="void-reason" label="Why" value={voidReason} maxLength={300} onChange={(e) => setVoidReason(e.target.value)} required placeholder="For example, issued with the wrong period" />
+        <TextField id={`${pre}void-reason`} label="Why" value={voidReason} maxLength={300} onChange={(e) => setVoidReason(e.target.value)} required placeholder="For example, issued with the wrong period" />
       </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(clearing)}
@@ -626,7 +646,7 @@ export function BillingInvoices({ invoices, payments, billingReady }: { invoices
         onConfirm={confirmCleared}
         onCancel={() => setClearing(null)}
       >
-        <DateField id="cleared-on" label="Cleared on" value={clearedOn} onChange={setClearedOn} required />
+        <DateField id={`${pre}cleared-on`} label="Cleared on" value={clearedOn} onChange={setClearedOn} required />
       </ConfirmDialog>
     </div>
   );
@@ -708,6 +728,50 @@ export function InvoiceSettingsForm({ settings, companies }: { settings: Invoice
         <div className="cr-billing-actions">
           <Button variant="primary" type="button" disabled={pending} onClick={save}>
             {pending ? 'Saving…' : 'Save invoicing'}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** How wholesale invoices are paid, and what protects a reseller's clients when it does not pay (design 11.6). */
+export function ResellerSettingsForm({ settings }: { settings: ResellerSettings }) {
+  const { pending, submit } = useSubmit();
+  const [f, setF] = useState({
+    paymentDays: String(settings.paymentDays),
+    directAfterDays: String(settings.directAfterDays),
+    moveAfterDays: String(settings.moveAfterDays),
+    graceDays: String(settings.graceDays),
+  });
+  const days = (k: keyof typeof f, label: string, help: string) => (
+    <TextField id={`reseller-${k}`} label={label} inputMode="numeric" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 3) })} help={help} />
+  );
+  return (
+    <section className="ux-card" aria-label="Resellers">
+      <div className="ux-card-head">
+        <h2>Resellers</h2>
+        <span>A reseller that does not pay never stops its clients&apos; books</span>
+      </div>
+      <div className="ux-card-body">
+        <div className="cr-billing-grid">
+          {days('paymentDays', 'Days to pay', 'For a wholesale invoice, from the 1st.')}
+          {days('directAfterDays', 'Clients may leave after (days overdue)', 'Each client is told it can pay BookOne directly at once.')}
+          {days('moveAfterDays', 'Clients move after (days overdue)', 'Every client is billed by BookOne from then on.')}
+          {days('graceDays', 'Days before the first BookOne invoice', 'For a client that was moved, or whose reseller stopped.')}
+        </div>
+        <div className="cr-billing-actions">
+          <Button
+            variant="primary"
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              const fd = new FormData();
+              for (const [k, v] of Object.entries(f)) fd.set(k, v);
+              submit(saveResellerSettingsAction, fd, 'Reseller settings saved');
+            }}
+          >
+            {pending ? 'Saving…' : 'Save resellers'}
           </Button>
         </div>
       </div>

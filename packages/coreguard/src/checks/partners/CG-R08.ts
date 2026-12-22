@@ -15,7 +15,7 @@ const MESSAGES: Record<string, (diff: string, at: string) => string> = {
  * that month's part, once, from the day the share starts; refunds take back their part. Guard G26 part 5 refuses a wrong
  * accrual; this check works the shares out again and finds one the job missed, one that is wrong or outside its link
  * (written on the maintenance path), a clawback that does not match the refunds, and an own company that became one after
- * the link started. Runs on the client company. Reseller billing joins this check with P3.
+ * the link started. Runs on the client company. Reseller billing is CG-R13's.
  */
 export const CG_R08 = defineCheck({
   id: 'CG-R08',

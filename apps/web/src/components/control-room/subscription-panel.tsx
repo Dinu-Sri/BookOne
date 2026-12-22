@@ -189,9 +189,11 @@ export function SubscriptionPanel({
               Extend trial
             </Button>
           ) : null}
-          <Button variant="secondary" type="button" onClick={() => open('period')}>
-            Billing period
-          </Button>
+          {!sub.reseller ? (
+            <Button variant="secondary" type="button" onClick={() => open('period')}>
+              Billing period
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -206,8 +208,8 @@ export function SubscriptionPanel({
       <div className="field">
         <label>Billing</label>
         <div>
-          {sub.status === 'complimentary' ? 'Not billed (complimentary)' : sub.billingPeriod === 'year' ? 'Yearly' : 'Monthly'}
-          {sub.status !== 'complimentary' && sub.licencePrice ? ` · licence ${formatPriceText(sub.licencePrice.amount)} ${periodLabel(sub.licencePrice.period)} + VAT` : ''}
+          {sub.reseller ? `Through ${sub.reseller.name} (reseller), on its wholesale invoice` : sub.status === 'complimentary' ? 'Not billed (complimentary)' : sub.billingPeriod === 'year' ? 'Yearly' : 'Monthly'}
+          {!sub.reseller && sub.status !== 'complimentary' && sub.licencePrice ? ` · licence ${formatPriceText(sub.licencePrice.amount)} ${periodLabel(sub.licencePrice.period)} + VAT` : ''}
         </div>
       </div>
 
@@ -249,7 +251,7 @@ export function SubscriptionPanel({
         <label>BookOne invoices</label>
         {invoices.length === 0 ? (
           <small style={{ color: 'var(--ink-soft)' }}>
-            {sub.status === 'complimentary' ? 'None: a complimentary company is not invoiced.' : 'None yet.'}
+            {sub.status === 'complimentary' ? 'None: a complimentary company is not invoiced.' : sub.reseller ? 'None: its reseller is invoiced.' : 'None yet.'}
           </small>
         ) : (
           <div className="table-wrap">
@@ -281,7 +283,7 @@ export function SubscriptionPanel({
             </table>
           </div>
         )}
-        {sub.status !== 'complimentary' && sub.status !== 'cancelled' ? (
+        {!sub.reseller && sub.status !== 'complimentary' && sub.status !== 'cancelled' ? (
           <div className="cluster" style={{ gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
             <Button variant="secondary" type="button" onClick={() => open('invoice')}>
               Issue invoice now

@@ -919,6 +919,20 @@ Settings → Subscription shows the reseller and its contact, the package and ad
 - **A reseller's client was previously a direct customer with a referral attribution.** The attribution ends when billing moves (9.4); the referrer is told.
 - **A reseller is also a referrer.** Its own referrals that become direct customers earn commission. Its reseller clients do not.
 
+### 11.9 Rules for the build (P3; owner decisions of 2026-12-22 marked)
+
+**Two releases.** P3a: the money and the link (terms, links, billing owner, wholesale invoices, payments, reminders, client protection, no commission). P3b: the Hub work (creating a client company, the reseller admin grant, packages and add-ons, client health for reseller clients).
+
+1. **Month ahead (owner).** On the 1st, BookOne sends each reseller one invoice for the calendar month that starts, a line per client and product, due in 14 days.
+2. **Part months.** A client or add-on that starts after the 1st is charged from its first day to the end of that month, on the next invoice: monthly price x days left / days in the month, half a cent up. Resellers are billed by the month only in P3a; the yearly wholesale price is not used yet. An add-on that stops during a month is charged to that month's end. A month that began while the client was paused, suspended, cancelled or complimentary is free, and is not charged later.
+3. **Leaving.** A client leaves from the 1st of the next month, so nothing is left to credit. Only client protection (11.6) or an ended partnership moves a client during a month; the unused days are then credited to the reseller.
+4. **Free trial (owner).** A reseller's new client has the same trial as a direct customer, once per company. The wholesale charge starts the day after it ends.
+5. **The link.** One live reseller link per company. The company's owner or an admin accepts it; the reseller cannot. An owner's own company is not its client. Only the reseller invites, by email, and always gets the same answer; a complimentary company cannot be linked. The company's support link ends, unless its support partner is the same partner. The reseller may stop too, from the 1st of the next month; the company then has the 30 days of rule 9 and cannot undo it.
+6. **Billing owner.** `reseller` only with an active link to that partner, and only once the period the company has paid BookOne for has ended (a trial can move at once). A direct subscription invoice is refused while a reseller is billed.
+7. **Prices.** Each line uses the wholesale price in force on the first day it covers. No AI pack is ever on a reseller's invoice.
+8. **No commission.** A payment by a reseller earns no referral commission and no support share. The referral attribution ends when billing moves (`moved_to_reseller`).
+9. **Reseller overdue.** The client's access never follows the reseller's debt. From 30 days overdue the client is told and can move to direct billing at once; from 60 days, or when the partnership ends, every client moves to direct billing with 30 days before any reminder step.
+
 ## 12. Programme D: the services marketplace
 
 ### 12.1 Categories
@@ -1798,6 +1812,15 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 - **Client health** covers the companies a partner supports, and the company sees the same list of facts on Company → Support partner. "Logins" are the people who did something in the company; the dunning stage is shown as "Bill is late".
 - **Changes by a partner** are told to owners and admins by email as a daily summary, or as they happen (the company's choice, never off).
 - **Support terms version 2 are not published.** Control Room → Partners → Terms can publish them once the lawyer approves the text.
+
+**As built, v2.88.0 (migration 109, P3a):** the reseller role and terms, links with clients, the billing owner, wholesale invoices, payments, credits, reminders and client protection (`docs/changes/CHG-20261222-resellers.md`). The rules are in 11.9. Differences from the design:
+- **Monthly only.** The yearly wholesale price (LKR 50,000) stays in the price list and is not used.
+- **The company does not pick a reseller from a list.** A reseller invites it, and its owner or an admin accepts.
+- **Tickets of a reseller's client** go to BookOne until P3b, unless the reseller is also its support partner.
+- **A company that leaves its reseller earns the reseller no referral commission** by itself; BookOne can add an attribution.
+- **The new check is CG-R13**; CG-R08 is unchanged.
+- **Minimum clients** (5 within 6 months) is written in the terms and checked by hand.
+- **The terms are placeholder text** until the lawyer approves them. Control Room → Partners → Terms publishes the next version.
 
 P1 can launch with BookOne's six partners as the first referrers while P2 is built. P4 launches with the six partners as the first providers.
 

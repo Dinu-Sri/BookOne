@@ -113,6 +113,9 @@ export const SUPPORT_LINK_STATUS: Record<string, { label: string; tone: Tone }> 
   ended: { label: 'Ended', tone: 'neutral' },
 };
 
+/** A reseller's link with a client (section 11). */
+export const RESELLER_LINK_STATUS: Record<string, { label: string; tone: Tone }> = { ...SUPPORT_LINK_STATUS, active: { label: 'You bill it', tone: 'success' } };
+
 export const EMERGENCY_STATUS: Record<string, { label: string; tone: Tone }> = {
   requested: { label: 'Needs a second operator', tone: 'warning' },
   approved: { label: 'Approved', tone: 'success' },

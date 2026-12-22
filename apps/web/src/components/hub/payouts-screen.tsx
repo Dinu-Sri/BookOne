@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/bookone-ui';
 import { PagedTable } from '@/components/ui/paged-table';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
@@ -13,7 +13,20 @@ const date = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('e
 const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 /** Partner Hub → Payouts (design 9.7, 9.11): what is payable now, what was paid with withholding tax, monthly statements. */
-export function PayoutsScreen({ partnerId, data, twoFactor, hasAccount }: { partnerId: string; data: HubPayouts; twoFactor: boolean; hasAccount: boolean }) {
+export function PayoutsScreen({
+  partnerId,
+  data,
+  twoFactor,
+  hasAccount,
+  wholesale,
+}: {
+  partnerId: string;
+  data: HubPayouts;
+  twoFactor: boolean;
+  hasAccount: boolean;
+  /** What a reseller owes BookOne: how many invoices are unpaid, and the list. */
+  wholesale?: { unpaid: number; panel: ReactNode } | null;
+}) {
   const [month, setMonth] = useState(data.months[0] ?? '');
   if (!data.canSeeMoney) {
     return (
@@ -125,8 +138,9 @@ export function PayoutsScreen({ partnerId, data, twoFactor, hasAccount }: { part
       tabs={[
         { id: 'payouts', label: 'Payouts' },
         { id: 'statements', label: 'Statements' },
+        ...(wholesale ? [{ id: 'wholesale', label: 'Wholesale invoices', count: wholesale.unpaid || undefined, tone: wholesale.unpaid ? ('warning' as const) : undefined }] : []),
       ]}
-      panels={{ payouts: overview, statements }}
+      panels={{ payouts: overview, statements, wholesale: wholesale?.panel }}
     />
   );
 }

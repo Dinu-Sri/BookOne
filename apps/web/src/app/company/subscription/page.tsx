@@ -5,7 +5,9 @@ import { SubscriptionHistory } from "@/components/company/subscription-history";
 import { ChoosePlan } from "@/components/company/choose-plan";
 import { BuyAiCredits } from "@/components/company/buy-ai-credits";
 import { ReferralCard } from "@/components/company/referral-card";
+import { CompanyResellerCard } from "@/components/resellers/company-reseller";
 import { companyReferral } from "@/lib/referrals";
+import { companyReseller } from "@/lib/resellers";
 import { pgClient, withTenantContext } from "@bookone/db";
 import { aiMonth } from "@/lib/ai-budget";
 import { creditMeter, dayLabel, fmtCredits, readCredits } from "@/lib/ai-credits";
@@ -74,6 +76,9 @@ export default async function CompanySubscriptionPage() {
   const lots = await listAiCreditLots(tenant.id);
   // P1: who the company joined through (design 9.3); an extra company follows its licence company.
   const referral = await companyReferral(tenant.id).catch(() => null);
+  // P3: who bills the company when a reseller does (design 11.9); an extra company follows its licence company.
+  const reseller = sub && sub.tenantId === tenant.id ? await companyReseller(tenant.id) : null;
+  const viaReseller = Boolean(sub?.reseller);
   // A company sees the invoices addressed to it: its licence (an extra company's go to its licence company) and its own AI
   // credits.
   const invoices = sub ? await listPlatformInvoices({ tenantId: tenant.id }) : [];
@@ -114,6 +119,7 @@ export default async function CompanySubscriptionPage() {
   const canChoosePlan =
     Boolean(sub) &&
     !isExtra &&
+    !viaReseller &&
     Boolean(invoicing?.billingTenantId) &&
     openPlanInvoices.length === 0 &&
     (sub?.status === "trial" ||
@@ -155,7 +161,11 @@ export default async function CompanySubscriptionPage() {
                 <div className="ux-row">
                   <div className="ux-row-text">
                     <strong>{subscriptionStatusLabel(sub.status)}</strong>
-                    <span>{subscriptionStatusMeaning(sub.status)}</span>
+                    <span>
+                      {viaReseller && sub.status === "trial"
+                        ? "Everything works, and goes on working after the trial."
+                        : subscriptionStatusMeaning(sub.status)}
+                    </span>
                   </div>
                 </div>
                 {sub.status === "trial" && sub.trialEndsAt ? (
@@ -166,8 +176,9 @@ export default async function CompanySubscriptionPage() {
                         {left !== null && left > 1
                           ? `${left} days left. `
                           : "Ends today. "}
-                        Then the company becomes read-only until it subscribes.
-                        Nothing is deleted.
+                        {viaReseller
+                          ? `Then ${sub.reseller?.name} bills you.`
+                          : "Then the company becomes read-only until it subscribes. Nothing is deleted."}
                       </span>
                     </div>
                   </div>
@@ -185,7 +196,7 @@ export default async function CompanySubscriptionPage() {
                     </div>
                   </div>
                 ) : null}
-                {sub.status !== "complimentary" && !isExtra ? (
+                {sub.status !== "complimentary" && !isExtra && !viaReseller ? (
                   <div className="ux-row">
                     <div className="ux-row-text">
                       <strong>
@@ -209,6 +220,14 @@ export default async function CompanySubscriptionPage() {
           </div>
         </section>
 
+        {reseller ? (
+          <CompanyResellerCard
+            data={reseller}
+            publicPrice={licenceMonth ? formatPriceText(licenceMonth.amount) : null}
+            canDecide={tenant.userRole === "owner" || tenant.userRole === "admin"}
+          />
+        ) : null}
+
         <section className="ux-card">
           <div className="ux-card-head">
             <h2>What the licence includes</h2>
@@ -228,7 +247,7 @@ export default async function CompanySubscriptionPage() {
               </li>
               <li>
                 Another company is an extra company
-                {extraMonth
+                {extraMonth && !viaReseller
                   ? ` (${formatPriceText(extraMonth.amount)} ${periodLabel("month")} plus VAT)`
                   : ""}{" "}
                 on this licence
@@ -273,7 +292,7 @@ export default async function CompanySubscriptionPage() {
           </section>
         ) : null}
 
-        {sub?.status === "complimentary" || isExtra || !sub ? null : (
+        {sub?.status === "complimentary" || isExtra || !sub || (viaReseller && openInvoices.length === 0) ? null : (
           <section className="ux-card">
             <div className="ux-card-head">
               <h2>Paying BookOne</h2>
@@ -415,7 +434,7 @@ export default async function CompanySubscriptionPage() {
           </section>
         ) : null}
 
-        {referral && sub && sub.tenantId === tenant.id && sub.status !== "complimentary" ? (
+        {referral && sub && !viaReseller && sub.tenantId === tenant.id && sub.status !== "complimentary" ? (
           <ReferralCard
             attribution={referral.attribution}
             canEnterCode={referral.canEnterCode}

@@ -39,6 +39,33 @@ export type InvoiceSettings = {
   howToPay: string;
 };
 
+/** Resellers (design 11.9): days to pay a wholesale invoice, when their clients may leave at once and are moved, and the days
+ * a moved client has before its first BookOne invoice. */
+export type ResellerSettings = { paymentDays: number; directAfterDays: number; moveAfterDays: number; graceDays: number };
+
+export async function resellerSettings(): Promise<ResellerSettings> {
+  const [r] = await sqlp()`
+    SELECT reseller_payment_days, reseller_direct_after_days, reseller_move_after_days, reseller_grace_days FROM platform_billing_settings WHERE id = 1`;
+  return {
+    paymentDays: Number(r?.reseller_payment_days ?? 14),
+    directAfterDays: Number(r?.reseller_direct_after_days ?? 30),
+    moveAfterDays: Number(r?.reseller_move_after_days ?? 60),
+    graceDays: Number(r?.reseller_grace_days ?? 30),
+  };
+}
+
+export async function saveResellerSettings(s: ResellerSettings, actorUserId: string): Promise<void> {
+  const whole = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+  if (!whole(s.paymentDays, 0, 60)) throw new Error('Days to pay are 0 to 60.');
+  if (!whole(s.directAfterDays, 1, 365) || !whole(s.moveAfterDays, s.directAfterDays, 365)) throw new Error('Clients may leave first, and are moved on the same day or later (at most 365 days).');
+  if (!whole(s.graceDays, 0, 90)) throw new Error('The days before the first BookOne invoice are 0 to 90.');
+  await sqlp()`
+    UPDATE platform_billing_settings
+       SET reseller_payment_days = ${s.paymentDays}, reseller_direct_after_days = ${s.directAfterDays}, reseller_move_after_days = ${s.moveAfterDays},
+           reseller_grace_days = ${s.graceDays}, updated_at = now(), updated_by = ${actorUserId}::uuid
+     WHERE id = 1`;
+}
+
 export async function invoiceSettings(): Promise<InvoiceSettings> {
   const [row] = await sqlp()`
     SELECT b.billing_tenant_id, t.name AS billing_name, b.payment_terms_days, b.reminder_days, b.past_due_after_days,
@@ -288,14 +315,14 @@ async function welcomeDiscountFor(tenantId: string, period: 'month' | 'year', li
   }
 }
 
-const PRODUCT_LINE: Record<string, string> = {
+export const PRODUCT_LINE: Record<string, string> = {
   licence: 'BookOne licence',
   extra_company: 'Extra company',
   extra_website: 'Extra brand website',
 };
 
 /** The person BookOne posts as in the billing company when no operator is acting (the billing job): its first owner. */
-async function billingActor(billingTenantId: string, actorUserId: string | null): Promise<{ id: string; platformRole: 'super_admin' | 'user' }> {
+export async function billingActor(billingTenantId: string, actorUserId: string | null): Promise<{ id: string; platformRole: 'super_admin' | 'user' }> {
   if (actorUserId) return { id: actorUserId, platformRole: 'super_admin' };
   const [owner] = await sqlp()`
     SELECT user_id FROM tenant_memberships
@@ -319,7 +346,7 @@ export async function issueSubscriptionInvoice(input: {
   if (!billing) throw new Error('Choose the billing company first (Control Room → Billing → Settings).');
   const sql = sqlp();
   const [sub] = await sql`
-    SELECT s.id, s.tenant_id, s.status, s.billing_period, t.name AS tenant_name, current_date::text AS today,
+    SELECT s.id, s.tenant_id, s.status, s.billing_period, s.billing_owner, t.name AS tenant_name, current_date::text AS today,
            GREATEST(current_date, (SELECT max(i.period_end) FROM platform_invoices i
                                     WHERE i.subscription_id = s.id AND i.kind = 'subscription' AND i.status <> 'void'))::text AS next_start
       FROM platform_subscriptions s JOIN tenants t ON t.id = s.tenant_id
@@ -328,6 +355,8 @@ export async function issueSubscriptionInvoice(input: {
   const tenantId = String(sub.tenant_id);
   if (['complimentary', 'cancelled'].includes(String(sub.status))) throw new Error('A complimentary or cancelled subscription is not invoiced.');
   if (tenantId === billing) throw new Error('The billing company does not invoice itself.');
+  // Refused before anything is posted (the database refuses it too, guard G26).
+  if (String(sub.billing_owner) === 'reseller') throw new Error('This company is billed through its reseller, not by BookOne.');
   const period = String(sub.billing_period) === 'year' ? 'year' : 'month';
   const today = String(sub.today);
   const start = input.periodStart && /^\d{4}-\d{2}-\d{2}$/.test(input.periodStart) ? input.periodStart : String(sub.next_start);
@@ -486,13 +515,14 @@ export async function issueSubscriptionInvoice(input: {
 export async function choosePlan(input: { tenantId: string; period: 'month' | 'year'; actorUserId: string | null }): Promise<{ invoiceId: string; documentNumber: string }> {
   const sql = sqlp();
   const [sub] = await sql`
-    SELECT s.id, s.status, s.status_reason, s.trial_ends_at, (s.trial_ends_at AT TIME ZONE 'Asia/Colombo')::date::text AS trial_end_day,
+    SELECT s.id, s.status, s.status_reason, s.billing_owner, s.trial_ends_at, (s.trial_ends_at AT TIME ZONE 'Asia/Colombo')::date::text AS trial_end_day,
            current_date::text AS today
       FROM platform_subscriptions s WHERE s.id = public.tenant_subscription_id(${input.tenantId}::uuid)`;
   if (!sub) throw new Error('This company has no subscription.');
   const status = String(sub.status);
   const reason = text(sub.status_reason);
   const allowed = status === 'trial' || status === 'active' || (status === 'read_only' && reason === 'trial_ended');
+  if (String(sub.billing_owner) === 'reseller') throw new Error('Your reseller bills you for BookOne. Contact it, or move to direct billing first.');
   if (!allowed) throw new Error('Contact BookOne to change this subscription.');
   const [open] = await sql`
     SELECT document_number FROM platform_invoices WHERE subscription_id = ${String(sub.id)}::uuid AND kind = 'subscription' AND status = 'open' LIMIT 1`;
@@ -773,6 +803,50 @@ export async function listPlatformPayments(filter: { tenantId?: string; invoiceI
   }
 }
 
+/** What an operator typed for a payment to BookOne, checked: the method and the amount in cents. */
+export function paymentInput(input: { method: string; receivedOn: string; amount: string }): { method: PaymentMethod; cents: bigint } {
+  if (!(PAYMENT_METHODS as readonly string[]).includes(input.method)) throw new Error('Choose how it was paid.');
+  const method = input.method as PaymentMethod;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.receivedOn)) throw new Error('Choose the day it was received.');
+  if (!/^\d+(\.\d{1,2})?$/.test(input.amount.replace(/,/g, '').trim())) throw new Error('Enter the amount received.');
+  const cents = toCents(input.amount.replace(/,/g, '').trim());
+  if (cents <= 0n) throw new Error('Enter the amount received.');
+  return { method, cents };
+}
+
+/** Posts a receipt in the billing company, allocated to a sales invoice BookOne sent, and returns its transaction. */
+export async function receiveInBillingCompany(
+  inv: { documentId: string; billingTenantId: string },
+  input: { method: PaymentMethod; cents: bigint; receivedOn: string; operationKey: string; actorUserId: string },
+): Promise<string> {
+  const settings = await invoiceSettings();
+  const account = input.method === 'card' ? '1200' : input.method === 'cash' ? '1000' : settings.bankAccountCode;
+  const operationKey = /^[\w-]{8,80}$/.test(input.operationKey) ? input.operationKey : randomUUID();
+
+  // A receipt posted and allocated in the billing company whose BookOne payment was never written (the write failed after
+  // posting) is linked now instead of posting a second one, when its amount is the amount entered.
+  const [orphan] = await sqlp()`
+    SELECT s.payment_transaction_id AS tx
+      FROM settlement_allocations s JOIN business_documents d ON d.transaction_id = s.invoice_transaction_id
+     WHERE d.id = ${inv.documentId}::uuid AND s.tenant_id = ${inv.billingTenantId}::uuid AND s.allocated_amount = ${centsToString(input.cents)}::numeric
+       AND s.voided_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM platform_payments p WHERE p.transaction_id = s.payment_transaction_id)
+       AND NOT EXISTS (SELECT 1 FROM reseller_payments p WHERE p.transaction_id = s.payment_transaction_id)
+       AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = s.payment_transaction_id)
+     ORDER BY s.created_at LIMIT 1`;
+  let transactionId: string;
+  if (orphan) {
+    transactionId = String(orphan.tx);
+  } else {
+    const { receivePaymentForPlatformInvoice } = await import('@/app/actions/documents');
+    transactionId = await receivePaymentForPlatformInvoice(
+      { id: input.actorUserId, tenantId: inv.billingTenantId },
+      { documentId: inv.documentId, paymentDate: input.receivedOn, paymentAccountCode: account, amount: centsToNumber(input.cents), operationKey },
+    );
+  }
+  return transactionId;
+}
+
 /**
  * Records a payment to BookOne: an ordinary receipt in the billing company, allocated to the invoice's sales invoice,
  * then the platform payment that names it. A bank transfer or cash clears on the day received; a cheque or card when
@@ -787,40 +861,12 @@ export async function recordPlatformPayment(input: {
   operationKey: string;
   actorUserId: string;
 }): Promise<{ tenantId: string; documentNumber: string }> {
-  if (!(PAYMENT_METHODS as readonly string[]).includes(input.method)) throw new Error('Choose how it was paid.');
-  const method = input.method as PaymentMethod;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.receivedOn)) throw new Error('Choose the day it was received.');
-  if (!/^\d+(\.\d{1,2})?$/.test(input.amount.replace(/,/g, '').trim())) throw new Error('Enter the amount received.');
-  const cents = toCents(input.amount.replace(/,/g, '').trim());
-  if (cents <= 0n) throw new Error('Enter the amount received.');
+  const { method, cents } = paymentInput(input);
   const inv = await platformInvoice(input.invoiceId);
   if (!inv) throw new Error('Invoice not found.');
   if (inv.status !== 'open') throw new Error('This invoice is not waiting for payment.');
   if (cents > toCents(inv.balance)) throw new Error(`That is more than is due (${inv.balance}).`);
-  const settings = await invoiceSettings();
-  const account = method === 'card' ? '1200' : method === 'cash' ? '1000' : settings.bankAccountCode;
-  const operationKey = /^[\w-]{8,80}$/.test(input.operationKey) ? input.operationKey : randomUUID();
-
-  // A receipt posted and allocated in the billing company whose BookOne payment was never written (the write failed after
-  // posting) is linked now instead of posting a second one, when its amount is the amount entered.
-  const [orphan] = await sqlp()`
-    SELECT s.payment_transaction_id AS tx
-      FROM settlement_allocations s JOIN business_documents d ON d.transaction_id = s.invoice_transaction_id
-     WHERE d.id = ${inv.documentId}::uuid AND s.tenant_id = ${inv.billingTenantId}::uuid AND s.allocated_amount = ${centsToString(cents)}::numeric
-       AND s.voided_at IS NULL
-       AND NOT EXISTS (SELECT 1 FROM platform_payments p WHERE p.transaction_id = s.payment_transaction_id)
-       AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = s.payment_transaction_id)
-     ORDER BY s.created_at LIMIT 1`;
-  let transactionId: string;
-  if (orphan) {
-    transactionId = String(orphan.tx);
-  } else {
-    const { receivePaymentForPlatformInvoice } = await import('@/app/actions/documents');
-    transactionId = await receivePaymentForPlatformInvoice(
-      { id: input.actorUserId, tenantId: inv.billingTenantId },
-      { documentId: inv.documentId, paymentDate: input.receivedOn, paymentAccountCode: account, amount: centsToNumber(cents), operationKey },
-    );
-  }
+  const transactionId = await receiveInBillingCompany(inv, { method, cents, receivedOn: input.receivedOn, operationKey: input.operationKey, actorUserId: input.actorUserId });
   const cleared = method === 'bank_transfer' || method === 'cash' ? input.receivedOn : null;
   await sqlp()`
     INSERT INTO platform_payments (invoice_id, tenant_id, billing_tenant_id, kind, method, amount, received_on, cleared_on, reference, transaction_id, created_by)

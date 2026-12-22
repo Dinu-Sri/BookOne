@@ -1,6 +1,6 @@
 # BookOne — remaining product work (after Phase 5 + switcher)
 
-> Last updated: 2026-12-22 (v2.87.0 support share, quality gate and client health, P2b-2; next: P3 resellers, see `HANDOFF.md`)  
+> Last updated: 2026-12-22 (v2.88.0 resellers and wholesale billing, P3a; next: P3b, the reseller's daily work, see `HANDOFF.md`)  
 > Companion: `ENTITY_TIERS_AND_TAX_ARCHITECTURE.md`, `ENTITY_UX_FLOWS.md`
 
 ## Next, in this order (owner decision 2026-12-08, after v2.46.0)

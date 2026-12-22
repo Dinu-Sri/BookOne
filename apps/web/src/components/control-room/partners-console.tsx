@@ -202,6 +202,9 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
     ratingPercent: percent(lastSupport?.settings.csat_min_bp, 8000),
     minTickets: String(lastSupport?.settings.quality_min_tickets ?? 5),
   });
+  const lastReseller = terms.find((t) => t.role === 'reseller');
+  const [minimumClients, setMinimumClients] = useState(String(lastReseller?.settings.minimum_clients ?? 5));
+  const [minimumMonths, setMinimumMonths] = useState(String(lastReseller?.settings.minimum_within_months ?? 6));
   const supportField = (k: keyof typeof support, label: string, help?: string) => (
     <TextField id={`t-${k}`} label={label} inputMode="decimal" value={support[k]} onChange={(e) => setSupport({ ...support, [k]: e.target.value })} help={help} />
   );
@@ -222,7 +225,7 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
     });
     if (!ok) return;
     void write(
-      () => publishTermsAction(fd({ role, title, body, effectiveFrom: from, commissionPercent: commission, holdDays: hold, minimumPayout: minimum, ...support })),
+      () => publishTermsAction(fd({ role, title, body, effectiveFrom: from, commissionPercent: commission, holdDays: hold, minimumPayout: minimum, minimumClients, minimumMonths, ...support })),
       'Terms published.',
     );
   }
@@ -267,6 +270,7 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
                 { value: 'referrer', label: 'Referral terms' },
                 { value: 'partner', label: 'Partner agreement' },
                 { value: 'support', label: 'Support partner terms' },
+                { value: 'reseller', label: 'Reseller terms' },
               ]}
             />
             <TextField id="t-title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
@@ -276,6 +280,12 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
                 <TextField id="t-commission" label="Commission (%)" inputMode="decimal" value={commission} onChange={(e) => setCommission(e.target.value)} />
                 <TextField id="t-hold" label="Hold before payable (days)" inputMode="numeric" value={hold} onChange={(e) => setHold(e.target.value)} />
                 <TextField id="t-minimum" label="Minimum payout (LKR)" inputMode="numeric" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
+              </>
+            ) : null}
+            {role === 'reseller' ? (
+              <>
+                <TextField id="t-min-clients" label="Clients to reach" inputMode="numeric" value={minimumClients} onChange={(e) => setMinimumClients(e.target.value)} help="Written in the terms; BookOne checks it by hand." />
+                <TextField id="t-min-months" label="Within (months)" inputMode="numeric" value={minimumMonths} onChange={(e) => setMinimumMonths(e.target.value)} />
               </>
             ) : null}
             {role === 'support' ? (

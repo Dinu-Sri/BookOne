@@ -6,6 +6,8 @@ import { hubContext } from '@/lib/partner-hub-session';
 import { SupportRolePanel } from '@/components/support/hub-support';
 import { hubPartner, listTerms } from '@/lib/partners';
 import { supportProfile } from '@/lib/support-links';
+import { wholesalePrices } from '@/lib/resellers';
+import { ResellerRolePanel } from '@/components/resellers/hub-reseller';
 import { hubCan, PARTNER_STATUS } from '@bookone/partners';
 
 export const metadata = { title: 'Profile · Partner Hub' };
@@ -28,6 +30,8 @@ export default async function HubProfilePage({ searchParams }: { searchParams: P
   const status = PARTNER_STATUS[p.status] ?? { label: p.status, tone: 'neutral' as const };
   const supportRole = p.roles.find((r) => r.role === 'support') ?? null;
   const supportTerms = terms.find((t) => t.current && t.role === 'support');
+  const resellerTerms = terms.find((t) => t.current && t.role === 'reseller');
+  const prices = await wholesalePrices();
   const profile = await supportProfile(p.id);
   const waitingDocs = p.documents.filter((d) => d.status === 'pending').length;
   return (
@@ -49,6 +53,7 @@ export default async function HubProfilePage({ searchParams }: { searchParams: P
           { id: 'documents', label: 'Documents', count: waitingDocs || undefined },
           { id: 'bank', label: 'Bank account' },
           { id: 'support', label: 'Support' },
+          { id: 'reseller', label: 'Reseller' },
           { id: 'agreements', label: 'Agreements', count: pending.length || undefined, tone: pending.length ? 'warning' : undefined },
         ]}
         panels={{
@@ -74,6 +79,14 @@ export default async function HubProfilePage({ searchParams }: { searchParams: P
               status={supportRole?.status ?? null}
               profile={profile}
               terms={supportTerms ? { id: supportTerms.id, title: supportTerms.title, version: supportTerms.version, body: supportTerms.body } : null}
+              canEdit={p.status === 'active' && tf && ['owner', 'admin'].includes(p.myRole)}
+            />
+          ),
+          reseller: (
+            <ResellerRolePanel
+              status={p.roles.find((r) => r.role === 'reseller')?.status ?? null}
+              prices={prices}
+              terms={resellerTerms ? { id: resellerTerms.id, title: resellerTerms.title, version: resellerTerms.version, body: resellerTerms.body } : null}
               canEdit={p.status === 'active' && tf && ['owner', 'admin'].includes(p.myRole)}
             />
           ),

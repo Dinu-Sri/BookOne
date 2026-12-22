@@ -1,13 +1,14 @@
 import { redirect } from 'next/navigation';
 import { getTenantInfo } from '@/app/actions/workspace';
-import { BillingInvoices, BillingPrices, BillingSettingsForm, BillingSubscriptions, InvoiceSettingsForm } from '@/components/control-room/billing-console';
+import { BillingInvoices, BillingPrices, BillingSettingsForm, BillingSubscriptions, InvoiceSettingsForm, ResellerSettingsForm } from '@/components/control-room/billing-console';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { Badge } from '@/components/ui/bookone-ui';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { daysUntil, formatPriceText } from '@/lib/billing-words';
 import { isPlatformAdmin } from '@/lib/platform-admin';
 import { billingSettings, listPrices, listSubscriptions } from '@/lib/platform-billing';
-import { billingCompanyOptions, invoiceSettings, listPlatformInvoices, listPlatformPayments } from '@/lib/platform-invoices';
+import { billingCompanyOptions, invoiceSettings, listPlatformInvoices, listPlatformPayments, resellerSettings } from '@/lib/platform-invoices';
+import { resellerInvoices } from '@/lib/reseller-invoices';
 
 export const metadata = { title: 'Billing · Control Room' };
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export default async function ControlRoomBillingPage() {
   }
   if (!isPlatformAdmin(tenant)) redirect('/');
 
-  const [subscriptions, prices, settings, invoicing, companies, invoices, payments] = await Promise.all([
+  const [subscriptions, prices, settings, invoicing, companies, invoices, payments, wholesaleInvoices, resellers] = await Promise.all([
     listSubscriptions(),
     listPrices(),
     billingSettings(),
@@ -34,9 +35,12 @@ export default async function ControlRoomBillingPage() {
     billingCompanyOptions(),
     listPlatformInvoices(),
     listPlatformPayments(),
+    resellerInvoices(),
+    resellerSettings(),
   ]);
   const overdue = invoices.filter((i) => i.status === 'open' && i.daysOverdue > 0).length;
   const unpaid = invoices.filter((i) => i.status === 'open').length;
+  const wholesaleOpen = wholesaleInvoices.filter((i) => i.status === 'open');
   const endingSoon = subscriptions.filter((s) => s.status === 'trial' && (daysUntil(s.trialEndsAt) ?? 99) <= 7).length;
   const without = subscriptions.filter((s) => !s.status).length;
   const attention = endingSoon + without;
@@ -68,16 +72,19 @@ export default async function ControlRoomBillingPage() {
           tabs={[
             { id: 'subscriptions', label: 'Subscriptions', count: attention || undefined, tone: attention ? 'warning' : undefined },
             { id: 'invoices', label: 'Invoices', count: unpaid || undefined, tone: overdue ? 'warning' : undefined },
+            { id: 'resellers', label: 'Resellers', count: wholesaleOpen.length || undefined, tone: wholesaleOpen.some((i) => i.daysOverdue > 0) ? 'warning' : undefined },
             { id: 'prices', label: 'Prices', count: upcoming || undefined },
             { id: 'settings', label: 'Settings' },
           ]}
           panels={{
             subscriptions: <BillingSubscriptions rows={subscriptions} />,
             invoices: <BillingInvoices invoices={invoices} payments={payments} billingReady={Boolean(invoicing.billingTenantId)} />,
+            resellers: <BillingInvoices wholesale invoices={wholesaleInvoices} payments={[]} billingReady={Boolean(invoicing.billingTenantId)} />,
             prices: <BillingPrices prices={prices} />,
             settings: (
               <div className="stack" style={{ gap: 16 }}>
                 <InvoiceSettingsForm settings={invoicing} companies={companies} />
+                <ResellerSettingsForm settings={resellers} />
                 <BillingSettingsForm settings={settings} />
               </div>
             ),

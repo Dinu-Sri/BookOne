@@ -276,6 +276,18 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           await sql`DELETE FROM partner_commission_bookings WHERE billing_tenant_id = ${tenantId}`;
           await sql`DELETE FROM partner_billing_parties WHERE billing_tenant_id = ${tenantId}`;
         }
+        // Resellers (migration 109): what the company was billed through, before its subscription and people.
+        const resellers = await sql<{ t: string | null }[]>`SELECT to_regclass('public.reseller_links')::text AS t`;
+        if (resellers[0]?.t) {
+          const own = sql`SELECT id FROM reseller_invoices WHERE billing_tenant_id = ${tenantId} OR id IN (SELECT invoice_id FROM reseller_invoice_lines WHERE tenant_id = ${tenantId})`;
+          await sql`DELETE FROM reseller_overdue_events WHERE invoice_id IN (${own})`;
+          await sql`DELETE FROM reseller_credits WHERE invoice_id IN (${own})`;
+          await sql`DELETE FROM reseller_payments WHERE invoice_id IN (${own})`;
+          const ids = await sql<{ id: string }[]>`${own}`;
+          await sql`DELETE FROM reseller_invoice_lines WHERE invoice_id = ANY (${ids.map((r) => r.id)}::uuid[])`;
+          await sql`DELETE FROM reseller_invoices WHERE id = ANY (${ids.map((r) => r.id)}::uuid[])`;
+          await sql`DELETE FROM reseller_links WHERE tenant_id = ${tenantId}`;
+        }
         // BookOne invoices (migration 097) to or from the company: they name its documents and subscription, so they go first.
         const invoices = await sql<{ t: string | null }[]>`SELECT to_regclass('public.platform_invoices')::text AS t`;
         if (invoices[0]?.t) {

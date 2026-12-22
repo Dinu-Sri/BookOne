@@ -1,5 +1,5 @@
 {
-  "checks": 78,
+  "checks": 79,
   "severities": {
     "CG-A01": "critical",
     "CG-A02": "critical",
@@ -74,6 +74,7 @@
     "CG-R12": "high",
     "CG-R05": "critical",
     "CG-R08": "high",
+    "CG-R13": "high",
     "CG-R01": "high",
     "CG-R02": "high",
     "CG-R03": "high",

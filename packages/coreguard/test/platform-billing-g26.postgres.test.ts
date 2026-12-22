@@ -159,7 +159,7 @@ describe.skipIf(!runPostgres)('G26 parts 1 and 7: the licence, prices and subscr
       const id = await subscribe(t, 'trial');
       expect(await h.exec('admin', `UPDATE platform_subscriptions SET trial_ends_at = trial_ends_at + interval '7 days' WHERE id = '${id}'`)).toBeNull();
     });
-    it('bills only directly until resellers exist (P3)', async () => {
+    it('is billed to a reseller only while linked to it (P3, reseller-g26)', async () => {
       const t = await newTenant();
       expect(
         await h.exec('admin', `INSERT INTO platform_subscriptions(tenant_id,status,billing_owner) VALUES ('${t}','active','reseller')`),

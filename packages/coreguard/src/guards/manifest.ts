@@ -136,6 +136,15 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_support_link_terms', 'support_links', '108'),
   t('cg_g26_quality_reviews', 'support_quality_reviews', '108'),
   t('cg_g26_adjustment_programme', 'partner_commission_adjustments', '108'),
+  t('cg_g26_reseller_links', 'reseller_links', '109'),
+  t('cg_g26_reseller_owner', 'reseller_links', '109'),
+  t('cg_g26_reseller_billed', 'platform_invoices', '109'),
+  t('cg_g26_reseller_invoices', 'reseller_invoices', '109'),
+  t('cg_g26_reseller_invoice_lines', 'reseller_invoice_lines', '109'),
+  t('cg_g26_reseller_invoice_whole', 'reseller_invoices', '109'),
+  t('cg_g26_reseller_payments', 'reseller_payments', '109'),
+  t('cg_g26_reseller_credits', 'reseller_credits', '109'),
+  t('cg_g26_reseller_overdue', 'reseller_overdue_events', '109'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -260,6 +269,15 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_support_link_terms', '108'),
   f('trg_g26_quality_reviews', '108'),
   f('trg_g26_adjustment_programme', '108'),
+  f('trg_g26_reseller_links', '109'),
+  f('trg_g26_reseller_owner', '109'),
+  f('trg_g26_reseller_billed', '109'),
+  f('trg_g26_reseller_invoices', '109'),
+  f('trg_g26_reseller_invoice_lines', '109'),
+  f('trg_g26_reseller_invoice_whole', '109'),
+  f('trg_g26_reseller_payments', '109'),
+  f('trg_g26_reseller_credits', '109'),
+  f('trg_g26_reseller_overdue', '109'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

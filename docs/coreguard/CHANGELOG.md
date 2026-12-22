@@ -2,6 +2,16 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.37.0
+
+- Guard G26, part 6 (migration `109_resellers.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 11.9, partner programme P3a):
+  - Links (`trg_g26_reseller_links`): proposed by an owner or admin of a live reseller; accepted by an owner or admin of the company, never by the reseller; one in force and one planned per company; not for the billing company, a complimentary company, an extra company or one a member of the partner owns; not while the company owes BookOne an invoice; ends planned for the 1st of a coming month; never deleted.
+  - Who bills a company (`trg_g26_subscription`, redefined; `trg_g26_reseller_owner`, checked at commit): `reseller` exactly while a link to that partner is in force, monthly. BookOne's own subscription invoice to such a company is refused (`trg_g26_reseller_billed`).
+  - Wholesale invoices (`trg_g26_reseller_invoices`, `trg_g26_reseller_invoice_lines`, `trg_g26_reseller_invoice_whole`): one per reseller and month, a posted sales invoice of the billing company with its amounts; its lines are exactly what `reseller_charges()` gives, written with the invoice and never changed; void only while nothing is settled.
+  - Payments (`trg_g26_reseller_payments`) name a receipt of the billing company allocated to that invoice; credits (`trg_g26_reseller_credits`) are the unused days of a moved client and name a posted sales return; overdue steps (`trg_g26_reseller_overdue`) are kept.
+  - Twenty-two tests (`reseller-g26.postgres.test.ts`).
+- New check **CG-R13** (high): a company billed by a reseller without a link in force, or the other way round; a BookOne invoice to a reseller's client; a client or month charged twice; a month begun and not invoiced; a line, sum or settled amount that differs; a moved client without its credit. Six detector cases.
+
 ## 2.36.0
 
 - Guard G26, part 5 (migration `108_support_share.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 10.3, partner programme P2b-2):

@@ -12,7 +12,7 @@ import {
 } from '@/lib/billing-words';
 import type { PlatformInvoiceLine, PlatformInvoiceRow, PlatformPaymentRow } from '@/lib/platform-invoices';
 
-type Invoice = PlatformInvoiceRow & { lines: PlatformInvoiceLine[]; payments: PlatformPaymentRow[] };
+type Invoice = Omit<PlatformInvoiceRow, 'subscriptionId' | 'tenantId'> & { lines: PlatformInvoiceLine[]; payments: PlatformPaymentRow[] };
 type Seller = { name: string; address: string; tin: string; vatNumber: string };
 
 /**
@@ -147,7 +147,7 @@ export function PlatformInvoiceView({ invoice, seller, howToPay }: { invoice: In
                       {p.reference ? <small className="ux-muted"> · {p.reference}</small> : null}
                     </td>
                     <td className="td-num">
-                      {p.kind === 'payment' ? '' : '−'}
+                      {p.kind === 'payment' || p.kind === 'credit' ? '' : '−'}
                       {formatPriceText(p.amount)}
                     </td>
                     <td>{p.clearedOn ? longDate(p.clearedOn) : 'Not yet'}</td>

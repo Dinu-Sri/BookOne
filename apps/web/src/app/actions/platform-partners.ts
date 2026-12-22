@@ -88,7 +88,7 @@ export async function reviewPayoutAccountAction(fd: FormData): Promise<Result> {
 export async function publishTermsAction(fd: FormData): Promise<Result> {
   return run(async ({ user, operatorId }) => {
     const role = field(fd, 'role');
-    if (!['partner', 'referrer', 'support'].includes(role)) throw new Error('Choose which terms.');
+    if (!['partner', 'referrer', 'support', 'reseller'].includes(role)) throw new Error('Choose which terms.');
     const title = field(fd, 'title');
     const body = String(fd.get('body') ?? '').trim();
     const effectiveFrom = field(fd, 'effectiveFrom');
@@ -123,6 +123,14 @@ export async function publishTermsAction(fd: FormData): Promise<Result> {
       if (!Number.isInteger(tickets) || tickets < 1 || tickets > 100) throw new Error('A level is judged from 1 to 100 tickets.');
       rates = { support_share_bp: share, reduced_share_bp: reduced, partner_share_cap_bp: cap };
       settings = { hold_days: hold, first_response_min_bp: pct('answersPercent', 'First answers on time'), csat_min_bp: pct('ratingPercent', 'Good ratings'), quality_min_tickets: tickets };
+    }
+    if (role === 'reseller') {
+      const whole = (name: string, label: string, max: number) => {
+        const v = Number(field(fd, name) || NaN);
+        if (!Number.isInteger(v) || v < 0 || v > max) throw new Error(`${label}: a whole number up to ${max}.`);
+        return v;
+      };
+      settings = { minimum_clients: whole('minimumClients', 'Clients to reach', 1000), minimum_within_months: whole('minimumMonths', 'Months to reach them', 60) };
     }
     const t = await publishTerms({ role, title, body, rates, settings, effectiveFrom, operatorId });
     await writePartnerAudit({ actorUserId: user.id, action: 'partners.terms.publish', summary: `${t.title} version ${t.version} from ${t.effectiveFrom}`, meta: { role, version: t.version, rates, settings } });

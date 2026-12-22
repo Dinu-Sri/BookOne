@@ -1,3 +1,14 @@
+## 2026-12-22 — Partner programme P3a: resellers and wholesale billing (v2.88.0)
+
+- Migration 109: the reseller role and terms, links between a reseller and its clients, who bills a company, wholesale invoices with their lines, payments, credits and overdue steps, four settings.
+- A reseller invites a company; its owner or an admin accepts. The company's free trial, or the period it paid BookOne for, runs out first. BookOne then bills the reseller, not the company.
+- On the 1st, one invoice per reseller for the month ahead, a line per client and product, posted as a sales invoice in the billing company; part months by the day.
+- Client protection: a reseller's debt never touches its clients' books. After 30 days overdue a client may move to direct billing at once, after 60 BookOne moves it, and credits the unused days.
+- Partner Hub: Profile → Reseller, Clients → Companies you bill, Payouts → Wholesale invoices. Control Room: Billing → Resellers and Settings → Resellers. Company → Subscription: the invitation, who bills it, Move to direct billing.
+- CoreGuard 2.37.0: G26 part 6; CG-R13. Browser lane gains `coreguard-resellers.spec.ts` with layout checks.
+- Next: P3b (creating a client from the Hub, the reseller's admin access, packages and add-ons, client health and tickets for a reseller's clients).
+- CHG: `docs/changes/CHG-20261222-resellers.md`.
+
 ## 2026-12-22 — Partner programme P2b-2: support share, quality gate, client health (v2.87.0)
 
 - Migration 108: the support share in the commission ledger (20 % per month of service, 45 days' hold, clawback, 35 % cap with referral commission), quarterly quality reviews (10 % after two quarters below the levels), the start day, notices about access.

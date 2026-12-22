@@ -64,6 +64,10 @@ const INTERVAL_MS = 10 * 60 * 1000;
 export async function runBillingHousekeepingOnce(): Promise<number> {
   try {
     const rows = await sqlp()`SELECT public.platform_expire_trials(NULL) AS n`;
+    // P3: resellers first, so a company that moves today is not invoiced by BookOne too (lib/reseller-invoices.ts, migration 109).
+    const { runResellersOnce } = await import('@/lib/reseller-invoices');
+    const resellers = await runResellersOnce().catch((error) => ({ failures: [error instanceof Error ? error.message : String(error)] }));
+    if (resellers.failures.length > 0) console.error('[resellers] not done:', resellers.failures.join('; '));
     // P0c: renewals are invoiced and unpaid invoices dunned (lib/platform-invoices.ts).
     const { runInvoicingOnce } = await import('@/lib/platform-invoices');
     const invoicing = await runInvoicingOnce();
@@ -220,13 +224,16 @@ export type SubscriptionListRow = {
   extraOf: { tenantId: string; name: string } | null;
   trialEndsAt: string | null;
   billingPeriod: string | null;
+  /** The reseller that bills it. */
+  reseller: string | null;
   statusChangedAt: string | null;
 };
 
 export async function listSubscriptions(): Promise<SubscriptionListRow[]> {
   const rows = await sqlp()`
     SELECT t.id, t.name, t.slug, t.status AS company_status, s.id AS sub_id, s.status, s.trial_ends_at, s.billing_period,
-           s.status_changed_at, s.tenant_id AS licence_tenant, lt.name AS licence_name
+           s.status_changed_at, s.tenant_id AS licence_tenant, lt.name AS licence_name,
+           (SELECT coalesce(o.trading_name, o.legal_name) FROM partner_orgs o WHERE o.id = s.reseller_partner_id AND s.billing_owner = 'reseller') AS reseller
       FROM tenants t
       LEFT JOIN platform_subscriptions s ON s.id = public.tenant_subscription_id(t.id)
       LEFT JOIN tenants lt ON lt.id = s.tenant_id
@@ -242,6 +249,7 @@ export async function listSubscriptions(): Promise<SubscriptionListRow[]> {
     extraOf: r.licence_tenant && String(r.licence_tenant) !== String(r.id) ? { tenantId: String(r.licence_tenant), name: text(r.licence_name) } : null,
     trialEndsAt: iso(r.trial_ends_at),
     billingPeriod: r.billing_period ? String(r.billing_period) : null,
+    reseller: r.reseller ? String(r.reseller) : null,
     statusChangedAt: iso(r.status_changed_at),
   }));
 }
@@ -254,6 +262,8 @@ export type SubscriptionDetail = {
   reason: string | null;
   note: string | null;
   billingPeriod: string;
+  /** The reseller that bills this company, when BookOne does not. */
+  reseller: { id: string; name: string } | null;
   trialEndsAt: string | null;
   createdAt: string;
   licencePrice: { amount: string; period: string; audience: string } | null;
@@ -273,8 +283,10 @@ export type SubscriptionDetail = {
 export async function subscriptionForTenant(tenantId: string): Promise<SubscriptionDetail | null> {
   try {
     const [s] = await sqlp()`
-      SELECT s.*, t.name AS tenant_name, p.amount::text AS price_amount, p.period AS price_period, p.audience AS price_audience
+      SELECT s.*, t.name AS tenant_name, p.amount::text AS price_amount, p.period AS price_period, p.audience AS price_audience,
+             coalesce(o.trading_name, o.legal_name) AS reseller_name
         FROM platform_subscriptions s
+        LEFT JOIN partner_orgs o ON o.id = s.reseller_partner_id AND s.billing_owner = 'reseller'
         JOIN tenants t ON t.id = s.tenant_id
         LEFT JOIN platform_prices p ON p.id = s.licence_price_id
        WHERE s.id = public.tenant_subscription_id(${tenantId}::uuid)`;
@@ -301,6 +313,7 @@ export async function subscriptionForTenant(tenantId: string): Promise<Subscript
       reason: s.status_reason ? String(s.status_reason) : null,
       note: s.status_note ? String(s.status_note) : null,
       billingPeriod: text(s.billing_period) || 'month',
+      reseller: s.reseller_name ? { id: text(s.reseller_partner_id), name: text(s.reseller_name) } : null,
       trialEndsAt: iso(s.trial_ends_at),
       createdAt: iso(s.created_at) ?? '',
       licencePrice: s.price_amount ? { amount: text(s.price_amount), period: text(s.price_period), audience: text(s.price_audience) } : null,

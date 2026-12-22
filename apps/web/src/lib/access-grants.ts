@@ -300,7 +300,7 @@ export type ClientCompany = { tenantId: string; name: string; source: string; gr
 
 /**
  * The companies a partner works with: those that joined through it (a live referral attribution) and those that ever
- * gave it access, and those it supports (P2b-1). Reseller clients join this list with P3.
+ * gave it access, those it supports (P2b-1) and those it bills as their reseller (P3).
  */
 export async function partnerClients(partnerId: string): Promise<ClientCompany[]> {
   const companies = await sqlp()`
@@ -308,6 +308,8 @@ export async function partnerClients(partnerId: string): Promise<ClientCompany[]
      WHERE a.partner_id = ${partnerId} AND a.status IN ('pending', 'active')
     UNION
     SELECT t.id, t.name, 'support' FROM support_links l JOIN tenants t ON t.id = l.tenant_id WHERE l.partner_id = ${partnerId} AND l.status = 'active'
+    UNION
+    SELECT t.id, t.name, 'reseller' FROM reseller_links l JOIN tenants t ON t.id = l.tenant_id WHERE l.partner_id = ${partnerId} AND l.status = 'active'
     UNION
     SELECT DISTINCT t.id, t.name, 'access' FROM access_grants g JOIN tenants t ON t.id = g.tenant_id WHERE g.partner_id = ${partnerId}
     ORDER BY 2, 3 DESC`;

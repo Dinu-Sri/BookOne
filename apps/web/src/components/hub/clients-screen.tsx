@@ -88,6 +88,7 @@ export function ClientsScreen({
   canWork,
   why,
   support,
+  reseller,
 }: {
   partnerId: string;
   clients: ClientCompany[];
@@ -96,6 +97,8 @@ export function ClientsScreen({
   why: string | null;
   /** The companies it supports (a support partner). */
   support?: ReactNode;
+  /** The companies it bills (a reseller). */
+  reseller?: ReactNode;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   async function open(grantId: string) {
@@ -126,6 +129,7 @@ export function ClientsScreen({
           </div>
         </section>
       ) : null}
+      {reseller}
       {support}
       <section className="ux-card" aria-label="Clients">
         <div className="ux-card-head">
@@ -149,7 +153,7 @@ export function ClientsScreen({
                 <tr key={c.tenantId}>
                   <td className="asset-wrap">
                     {c.name}
-                    <div className="muted-line">{c.source === 'support' ? 'You support it' : c.source === 'referral' ? 'Referred by you' : 'Gave you access'}</div>
+                    <div className="muted-line">{c.source === 'reseller' ? 'You bill it' : c.source === 'support' ? 'You support it' : c.source === 'referral' ? 'Referred by you' : 'Gave you access'}</div>
                   </td>
                   <td className="asset-wrap">
                     {c.live ? (

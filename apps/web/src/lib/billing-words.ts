@@ -173,7 +173,7 @@ export function paymentMethodLabel(method: string): string {
   return METHOD_LABELS[method] ?? method;
 }
 
-const PAYMENT_KIND_LABELS: Record<string, string> = { payment: 'Payment', refund: 'Refund', chargeback: 'Chargeback' };
+const PAYMENT_KIND_LABELS: Record<string, string> = { payment: 'Payment', refund: 'Refund', chargeback: 'Chargeback', credit: 'Credit note' };
 export function paymentKindLabel(kind: string): string {
   return PAYMENT_KIND_LABELS[kind] ?? kind;
 }
@@ -195,7 +195,7 @@ export function dunningStepLabel(step: string | null | undefined): string {
   if (!step) return '';
   const reminder = /^reminder_(\d+)$/.exec(step);
   if (reminder) return `Reminder sent (${reminder[1]} days)`;
-  return { past_due: 'Made past due', read_only: 'Made read-only', suspended: 'Suspended' }[step] ?? step;
+  return { past_due: 'Made past due', read_only: 'Made read-only', suspended: 'Suspended', direct_open: 'Clients may leave', moved: 'Clients moved' }[step] ?? step;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

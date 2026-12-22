@@ -146,7 +146,8 @@ async function toSessionUser(row: {
       .limit(1);
 
     // Access to the company it was last in has ended (a partner's grant, or it was removed): back to its own company.
-    if (!membership && tenantId !== homeTenantId && platformRole !== 'super_admin') {
+    // An operator too, when it was there through a grant (BookOne support, emergency access; design 8.6).
+    if (!membership && tenantId !== homeTenantId && (platformRole !== 'super_admin' || (await wasExternal(tenantId, row.id)))) {
       await platformDb()
         .update(users)
         .set({ activeTenantId: homeTenantId })
@@ -204,6 +205,16 @@ async function toSessionUser(row: {
     jobId,
     externalGrantId,
   };
+}
+
+/** Was this person in the company through an access grant (never as its member)? */
+async function wasExternal(tenantId: string, userId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ id: tenantMemberships.id })
+    .from(tenantMemberships)
+    .where(sql`${tenantMemberships.tenantId} = ${tenantId}::uuid and ${tenantMemberships.userId} = ${userId}::uuid and ${tenantMemberships.kind} = 'external'`)
+    .limit(1);
+  return Boolean(row);
 }
 
 /** The person's live membership: its own, or a partner's access grant that is live now (database time; design 8.2). */

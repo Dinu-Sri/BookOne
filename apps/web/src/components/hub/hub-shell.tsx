@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { ArrowLeftRight, Bell, Handshake, LogOut, ShieldCheck } from 'lucide-react';
 import { signOutCurrentUser } from '@/app/actions/auth-session';
 import { switchPartnerAction } from '@/app/actions/partner-hub';
-import { pushStatusToast } from '@/components/layout/status-toast';
+import { StatusToast, pushStatusToast } from '@/components/layout/status-toast';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
@@ -17,6 +17,7 @@ const NAV = [
   { href: '/hub', label: 'Overview' },
   { href: '/hub/referrals', label: 'Referrals' },
   { href: '/hub/clients', label: 'Clients' },
+  { href: '/hub/tickets', label: 'Tickets' },
   { href: '/hub/payouts', label: 'Payouts' },
   { href: '/hub/profile', label: 'Profile' },
   { href: '/hub/team', label: 'Team' },
@@ -115,6 +116,11 @@ export function HubShell({
           </Link>
         </div>
       ) : null}
+      <div className="hub-toast">
+        <Suspense fallback={null}>
+          <StatusToast />
+        </Suspense>
+      </div>
       <main className="hub-main">{children}</main>
     </div>
   );

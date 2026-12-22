@@ -74,6 +74,9 @@ export async function runBillingHousekeepingOnce(): Promise<number> {
     // P2: access grants (lib/access-grants.ts, migration 106): expire, lapse, revoke a suspended partner's, end leavers'.
     const { sweepAccessGrants } = await import('@/lib/access-grants');
     await sweepAccessGrants().catch((error) => console.error('[access] sweep failed:', error instanceof Error ? error.message : error));
+    // P2b-1: support partners, tickets and emergency requests (lib/support-links.ts, migration 107).
+    const { sweepSupport } = await import('@/lib/support-links');
+    await sweepSupport().catch((error) => console.error('[support] sweep failed:', error instanceof Error ? error.message : error));
     // P1: fraud review (lib/partner-review.ts, migration 105): findings hold a partner's payouts until decided.
     const { runFraudScan } = await import('@/lib/partner-review');
     await runFraudScan().catch((error) => console.error('[partners] fraud scan failed:', error instanceof Error ? error.message : error));

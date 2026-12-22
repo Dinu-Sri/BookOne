@@ -75,7 +75,7 @@ CREATE TABLE bank_reconciliation_events (id uuid PRIMARY KEY DEFAULT gen_random_
   user_id uuid NOT NULL REFERENCES users(id), action varchar(40) NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 
 -- People, jobs, memberships and the audit log, with BookOne's real columns (access grants, migration 106, read them).
-ALTER TABLE users ADD COLUMN email varchar(320), ADD COLUMN voided_at timestamptz;
+ALTER TABLE users ADD COLUMN email varchar(320), ADD COLUMN voided_at timestamptz, ADD COLUMN role varchar(50) NOT NULL DEFAULT 'member';
 CREATE TABLE tenant_roles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), name varchar(100) NOT NULL,
   slug varchar(60) NOT NULL, template_key varchar(60), template_version varchar(20), is_locked varchar(1) DEFAULT '0', customized_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);

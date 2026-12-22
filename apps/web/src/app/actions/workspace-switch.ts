@@ -100,6 +100,7 @@ export async function switchWorkspace(tenantId: string): Promise<
     const [membership] = await platformDb()
       .select({
         id: tenantMemberships.id,
+        kind: tenantMemberships.kind,
         entityKind: tenants.entityKind,
         capabilityTier: tenants.capabilityTier,
         status: tenants.status,
@@ -122,7 +123,11 @@ export async function switchWorkspace(tenantId: string): Promise<
       return { ok: false, error: 'You do not have access to that workspace.' };
     }
 
-    await platformDb().update(users).set({ tenantId, activeTenantId: tenantId, updatedAt: new Date() }).where(eq(users.id, user.id));
+    // A partner's person visits a client company: their own company stays their home, to go back to when the access ends.
+    await platformDb()
+      .update(users)
+      .set({ ...(membership.kind === 'external' ? {} : { tenantId }), activeTenantId: tenantId, updatedAt: new Date() })
+      .where(eq(users.id, user.id));
 
     const entityKind = parseEntityKind(membership.entityKind);
     const homePath = homePathForEntity(entityKind, membership.capabilityTier);

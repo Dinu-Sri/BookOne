@@ -99,11 +99,13 @@ export const NAV_HINTS: Record<string, string> = {
   Overview: 'Health of the whole platform.',
   Companies: 'Every company on the platform.',
   Modules: 'Which modules each company can use.',
-  Access: 'Everyone who can sign in, across all companies.',
+  Access: 'Who can sign in or see the books, and until when.',
   'ERP Health Check': 'CoreGuard checks that the books and stock agree.',
   AI: 'AI providers, models, defaults and budgets for every company.',
   Billing: 'Prices, subscriptions and trials for every company.',
   Partners: 'Partner applications, documents, payout accounts and terms.',
+  Support: 'Tickets, service levels, emergency access and support hours.',
+  'Support partner': 'The BookOne partner that answers your questions first.',
 };
 
 export function navHint(label: string): string | null {

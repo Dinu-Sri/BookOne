@@ -389,6 +389,16 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         // Access grants (migration 106): the access log, then (after the memberships) the grants, which name the jobs.
         const grants = await sql<{ t: string | null }[]>`SELECT to_regclass('public.access_grants')::text AS t`;
         if (grants[0]?.t) await sql`DELETE FROM external_access_log WHERE tenant_id = ${tenantId}`;
+        // Support and emergency access (migration 107): before the grants, people and company they name.
+        const support = await sql<{ t: string | null }[]>`SELECT to_regclass('public.support_tickets')::text AS t`;
+        if (support[0]?.t) {
+          await sql`DELETE FROM support_ticket_files WHERE tenant_id = ${tenantId}`;
+          await sql`DELETE FROM support_ticket_messages WHERE tenant_id = ${tenantId}`;
+          await sql`DELETE FROM support_tickets WHERE tenant_id = ${tenantId}`;
+          await sql`DELETE FROM support_links WHERE tenant_id = ${tenantId}`;
+          await sql`DELETE FROM emergency_access_acks WHERE request_id IN (SELECT id FROM emergency_access_requests WHERE tenant_id = ${tenantId})`;
+          await sql`DELETE FROM emergency_access_requests WHERE tenant_id = ${tenantId}`;
+        }
         await sql`DELETE FROM accounts WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_permission_overrides WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM tenant_membership_roles WHERE tenant_id = ${tenantId}`;
@@ -416,6 +426,8 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
       // Operator actions the pilot owner took in the Control Room (issuing a BookOne invoice) name it in the platform audit.
       const platformAudit = await sql<{ t: string | null }[]>`SELECT to_regclass('public.platform_audit_events')::text AS t`;
       if (platformAudit[0]?.t) await sql`DELETE FROM platform_audit_events WHERE actor_user_id IN (SELECT id FROM users WHERE tenant_id = ANY(${tenantIds}))`;
+      // Migration 013 gives every company a till; one that ran while the pilot was open gave these companies theirs.
+      await sql`DELETE FROM pos_registers WHERE tenant_id = ANY(${tenantIds})`;
       // Last: a person of one company can have rows in another one.
       await sql`DELETE FROM users WHERE tenant_id = ANY(${tenantIds})`;
       await sql`DELETE FROM tenants WHERE id = ANY(${tenantIds})`;

@@ -39,7 +39,7 @@ import {
   Sparkles,
   Store,
   Truck,
-  Code2, Handshake, KeyRound } from 'lucide-react';
+  Code2, Handshake, KeyRound, LifeBuoy } from 'lucide-react';
 
 export type NavItem = {
   label: string;
@@ -206,6 +206,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Backup', icon: Archive, href: '/company/backup' },
       { label: 'Subscription', icon: CreditCard, href: '/company/subscription' },
       { label: 'Access', icon: KeyRound, href: '/company/access' },
+      { label: 'Support partner', icon: LifeBuoy, href: '/company/support-partner' },
     ],
   },
   {
@@ -221,6 +222,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'AI', icon: Sparkles, href: '/control-room/ai' },
       { label: 'Billing', icon: CreditCard, href: '/control-room/billing' },
       { label: 'Partners', icon: Handshake, href: '/control-room/partners' },
+      { label: 'Support', icon: LifeBuoy, href: '/control-room/support' },
       { label: 'ERP Health Check', icon: CheckCircle2, href: '/control-room/health-check' },
     ],
   },

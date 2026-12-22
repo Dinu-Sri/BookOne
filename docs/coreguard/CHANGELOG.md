@@ -2,6 +2,17 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.35.0
+
+- Guard G27, part 2 (migration `107_support.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 8.6 and section 10, partner programme P2b-1):
+  - Support links (`trg_g27_support_links`, `trg_g27_support_links_end`): proposed by an owner or admin of one side and answered by the other side's; one active and one planned partner per company; only a live support partner; moves only in order, with who and why. When a link ends, the partner's support and ticket access ends and its open tickets go to the next partner or BookOne. A partner, or its support role, that is suspended or terminated (`trg_g27_support_partner_stopped`) ends its links.
+  - Tickets (`trg_g27_support_tickets`): raised by the company's own people or its support partner's; billing and complaints about the partner go to BookOne only; the times are computed by the database; what was raised, the first answer and the rating never change; the status moves in order; a ticket reaches BookOne by an escalation with a summary. Messages and files (`trg_g27_ticket_history`) are append-only and written by the people of the ticket.
+  - Access grants: purpose `ticket` needs an open ticket of that company and partner, `support` a live link, `bookone_support` a ticket BookOne works on or an approved emergency request. They end when the ticket closes or moves (`trg_g27_support_tickets_end`).
+  - Emergency access (`trg_g27_emergency`, `trg_g27_emergency_acks`): asked for by one operator and approved by another within 24 hours; the Viewer job, read-only, at most 24 hours; a change in the books under it is refused (`trg_g27_audit_via_grant`).
+  - BookOne's own members (`trg_g27_bookone_members`) are its operators, and lose access when they stop being operators.
+  - Twelve tests (`support-tickets-g27.postgres.test.ts` 8, `emergency-access-g27.postgres.test.ts` 4).
+- **CG-R05** revision 2: also a live grant whose ticket is closed or no longer the partner's, emergency access without two operators, over 24 hours or able to write, and a change made under emergency access. Two more detector cases.
+
 ## 2.34.0
 
 - Guard G27, new (migration `106_access_grants.sql`, docs/PARTNER_PROGRAMME_DESIGN.md section 8, partner programme P2a):

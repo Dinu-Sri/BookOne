@@ -13944,3 +13944,167 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .access-banner.onboard-access-ended {
   margin: 0 0 16px;
 }
+
+/* Support tickets (Get help, Partner Hub → Tickets, Control Room → Support; design section 10). */
+.support-form {
+  max-width: 860px;
+}
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.support-late {
+  color: var(--danger, #b42318);
+  font-weight: 600;
+}
+.support-top {
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 10px);
+  background: var(--surface);
+}
+.support-title {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.support-title h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.support-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 16px;
+  align-items: start;
+}
+.support-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.support-thread li {
+  padding: 14px 16px;
+}
+.support-thread li + li {
+  border-top: 1px solid var(--line);
+}
+.support-thread li.is-event {
+  padding-block: 8px;
+}
+.support-thread li.is-internal {
+  background: var(--warning-soft);
+}
+.support-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0 0 4px;
+}
+.support-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.support-facts dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 14px 16px;
+}
+.support-facts dt {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.support-facts dd {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.support-facts dd:last-child {
+  margin-bottom: 0;
+}
+.support-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 38px;
+  align-items: center;
+}
+.support-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.support-checks label,
+.hub-main .support-form .support-checks label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* A card without a head needs its own top padding. */
+.support-ticket .ux-card > .ux-card-body:first-child {
+  padding-top: 14px;
+}
+/* Several sections in one tab: flat like a single one, with a line between them. */
+.screen-tab-panel > .stack > .ux-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.screen-tab-panel > .stack > .ux-card + .ux-card {
+  border-top: 1px solid var(--line);
+}
+.support-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px 16px;
+}
+.access-banner .button {
+  margin-left: 8px;
+}
+.sidebar-links {
+  display: inline-flex;
+  gap: 6px;
+}
+.app-shell.is-collapsed .sidebar-links {
+  flex-direction: column;
+}
+@media (max-width: 1000px) {
+  .support-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.access-banner.is-emergency {
+  border-left-color: var(--danger, #b42318);
+  background: var(--danger-soft, #fde8e8);
+}
+/* The Partner Hub's messages: at the foot, where they cover no button of the screen's head. */
+.hub-toast {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 60;
+  pointer-events: none;
+}
+.hub-toast .status-toast {
+  max-width: min(420px, calc(100vw - 32px));
+}
+.support-group-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+}

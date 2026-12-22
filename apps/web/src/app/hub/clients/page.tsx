@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 import { ClientsScreen } from '@/components/hub/clients-screen';
 import { companyJobs, partnerClients, type JobChoice } from '@/lib/access-grants';
+import { SupportCompanies } from '@/components/support/hub-support';
 import { hubContext } from '@/lib/partner-hub-session';
+import { hubPartner } from '@/lib/partners';
+import { partnerLinks } from '@/lib/support-links';
 
 export const metadata = { title: 'Clients · Partner Hub' };
 export const dynamic = 'force-dynamic';
@@ -15,6 +18,8 @@ export default async function HubClientsPage() {
   const clients = await partnerClients(p.partnerId);
   const jobs: Record<string, JobChoice[]> = {};
   for (const c of clients) jobs[c.tenantId] = await companyJobs(c.tenantId);
+  const [links, me] = await Promise.all([partnerLinks(p.partnerId), hubPartner(p.partnerId, ctx.user.userId)]);
+  const supports = me?.roles.some((r) => r.role === 'support' && r.status === 'active') ?? false;
   const canWork = ctx.user.twoFactor && p.status === 'active' && ['owner', 'admin', 'agent'].includes(p.hubRole);
   return (
     <div className="hub-page">
@@ -23,6 +28,7 @@ export default async function HubClientsPage() {
         clients={clients}
         jobs={jobs}
         canWork={canWork}
+        support={supports ? <SupportCompanies links={links} canDecide={ctx.user.twoFactor && p.status === 'active' && ['owner', 'admin'].includes(p.hubRole)} /> : null}
         why={
           !ctx.user.twoFactor
             ? 'Turn on two-factor sign-in (Security) to work in clients’ books.'

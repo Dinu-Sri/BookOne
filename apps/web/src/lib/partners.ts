@@ -1,8 +1,5 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { platformSql } from '@bookone/db';
 import {
   DOCUMENT_KIND_LABEL,
@@ -16,7 +13,7 @@ import {
   normaliseRegNo,
 } from '@bookone/partners';
 import { decryptField, encryptField, hashField, maskTail, partnerDataKeys } from '@bookone/partners/crypto';
-import { makeS3Client, s3Configured } from '@/lib/product-image';
+import { PRIVATE_FILE_EXT, readPrivateFile, storePrivateFile } from '@/lib/private-files';
 import { notifyInApp, queueEmail } from '@/lib/notify';
 
 /**
@@ -160,7 +157,7 @@ export async function partnershipsFor(userId: string): Promise<Partnership[]> {
     const rows = await sqlp()`
       SELECT o.id, coalesce(o.trading_name, o.legal_name) AS name, o.status, m.hub_role
         FROM partner_members m JOIN partner_orgs o ON o.id = m.partner_id
-       WHERE m.user_id = ${userId} AND m.status = 'active'
+       WHERE m.user_id = ${userId} AND m.status = 'active' AND o.kind <> 'bookone'
        ORDER BY o.created_at`;
     return rows.map((r) => ({ partnerId: String(r.id), name: String(r.name), status: String(r.status), hubRole: String(r.hub_role) }));
   } catch (error) {
@@ -479,34 +476,6 @@ export async function updatePartnerContact(
 
 // ---------- Documents ----------
 
-const LOCAL_ROOT = () => path.join(process.cwd(), '.data', 'partner-files');
-
-async function storeBytes(key: string, bytes: Buffer, contentType: string) {
-  if (s3Configured()) {
-    await makeS3Client().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key, Body: bytes, ContentType: contentType, ContentLength: bytes.length }));
-    return;
-  }
-  const abs = path.join(LOCAL_ROOT(), ...key.split('/'));
-  await mkdir(path.dirname(abs), { recursive: true });
-  await writeFile(abs, bytes);
-}
-
-async function readBytes(key: string): Promise<Buffer | null> {
-  if (!/^partners\/[0-9a-f-]{36}\/documents\/[0-9a-f-]{36}\.[a-z]{3,4}$/.test(key)) return null;
-  if (s3Configured()) {
-    try {
-      const res = await makeS3Client().send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key }));
-      const bytes = await res.Body?.transformToByteArray();
-      return bytes ? Buffer.from(bytes) : null;
-    } catch {
-      return null;
-    }
-  }
-  return readFile(path.join(LOCAL_ROOT(), ...key.split('/'))).catch(() => null);
-}
-
-const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-
 export async function addPartnerDocument(
   partnerId: string,
   userId: string,
@@ -518,8 +487,8 @@ export async function addPartnerDocument(
   if (input.bytes.length === 0 || input.bytes.length > MAX_DOCUMENT_BYTES) throw new Error('The file must be smaller than 12 MB.');
   if (input.expiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(input.expiresOn)) throw new Error('Choose a valid expiry date.');
   const id = randomUUID();
-  const key = `partners/${partnerId}/documents/${id}.${EXT[input.contentType]}`;
-  await storeBytes(key, input.bytes, input.contentType);
+  const key = `partners/${partnerId}/documents/${id}.${PRIVATE_FILE_EXT[input.contentType]}`;
+  await storePrivateFile(key, input.bytes, input.contentType);
   await sqlp()`
     INSERT INTO partner_documents (id, partner_id, kind, storage_key, file_name, content_type, size_bytes, expires_on, uploaded_by)
     VALUES (${id}::uuid, ${partnerId}::uuid, ${input.kind}, ${key}, ${input.fileName.slice(0, 200) || 'document'}, ${input.contentType},
@@ -532,7 +501,7 @@ export async function readPartnerDocument(documentId: string, userId: string | n
   const [d] = await sqlp()`SELECT partner_id, storage_key, content_type, file_name FROM partner_documents WHERE id = ${documentId}::uuid`;
   if (!d) return null;
   if (userId !== null && !(await memberRole(String(d.partner_id), userId))) return null;
-  const bytes = await readBytes(String(d.storage_key));
+  const bytes = await readPrivateFile(String(d.storage_key));
   return bytes ? { bytes, contentType: String(d.content_type), fileName: String(d.file_name) } : null;
 }
 
@@ -638,7 +607,7 @@ export async function listPartnersForOperator(): Promise<PartnerListRow[]> {
                       WHERE m.partner_id = o.id AND m.status = 'active' AND m.hub_role = 'owner') AS owner_two_factor,
              (SELECT count(*)::int FROM partner_documents d WHERE d.partner_id = o.id AND d.status = 'pending') AS waiting_documents,
              (SELECT count(*)::int FROM partner_payout_accounts a WHERE a.partner_id = o.id AND a.status = 'pending') AS waiting_accounts
-        FROM partner_orgs o ORDER BY o.created_at DESC`;
+        FROM partner_orgs o WHERE o.kind <> 'bookone' ORDER BY o.created_at DESC`;
     return rows.map((r) => ({
       id: String(r.id),
       name: String(r.name),

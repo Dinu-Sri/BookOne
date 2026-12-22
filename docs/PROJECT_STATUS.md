@@ -1,3 +1,15 @@
+## 2026-12-22 — Partner programme P2b-1: support partners, tickets and emergency access (v2.86.0)
+
+- Migration 107: support partners and their profiles, links between a company and its support partner, tickets with messages and files, support hours and holidays, emergency access.
+- Get help (the lifebuoy at the foot of the menu): tickets with files, times in Colombo support hours, reopening and rating.
+- Company → Support partner: the directory, invitations, one partner at a time, a change from the next billing period.
+- Partner Hub → Tickets, Profile → Support, and Clients → Companies you support. Ticket access asked for from the ticket ends with it.
+- Control Room → Support: BookOne's tickets, the partners' tickets, service levels, emergency access (two operators, read only, 24 hours at most), hours and holidays.
+- Fixed from v2.85.0: opening a client from the company menu replaced the person's own company as their home; and an operator whose access ended would have stayed in the customer's books.
+- CoreGuard 2.35.0: G27 part 2; CG-R05 revision 2. Browser lane gains `coreguard-support.spec.ts` with layout checks.
+- Next: P2b-2 (support share, quality gate, client health), then P3 (resellers).
+- CHG: `docs/changes/CHG-20261222-support-partners.md`.
+
 ## 2026-12-22 — Partner programme P2a: access grants (v2.85.0)
 
 - Migration 106: access grants, external memberships (re-checked on every request), the access log, `audit_log.via_grant_id`, the housekeeping sweep.

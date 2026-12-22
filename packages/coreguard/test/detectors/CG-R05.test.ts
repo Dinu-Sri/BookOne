@@ -3,12 +3,14 @@ import type { Harness } from '../pg-harness';
 import type { Company } from '../clean-company';
 import { detector } from '../detector';
 import { liveReferrer, plant } from '../partner-fixtures';
+import { operator } from '../support-fixtures';
 
 /**
  * CG-R05: outside access only with a live grant (migration 106; design section 8). Runs on every company: an external
  * membership whose grant is over, a grant active past its end, an access log row outside its grant's time.
  */
 let ref = '';
+let change = '';
 let tenant = '';
 
 /** A partner agent with a BookOne user, a viewer job in the company, and a live grant the owner gave (planted). */
@@ -77,6 +79,46 @@ detector('CG-R05', [
       ref = await h.scalar('admin', `SELECT id::text FROM external_access_log WHERE grant_id = '${w.grant}'`);
     },
     expect: () => [{ subject: { kind: 'action', ref }, difference: null }],
+    restore: (h) => plant(h, endAll(tenant)),
+  },
+  {
+    name: 'finds ticket access left active after its ticket was closed',
+    plant: async (h, c) => {
+      const w = await grantWorld(h, c, { member: false });
+      ref = w.grant;
+      const t = randomUUID();
+      await plant(h, `INSERT INTO support_tickets(id,tenant_id,raised_by_kind,raised_by,category,subject,description,status) VALUES ('${t}','${c.tenant}','company','${c.user}','how_to','Help me','Help me please','closed');
+        UPDATE access_grants SET purpose = 'ticket', purpose_id = '${t}' WHERE id = '${w.grant}';`);
+    },
+    expect: () => [{ subject: { kind: 'ticket', ref }, difference: null }],
+    restore: (h) => plant(h, `${endAll(tenant)} DELETE FROM support_tickets WHERE tenant_id = '${tenant}';`),
+  },
+  {
+    name: 'accepts emergency access two operators opened, and finds one that approved itself and changed something',
+    plant: async (h, c) => {
+      tenant = c.tenant;
+      const [a, b] = [await operator(h), await operator(h)];
+      const role = randomUUID();
+      const good = randomUUID();
+      const bad = randomUUID();
+      const request = (id: string) =>
+        `INSERT INTO emergency_access_requests(id,tenant_id,reason,caller_name,caller_phone,verified_how,hours,requested_by) VALUES ('${id}','${c.tenant}','The owner is locked out.','Nimal','0771234567','Called back on file number.',2,'${a.auth}');`;
+      await plant(h, `INSERT INTO tenant_roles(id,tenant_id,name,slug,template_key) VALUES ('${role}','${c.tenant}','Viewer','viewer-${role.slice(0, 8)}','viewer');`);
+      const opened = async (id: string) => {
+        await plant(h, request(id));
+        await plant(h, `SELECT emergency_access_approve('${id}','${b.auth}');`);
+        return h.scalar('admin', `SELECT grant_id::text FROM emergency_access_requests WHERE id = '${id}'`);
+      };
+      await opened(good);
+      ref = await opened(bad);
+      await plant(h, `UPDATE emergency_access_requests SET decided_by = requested_by WHERE id = '${bad}';
+        INSERT INTO external_access_log(grant_id,tenant_id,user_id,kind,what,at) VALUES ('${ref}','${c.tenant}','${a.user}','write','CREATE transactions',now());`);
+      change = await h.scalar('admin', `SELECT id::text FROM external_access_log WHERE grant_id = '${ref}'`);
+    },
+    expect: () => [
+      { subject: { kind: 'emergency', ref }, difference: null },
+      { subject: { kind: 'emergency_change', ref: change }, difference: null },
+    ],
     restore: (h) => plant(h, endAll(tenant)),
   },
 ]);

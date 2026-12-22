@@ -66,7 +66,7 @@ describe.skipIf(!runPostgres)('partner registry (102)', () => {
 
   it('seeds the partner agreement and the referral terms with the design defaults', async () => {
     expect(await h.scalar('admin', `SELECT rates->>'commission_bp' || '/' || (settings->>'hold_days') FROM programme_terms WHERE id = '${referralTerms}'`)).toBe('1500/45');
-    expect(await h.scalar('admin', `SELECT count(*) FROM programme_terms WHERE text_hash = encode(sha256(convert_to(body,'UTF8')),'hex')`)).toBe('2');
+    expect(await h.scalar('admin', `SELECT count(*) FROM programme_terms WHERE text_hash = encode(sha256(convert_to(body,'UTF8')),'hex')`)).toBe('3');
   });
 
   it('G26: terms are never changed or deleted; a new version follows the last and hashes its text', async () => {

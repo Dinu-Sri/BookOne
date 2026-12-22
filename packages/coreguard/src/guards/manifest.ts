@@ -121,6 +121,17 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g27_audit_via_grant', 'audit_log', '106'),
   t('cg_g27_access_log', 'external_access_log', '106'),
   t('cg_g27_access_settings', 'access_grant_settings', '106'),
+  t('cg_g27_bookone_members', 'partner_members', '107'),
+  t('cg_g27_support_links', 'support_links', '107'),
+  t('cg_g27_support_links_end', 'support_links', '107'),
+  t('cg_g27_support_partner_stopped', 'partner_orgs', '107'),
+  t('cg_g27_support_role_stopped', 'partner_roles', '107'),
+  t('cg_g27_support_tickets', 'support_tickets', '107'),
+  t('cg_g27_support_tickets_end', 'support_tickets', '107'),
+  t('cg_g27_ticket_messages', 'support_ticket_messages', '107'),
+  t('cg_g27_ticket_files', 'support_ticket_files', '107'),
+  t('cg_g27_emergency', 'emergency_access_requests', '107'),
+  t('cg_g27_emergency_acks', 'emergency_access_acks', '107'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -232,6 +243,15 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g27_audit_via_grant', '106'),
   f('trg_g27_access_log', '106'),
   f('trg_g27_access_settings', '106'),
+  f('trg_g27_bookone_members', '107'),
+  f('trg_g27_support_links', '107'),
+  f('trg_g27_support_links_end', '107'),
+  f('trg_g27_support_partner_stopped', '107'),
+  f('trg_g27_support_tickets', '107'),
+  f('trg_g27_support_tickets_end', '107'),
+  f('trg_g27_ticket_history', '107'),
+  f('trg_g27_emergency', '107'),
+  f('trg_g27_emergency_acks', '107'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

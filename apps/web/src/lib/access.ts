@@ -100,7 +100,8 @@ export async function assertScreenAccessFromHeaders(): Promise<void> {
     if (state === 'suspended') redirect('/company-suspended');
   }
   if (pathname === '/company-suspended') return;
-  if (session.user.platformRole === 'super_admin') return;
+  // An operator in a customer's books through a grant sees only what its job allows there (design 8.6).
+  if (session.user.platformRole === 'super_admin' && (!session.user.externalGrantId || pathname.startsWith('/control-room'))) return;
 
   const access = await getRequestAccess(session.user.id, session.user.tenantId, session.user.platformRole);
   if (!access) return;

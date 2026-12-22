@@ -230,7 +230,10 @@ export async function giveAccess(input: {
   if (!Number.isInteger(input.days) || input.days < 1) throw new Error('Choose how long.');
   const [row] = await sqlp()`
     INSERT INTO access_grants (tenant_id, partner_id, purpose, role_id, write_access, sensitive, note, ends_at, status, requested_by_kind, requested_by, granted_by)
-    VALUES (${input.tenantId}, ${input.partnerId}, 'engagement', ${input.roleId}, ${job.write}, ${job.sensitive}, ${input.note.trim() || null},
+    VALUES (${input.tenantId}, ${input.partnerId},
+            -- The company's support partner gets standing support access: it ends when the partner changes (design 10.2).
+            CASE WHEN EXISTS (SELECT 1 FROM support_links l WHERE l.tenant_id = ${input.tenantId} AND l.partner_id = ${input.partnerId} AND l.status = 'active')
+                 THEN 'support' ELSE 'engagement' END, ${input.roleId}, ${job.write}, ${job.sensitive}, ${input.note.trim() || null},
             now() + make_interval(days => ${input.days}), 'active', 'company', ${input.userId}, ${input.userId})
     RETURNING id, (SELECT coalesce(trading_name, legal_name) FROM partner_orgs WHERE id = ${input.partnerId}) AS partner_name`;
   const id = String(row!.id);
@@ -297,15 +300,17 @@ export type ClientCompany = { tenantId: string; name: string; source: string; gr
 
 /**
  * The companies a partner works with: those that joined through it (a live referral attribution) and those that ever
- * gave it access. Support and reseller clients join this list with P2b and P3.
+ * gave it access, and those it supports (P2b-1). Reseller clients join this list with P3.
  */
 export async function partnerClients(partnerId: string): Promise<ClientCompany[]> {
   const companies = await sqlp()`
     SELECT t.id, t.name, 'referral' AS source FROM referral_attributions a JOIN tenants t ON t.id = a.tenant_id
      WHERE a.partner_id = ${partnerId} AND a.status IN ('pending', 'active')
     UNION
+    SELECT t.id, t.name, 'support' FROM support_links l JOIN tenants t ON t.id = l.tenant_id WHERE l.partner_id = ${partnerId} AND l.status = 'active'
+    UNION
     SELECT DISTINCT t.id, t.name, 'access' FROM access_grants g JOIN tenants t ON t.id = g.tenant_id WHERE g.partner_id = ${partnerId}
-    ORDER BY 2`;
+    ORDER BY 2, 3 DESC`;
   const grants = (await grantSelect(sqlp()`g.partner_id = ${partnerId}`)).map(toGrant);
   const now = Date.now();
   const byTenant = new Map<string, ClientCompany>();

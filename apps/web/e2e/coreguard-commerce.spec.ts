@@ -216,7 +216,7 @@ test('WP3-WP7 over HTTP: health, reservations, webhooks, customers, orders and s
   const cust = await call('PUT', '/customers/http-cust-1', { name: 'HTTP Customer', email: 'http.customer@example.com', phone: '+94770000001' }, { 'Idempotency-Key': 'cust-1' });
   expect(cust.status, JSON.stringify(cust.json)).toBe(200);
   const replay = await call('PUT', '/customers/http-cust-1', { name: 'HTTP Customer', email: 'http.customer@example.com', phone: '+94770000001' }, { 'Idempotency-Key': 'cust-1' });
-  expect(replay.json?.replayed).toBe(true);
+  expect(replay.json?.replayed, JSON.stringify(replay)).toBe(true);
   expect((await call('GET', `/customers/${cust.json?.customerId}`)).status).toBe(200);
   expect((await call('GET', `/customers/${cust.json?.customerId}/orders`)).status).toBe(200);
 

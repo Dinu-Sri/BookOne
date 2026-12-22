@@ -3,7 +3,9 @@ import { AgreementsPanel, BankPanel, ContactForm, DocumentsPanel } from '@/compo
 import { Badge } from '@/components/ui/bookone-ui';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { hubContext } from '@/lib/partner-hub-session';
+import { SupportRolePanel } from '@/components/support/hub-support';
 import { hubPartner, listTerms } from '@/lib/partners';
+import { supportProfile } from '@/lib/support-links';
 import { hubCan, PARTNER_STATUS } from '@bookone/partners';
 
 export const metadata = { title: 'Profile · Partner Hub' };
@@ -24,6 +26,9 @@ export default async function HubProfilePage({ searchParams }: { searchParams: P
     .filter((t) => t.current && (t.role === 'partner' || p.roles.some((r) => r.role === t.role && !['refused', 'terminated'].includes(r.status))) && !accepted.has(t.id))
     .map((t) => ({ id: t.id, title: t.title, version: t.version, body: t.body }));
   const status = PARTNER_STATUS[p.status] ?? { label: p.status, tone: 'neutral' as const };
+  const supportRole = p.roles.find((r) => r.role === 'support') ?? null;
+  const supportTerms = terms.find((t) => t.current && t.role === 'support');
+  const profile = await supportProfile(p.id);
   const waitingDocs = p.documents.filter((d) => d.status === 'pending').length;
   return (
     <div className="hub-page">
@@ -43,6 +48,7 @@ export default async function HubProfilePage({ searchParams }: { searchParams: P
           { id: 'organisation', label: 'Organisation' },
           { id: 'documents', label: 'Documents', count: waitingDocs || undefined },
           { id: 'bank', label: 'Bank account' },
+          { id: 'support', label: 'Support' },
           { id: 'agreements', label: 'Agreements', count: pending.length || undefined, tone: pending.length ? 'warning' : undefined },
         ]}
         panels={{
@@ -61,6 +67,14 @@ export default async function HubProfilePage({ searchParams }: { searchParams: P
               proofs={p.documents.filter((d) => d.kind === 'bank_proof')}
               canEdit={open && tf && hubCan(p.myRole, 'bank')}
               legalName={p.legalName}
+            />
+          ),
+          support: (
+            <SupportRolePanel
+              status={supportRole?.status ?? null}
+              profile={profile}
+              terms={supportTerms ? { id: supportTerms.id, title: supportTerms.title, version: supportTerms.version, body: supportTerms.body } : null}
+              canEdit={p.status === 'active' && tf && ['owner', 'admin'].includes(p.myRole)}
             />
           ),
           agreements: <AgreementsPanel partnerId={p.id} acceptances={p.acceptances} pending={pending} canAccept={open && tf && hubCan(p.myRole, 'terms')} />,

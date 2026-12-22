@@ -81,6 +81,12 @@ export async function seedCommerceFixture(databaseUrl: string, seed: PilotSeed):
     const httpSecret = 'http' + 'b'.repeat(44);
     const wooPrefix = 'cgwoo0000001';
     const httpPrefix = 'cghttp000001';
+    // An interrupted pilot leaves its company behind with these same fixed tokens, and a request would then reach either
+    // company. Retire the old copies, so the token names this run's company only.
+    await sql`
+      UPDATE commerce_credentials SET prefix = 'old' || substr(id::text, 1, 12), status = 'revoked', revoked_at = now()
+       WHERE prefix IN (${wooPrefix}, ${httpPrefix}) AND tenant_id <> ${tenantId}
+    `;
     await sql`
       INSERT INTO commerce_credentials (
         id, tenant_id, connection_id, created_by_user_id, prefix, secret_hash, scopes, status

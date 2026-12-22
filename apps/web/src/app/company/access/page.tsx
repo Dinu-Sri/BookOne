@@ -23,7 +23,7 @@ export default async function CompanyAccessPage({ searchParams }: { searchParams
   const [grants, log, jobs] = await Promise.all([companyGrants(tenant.id), companyAccessLog(tenant.id), companyJobs(tenant.id)]);
   return (
     <BookOneShell active="Access" tenant={tenant}>
-      <div className="ux-page">
+      <div className="workspace ux-page">
         <AccessConsole grants={grants} log={log} jobs={jobs} canWrite={tenant.accessByLabel?.Access === 'write'} companyName={tenant.name} />
       </div>
     </BookOneShell>

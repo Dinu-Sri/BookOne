@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { openBooksAction, requestAccessAction } from '@/app/actions/access-grants';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Badge, Button } from '@/components/ui/bookone-ui';
@@ -87,12 +87,15 @@ export function ClientsScreen({
   jobs,
   canWork,
   why,
+  support,
 }: {
   partnerId: string;
   clients: ClientCompany[];
   jobs: Record<string, JobChoice[]>;
   canWork: boolean;
   why: string | null;
+  /** The companies it supports (a support partner). */
+  support?: ReactNode;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   async function open(grantId: string) {
@@ -123,6 +126,7 @@ export function ClientsScreen({
           </div>
         </section>
       ) : null}
+      {support}
       <section className="ux-card" aria-label="Clients">
         <div className="ux-card-head">
           <h2>Your clients</h2>
@@ -145,7 +149,7 @@ export function ClientsScreen({
                 <tr key={c.tenantId}>
                   <td className="asset-wrap">
                     {c.name}
-                    <div className="muted-line">{c.source === 'referral' ? 'Referred by you' : 'Gave you access'}</div>
+                    <div className="muted-line">{c.source === 'support' ? 'You support it' : c.source === 'referral' ? 'Referred by you' : 'Gave you access'}</div>
                   </td>
                   <td className="asset-wrap">
                     {c.live ? (

@@ -1,8 +1,8 @@
 'use client';
 
-import { Bell, BookOpen, CalendarDays, Check, ChevronDown, Handshake, LogOut, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, Check, ChevronDown, Handshake, LifeBuoy, LogOut, PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { bookoneAppVersion, bookoneBuildId, bookoneVersionLabel } from '@/lib/build-id';
@@ -19,6 +19,7 @@ import {
   parseEntityKind,
   usesPersonalShell,
 } from '@/lib/entity-kind';
+import { EmergencyBanner } from '@/components/support/emergency-banner';
 import { WorkspaceSwitcher } from '@/components/layout/workspace-switcher';
 import { ListSuiteNav, NavIconHint } from '@/components/layout/sidebar-nav';
 import { COMPANY_TAB_LABELS, CompanyTabs } from '@/components/layout/company-tabs';
@@ -160,6 +161,8 @@ export interface TenantLite {
   externalAccess?: { partnerName: string; job: string; endsAt: string } | null;
   /** The company this person was in, when that access has ended. */
   accessEndedName?: string | null;
+  /** BookOne opened the books in an emergency and this owner or admin has not said they saw it (design 8.6). */
+  emergencyNotices?: { id: string; at: string; endsAt: string; reason: string }[];
   /** BookOne subscription (P0b): its status and, for a trial, when it ends. */
   subscriptionStatus?: string | null;
   trialEndsAt?: string | null;
@@ -213,6 +216,19 @@ function ExternalAccessBanner({ tenant }: { tenant: TenantLite }) {
     );
   }
   return null;
+}
+
+/** Get help: a ticket to the support partner or BookOne; the screen it was opened from goes with it. */
+function HelpLink() {
+  const pathname = usePathname();
+  const from = pathname.startsWith('/help') ? '' : `?from=${encodeURIComponent(pathname)}`;
+  return (
+    <Link className="sidebar-docs" href={`/help${from}`} aria-label="Get help">
+      <NavIconHint label="Get help" hint="Ask your support partner or BookOne, and see your tickets.">
+        <LifeBuoy size={16} aria-hidden />
+      </NavIconHint>
+    </Link>
+  );
 }
 
 /** Shown on every screen while the company is read-only: why, what still works, and the way out. */
@@ -400,17 +416,20 @@ export function BookOneShell({
             <p className="sidebar-version" data-testid="bookone-build" title={bookoneVersionLabel()}>
               {sidebarOpen ? bookoneVersionLabel() : `v${bookoneAppVersion()}\n${bookoneBuildId()}`}
             </p>
-            <a
-              className="sidebar-docs"
-              href="/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Documentation (opens in a new tab)"
-            >
-              <NavIconHint label="Documentation" hint="Step-by-step guides for every screen. Opens in a new tab.">
-                <BookOpen size={16} aria-hidden />
-              </NavIconHint>
-            </a>
+            <span className="sidebar-links">
+              {tenant?.externalAccess ? null : <HelpLink />}
+              <a
+                className="sidebar-docs"
+                href="/docs"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Documentation (opens in a new tab)"
+              >
+                <NavIconHint label="Documentation" hint="Step-by-step guides for every screen. Opens in a new tab.">
+                  <BookOpen size={16} aria-hidden />
+                </NavIconHint>
+              </a>
+            </span>
           </div>
         </div>
       </aside>
@@ -452,6 +471,7 @@ export function BookOneShell({
           </div>
         </header>
         {tenant ? <ExternalAccessBanner tenant={tenant} /> : null}
+        {tenant?.emergencyNotices?.length ? <EmergencyBanner notices={tenant.emergencyNotices} /> : null}
         {tenant ? <AccessBanner tenant={tenant} /> : null}
         {tenant ? <TrialNotice tenant={tenant} /> : null}
         {COMPANY_TAB_LABELS.has(active) ? <CompanyTabs active={active} accessByLabel={tenant?.accessByLabel} /> : null}

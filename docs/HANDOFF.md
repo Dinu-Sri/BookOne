@@ -4,14 +4,15 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.85.0** on master (P2a, access grants); **CoreGuard 2.34.0**; last migration **106_access_grants.sql**.
-- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 to 2.85.0 need a redeploy** (Commerce API fixes for the Areloo connection; FIFO default and CG-I09; partner payouts, migration 104; partner slice 3b, migration 105). Payouts need the billing company chosen on live (section 3).
+- **Product version 2.86.0** on master (P2b-1, support partners and tickets); **CoreGuard 2.35.0**; last migration **107_support.sql**.
+- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 to 2.86.0 need a redeploy** (Commerce API fixes for the Areloo connection; FIFO default and CG-I09; partner payouts, migration 104; partner slice 3b, migration 105; access grants, migration 106, with the home-company fix in 2.86.0; support, migration 107). Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
 ### Shipped, newest first
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.86.0 | P2b-1 support: Get help (tickets, files, times in support hours, rating), Company → Support partner, Hub Tickets, support role and invitations, Control Room → Support (queues, service levels, emergency access, hours and holidays); ticket and support access; fixes the home company and operator exit of 2.85.0; G27 part 2, CG-R05 revision 2 | 107 | `CHG-20261222-support-partners.md` |
 | 2.85.0 | P2a access grants: Company → Access (give, approve, decline, revoke, past, access log), Hub → Clients (Request access, Open books), external memberships re-checked on every request, the banner, no subscription, team or danger zone for a partner's person; G27, CG-R05 | 106 | `CHG-20261222-access-grants.md` |
 | 2.84.0 | Partner slice 3b: welcome discount (20 % off the licence for a referred company's first 3 months, on the invoice line and the billing company's sales invoice; commission on what is paid); fraud review (shared person, shared business email domain, shell companies; holds until an operator clears or confirms; Control Room → Partners → Fraud review); commission adjustments with four eyes (Control Room → Partners → Adjustments); printable (PDF) monthly statements in the Hub; CG-R11, CG-R12 | 105 | `CHG-20261221-partner-slice-3b.md` |
 | 2.83.0 | Partner slice 3a: each month's commission booked as a purchase bill to the partner's supplier party in the billing company; payout runs (draft, approve, second approval above the limit, bank file CSV, mark paid as supplier payments with withholding, returned transfers reversed and held); holds; payout settings; Hub Payouts and CSV statements; payable balance fix; CG-R03, CG-R04 | 104 | `CHG-20261221-partner-payouts.md` |
@@ -33,17 +34,19 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 Older history: `docs/TASK_LOG.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP_REMAINING.md`.
 
-## 2. Next: P2b support partners, then P3 resellers
+## 2. Next: P2b-2 support share, then P3 resellers
 
 The owner asked for P2 and P3 together (2026-12-21); they ship one after another. P2a (v2.85.0) is built; as-built notes in `docs/PARTNER_PROGRAMME_DESIGN.md` section 28 and `docs/changes/CHG-20261222-access-grants.md`. How it fits: grants and their rules are in migration 106 (guard G27); the session takes an external membership only while `access_grant_live` holds (`packages/auth` `session.ts` `andMem`, `permissions/load.ts`) and sends the person back to their own company otherwise; screens use `lib/access-grants.ts`.
 
-1. **P2b:** support links, tickets with service levels, escalation, satisfaction, client health in the Hub, Control Room → Support, the 20 % support share, emergency access (8.6, section 10). Grants for tickets use purpose `ticket`.
+1. **P2b-1 (v2.86.0) is built:** support links, tickets, escalation, satisfaction, service levels, emergency access. Rules in migration 107 (guard G27 part 2); screens use `lib/support-links.ts`, `lib/support-tickets.ts`, `lib/emergency-access.ts`; who is asking comes from `lib/support-viewer.ts`. Deviations in `docs/PARTNER_PROGRAMME_DESIGN.md` section 28.
+   **P2b-2 (next):** the 20 % support share (money: CoreGuard rules and tests first), the quality gate that lowers it, client health in the Hub (10.5), and the notifications left out (ending in 3 days, changes by a partner). Support terms version 1 are seeded with placeholder text until the lawyer approves.
 2. **P3:** resellers: billing owner, wholesale invoices, client creation, packages, client protection, the `reseller_admin` grant (section 11) — G26 part 5, CG-R08.
 
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
 
 ## 3. Open points found on the way (not in a slice unless chosen)
 
+- **Support holidays for 2027** (Control Room → Support → Hours) come from a third-party calendar (officeholidays.com); seven dates agree with a news report of gazette 2493/05. The Central Bank's page could not be read. Check them against the gazette before support goes live.
 - **Billing company not chosen on live** (Control Room → Billing → Settings → Billing company). No BookOne invoice can be issued until it is. Choose BookOne's own company and keep it *not* VAT-registered in its Sales settings: invoices take VAT from that company.
 - **"How to pay" text empty** on live (bank details or payment link needed before the first invoice).
 - **"+ VAT" labels** still print at 0 % VAT: `app/company/subscription/page.tsx` (licence prices, AI packs), `app/control-room/billing/page.tsx` header, `components/control-room/subscription-panel.tsx`. Show only when the VAT rate > 0. Owner asked whether to fix now or with slice 3; not decided.

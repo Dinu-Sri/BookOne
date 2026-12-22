@@ -1777,6 +1777,16 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 - **Notifications are in-app**: a request (to the company's owners and admins), approval, decline, access given and revoked (to the partner). Ending in 3 days, every change by a partner and email wait for P2b. The access log has no filters yet and is not partitioned by month.
 - **External members never see** the subscription, AI credit purchases or Company → Access, and never manage the team, back up, reset or close the company, whatever the job (`externalDenied` in the permission check).
 
+**As built, v2.86.0 (migration 107, P2b-1):** support partners (10.2, 10.7), tickets (10.4), service levels (part of 10.5's data) and emergency access (8.6) (`docs/changes/CHG-20261222-support-partners.md`). The support share (10.3), its quality gate and client health (10.5) follow in P2b-2. Differences from the design:
+- **Certification (23.2) is not built.** BookOne approves the support role in Control Room → Partners after the partner accepted the support terms.
+- **Get help is a button at the foot of the menu**, beside Documentation; BookOne has no Help menu. The page, browser and version go with the ticket.
+- **The priority is set when the ticket is raised** and does not change. The time to fix is not paused while a ticket waits for the company.
+- **Client leads (10.2) are the referral leads** of 9.3; a support partner invites a company by its owner's email, and the answer never says whether that email uses BookOne.
+- **A change of support partner** starts at the next billing period only when the company pays for a plan; otherwise at once.
+- **Emergency access uses the Viewer job** and refuses every change; it is asked for by one operator, who alone opens the books, and approved by another within 24 hours.
+- **Holidays** are a calendar operators keep in Control Room → Support → Hours, seeded for 2027 from a third-party list that must be checked against the gazette.
+- **Service levels warn from five tickets** (first answers on time under 85 %, ratings of 4 or 5 under 80 %); they have no effect on money yet.
+
 P1 can launch with BookOne's six partners as the first referrers while P2 is built. P4 launches with the six partners as the first providers.
 
 Each release follows the definition of done in `ROADMAP_REMAINING.md`. Before each production release:

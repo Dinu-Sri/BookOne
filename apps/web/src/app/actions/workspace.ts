@@ -84,6 +84,8 @@ export interface TenantInfo {
   externalAccess?: { partnerName: string; job: string; endsAt: string } | null;
   /** The company this person was last in, when that access has ended (the session went back to its own company). */
   accessEndedName?: string | null;
+  /** BookOne opened the books in an emergency, and this owner or admin has not said they saw it (design 8.6). */
+  emergencyNotices?: { id: string; at: string; endsAt: string; reason: string }[];
   /** Document Inbox is hidden until the company AgentBridge flag is on. */
   agentBridgeEnabled?: boolean;
   /** The header's AI button: AI on for the platform and the company, the AI module on, and this job may use the assistant. */
@@ -231,7 +233,10 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     // Company → Access (who can see the books, migration 106): the people who manage the team. A partner's person in the
     // books never sees it, its subscription or its AI credit purchases (design 8.7).
     accessByLabel.Access = access?.allows('team.people.write', 'write') ? 'write' : access?.allows('team.people.read', 'read') ? 'read' : 'none';
+    // Company → Support partner (migration 107): the same people.
+    accessByLabel['Support partner'] = accessByLabel.Access;
     if (user.externalGrantId) {
+      accessByLabel['Support partner'] = 'none';
       accessByLabel.Subscription = 'none';
       accessByLabel.Access = 'none';
     }
@@ -275,9 +280,15 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       timezone: profile?.timezone || 'Asia/Colombo',
       baseCurrency: profile?.baseCurrency || 'LKR',
       externalAccess: user.externalGrantId ? await loadExternalAccess(user.externalGrantId, user.tenantId, user.id) : null,
+      emergencyNotices: accessByLabel.Access === 'write' ? await loadEmergencyNotices(user.tenantId, user.id) : [],
       accessEndedName: user.externalGrantId ? null : await loadEndedAccess(user.id, user.accessEndedTenantId ?? null),
     };
   });
+}
+
+async function loadEmergencyNotices(tenantId: string, userId: string) {
+  const { emergencyNotices } = await import('@/lib/emergency-access');
+  return emergencyNotices(tenantId, userId).catch(() => []);
 }
 
 /** The banner of a partner's person in the company, and the page it opened, in the company's access log. */

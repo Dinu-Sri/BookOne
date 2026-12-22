@@ -26,6 +26,7 @@ let role = '';
 let billingBefore: string | null = null;
 const partnerId = randomUUID();
 const name = `E2E Payee ${partnerId.slice(0, 6)}`;
+const bankRef = `E2E-${partnerId.slice(0, 8)}`;
 const ACCOUNT = '0081234567';
 // The partner's own owner signs in to the Hub. Members and terms acceptances are never deleted, so the partner is not
 // tied to the pilot owner (whom the pilot deletes afterwards); this person stays in the test database.
@@ -144,7 +145,7 @@ test('an operator books, pays and records a returned payout; the partner sees it
 
   // Mark paid: a supplier payment of the bill with the tax kept.
   await open(page, HOME);
-  await lines.getByLabel('Bank reference').fill('E2E-REF-1');
+  await lines.getByLabel('Bank reference').fill(bankRef);
   await lines.getByRole('button', { name: 'Mark paid' }).click();
   await expect(toast(page)).toContainText(/Paid/, TOAST);
   const [paid] = await sql<{ status: string; payments: number; kept: string | null; balance: string }[]>`
@@ -157,7 +158,7 @@ test('an operator books, pays and records a returned payout; the partner sees it
   expect(doc?.balance_due).toBe('0.00');
 
   await open(page, HOME);
-  await page.getByRole('region', { name: 'Payout runs' }).getByRole('row').filter({ hasText: 'E2E-REF-1' }).getByRole('button', { name: 'Partners' }).click();
+  await page.getByRole('region', { name: 'Payout runs' }).getByRole('row').filter({ hasText: bankRef }).getByRole('button', { name: 'Partners' }).click();
   await checkLayout(page, 'control-room-payouts');
 
   // The partner's owner sees the payout in the Hub and downloads the month's statement.
@@ -175,7 +176,7 @@ test('an operator books, pays and records a returned payout; the partner sees it
 
   // The bank returns the transfer: the payment is reversed, the money is owed again and payouts are held.
   await open(page, HOME);
-  await page.getByRole('region', { name: 'Payout runs' }).getByRole('row').filter({ hasText: 'E2E-REF-1' }).getByRole('button', { name: 'Partners' }).click();
+  await page.getByRole('region', { name: 'Payout runs' }).getByRole('row').filter({ hasText: bankRef }).getByRole('button', { name: 'Partners' }).click();
   await lines.getByRole('row').filter({ hasText: name }).getByRole('button', { name: 'Returned by bank' }).click();
   await answer(page, 'Account closed', 'Record return');
   await expect(toast(page)).toContainText(/Recorded/, TOAST);

@@ -134,14 +134,22 @@ ALTER TABLE public.partner_commission_entries ADD COLUMN IF NOT EXISTS payout_li
 ALTER TABLE public.partner_commission_entries DROP CONSTRAINT IF EXISTS partner_commission_entries_kind_check;
 ALTER TABLE public.partner_commission_entries ADD CONSTRAINT partner_commission_entries_kind_check
   CHECK (kind IN ('accrue', 'release', 'clawback', 'adjust', 'payout', 'payout_return'));
-ALTER TABLE public.partner_commission_entries DROP CONSTRAINT IF EXISTS partner_commission_entries_shape_ck;
-ALTER TABLE public.partner_commission_entries ADD CONSTRAINT partner_commission_entries_shape_ck CHECK (
-  (kind = 'accrue' AND attribution_id IS NOT NULL AND payment_id IS NOT NULL AND accrue_id IS NULL AND basis IS NOT NULL AND rate_bp IS NOT NULL AND release_on IS NOT NULL AND amount >= 0 AND payout_line_id IS NULL)
-  OR (kind = 'release' AND accrue_id IS NOT NULL AND payment_id IS NULL AND amount > 0 AND payout_line_id IS NULL)
-  OR (kind = 'clawback' AND accrue_id IS NOT NULL AND payment_id IS NOT NULL AND amount > 0 AND payout_line_id IS NULL)
-  OR (kind = 'adjust' AND accrue_id IS NULL AND payment_id IS NULL AND amount <> 0 AND payout_line_id IS NULL)
-  OR (kind IN ('payout', 'payout_return') AND payout_line_id IS NOT NULL AND accrue_id IS NULL AND payment_id IS NULL AND attribution_id IS NULL AND amount > 0)
-);
+-- Migration 108 (support share) widens this constraint; once it has run, this file leaves it alone, or a support share row
+-- would stop the next start.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'partner_commission_entries' AND column_name = 'support_link_id') THEN
+    RETURN;
+  END IF;
+  ALTER TABLE public.partner_commission_entries DROP CONSTRAINT IF EXISTS partner_commission_entries_shape_ck;
+  ALTER TABLE public.partner_commission_entries ADD CONSTRAINT partner_commission_entries_shape_ck CHECK (
+    (kind = 'accrue' AND attribution_id IS NOT NULL AND payment_id IS NOT NULL AND accrue_id IS NULL AND basis IS NOT NULL AND rate_bp IS NOT NULL AND release_on IS NOT NULL AND amount >= 0 AND payout_line_id IS NULL)
+    OR (kind = 'release' AND accrue_id IS NOT NULL AND payment_id IS NULL AND amount > 0 AND payout_line_id IS NULL)
+    OR (kind = 'clawback' AND accrue_id IS NOT NULL AND payment_id IS NOT NULL AND amount > 0 AND payout_line_id IS NULL)
+    OR (kind = 'adjust' AND accrue_id IS NULL AND payment_id IS NULL AND amount <> 0 AND payout_line_id IS NULL)
+    OR (kind IN ('payout', 'payout_return') AND payout_line_id IS NOT NULL AND accrue_id IS NULL AND payment_id IS NULL AND attribution_id IS NULL AND amount > 0)
+  );
+END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS partner_commission_payout_uq ON public.partner_commission_entries (payout_line_id, kind) WHERE payout_line_id IS NOT NULL;
 
 -- ---------- What a partner can be paid now (9.4, 9.7) ----------

@@ -6,6 +6,7 @@ import { TicketTable } from '@/components/support/ticket-list';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { emergencyCompanies, listEmergency } from '@/lib/emergency-access';
 import { isPlatformAdmin } from '@/lib/platform-admin';
+import { latestReviews } from '@/lib/support-share';
 import { listTickets, serviceLevels, supportSettings } from '@/lib/support-tickets';
 import { operatorViewer } from '@/lib/support-viewer';
 
@@ -22,7 +23,7 @@ export default async function ControlRoomSupportPage({ searchParams }: { searchP
   }
   if (!isPlatformAdmin(tenant)) redirect('/');
   const me = await operatorViewer();
-  const [tickets, levels, emergency, companies, settings] = await Promise.all([listTickets(me), serviceLevels(), listEmergency(), emergencyCompanies(), supportSettings()]);
+  const [tickets, levels, emergency, companies, settings, reviews] = await Promise.all([listTickets(me), serviceLevels(), listEmergency(), emergencyCompanies(), supportSettings(), latestReviews()]);
   const finished = (s: string) => s === 'resolved' || s === 'closed';
   const ours = tickets.filter((t) => !finished(t.status) && t.handler === 'bookone');
   const partners = tickets.filter((t) => !finished(t.status) && t.handler === 'partner');
@@ -54,7 +55,7 @@ export default async function ControlRoomSupportPage({ searchParams }: { searchP
             ours: list(ours, 'Tickets for BookOne', 'Nothing waits for BookOne.'),
             partners: list(partners, 'Tickets with partners', 'No partner has an open ticket.'),
             done: list(done, 'Resolved tickets', 'Nothing yet.'),
-            levels: <ServiceLevels rows={levels} />,
+            levels: <ServiceLevels rows={levels} reviews={reviews} />,
             emergency: <EmergencyPanel rows={emergency} companies={companies} me={me.userId} />,
             hours: <HoursPanel settings={settings} />,
           }}

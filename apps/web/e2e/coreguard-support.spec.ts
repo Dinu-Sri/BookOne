@@ -142,6 +142,18 @@ test('support partner, ticket, access, escalation, rating and emergency access',
   await expect(page.getByRole('region', { name: 'Support partners' }).getByRole('row', { name: new RegExp(name) })).toContainText('Your partner');
   await checkLayout(page, 'company-support-directory');
 
+  // 2b. The partner sees the company's health (counts and dates), and its own service levels and share.
+  await open(hub, '/hub/clients');
+  const health = hub.getByRole('region', { name: 'Client health' });
+  await health.getByRole('row', { name: new RegExp(company) }).getByRole('button', { name: 'Details' }).click();
+  await expect(hub.getByRole('region', { name: `Health of ${company}` })).toContainText('Set-up');
+  await checkLayout(hub, 'hub-client-health');
+  await open(hub, '/hub/tickets');
+  await hub.getByRole('tab', { name: 'Quality' }).click();
+  await expect(hub.getByText('Your support share')).toBeVisible();
+  await expect(hub.getByText(/^(Not started yet|From \d.*)$/)).toBeVisible();
+  await checkLayout(hub, 'hub-quality');
+
   // 3. The owner raises a ticket from a screen, with a file.
   await page.getByRole('link', { name: 'Get help' }).click();
   await page.waitForURL(/\/help/);
@@ -196,6 +208,15 @@ test('support partner, ticket, access, escalation, rating and emergency access',
   await open(hub, '/help');
   await expect(hub).not.toHaveURL(/\/help/);
 
+  // 4b. The owner chooses to hear of a partner's changes as they happen.
+  await open(page, '/company/access');
+  await page.getByRole('tab', { name: 'Access log' }).click();
+  await choose(page, 'Access log', 'Email owners and admins about changes', /^As they happen/);
+  await expect(toast(page)).toContainText(/within minutes/, TOAST);
+  const [notice] = await sql<{ changes: string }[]>`SELECT changes FROM access_notices WHERE tenant_id = ${tenantId}`;
+  expect(notice?.changes).toBe('instant');
+  await checkLayout(page, 'company-access-log');
+
   // 5. The partner passes it to BookOne; BookOne solves it; the company sees neither the summary nor the inside note.
   await open(hub, `/hub/tickets/${ticketId}`);
   await hub.getByRole('button', { name: 'Pass to BookOne' }).click();
@@ -229,6 +250,16 @@ test('support partner, ticket, access, escalation, rating and emergency access',
   await checkLayout(one, 'control-levels');
   await open(one, '/control-room/support?tab=hours');
   await checkLayout(one, 'control-hours');
+  // The support terms and the day the share starts (not published or set here: neither can be undone).
+  await open(one, '/control-room/partners?tab=terms');
+  await choose(one, 'Publish a new version', 'Terms', /^Support partner terms/);
+  await expect(one.getByLabel('Support share (%)')).toHaveValue('20');
+  await one.getByRole('button', { name: /^Start from version/ }).click();
+  await expect(one.getByLabel('Full text')).not.toHaveValue('');
+  await checkLayout(one, 'control-support-terms');
+  await open(one, '/control-room/partners?tab=settings');
+  await expect(one.getByRole('region', { name: 'Support share' })).toBeVisible();
+  await checkLayout(one, 'control-support-share');
   await open(one, '/control-room/support?tab=emergency');
   await choose(one, 'Ask for emergency access', 'Company', new RegExp(company));
   await one.getByLabel('Who called', { exact: true }).fill('The owner');

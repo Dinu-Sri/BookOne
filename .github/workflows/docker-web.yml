@@ -237,10 +237,6 @@ jobs:
           COREGUARD_PILOT: '1'
           COREGUARD_PILOT_BROWSER: '1'
           COREGUARD_REQUIRE_POSTGRES: '1'
-          S3_ENDPOINT: http://127.0.0.1:9000
-          S3_ACCESS_KEY: minioadmin
-          S3_SECRET_KEY: minioadmin
-          S3_BUCKET: bookone-test
           NODE_ENV: test
 
   lab:

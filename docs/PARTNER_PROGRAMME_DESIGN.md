@@ -769,7 +769,7 @@ First-line support for its clients: setup, data import, training, "how do I…",
 | Setting | Default | Notes |
 |---|---|---|
 | Support share | **20 %** of the client's commissionable amount (licence and add-ons, never AI credits; 6.2) while the link is active | Paid like commission (9.4–9.7) in its own account and statement lines. On the public price of LKR 7,500 this is LKR 1,500 a month a client |
-| Quality gate | Satisfaction (CSAT) at least 80 % and first-response target met on at least 85 % of tickets over the last 90 days | Below it for 2 quarters: a warning, then the share drops to 10 % until back above |
+| Quality gate (as built: per calendar quarter, section 28) | Satisfaction (CSAT) at least 80 % and first-response target met on at least 85 % of tickets over the last 90 days | Below it for 2 quarters: a warning, then the share drops to 10 % until back above |
 | Cap with referral | Referral + support share ≤ 35 % (9.2) | If one partner is both referrer and support partner it earns both, within the cap |
 | Reseller clients | No support share | The reseller's margin covers support |
 
@@ -1786,6 +1786,18 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 - **Emergency access uses the Viewer job** and refuses every change; it is asked for by one operator, who alone opens the books, and approved by another within 24 hours.
 - **Holidays** are a calendar operators keep in Control Room → Support → Hours, seeded for 2027 from a third-party list that must be checked against the gazette.
 - **Service levels warn from five tickets** (first answers on time under 85 %, ratings of 4 or 5 under 80 %); they have no effect on money yet.
+
+**As built, v2.87.0 (migration 108, P2b-2):** the support share and its quality gate (10.3), client health (10.5) and the access notices of section 17 (`docs/changes/CHG-20261222-support-share.md`). Differences from the design:
+- **The share is earned per month of service**, not when the payment clears: a payment is split over the months its invoice covers, and each month goes to the partner whose link was in force on its first day. A change of partner in the middle of a paid year needs no correction. Each month is released `hold_days` (45) after it begins or the payment clears, whichever is later.
+- **It starts on a day BookOne sets** (Control Room → Partners → Settings), today or later, never moved once it has begun. Until then nothing is earned.
+- **A link keeps the support terms it started under.** New terms count for links that start later.
+- **The gate is judged per calendar quarter**, not over a rolling 90 days: the first quarter below either level is a warning, a second in a row lowers the share from the next quarter's first day, until a quarter meets both. Fewer than 5 answers or ratings in a quarter are not judged. A review is never changed; an adjustment corrects a mistake.
+- **At the cap the support share gives way** to the referral commission.
+- **A partner does not support its own company** (one that a member of the partner owns). Ordinary team membership, such as a client's accountant, is allowed.
+- **One bill per partner, month and programme**; the support share has its own expense account (6055 by default, a payout setting).
+- **Client health** covers the companies a partner supports, and the company sees the same list of facts on Company → Support partner. "Logins" are the people who did something in the company; the dunning stage is shown as "Bill is late".
+- **Changes by a partner** are told to owners and admins by email as a daily summary, or as they happen (the company's choice, never off).
+- **Support terms version 2 are not published.** Control Room → Partners → Terms can publish them once the lawyer approves the text.
 
 P1 can launch with BookOne's six partners as the first referrers while P2 is built. P4 launches with the six partners as the first providers.
 

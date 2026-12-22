@@ -7,7 +7,7 @@ import {
   declineRequestAction,
   findPartnerAction,
   giveAccessAction,
-  revokeGrantAction,
+  revokeGrantAction, saveChangeNoticeAction,
 } from '@/app/actions/access-grants';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { askConfirm, askText } from '@/components/ui/ask';
@@ -273,12 +273,14 @@ export function AccessConsole({
   grants,
   log,
   jobs,
+  notice,
   canWrite,
   companyName,
 }: {
   grants: GrantRow[];
   log: AccessLogRow[];
   jobs: JobChoice[];
+  notice: 'daily' | 'instant';
   canWrite: boolean;
   companyName: string;
 }) {
@@ -322,7 +324,20 @@ export function AccessConsole({
           <h2>Access log</h2>
           <span>Every page a partner opened and every change it made, newest first</span>
         </div>
-        <div className="ux-card-body">
+        <div className="ux-card-body stack" style={{ gap: 12 }}>
+          <div className="access-grid">
+            <SelectField
+              id="access-notice"
+              label="Email owners and admins about changes"
+              value={notice}
+              onChange={(v) => void write(saveChangeNoticeAction, { changes: v })}
+              disabled={!canWrite || busy}
+              options={[
+                { value: 'daily', label: 'A summary the next day' },
+                { value: 'instant', label: 'As they happen' },
+              ]}
+            />
+          </div>
           {log.length === 0 ? (
             <p className="muted-line">No partner has opened your books yet.</p>
           ) : (

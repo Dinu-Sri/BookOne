@@ -9,7 +9,7 @@ import { centsOf, lkr } from '../../money';
  */
 export const CG_R02 = defineCheck({
   id: 'CG-R02',
-  revision: 1,
+  revision: 2,
   title: 'Refund or chargeback with no matching clawback',
   explain:
     'A BookOne invoice that earned a referrer commission was refunded or charged back, and the commission taken back is not what the refund calls for.',
@@ -22,7 +22,7 @@ export const CG_R02 = defineCheck({
   sql: `WITH earned AS (
   SELECT p.invoice_id, max(e.rate_bp) AS rate_bp, sum(e.amount) * 100 AS cents
     FROM partner_commission_entries e JOIN platform_payments p ON p.id = e.payment_id
-   WHERE e.kind = 'accrue' AND p.tenant_id = $1
+   WHERE e.kind = 'accrue' AND e.programme = 'referral' AND p.tenant_id = $1
    GROUP BY p.invoice_id
 ),
 back AS (
@@ -37,10 +37,10 @@ due AS (
     FROM back b
 )
 SELECT d.id::text AS ref, to_char(d.received_on, 'YYYY-MM-DD') AS at,
-       ((coalesce((SELECT sum(c.amount) FROM partner_commission_entries c WHERE c.kind = 'clawback' AND c.payment_id = d.id), 0) * 100 - d.cents) / 100)::numeric(14, 2)::text AS diff
+       ((coalesce((SELECT sum(c.amount) FROM partner_commission_entries c WHERE c.kind = 'clawback' AND c.programme = 'referral' AND c.payment_id = d.id), 0) * 100 - d.cents) / 100)::numeric(14, 2)::text AS diff
   FROM due d
  WHERE d.received_on < (now() AT TIME ZONE 'Asia/Colombo')::date - 1
-   AND coalesce((SELECT sum(c.amount) FROM partner_commission_entries c WHERE c.kind = 'clawback' AND c.payment_id = d.id), 0) * 100 <> d.cents`,
+   AND coalesce((SELECT sum(c.amount) FROM partner_commission_entries c WHERE c.kind = 'clawback' AND c.programme = 'referral' AND c.payment_id = d.id), 0) * 100 <> d.cents`,
   subjectKey: (row) => s(row.ref),
   toFinding: (row) => ({
     subject: { refund: s(row.ref) },

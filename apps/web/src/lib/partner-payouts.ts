@@ -33,21 +33,22 @@ async function notifyPartner(partnerId: string, title: string, body: string): Pr
 
 // ---------- Settings ----------
 
-export type PayoutSettings = { minimum: string; secondApprovalAbove: string; expenseAccountCode: string; bankAccountCode: string };
+export type PayoutSettings = { minimum: string; secondApprovalAbove: string; expenseAccountCode: string; supportAccountCode: string; bankAccountCode: string };
 
 export async function payoutSettings(): Promise<PayoutSettings> {
   try {
     const [r] = await sqlp()`
-      SELECT payout_minimum, payout_second_approval_above, commission_expense_account_code, payout_bank_account_code
+      SELECT payout_minimum, payout_second_approval_above, commission_expense_account_code, support_share_account_code, payout_bank_account_code
         FROM partner_programme_settings WHERE id = 1`;
     return {
       minimum: money(r?.payout_minimum ?? 5000),
       secondApprovalAbove: money(r?.payout_second_approval_above ?? 1000000),
       expenseAccountCode: String(r?.commission_expense_account_code ?? '6050'),
+      supportAccountCode: String(r?.support_share_account_code ?? '6055'),
       bankAccountCode: String(r?.payout_bank_account_code ?? '1100'),
     };
   } catch (error) {
-    if (missing(error)) return { minimum: '5000.00', secondApprovalAbove: '1000000.00', expenseAccountCode: '6050', bankAccountCode: '1100' };
+    if (missing(error)) return { minimum: '5000.00', secondApprovalAbove: '1000000.00', expenseAccountCode: '6050', supportAccountCode: '6055', bankAccountCode: '1100' };
     throw error;
   }
 }
@@ -57,13 +58,13 @@ export async function savePayoutSettings(s: PayoutSettings, operatorId: string):
   const limit = Number(s.secondApprovalAbove);
   if (!Number.isFinite(min) || min < 0) throw new Error('Enter the smallest payout in rupees, 0 or more.');
   if (!Number.isFinite(limit) || limit <= 0) throw new Error('Enter the amount above which a second operator approves a run.');
-  if (!/^[0-9A-Za-z.-]{1,20}$/.test(s.expenseAccountCode) || !/^[0-9A-Za-z.-]{1,20}$/.test(s.bankAccountCode)) {
+  if (![s.expenseAccountCode, s.supportAccountCode, s.bankAccountCode].every((c) => /^[0-9A-Za-z.-]{1,20}$/.test(c))) {
     throw new Error('Enter account codes as they are in the billing company chart of accounts.');
   }
   await sqlp()`
     UPDATE partner_programme_settings
        SET payout_minimum = ${min.toFixed(2)}::numeric, payout_second_approval_above = ${limit.toFixed(2)}::numeric,
-           commission_expense_account_code = ${s.expenseAccountCode}, payout_bank_account_code = ${s.bankAccountCode},
+           commission_expense_account_code = ${s.expenseAccountCode}, support_share_account_code = ${s.supportAccountCode}, payout_bank_account_code = ${s.bankAccountCode},
            updated_at = now(), updated_by = ${operatorId}
      WHERE id = 1`;
 }
@@ -119,24 +120,30 @@ export async function ensurePartnerParty(partnerId: string, billing: string, act
   return String(now!.party_id);
 }
 
-/** The commission expense account of the billing company; made on first use. */
-async function ensureExpenseAccount(billing: string, code: string): Promise<void> {
+/** An expense account of the billing company (commission, or the support share); made on first use. */
+async function ensureExpenseAccount(billing: string, code: string, name: string): Promise<void> {
   const [found] = await sqlp()`SELECT id FROM accounts WHERE tenant_id = ${billing}::uuid AND code = ${code} AND voided_at IS NULL LIMIT 1`;
   if (found) return;
   const { classifiedSeedValues } = await import('@bookone/accounting');
-  const v = classifiedSeedValues({ code, name: 'Partner commission', type: 'expense', normalSide: 'debit' });
+  const v = classifiedSeedValues({ code, name, type: 'expense', normalSide: 'debit' });
   const { db, accounts } = await import('@bookone/db');
   await withTenantContext(billing, () => db().insert(accounts).values({ tenantId: billing, ...v }).onConflictDoNothing());
 }
 
-// ---------- Monthly booking (design 13.1, as built: a bill per partner per month) ----------
+// ---------- Monthly booking (design 13.1, as built: a bill per partner, month and programme) ----------
+
+/** What each programme's bill says, and the account it goes to. The tag and keys find a bill again: never change them. */
+const PROGRAMMES = {
+  referral: { account: 'expenseAccountCode', accountName: 'Partner commission', tag: 'BookOne partner commission', number: 'PC', key: 'pcb', line: 'Partner commission', earned: 'Referral commission', back: 'Commission taken back (refunds and corrections)' },
+  support: { account: 'supportAccountCode', accountName: 'Partner support share', tag: 'BookOne partner support share', number: 'PS', key: 'psb', line: 'Partner support share', earned: 'Support share', back: 'Support share taken back (refunds and corrections)' },
+} as const;
 
 export type BookingRun = { booked: number; waiting: string[] };
 
 /**
- * Books every ended Colombo month with commission (accruals less clawbacks plus adjustments) that is not booked yet: a
- * purchase bill to the partner's supplier party (Dr partner commission, Cr payables), or a purchase return when the month
- * is negative. Idempotent: a bill posted before a failure is found by its reference and booked, never posted twice.
+ * Books every ended Colombo month with commission or support share (accruals less clawbacks plus adjustments) that is not
+ * booked yet: a purchase bill to the partner's supplier party (Dr partner commission or support share, Cr payables), or a
+ * purchase return when the month is negative. Each programme has its own bill (migration 108). Idempotent: a bill posted before a failure is found by its reference and booked, never posted twice.
  */
 export async function bookCommissionMonths(actorUserId: string | null): Promise<BookingRun> {
   let billing: string;
@@ -150,13 +157,13 @@ export async function bookCommissionMonths(actorUserId: string | null): Promise<
   try {
     due = await sqlp()`
       WITH months AS (
-        SELECT DISTINCT e.partner_id, date_trunc('month', e.created_at AT TIME ZONE 'Asia/Colombo')::date AS m
+        SELECT DISTINCT e.partner_id, e.programme, date_trunc('month', e.created_at AT TIME ZONE 'Asia/Colombo')::date AS m
           FROM partner_commission_entries e WHERE e.kind IN ('accrue', 'clawback', 'adjust'))
-      SELECT m.partner_id, to_char(m.m, 'YYYY-MM-DD') AS month, public.partner_month_commission(m.partner_id, m.m)::text AS net, o.legal_name
+      SELECT m.partner_id, m.programme, to_char(m.m, 'YYYY-MM-DD') AS month, public.partner_month_commission(m.partner_id, m.m, m.programme)::text AS net, o.legal_name
         FROM months m JOIN partner_orgs o ON o.id = m.partner_id
        WHERE m.m < date_trunc('month', now() AT TIME ZONE 'Asia/Colombo')::date
-         AND NOT EXISTS (SELECT 1 FROM partner_commission_bookings b WHERE b.partner_id = m.partner_id AND b.month = m.m)
-       ORDER BY m.m, m.partner_id`;
+         AND NOT EXISTS (SELECT 1 FROM partner_commission_bookings b WHERE b.partner_id = m.partner_id AND b.month = m.m AND b.programme = m.programme)
+       ORDER BY m.m, m.partner_id, m.programme`;
   } catch (error) {
     if (missing(error)) return { booked: 0, waiting: [] };
     throw error;
@@ -169,12 +176,15 @@ export async function bookCommissionMonths(actorUserId: string | null): Promise<
     if (net === 0) continue;
     const partnerId = String(row.partner_id);
     const month = String(row.month);
-    const label = `${String(row.legal_name)}, ${month.slice(0, 7)}`;
+    const programme = row.programme === 'support' ? 'support' : 'referral';
+    const words = PROGRAMMES[programme];
+    const accountCode = settings[words.account];
+    const label = `${String(row.legal_name)}, ${month.slice(0, 7)}${programme === 'support' ? ' (support share)' : ''}`;
     try {
       const partyId = await ensurePartnerParty(partnerId, billing, actor);
       const kind = net > 0 ? 'bill' : 'debit_note';
       const type = net > 0 ? 'purchase' : 'purchase_return';
-      const tag = `BookOne partner commission ${partnerId.slice(0, 8)}-${month.slice(0, 7)}`;
+      const tag = `${words.tag} ${partnerId.slice(0, 8)}-${month.slice(0, 7)}`;
       const [orphan] = await sqlp()`
         SELECT id FROM business_documents
          WHERE tenant_id = ${billing}::uuid AND document_type = ${type} AND party_id = ${partyId}::uuid AND voided_at IS NULL
@@ -183,7 +193,7 @@ export async function bookCommissionMonths(actorUserId: string | null): Promise<
       if (orphan) {
         documentId = String(orphan.id);
       } else {
-        await ensureExpenseAccount(billing, settings.expenseAccountCode);
+        await ensureExpenseAccount(billing, accountCode, words.accountName);
         const [end] = await sqlp()`SELECT ((${month}::date + interval '1 month') - interval '1 day')::date::text AS d`;
         const issueDate = String(end!.d);
         const { createCommercialDocumentWithUser } = await import('@/app/actions/commercial-docs');
@@ -196,12 +206,12 @@ export async function bookCommissionMonths(actorUserId: string | null): Promise<
               partyName: String(row.legal_name),
               issueDate,
               dueDate: issueDate,
-              supplierInvoiceNumber: `PC-${month.slice(0, 7)}-${partnerId.slice(0, 6)}`,
-              notes: `${net > 0 ? 'Referral commission' : 'Commission taken back (refunds and corrections)'} for ${month.slice(0, 7)} · ${tag}`,
+              supplierInvoiceNumber: `${words.number}-${month.slice(0, 7)}-${partnerId.slice(0, 6)}`,
+              notes: `${net > 0 ? words.earned : words.back} for ${month.slice(0, 7)} · ${tag}`,
               invoiceKind: 'commercial',
               intent: 'post',
-              idempotencyKey: `pcb-${partnerId}-${month}`,
-              lines: [{ description: `Partner commission, ${month.slice(0, 7)}`, quantity: 1, unitPrice: Math.abs(net) / 100, discountAmount: 0, accountCode: settings.expenseAccountCode }],
+              idempotencyKey: `${words.key}-${partnerId}-${month}`,
+              lines: [{ description: `${words.line}, ${month.slice(0, 7)}`, quantity: 1, unitPrice: Math.abs(net) / 100, discountAmount: 0, accountCode }],
             },
             { alreadyAuthorized: true },
           ),
@@ -219,9 +229,9 @@ export async function bookCommissionMonths(actorUserId: string | null): Promise<
         continue;
       }
       await sqlp()`
-        INSERT INTO partner_commission_bookings (partner_id, billing_tenant_id, month, kind, amount, document_id, created_by)
-        VALUES (${partnerId}::uuid, ${billing}::uuid, ${month}::date, ${kind}, ${lkr(Math.abs(net))}::numeric, ${documentId}::uuid, ${actor.id})
-        ON CONFLICT (partner_id, month) DO NOTHING`;
+        INSERT INTO partner_commission_bookings (partner_id, billing_tenant_id, month, programme, kind, amount, document_id, created_by)
+        VALUES (${partnerId}::uuid, ${billing}::uuid, ${month}::date, ${programme}, ${kind}, ${lkr(Math.abs(net))}::numeric, ${documentId}::uuid, ${actor.id})
+        ON CONFLICT (partner_id, month, programme) DO NOTHING`;
       booked += 1;
     } catch (error) {
       waiting.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
@@ -729,6 +739,12 @@ export async function hubPayouts(partnerId: string, userId: string): Promise<Hub
   }
 }
 
+const SUPPORT_WORDS: Record<string, string> = {
+  accrue: 'Support share earned',
+  release: 'Support share released (payable)',
+  clawback: 'Support share taken back (refund)',
+  adjust: 'Support share adjustment',
+};
 const KIND_WORDS: Record<string, string> = {
   accrue: 'Earned',
   release: 'Released (payable)',
@@ -765,11 +781,14 @@ export async function partnerStatement(partnerId: string, userId: string, month:
            public.partner_payable_balance_at(${partnerId}::uuid, ((${start}::date + interval '1 month')::timestamp) AT TIME ZONE 'Asia/Colombo')::text AS closing
       FROM partner_orgs o WHERE o.id = ${partnerId}::uuid`;
   const rows = await sqlp()`
-    SELECT e.created_at, e.kind, e.amount::text AS amount, e.basis, e.rate_bp, e.reason, l.withholding::text AS withholding,
-           CASE WHEN a.id IS NULL THEN '' WHEN a.hide_name THEN 'A company (name hidden)' ELSE coalesce(t.name, '') END AS company
+    SELECT e.created_at, e.kind, e.amount::text AS amount, e.basis, e.rate_bp, e.reason, e.programme,
+           to_char(e.service_month, 'YYYY-MM') AS service_month, l.withholding::text AS withholding,
+           CASE WHEN s.id IS NOT NULL THEN coalesce(st.name, '') WHEN a.id IS NULL THEN '' WHEN a.hide_name THEN 'A company (name hidden)' ELSE coalesce(t.name, '') END AS company
       FROM partner_commission_entries e
       LEFT JOIN referral_attributions a ON a.id = e.attribution_id
       LEFT JOIN tenants t ON t.id = a.tenant_id
+      LEFT JOIN support_links s ON s.id = e.support_link_id
+      LEFT JOIN tenants st ON st.id = s.tenant_id
       LEFT JOIN partner_payout_lines l ON l.id = e.payout_line_id
      WHERE e.partner_id = ${partnerId}::uuid
        AND date_trunc('month', e.created_at AT TIME ZONE 'Asia/Colombo') = ${start}::date
@@ -781,13 +800,13 @@ export async function partnerStatement(partnerId: string, userId: string, month:
     closing: money(o?.closing),
     rows: rows.map((r) => ({
       date: day(r.created_at) ?? '',
-      what: KIND_WORDS[String(r.kind)] ?? String(r.kind),
+      what: (r.programme === 'support' ? SUPPORT_WORDS[String(r.kind)] : undefined) ?? KIND_WORDS[String(r.kind)] ?? String(r.kind),
       company: String(r.company ?? ''),
       basis: r.basis == null ? null : money(r.basis),
       ratePct: r.rate_bp == null ? null : (Number(r.rate_bp) / 100).toFixed(2),
       amount: money(r.amount),
       withholding: r.kind === 'payout' && r.withholding ? money(r.withholding) : null,
-      note: r.reason ? String(r.reason) : '',
+      note: r.reason ? String(r.reason) : r.service_month ? `Service month ${String(r.service_month)}` : '',
     })),
   };
 }

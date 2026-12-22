@@ -1,3 +1,14 @@
+## 2026-12-22 — Partner programme P2b-2: support share, quality gate, client health (v2.87.0)
+
+- Migration 108: the support share in the commission ledger (20 % per month of service, 45 days' hold, clawback, 35 % cap with referral commission), quarterly quality reviews (10 % after two quarters below the levels), the start day, notices about access.
+- Each partner's support share is billed apart from its commission, to account 6055; statements, adjustments and payouts know it.
+- Control Room: the day the share starts, publishing support terms with their rates and levels, the last review in Service levels. Nothing is earned until the day is set.
+- Partner Hub: Clients → Client health (counts and dates only); Tickets → Quality.
+- Company: how owners and admins hear of a partner's changes (daily summary or as they happen); a notice three days before an access ends; what a support partner sees without access.
+- CoreGuard 2.36.0: G26 part 5; CG-R08; CG-R02, CG-R04 and CG-R12 revision 2.
+- Next: P3 (resellers).
+- CHG: `docs/changes/CHG-20261222-support-share.md`.
+
 ## 2026-12-22 — Partner programme P2b-1: support partners, tickets and emergency access (v2.86.0)
 
 - Migration 107: support partners and their profiles, links between a company and its support partner, tickets with messages and files, support hours and holidays, emergency access.

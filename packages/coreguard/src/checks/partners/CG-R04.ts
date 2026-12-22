@@ -12,7 +12,7 @@ import { centsOf, lkr } from '../../money';
  */
 export const CG_R04 = defineCheck({
   id: 'CG-R04',
-  revision: 1,
+  revision: 2,
   title: 'Partner payout or commission booking out of step with the books',
   explain:
     "A paid partner payout has no matching supplier payments in the platform billing company, keeps withholding tax that differs from the register or the partner's supplier settings, or a month's commission booking differs from the commission ledger (or was never made).",
@@ -37,7 +37,7 @@ month_gross AS (
     FROM lp GROUP BY 1, 2
 ),
 months AS (
-  SELECT DISTINCT e.partner_id, date_trunc('month', e.created_at AT TIME ZONE 'Asia/Colombo')::date AS m
+  SELECT DISTINCT e.partner_id, e.programme, date_trunc('month', e.created_at AT TIME ZONE 'Asia/Colombo')::date AS m
     FROM partner_commission_entries e
    WHERE e.kind IN ('accrue', 'clawback', 'adjust')
      AND $1 = (SELECT billing_tenant_id FROM platform_billing_settings WHERE id = 1)
@@ -60,19 +60,19 @@ SELECT 'withholding', lp.id::text, nullif(lp.withholding - coalesce(wd.amount, 0
     OR (pt.wht_rate_bp IS NULL AND lp.withholding > 0)
     OR (pt.wht_rate_bp IS NOT NULL AND lp.withholding = 0 AND mg.g > pt.wht_threshold)
 UNION ALL
-SELECT 'booking', bk.id::text, (bk.amount - abs(public.partner_month_commission(bk.partner_id, bk.month)))::numeric(14, 2)::text
+SELECT 'booking', bk.id::text, (bk.amount - abs(public.partner_month_commission(bk.partner_id, bk.month, bk.programme)))::numeric(14, 2)::text
   FROM partner_commission_bookings bk
   LEFT JOIN business_documents d ON d.id = bk.document_id
  WHERE bk.billing_tenant_id = $1
-   AND (bk.amount <> abs(public.partner_month_commission(bk.partner_id, bk.month))
-        OR bk.kind <> CASE WHEN public.partner_month_commission(bk.partner_id, bk.month) > 0 THEN 'bill' ELSE 'debit_note' END
+   AND (bk.amount <> abs(public.partner_month_commission(bk.partner_id, bk.month, bk.programme))
+        OR bk.kind <> CASE WHEN public.partner_month_commission(bk.partner_id, bk.month, bk.programme) > 0 THEN 'bill' ELSE 'debit_note' END
         OR d.id IS NULL OR d.voided_at IS NOT NULL OR d.posted_at IS NULL OR d.total <> bk.amount)
 UNION ALL
-SELECT 'unbooked', m.partner_id::text || ':' || to_char(m.m, 'YYYY-MM'), public.partner_month_commission(m.partner_id, m.m)::numeric(14, 2)::text
+SELECT 'unbooked', m.partner_id::text || ':' || to_char(m.m, 'YYYY-MM') || CASE WHEN m.programme = 'support' THEN ':support' ELSE '' END, public.partner_month_commission(m.partner_id, m.m, m.programme)::numeric(14, 2)::text
   FROM months m
  WHERE (m.m + interval '1 month' + interval '5 days')::date <= (now() AT TIME ZONE 'Asia/Colombo')::date
-   AND public.partner_month_commission(m.partner_id, m.m) <> 0
-   AND NOT EXISTS (SELECT 1 FROM partner_commission_bookings bk WHERE bk.partner_id = m.partner_id AND bk.month = m.m)`,
+   AND public.partner_month_commission(m.partner_id, m.m, m.programme) <> 0
+   AND NOT EXISTS (SELECT 1 FROM partner_commission_bookings bk WHERE bk.partner_id = m.partner_id AND bk.month = m.m AND bk.programme = m.programme)`,
   subjectKey: (row) => `${s(row.kind)}:${s(row.ref)}`,
   toFinding: (row) => {
     const kind = s(row.kind);

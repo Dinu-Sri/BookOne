@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { authUserIdForEmail, requireTenantContext } from '@bookone/auth';
-import { OutboxList, PartnerSettingsForm, PartnersList, TermsPanel } from '@/components/control-room/partners-console';
+import { OutboxList, PartnerSettingsForm, PartnersList, ShareStartForm, TermsPanel } from '@/components/control-room/partners-console';
 import { AttributionsPanel, DisputesPanel } from '@/components/control-room/referrals-console';
 import { PayoutsPanel } from '@/components/control-room/payouts-console';
 import { AdjustmentsPanel, FraudReviewPanel } from '@/components/control-room/partner-review-console';
@@ -13,6 +13,7 @@ import { isPlatformAdmin } from '@/lib/platform-admin';
 import { listPartnersForOperator, listTerms, partnerSettings } from '@/lib/partners';
 import { listAttributions, listDisputes, manualAttributionChoices } from '@/lib/referrals';
 import { listPayoutRuns, openHolds, payablePartners, payoutRunDetail, payoutSettings } from '@/lib/partner-payouts';
+import { shareStart } from '@/lib/support-share';
 import { adjustmentChoices, listAdjustments, listFraudFindings } from '@/lib/partner-review';
 
 export const metadata = { title: 'Partners · Control Room' };
@@ -28,7 +29,7 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
     redirect('/login?from=/control-room/partners');
   }
   if (!isPlatformAdmin(tenant)) redirect('/');
-  const [rows, terms, settings, outbox, attributions, disputes, choices, payable, runs, holds, payoutSet, findings, adjustments, adjustChoices] = await Promise.all([
+  const [rows, terms, settings, outbox, attributions, disputes, choices, payable, runs, holds, payoutSet, findings, adjustments, adjustChoices, start] = await Promise.all([
     listPartnersForOperator(),
     listTerms(),
     partnerSettings(),
@@ -43,6 +44,7 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
     listFraudFindings(),
     listAdjustments(),
     adjustmentChoices(),
+    shareStart(),
   ]);
   // The partners of the open run and the last ten runs (returned transfers are recorded from a paid run).
   const details = await Promise.all(runs.slice(0, 10).map((r) => payoutRunDetail(r.id)));
@@ -99,7 +101,12 @@ export default async function ControlRoomPartnersPage({ searchParams }: { search
             adjustments: <AdjustmentsPanel rows={adjustments} choices={adjustChoices} me={me} />,
             terms: <TermsPanel terms={terms} />,
             emails: <OutboxList rows={outbox} />,
-            settings: <PartnerSettingsForm settings={settings} />,
+            settings: (
+              <div className="stack" style={{ gap: 16 }}>
+                <PartnerSettingsForm settings={settings} />
+                <ShareStartForm start={start} />
+              </div>
+            ),
           }}
         />
       </div>

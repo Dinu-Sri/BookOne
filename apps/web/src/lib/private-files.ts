@@ -17,7 +17,12 @@ export const MAX_PRIVATE_FILE_BYTES = 12 * 1024 * 1024;
 export async function storePrivateFile(key: string, bytes: Buffer, contentType: string): Promise<void> {
   if (!KEY.test(key)) throw new Error('That file name is not allowed.');
   if (s3Configured()) {
-    await makeS3Client().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key, Body: bytes, ContentType: contentType, ContentLength: bytes.length }));
+    try {
+      await makeS3Client().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key, Body: bytes, ContentType: contentType, ContentLength: bytes.length }));
+    } catch (error) {
+      console.error('[private-files] not stored', error);
+      throw new Error('The file could not be saved, so nothing was changed. Try again in a few minutes.');
+    }
     return;
   }
   const abs = path.join(ROOT(), ...key.split('/'));

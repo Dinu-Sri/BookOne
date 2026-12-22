@@ -49,7 +49,7 @@ export function PayoutsScreen({ partnerId, data, twoFactor, hasAccount }: { part
         </div>
       ) : null}
       <p className="muted-line">
-        Commission is billed to BookOne at the end of each month and paid in the next payout run once it is released and at least the smallest payout. BookOne keeps withholding tax where the law
+        Commission and support share are billed to BookOne at the end of each month and paid in the next payout run once it is released and at least the smallest payout. BookOne keeps withholding tax where the law
         requires it and gives you a certificate.
       </p>
       {data.lines.length === 0 ? (
@@ -87,7 +87,7 @@ export function PayoutsScreen({ partnerId, data, twoFactor, hasAccount }: { part
     <section className="ux-card" aria-label="Statements">
       <div className="ux-card-head">
         <h2>Monthly statement</h2>
-        <span>Every commission row of the month, with opening and closing balance</span>
+        <span>Every row of the month, with opening and closing balance</span>
       </div>
       <div className="ux-card-body cr-payout-paid">
         {data.months.length === 0 ? (
@@ -118,7 +118,7 @@ export function PayoutsScreen({ partnerId, data, twoFactor, hasAccount }: { part
       head={
         <div className="screen-head hub-screen-head">
           <strong>Payouts</strong>
-          <span className="muted-line">Commission paid to your bank</span>
+          <span className="muted-line">Commission and support share paid to your bank</span>
           <Badge tone={data.onHold ? 'warning' : 'success'}>{data.onHold ? 'On hold' : 'Active'}</Badge>
         </div>
       }

@@ -655,6 +655,18 @@ function PayoutSettingsCard({ settings }: { settings: PayoutSettings }) {
           help="In the billing company; made on first use."
         />
         <TextField
+          id="pos-support"
+          label="Support share expense account"
+          value={s.supportAccountCode}
+          onChange={(e) =>
+            setS({
+              ...s,
+              supportAccountCode: e.target.value.trim().slice(0, 20),
+            })
+          }
+          help="In the billing company; made on first use."
+        />
+        <TextField
           id="pos-bank"
           label="Bank account paid from"
           value={s.bankAccountCode}

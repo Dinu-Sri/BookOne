@@ -2,6 +2,19 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.36.0
+
+- Guard G26, part 5 (migration `108_support_share.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 10.3, partner programme P2b-2):
+  - The commission ledger takes the programme `support` (`trg_g26_commission_entries`, redefined): an accrual names a cleared payment, a support link and a month of service, and is exactly what `support_share_due()` gives: the month's part of the commissionable amount at the link's rate; one per payment and month; released whole after the hold; taken back by the refunded part, never more than is left.
+  - The rate (`support_share_rate()`): the link's terms, the lower share while the partner's last review in effect says so, and never more than the cap leaves after the referral commission of the same payment.
+  - The start day (`trg_g26_support_share_start`): today or later, and never moved once it has begun. Nothing is earned for a month before it.
+  - Links (`trg_g26_support_link_terms`): a link keeps the support terms it started under; a partner is not the support partner of a company one of its members owns.
+  - Quality reviews (`trg_g26_quality_reviews`): one per partner and ended quarter, in order, with the figures and outcome the database computes; never changed or deleted.
+  - Bookings (`trg_g26_commission_bookings`, redefined): one per partner, month and programme, each on its own document. Adjustments and their ledger entry are for the same programme (`trg_g26_adjustment_programme`).
+  - Seventeen tests (`support-share-g26.postgres.test.ts`).
+- New check **CG-R08** (high): support share missing for a month that earned it, different from its payment, outside a link or the start day, clawbacks that differ from the refunds, or a partner supporting its own company. Six detector cases.
+- **CG-R02**, **CG-R04**, **CG-R12** revision 2: they know the programme (support clawbacks are CG-R08's; bookings and adjustments compare per programme).
+
 ## 2.35.0
 
 - Guard G27, part 2 (migration `107_support.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 8.6 and section 10, partner programme P2b-1):

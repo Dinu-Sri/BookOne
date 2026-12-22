@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getSession, requireTenantContext } from '@bookone/auth';
 import { assertPermission } from '@/lib/access';
 import { hubUser } from '@/lib/partner-hub-session';
+import { saveChangeNotice } from '@/lib/access-notices';
 import { partnershipsFor } from '@/lib/partners';
 import { decideRequest, findPartner, giveAccess, grantErrorText, openBooks, requestAccess, revokeGrant } from '@/lib/access-grants';
 
@@ -56,6 +57,15 @@ export async function giveAccessAction(fd: FormData): Promise<Result> {
       confirmName: field(fd, 'confirmName'),
     });
     return 'Access given. The partner can open your books now.';
+  });
+}
+
+/** How the owners and admins hear of changes a partner makes: a daily summary, or as they happen (migration 108). */
+export async function saveChangeNoticeAction(fd: FormData): Promise<Result> {
+  return companyRun(async (tenantId, userId) => {
+    const changes = field(fd, 'changes') === 'instant' ? 'instant' : 'daily';
+    await saveChangeNotice(tenantId, userId, changes);
+    return changes === 'instant' ? 'Saved. You are told within minutes of a change.' : 'Saved. You are told the next day.';
   });
 }
 

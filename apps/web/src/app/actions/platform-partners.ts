@@ -14,6 +14,7 @@ import {
   type PartnerDecision,
   type RoleDecision,
 } from '@/lib/partners';
+import { saveShareStart } from '@/lib/support-share';
 
 /**
  * Control Room → Partners (docs/PARTNER_PROGRAMME_DESIGN.md 7.1 step 6, 16.3). BookOne operators only; every decision is
@@ -87,7 +88,7 @@ export async function reviewPayoutAccountAction(fd: FormData): Promise<Result> {
 export async function publishTermsAction(fd: FormData): Promise<Result> {
   return run(async ({ user, operatorId }) => {
     const role = field(fd, 'role');
-    if (!['partner', 'referrer'].includes(role)) throw new Error('Choose which terms.');
+    if (!['partner', 'referrer', 'support'].includes(role)) throw new Error('Choose which terms.');
     const title = field(fd, 'title');
     const body = String(fd.get('body') ?? '').trim();
     const effectiveFrom = field(fd, 'effectiveFrom');
@@ -106,8 +107,34 @@ export async function publishTermsAction(fd: FormData): Promise<Result> {
       rates = { commission_bp: Math.round(commission * 100), welcome_discount_bp: 2000, welcome_discount_months: 3, partner_share_cap_bp: 3500 };
       settings = { attribution_window_days: 90, lead_valid_days: 90, hold_days: hold, minimum_payout: minimum, payout_day: 10, win_back_months: 12, dispute_days: 30 };
     }
+    if (role === 'support') {
+      const pct = (name: string, label: string, max = 100) => {
+        const v = Number(field(fd, name) || NaN);
+        if (!(v > 0 && v <= max)) throw new Error(`${label} is a percent above 0, up to ${max}.`);
+        return Math.round(v * 100);
+      };
+      const share = pct('sharePercent', 'The support share', 50);
+      const reduced = pct('reducedPercent', 'The lower share', 50);
+      const cap = pct('capPercent', 'The most a partner earns', 50);
+      if (reduced > share || share > cap) throw new Error('The lower share is at most the support share, and that is at most the most a partner earns.');
+      const hold = Number(field(fd, 'holdDays') || NaN);
+      const tickets = Number(field(fd, 'minTickets') || NaN);
+      if (!Number.isInteger(hold) || hold < 0 || hold > 180) throw new Error('The hold is 0 to 180 days.');
+      if (!Number.isInteger(tickets) || tickets < 1 || tickets > 100) throw new Error('A level is judged from 1 to 100 tickets.');
+      rates = { support_share_bp: share, reduced_share_bp: reduced, partner_share_cap_bp: cap };
+      settings = { hold_days: hold, first_response_min_bp: pct('answersPercent', 'First answers on time'), csat_min_bp: pct('ratingPercent', 'Good ratings'), quality_min_tickets: tickets };
+    }
     const t = await publishTerms({ role, title, body, rates, settings, effectiveFrom, operatorId });
     await writePartnerAudit({ actorUserId: user.id, action: 'partners.terms.publish', summary: `${t.title} version ${t.version} from ${t.effectiveFrom}`, meta: { role, version: t.version, rates, settings } });
+  });
+}
+
+/** The day the support share starts; it can be moved or cleared only before it starts (guard G26). */
+export async function saveShareStartAction(fd: FormData): Promise<Result> {
+  return run(async ({ user, operatorId }) => {
+    const from = field(fd, 'from') || null;
+    await saveShareStart(from, operatorId);
+    await writePartnerAudit({ actorUserId: user.id, action: 'partners.support_share_start', summary: from ? `Support share starts on ${from}` : 'Support share start cleared', meta: { from } });
   });
 }
 

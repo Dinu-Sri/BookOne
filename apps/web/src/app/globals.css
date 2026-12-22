@@ -13838,6 +13838,10 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
   overflow-wrap: anywhere;
   word-break: break-all;
 }
+/* A Hub card is narrower than 720px on a tablet: the row actions stay in sight. */
+.hub-page .table {
+  min-width: 560px;
+}
 .hub-row-actions {
   white-space: nowrap;
   text-align: right;
@@ -13946,8 +13950,31 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 }
 
 /* Support tickets (Get help, Partner Hub → Tickets, Control Room → Support; design section 10). */
+.support-health {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+.support-health .is-wide {
+  grid-column: 1 / -1;
+}
+.support-health dt {
+  color: var(--muted, #5b6472);
+  font-size: 0.85rem;
+}
+.support-health dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
 .support-form {
   max-width: 860px;
+}
+.screen-tab-panel .support-quality-now {
+  padding: 12px 16px 0;
 }
 .support-actions {
   display: flex;

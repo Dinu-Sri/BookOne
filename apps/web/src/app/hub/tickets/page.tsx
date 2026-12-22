@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { hubCan } from '@bookone/partners';
+import { QualityPanel } from '@/components/support/quality-panel';
 import { TicketTable } from '@/components/support/ticket-list';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { hubContext } from '@/lib/partner-hub-session';
 import { partnerLinks } from '@/lib/support-links';
+import { partnerQuality } from '@/lib/support-share';
 import { listTickets } from '@/lib/support-tickets';
 import { partnerViewer } from '@/lib/support-viewer';
 
 export const metadata = { title: 'Tickets · Partner Hub' };
 export const dynamic = 'force-dynamic';
 
-/** Partner Hub → Tickets (docs/PARTNER_PROGRAMME_DESIGN.md 10.4): the tickets of the companies this partner supports. */
+/** Partner Hub → Tickets (docs/PARTNER_PROGRAMME_DESIGN.md 10.3, 10.4): the tickets of the companies this partner supports, and its service levels. */
 export default async function HubTicketsPage() {
   const ctx = await hubContext();
   if (!ctx) redirect('/login?from=/hub/tickets');
@@ -28,6 +31,7 @@ export default async function HubTicketsPage() {
   const mine = tickets.filter((t) => !finished(t.status) && (t.handler === 'partner' || t.status === 'waiting_partner'));
   const bookone = tickets.filter((t) => !finished(t.status) && t.handler === 'bookone' && t.status !== 'waiting_partner');
   const done = tickets.filter((t) => finished(t.status));
+  const quality = supports ? await partnerQuality(ctx.current.partnerId) : null;
   const late = mine.some((t) => t.overdue);
   const list = (rows: typeof tickets, title: string, none: string) => (
     <section className="ux-card" aria-label={title}>
@@ -55,11 +59,13 @@ export default async function HubTicketsPage() {
           { id: 'mine', label: 'For you', count: mine.length || undefined, tone: late ? 'danger' : undefined },
           { id: 'bookone', label: 'With BookOne', count: bookone.length || undefined },
           { id: 'done', label: 'Resolved', count: done.length || undefined },
+          ...(quality ? [{ id: 'quality', label: 'Quality', ...(quality.reviews[0] && quality.reviews[0].outcome !== 'ok' ? { count: 1, tone: 'warning' as const } : {}) }] : []),
         ]}
         panels={{
           mine: list(mine, 'Tickets for you', supports ? 'Nothing waits for you.' : 'You support no company yet. Apply in Profile → Support, then invite a company in Clients.'),
           bookone: list(bookone, 'Tickets with BookOne', 'Nothing is with BookOne.'),
           done: list(done, 'Resolved tickets', 'Nothing yet.'),
+          ...(quality ? { quality: <QualityPanel quality={quality} canSeeMoney={hubCan(ctx.current.hubRole, 'money')} /> } : {}),
         }}
       />
     </div>

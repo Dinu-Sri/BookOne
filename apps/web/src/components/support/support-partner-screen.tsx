@@ -74,6 +74,10 @@ export function SupportPartnerScreen({ links, directory, canWrite }: { links: Su
                       ? `Stops on ${day(current.endsOn)}. ${planned ? `${planned.partnerName} starts that day.` : 'BookOne support answers your tickets after that.'}`
                       : 'Answers your tickets first and passes to BookOne what it cannot solve. It sees your books only while you give it access.'}
                   </p>
+                  <p className="muted-line">
+                    Without access it sees only this about your company: your BookOne plan and when it renews, whether your set-up is finished, how many people worked and how many documents were made lately, how much of
+                    your AI credits is used, how many of BookOne&apos;s checks fail, and your open tickets. Never an amount, a name or a document.
+                  </p>
                   {canWrite ? (
                     <div className="support-actions">
                       {current.endsOn ? (

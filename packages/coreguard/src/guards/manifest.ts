@@ -132,6 +132,10 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g27_ticket_files', 'support_ticket_files', '107'),
   t('cg_g27_emergency', 'emergency_access_requests', '107'),
   t('cg_g27_emergency_acks', 'emergency_access_acks', '107'),
+  t('cg_g26_support_share_start', 'partner_programme_settings', '108'),
+  t('cg_g26_support_link_terms', 'support_links', '108'),
+  t('cg_g26_quality_reviews', 'support_quality_reviews', '108'),
+  t('cg_g26_adjustment_programme', 'partner_commission_adjustments', '108'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -252,6 +256,10 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g27_ticket_history', '107'),
   f('trg_g27_emergency', '107'),
   f('trg_g27_emergency_acks', '107'),
+  f('trg_g26_support_share_start', '108'),
+  f('trg_g26_support_link_terms', '108'),
+  f('trg_g26_quality_reviews', '108'),
+  f('trg_g26_adjustment_programme', '108'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

@@ -92,10 +92,12 @@ async function makePartner(authUserId: string) {
     await tx`UPDATE partner_roles SET status = 'active', decided_by = 'operator-e2e',
                     terms_id = (SELECT id FROM programme_terms WHERE role = 'referrer' ORDER BY version DESC LIMIT 1)
               WHERE partner_id = ${partnerId}`;
-    // Last month's commission: an adjustment approved by a second operator, dated in that month.
-    await tx`INSERT INTO partner_commission_entries (partner_id, kind, amount, reason, created_by, approved_by, created_at)
-             VALUES (${partnerId}, 'adjust', 10000, 'E2E commission', 'operator-e2e', 'operator-e2e-2',
-                     (date_trunc('month', now() AT TIME ZONE 'Asia/Colombo') - interval '10 days') AT TIME ZONE 'Asia/Colombo')`;
+    // Last month's commission and support share: adjustments approved by a second operator, dated in that month.
+    for (const [programme, amount] of [['referral', 7000], ['support', 3000]] as const) {
+      await tx`INSERT INTO partner_commission_entries (partner_id, kind, programme, amount, reason, created_by, approved_by, created_at)
+               VALUES (${partnerId}, 'adjust', ${programme}, ${amount}, 'E2E commission', 'operator-e2e', 'operator-e2e-2',
+                       (date_trunc('month', now() AT TIME ZONE 'Asia/Colombo') - interval '10 days') AT TIME ZONE 'Asia/Colombo')`;
+    }
   });
 }
 
@@ -105,22 +107,29 @@ test('an operator books, pays and records a returned payout; the partner sees it
   await makePartner(payee.authId);
   await login(page, owner.email, owner.password);
 
-  // Book last month: a purchase bill to the partner's supplier party in the billing company. The app's housekeeping may
+  // Book last month: a purchase bill for each programme (commission, support share), in its own expense account, to the partner's supplier party in the billing company. The app's housekeeping may
   // have booked it already; booking again changes nothing.
   await open(page, HOME);
   await page.getByRole('button', { name: 'Book ended months' }).click();
   await expect(toast(page)).toContainText(/booked/i, TOAST);
-  const [booking] = await sql<{ document_id: string; amount: string; party_id: string }[]>`
-    SELECT b.document_id, b.amount::text AS amount, p.party_id FROM partner_commission_bookings b
+  const bookings = await sql<{ document_id: string; amount: string; programme: string; party_id: string }[]>`
+    SELECT b.document_id, b.amount::text AS amount, b.programme, p.party_id FROM partner_commission_bookings b
       JOIN partner_billing_parties p ON p.partner_id = b.partner_id AND p.billing_tenant_id = b.billing_tenant_id
-     WHERE b.partner_id = ${partnerId}`;
-  expect(booking?.amount).toBe('10000.00');
-  const [bill] = await sql<{ document_type: string; total: string; posted: boolean }[]>`
-    SELECT document_type, total::text AS total, posted_at IS NOT NULL AS posted FROM business_documents WHERE id = ${booking!.document_id}`;
-  expect(bill).toEqual({ document_type: 'purchase', total: '10000.00', posted: true });
+     WHERE b.partner_id = ${partnerId} ORDER BY b.programme`;
+  const bills = await sql<{ document_type: string; total: string; posted: boolean; account: string }[]>`
+    SELECT d.document_type, d.total::text AS total, d.posted_at IS NOT NULL AS posted, a.code AS account
+      FROM partner_commission_bookings b JOIN business_documents d ON d.id = b.document_id
+      JOIN journal_entries j ON j.transaction_id = d.transaction_id JOIN journal_lines jl ON jl.journal_entry_id = j.id AND jl.side = 'debit' JOIN accounts a ON a.id = jl.account_id
+     WHERE b.partner_id = ${partnerId} ORDER BY b.programme`;
+  expect(bookings.map((b) => [b.programme, b.amount])).toEqual([['referral', '7000.00'], ['support', '3000.00']]);
+  expect(bills.map((b) => ({ ...b }))).toEqual([
+    { document_type: 'purchase', total: '7000.00', posted: true, account: '6050' },
+    { document_type: 'purchase', total: '3000.00', posted: true, account: '6055' },
+  ]);
+  const documents = bookings.map((b) => b.document_id);
 
   // The partner's supplier settings keep 5% withholding tax.
-  await sql`UPDATE parties SET wht_rate_bp = 500, wht_threshold = 0, wht_kind = 'Commission' WHERE id = ${booking!.party_id}`;
+  await sql`UPDATE parties SET wht_rate_bp = 500, wht_threshold = 0, wht_kind = 'Commission' WHERE id = ${bookings[0]!.party_id}`;
   await open(page, HOME);
   const payable = page.getByRole('region', { name: 'Who can be paid' }).getByRole('row').filter({ hasText: name });
   await expect(payable).toContainText('Ready');
@@ -153,8 +162,8 @@ test('an operator books, pays and records a returned payout; the partner sees it
            (SELECT sum(w.amount)::text FROM partner_payout_line_payments p JOIN withholding_deductions w ON w.payment_transaction_id = p.payment_transaction_id WHERE p.line_id = l.id) AS kept,
            public.partner_payable_balance(${partnerId})::text AS balance
       FROM partner_payout_lines l WHERE l.partner_id = ${partnerId}`;
-  expect(paid).toEqual({ status: 'paid', payments: 1, kept: '500.00', balance: '0.00' });
-  const [doc] = await sql<{ balance_due: string }[]>`SELECT balance_due::text FROM business_documents WHERE id = ${booking!.document_id}`;
+  expect(paid).toEqual({ status: 'paid', payments: 2, kept: '500.00', balance: '0.00' });
+  const [doc] = await sql<{ balance_due: string }[]>`SELECT sum(balance_due)::text AS balance_due FROM business_documents WHERE id = ANY (${documents})`;
   expect(doc?.balance_due).toBe('0.00');
 
   await open(page, HOME);
@@ -183,7 +192,7 @@ test('an operator books, pays and records a returned payout; the partner sees it
   const [back] = await sql<{ status: string; balance: string; held: boolean; open: string }[]>`
     SELECT l.status, public.partner_payable_balance(${partnerId})::text AS balance,
            EXISTS (SELECT 1 FROM partner_payout_holds h WHERE h.partner_id = ${partnerId} AND h.released_at IS NULL) AS held,
-           (SELECT balance_due::text FROM business_documents WHERE id = ${booking!.document_id}) AS open
+           (SELECT sum(balance_due)::text FROM business_documents WHERE id = ANY (${documents})) AS open
       FROM partner_payout_lines l WHERE l.partner_id = ${partnerId}`;
   expect(back).toEqual({ status: 'returned', balance: '10000.00', held: true, open: '10000.00' });
   await open(page, HOME);

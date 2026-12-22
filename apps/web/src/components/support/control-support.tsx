@@ -11,12 +11,25 @@ import { PagedTable } from '@/components/ui/paged-table';
 import { SelectField } from '@/components/ui/select-field';
 import { TextAreaField, TextField } from '@/components/ui/text-field';
 import type { EmergencyRow } from '@/lib/emergency-access';
+import { REVIEW_OUTCOME } from '@/components/support/quality-panel';
+import type { QualityReview } from '@/lib/support-share';
 import type { ServiceRow, SupportSettings } from '@/lib/support-tickets';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+const reviewOf = (r: QualityReview | undefined) =>
+  r ? (
+    <>
+      <Badge tone={REVIEW_OUTCOME[r.outcome].tone}>{REVIEW_OUTCOME[r.outcome].label}</Badge>
+      <div className="muted-line">Since {day(r.effectiveFrom)}</div>
+    </>
+  ) : (
+    '—'
+  );
+
 /** Control Room → Support → Service levels: first answers on time and ratings by partner, last 90 days (design 10.5). */
-export function ServiceLevels({ rows }: { rows: ServiceRow[] }) {
+export function ServiceLevels({ rows, reviews }: { rows: ServiceRow[]; reviews: QualityReview[] }) {
+  const last = new Map(reviews.map((r) => [r.partnerId, r]));
   return (
     <section className="ux-card" aria-label="Service levels">
       <div className="ux-card-head">
@@ -37,6 +50,7 @@ export function ServiceLevels({ rows }: { rows: ServiceRow[] }) {
                 <th className="td-num">First answer on time</th>
                 <th className="td-num">Rated 4 or 5</th>
                 <th>Note</th>
+                <th>Last review</th>
               </tr>
             }
             rows={rows.map((r) => (
@@ -48,6 +62,7 @@ export function ServiceLevels({ rows }: { rows: ServiceRow[] }) {
                 <td className="td-num">{r.onTimePct === null ? '—' : `${r.onTimePct}%`}</td>
                 <td className="td-num">{r.csatPct === null ? '—' : `${r.csatPct}% of ${r.ratings}`}</td>
                 <td>{r.warning ? <Badge tone="warning">{r.warning}</Badge> : null}</td>
+                <td>{reviewOf(last.get(r.partnerId ?? ''))}</td>
               </tr>
             ))}
           />

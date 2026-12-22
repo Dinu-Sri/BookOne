@@ -121,9 +121,9 @@ export async function releaseHoldAction(fd: FormData): Promise<Result> {
 
 export async function savePayoutSettingsAction(fd: FormData): Promise<Result> {
   return operatorRun('partner.payout_settings', async ({ operatorId }) => {
-    const s = { minimum: field(fd, 'minimum'), secondApprovalAbove: field(fd, 'secondApprovalAbove'), expenseAccountCode: field(fd, 'expenseAccountCode'), bankAccountCode: field(fd, 'bankAccountCode') };
+    const s = { minimum: field(fd, 'minimum'), secondApprovalAbove: field(fd, 'secondApprovalAbove'), expenseAccountCode: field(fd, 'expenseAccountCode'), supportAccountCode: field(fd, 'supportAccountCode'), bankAccountCode: field(fd, 'bankAccountCode') };
     await savePayoutSettings(s, operatorId);
-    return { summary: `Payout settings: minimum ${s.minimum}, second approval above ${s.secondApprovalAbove}, accounts ${s.expenseAccountCode}/${s.bankAccountCode}`, message: 'Saved.' };
+    return { summary: `Payout settings: minimum ${s.minimum}, second approval above ${s.secondApprovalAbove}, accounts ${s.expenseAccountCode}/${s.supportAccountCode}/${s.bankAccountCode}`, message: 'Saved.' };
   });
 }
 
@@ -158,10 +158,10 @@ export async function runFraudScanAction(): Promise<Result> {
 
 export async function proposeAdjustmentAction(fd: FormData): Promise<Result> {
   return operatorRun('partner.adjustment_proposed', async ({ operatorId }) => {
-    const input = { partnerId: field(fd, 'partnerId'), attributionId: field(fd, 'attributionId') || null, amount: field(fd, 'amount'), reason: field(fd, 'reason') };
+    const input = { partnerId: field(fd, 'partnerId'), attributionId: field(fd, 'attributionId') || null, amount: field(fd, 'amount'), reason: field(fd, 'reason'), programme: field(fd, 'programme') === 'support' ? ('support' as const) : ('referral' as const) };
     if (!input.partnerId) throw new Error('Choose the partner.');
     const id = await proposeAdjustment(input, operatorId);
-    return { summary: `Adjustment ${id.slice(0, 8)} proposed: LKR ${input.amount} for partner ${input.partnerId.slice(0, 8)}: ${input.reason}`, message: 'Proposed. Another operator approves it.', id };
+    return { summary: `Adjustment ${id.slice(0, 8)} proposed: LKR ${input.amount} (${input.programme}) for partner ${input.partnerId.slice(0, 8)}: ${input.reason}`, message: 'Proposed. Another operator approves it.', id };
   });
 }
 

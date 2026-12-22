@@ -223,7 +223,7 @@ export function AdjustmentsPanel({
   me: string;
 }) {
   const { write, busy } = useWrite();
-  const blank = { partnerId: "", attributionId: "", amount: "", reason: "" };
+  const blank = { partnerId: "", programme: "referral", attributionId: "", amount: "", reason: "" };
   const [form, setForm] = useState(blank);
   const companies = choices.attributions.filter(
     (a) => a.partnerId === form.partnerId,
@@ -271,10 +271,23 @@ export function AdjustmentsPanel({
               ]}
             />
             <SelectField
+              id="adj-programme"
+              label="For"
+              value={form.programme}
+              onChange={(v) =>
+                setForm({ ...form, programme: v, attributionId: "" })
+              }
+              options={[
+                { value: "referral", label: "Referral commission" },
+                { value: "support", label: "Support share" },
+              ]}
+            />
+            <SelectField
               id="adj-company"
               label="Company (optional)"
               value={form.attributionId}
               onChange={(v) => setForm({ ...form, attributionId: v })}
+              disabled={form.programme === "support"}
               options={[
                 { value: "", label: "Not for one company" },
                 ...companies.map((a) => ({ value: a.id, label: a.company })),
@@ -325,8 +338,10 @@ export function AdjustmentsPanel({
                 <tr key={a.id}>
                   <td className="asset-wrap">
                     {a.partner}
-                    {a.company ? (
-                      <div className="muted-line">{a.company}</div>
+                    {a.company || a.programme === "support" ? (
+                      <div className="muted-line">
+                        {a.programme === "support" ? "Support share" : a.company}
+                      </div>
                     ) : null}
                   </td>
                   <td className="asset-wrap">

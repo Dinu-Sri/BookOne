@@ -389,6 +389,12 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         // Access grants (migration 106): the access log, then (after the memberships) the grants, which name the jobs.
         const grants = await sql<{ t: string | null }[]>`SELECT to_regclass('public.access_grants')::text AS t`;
         if (grants[0]?.t) await sql`DELETE FROM external_access_log WHERE tenant_id = ${tenantId}`;
+        // Notices about that access (migration 108): what was told, and how the company wants to hear of changes.
+        const notices = await sql<{ t: string | null }[]>`SELECT to_regclass('public.access_notices')::text AS t`;
+        if (notices[0]?.t) {
+          await sql`DELETE FROM access_ending_notices WHERE grant_id IN (SELECT id FROM access_grants WHERE tenant_id = ${tenantId})`;
+          await sql`DELETE FROM access_notices WHERE tenant_id = ${tenantId}`;
+        }
         // Support and emergency access (migration 107): before the grants, people and company they name.
         const support = await sql<{ t: string | null }[]>`SELECT to_regclass('public.support_tickets')::text AS t`;
         if (support[0]?.t) {

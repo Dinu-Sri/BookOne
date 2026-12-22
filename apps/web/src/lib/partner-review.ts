@@ -149,6 +149,7 @@ export type AdjustmentRow = {
   partnerId: string;
   partner: string;
   company: string | null;
+  programme: "referral" | "support";
   amount: string;
   reason: string;
   proposedBy: string;
@@ -162,7 +163,7 @@ export type AdjustmentRow = {
 export async function listAdjustments(): Promise<AdjustmentRow[]> {
   try {
     const rows = await sqlp()`
-      SELECT a.id, a.partner_id, o.legal_name, t.name AS company, a.amount::text AS amount, a.reason, a.proposed_by, a.proposed_at,
+      SELECT a.id, a.partner_id, o.legal_name, t.name AS company, a.programme, a.amount::text AS amount, a.reason, a.proposed_by, a.proposed_at,
              a.status, a.decided_by, a.decided_at, a.decision_note
         FROM partner_commission_adjustments a
         JOIN partner_orgs o ON o.id = a.partner_id
@@ -175,6 +176,7 @@ export async function listAdjustments(): Promise<AdjustmentRow[]> {
       partnerId: String(r.partner_id),
       partner: String(r.legal_name),
       company: r.company ? String(r.company) : null,
+      programme: r.programme === "support" ? "support" : "referral",
       amount: money(r.amount),
       reason: String(r.reason),
       proposedBy: String(r.proposed_by),
@@ -195,11 +197,11 @@ export type AdjustmentChoices = {
   attributions: Array<{ id: string; partnerId: string; company: string }>;
 };
 
-/** Partners with a referrer role, and their attributions (for "which company"). */
+/** Partners that can earn (referrer or support role), and their attributions (for "which company"). */
 export async function adjustmentChoices(): Promise<AdjustmentChoices> {
   try {
     const partners = await sqlp()`
-      SELECT DISTINCT o.id, o.legal_name FROM partner_orgs o JOIN partner_roles r ON r.partner_id = o.id AND r.role = 'referrer'
+      SELECT DISTINCT o.id, o.legal_name FROM partner_orgs o JOIN partner_roles r ON r.partner_id = o.id AND r.role IN ('referrer', 'support')
        ORDER BY o.legal_name`;
     const atts = await sqlp()`
       SELECT a.id, a.partner_id, t.name FROM referral_attributions a JOIN tenants t ON t.id = a.tenant_id
@@ -229,6 +231,7 @@ export async function proposeAdjustment(
     attributionId: string | null;
     amount: string;
     reason: string;
+    programme: "referral" | "support";
   },
   operatorId: string,
 ): Promise<string> {
@@ -241,8 +244,8 @@ export async function proposeAdjustment(
     throw new Error("Say why the commission is adjusted.");
   const id = randomUUID();
   await sqlp()`
-    INSERT INTO partner_commission_adjustments (id, partner_id, attribution_id, amount, reason, proposed_by)
-    VALUES (${id}::uuid, ${input.partnerId}::uuid, ${input.attributionId}::uuid, ${amount}::numeric, ${input.reason.trim().slice(0, 500)}, ${operatorId})`;
+    INSERT INTO partner_commission_adjustments (id, partner_id, attribution_id, programme, amount, reason, proposed_by)
+    VALUES (${id}::uuid, ${input.partnerId}::uuid, ${input.programme === "support" ? null : input.attributionId}::uuid, ${input.programme}, ${amount}::numeric, ${input.reason.trim().slice(0, 500)}, ${operatorId})`;
   return id;
 }
 
@@ -259,8 +262,8 @@ export async function approveAdjustment(
       throw new Error("Another operator approves an adjustment you proposed.");
     const entry = randomUUID();
     await tx`
-      INSERT INTO partner_commission_entries (id, partner_id, kind, attribution_id, amount, reason, created_by, approved_by)
-      VALUES (${entry}::uuid, ${String(a.partner_id)}::uuid, 'adjust', ${a.attribution_id ? String(a.attribution_id) : null}::uuid,
+      INSERT INTO partner_commission_entries (id, partner_id, kind, programme, attribution_id, amount, reason, created_by, approved_by)
+      VALUES (${entry}::uuid, ${String(a.partner_id)}::uuid, 'adjust', ${String(a.programme)}, ${a.attribution_id ? String(a.attribution_id) : null}::uuid,
               ${String(a.amount)}::numeric, ${String(a.reason)}, ${String(a.proposed_by)}, ${operatorId})`;
     await tx`
       UPDATE partner_commission_adjustments SET status = 'approved', decided_by = ${operatorId}, decided_at = now(), entry_id = ${entry}::uuid

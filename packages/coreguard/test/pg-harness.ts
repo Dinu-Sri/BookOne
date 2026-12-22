@@ -56,6 +56,7 @@ export const STEP2_MIGRATIONS = [
   '105_partner_slice_3b.sql',
   '106_access_grants.sql',
   '107_support.sql',
+  '108_support_share.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

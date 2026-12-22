@@ -10,7 +10,7 @@ import { centsOf, lkr } from '../../money';
  */
 export const CG_R12 = defineCheck({
   id: 'CG-R12',
-  revision: 1,
+  revision: 2,
   title: 'Partner paid during fraud review, or an adjustment out of step',
   explain:
     'A partner payout was paid while a fraud finding held the partner, a fraud finding that holds payouts is open with no hold in force, or an approved commission adjustment differs from its ledger entry.',
@@ -37,7 +37,7 @@ SELECT 'adjustment', a.id::text, (a.amount - coalesce(e.amount, 0))::numeric(14,
   FROM partner_commission_adjustments a CROSS JOIN billing
   LEFT JOIN partner_commission_entries e ON e.id = a.entry_id
  WHERE a.status = 'approved'
-   AND (e.id IS NULL OR e.kind <> 'adjust' OR e.partner_id <> a.partner_id OR e.amount <> a.amount
+   AND (e.id IS NULL OR e.kind <> 'adjust' OR e.partner_id <> a.partner_id OR e.amount <> a.amount OR e.programme <> a.programme
         OR e.created_by <> a.proposed_by OR e.approved_by IS DISTINCT FROM a.decided_by OR a.decided_by = a.proposed_by)`,
   subjectKey: (row) => `${s(row.kind)}:${s(row.ref)}`,
   toFinding: (row) => {

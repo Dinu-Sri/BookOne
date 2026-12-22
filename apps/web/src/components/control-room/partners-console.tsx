@@ -10,6 +10,7 @@ import {
   reviewDocumentAction,
   reviewPayoutAccountAction,
   savePartnerSettingsAction,
+  saveShareStartAction,
 } from '@/app/actions/platform-partners';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { askConfirm, askText } from '@/components/ui/ask';
@@ -191,20 +192,37 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
   const [commission, setCommission] = useState(String((last?.rates.commission_bp ?? 1500) / 100));
   const [hold, setHold] = useState(String(last?.settings.hold_days ?? 45));
   const [minimum, setMinimum] = useState(String(last?.settings.minimum_payout ?? 5000));
+  const lastSupport = terms.find((t) => t.role === 'support');
+  const percent = (bp: number | undefined, or: number) => String((bp ?? or) / 100);
+  const [support, setSupport] = useState({
+    sharePercent: percent(lastSupport?.rates.support_share_bp, 2000),
+    reducedPercent: percent(lastSupport?.rates.reduced_share_bp, 1000),
+    capPercent: percent(lastSupport?.rates.partner_share_cap_bp, 3500),
+    answersPercent: percent(lastSupport?.settings.first_response_min_bp, 8500),
+    ratingPercent: percent(lastSupport?.settings.csat_min_bp, 8000),
+    minTickets: String(lastSupport?.settings.quality_min_tickets ?? 5),
+  });
+  const supportField = (k: keyof typeof support, label: string, help?: string) => (
+    <TextField id={`t-${k}`} label={label} inputMode="decimal" value={support[k]} onChange={(e) => setSupport({ ...support, [k]: e.target.value })} help={help} />
+  );
   function chooseRole(r: string) {
     setRole(r);
     const l = terms.find((t) => t.role === r);
     setTitle(l?.title ?? '');
+    setHold(String(l?.settings.hold_days ?? 45));
   }
   async function publish() {
     const ok = await askConfirm({
       title: `Publish version ${(last?.version ?? 0) + 1}?`,
-      message: 'Terms are never changed after publishing. Existing partners keep the version they accepted; new partners accept this one.',
+      message:
+        role === 'support'
+          ? 'Terms are never changed after publishing. A company a partner supports already keeps the version it started under; one it starts to support later follows the newest version the partner accepted.'
+          : 'Terms are never changed after publishing. Existing partners keep the version they accepted; new partners accept this one.',
       confirmLabel: 'Publish',
     });
     if (!ok) return;
     void write(
-      () => publishTermsAction(fd({ role, title, body, effectiveFrom: from, commissionPercent: commission, holdDays: hold, minimumPayout: minimum })),
+      () => publishTermsAction(fd({ role, title, body, effectiveFrom: from, commissionPercent: commission, holdDays: hold, minimumPayout: minimum, ...support })),
       'Terms published.',
     );
   }
@@ -216,7 +234,7 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
             <th>Terms</th>
             <th>Version</th>
             <th>From</th>
-            <th>Commission</th>
+            <th>Share</th>
             <th>Hold</th>
             <th>Minimum payout</th>
           </tr>
@@ -228,7 +246,7 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
             </td>
             <td className="td-num">{t.version}</td>
             <td>{date(t.effectiveFrom)}</td>
-            <td className="td-num">{t.rates.commission_bp != null ? `${t.rates.commission_bp / 100}%` : '—'}</td>
+            <td className="td-num">{t.rates.commission_bp != null ? `${t.rates.commission_bp / 100}%` : t.rates.support_share_bp != null ? `${t.rates.support_share_bp / 100}%` : '—'}</td>
             <td className="td-num">{t.settings.hold_days != null ? `${t.settings.hold_days} days` : '—'}</td>
             <td className="td-num">{t.settings.minimum_payout != null ? `LKR ${Number(t.settings.minimum_payout).toLocaleString('en-LK')}` : '—'}</td>
           </tr>
@@ -248,6 +266,7 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
               options={[
                 { value: 'referrer', label: 'Referral terms' },
                 { value: 'partner', label: 'Partner agreement' },
+                { value: 'support', label: 'Support partner terms' },
               ]}
             />
             <TextField id="t-title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
@@ -259,7 +278,25 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
                 <TextField id="t-minimum" label="Minimum payout (LKR)" inputMode="numeric" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
               </>
             ) : null}
+            {role === 'support' ? (
+              <>
+                {supportField('sharePercent', 'Support share (%)')}
+                {supportField('reducedPercent', 'Lower share (%)', 'After two quarters in a row below the levels.')}
+                {supportField('capPercent', 'Most a partner earns (%)', 'Support share and referral commission together.')}
+                {supportField('answersPercent', 'First answers on time, at least (%)')}
+                {supportField('ratingPercent', 'Rated 4 or 5, at least (%)')}
+                {supportField('minTickets', 'Tickets before a level is judged')}
+                <TextField id="t-support-hold" label="Hold before payable (days)" inputMode="numeric" value={hold} onChange={(e) => setHold(e.target.value)} />
+              </>
+            ) : null}
           </div>
+          {last ? (
+            <div>
+              <Button type="button" variant="ghost" onClick={() => setBody(last.body)} disabled={body === last.body}>
+                Start from version {last.version}
+              </Button>
+            </div>
+          ) : null}
           <TextAreaField id="t-body" label="Full text" value={body} onChange={(e) => setBody(e.target.value)} rows={8} help="Shown to partners in full and stored with its hash when they accept." />
           <div>
             <Button type="button" variant="primary" onClick={publish} disabled={!body.trim() || !from || !title.trim()}>
@@ -272,6 +309,48 @@ export function TermsPanel({ terms }: { terms: TermsRow[] }) {
   );
 }
 
+/** The day the support share starts (design 10.3): agreed with the published terms, then never moved once it has begun. */
+export function ShareStartForm({ start }: { start: { from: string | null; started: boolean } }) {
+  const write = useWrite();
+  const [from, setFrom] = useState(start.from ?? '');
+  async function save(value: string) {
+    const ok = await askConfirm({
+      title: value ? `Start the support share on ${date(value)}?` : 'Clear the start day?',
+      message: value
+        ? 'Support partners earn for every month of service that begins from that day, and are told now. Publish the support terms first. Once the day has come it cannot be changed.'
+        : 'Support partners are told that the share does not start yet.',
+      confirmLabel: value ? 'Set the day' : 'Clear',
+      tone: 'warning',
+    });
+    if (ok) void write(() => saveShareStartAction(fd({ from: value })), 'Saved.');
+  }
+  return (
+    <section className="ux-card" aria-label="Support share">
+      <div className="ux-card-head">
+        <h2>Support share</h2>
+        <span>{start.from ? `${start.started ? 'Started' : 'Starts'} on ${date(start.from)}` : 'Not started: support partners earn nothing yet'}</span>
+      </div>
+      {start.started ? null : (
+        <div className="ux-card-body stack" style={{ gap: 12 }}>
+          <div className="hub-grid">
+            <DateField id="ps-share-from" label="Starts on" value={from} onChange={setFrom} />
+          </div>
+          <div className="support-actions">
+            <Button type="button" variant="primary" disabled={!from || from === start.from} onClick={() => void save(from)}>
+              Set the day
+            </Button>
+            {start.from ? (
+              <Button type="button" variant="ghost" onClick={() => void save('')}>
+                Clear
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function PartnerSettingsForm({ settings }: { settings: PartnerSettings }) {
   const write = useWrite();
   const [open, setOpen] = useState(settings.applicationsOpen ? 'yes' : 'no');
@@ -281,21 +360,25 @@ export function PartnerSettingsForm({ settings }: { settings: PartnerSettings })
       <div className="ux-card-head">
         <h2>Partner settings</h2>
       </div>
-      <div className="ux-card-body cr-twofactor-form">
-        <SelectField
-          id="ps-open"
-          label="Applications"
-          value={open}
-          onChange={setOpen}
-          options={[
-            { value: 'yes', label: 'Open' },
-            { value: 'no', label: 'Closed' },
-          ]}
-        />
-        <TextField id="ps-wait" label="Wait after a bank change (days)" inputMode="numeric" value={wait} onChange={(e) => setWait(e.target.value.replace(/\D/g, '').slice(0, 2))} help="Payouts wait this long after a payout account is changed." />
-        <Button type="button" variant="primary" onClick={() => write(() => savePartnerSettingsAction(fd({ applicationsOpen: open, payoutAccountWaitDays: wait })), 'Settings saved.')}>
-          Save
-        </Button>
+      <div className="ux-card-body stack" style={{ gap: 12 }}>
+        <div className="hub-grid">
+          <SelectField
+            id="ps-open"
+            label="Applications"
+            value={open}
+            onChange={setOpen}
+            options={[
+              { value: 'yes', label: 'Open' },
+              { value: 'no', label: 'Closed' },
+            ]}
+          />
+          <TextField id="ps-wait" label="Wait after a bank change (days)" inputMode="numeric" value={wait} onChange={(e) => setWait(e.target.value.replace(/\D/g, '').slice(0, 2))} help="Payouts wait this long after a payout account is changed." />
+        </div>
+        <div className="support-actions">
+          <Button type="button" variant="primary" onClick={() => write(() => savePartnerSettingsAction(fd({ applicationsOpen: open, payoutAccountWaitDays: wait })), 'Settings saved.')}>
+            Save
+          </Button>
+        </div>
       </div>
     </section>
   );

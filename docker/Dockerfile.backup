@@ -1,0 +1,11 @@
+# Encrypted nightly backup of the production database (docker/docker-compose.prod.yml, docs/PRODUCTION_SETUP.md).
+# The same PostgreSQL version as the server, so pg_dump always matches it.
+FROM postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+RUN apk add --no-cache age rclone curl tzdata ca-certificates && mkdir -p /backup && chown postgres:postgres /backup
+COPY --chmod=755 docker/backup/ /usr/local/lib/bookone/
+USER postgres
+WORKDIR /backup
+VOLUME /backup
+HEALTHCHECK --interval=5m --timeout=10s --start-period=30m --retries=2 CMD ["/usr/local/lib/bookone/health.sh"]
+ENTRYPOINT []
+CMD ["/usr/local/lib/bookone/schedule.sh"]

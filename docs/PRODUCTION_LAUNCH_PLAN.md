@@ -29,11 +29,11 @@ User    → Cloudflare → Production VPS: Traefik → BookOne → PostgreSQL
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| L-D1 | Domain for customer shops | A **new, separate domain**, bought before the first production shop (section 3). Changes D1 of `TAX_ECOMMERCE_WEBSITES_DESIGN.md` | Owner to confirm |
-| L-D2 | Where shops run | Their **own small VPS**, bought when L5 starts, not before | Owner to confirm |
-| L-D3 | File storage | Cloudflare R2 instead of MinIO on the VPS: files survive the loss of the server. The app already takes any S3 address; uploads, images and company backups are tested against R2 in L3 | Owner to confirm |
-| L-D4 | Existing companies on `bookone.clossyan.com` | Production starts empty. Real companies move with Company → Backup and restore, one at a time, checked by trial balance | Owner to list the real ones |
-| L-D5 | Mailboxes such as `hello@bookone.lk` | Cloudflare Email Routing to begin with (receives and forwards); a paid mailbox when replies must come from the address | Owner to confirm |
+| L-D1 | Domain for customer shops | A **new, separate domain**, bought before the first production shop (section 3). Changes D1 of `TAX_ECOMMERCE_WEBSITES_DESIGN.md` | **Confirmed 2026-12-23:** a separate `.com`; the owner finds the name |
+| L-D2 | Where shops run | Their **own small VPS**, bought when L5 starts, not before | **Confirmed 2026-12-23:** the owner finds the second server |
+| L-D3 | File storage | Cloudflare R2 instead of MinIO on the VPS: files survive the loss of the server. The app already takes any S3 address; uploads, images and company backups are tested against R2 in L3 | **Confirmed 2026-12-23:** R2, set up together |
+| L-D4 | Existing companies on `bookone.clossyan.com` | Production starts empty. Real companies move with Company → Backup and restore, one at a time, checked by trial balance | **Confirmed 2026-12-23:** no real company to move; production starts empty |
+| L-D5 | Mailboxes such as `hello@bookone.lk` | Cloudflare Email Routing to begin with (receives and forwards); a paid mailbox when replies must come from the address | **Confirmed 2026-12-23:** set up during L2 |
 
 ## 3. Shop domain: subdomain or new domain?
 
@@ -74,6 +74,8 @@ No design makes a break-in impossible. This one limits what it can reach.
 
 ### L1 — Make the production stack safe (repository; Claude)
 
+**Built in v2.89.0** (`docs/changes/CHG-20261223-production-stack.md`). How to use it: `docs/PRODUCTION_SETUP.md`.
+
 | # | Work | Done when |
 |---|---|---|
 | 1 | Remove host ports 80 and 443; only the tunnel brings traffic in. Published Docker ports bypass the `ufw` firewall, so they must go from the file itself | A test finds no `ports:` in the production file |
@@ -99,8 +101,9 @@ Database logins and backups touch the CoreGuard surface: rules and tests come fi
 4. Cloudflare: tunnel for `app` and `docs`; DNSSEC; HTTPS always; managed firewall rules; a rate limit on sign-in.
 5. New secrets for production, never copied from testing, kept in a password manager. Losing `MFA_ENCRYPTION_KEY`,
    `PARTNER_DATA_KEY` or `PLATFORM_SECRETS_KEY` makes the data they protect unreadable.
-6. The limited database logins (`docs/coreguard/DATABASE_LOGINS.md`) before the first real company.
-7. R2: one bucket for files, one for backups, each with its own key; the backup key cannot delete.
+6. The limited database logins: made by the stack itself from L1 on (service `prepare`). Only their passwords are needed.
+7. R2: one bucket for files, one for backups, each with its own key; bucket lock rules keep backups from being deleted (R2 has no
+   write-only key). Steps: `docs/PRODUCTION_SETUP.md` section 3.
 8. Resend: verify `mail.bookone.lk` (SPF, DKIM, DMARC). Google sign-in: add the `app.bookone.lk` address.
 
 ### L3 — Rehearsal and launch of `app.bookone.lk`
@@ -113,7 +116,7 @@ Database logins and backups touch the CoreGuard surface: rules and tests come fi
 6. Uptime alert on `app.bookone.lk`; alerts for disk above 80 % and failed backups.
 7. Billing settings: billing company (not VAT-registered), "How to pay", prices, AI allowance 500 and LKR 335 (new installs still start at
    1,000 and 300).
-8. One real company for a week, then the others (L-D4).
+8. One real company for a week, then open to others (L-D4: nothing to move from testing).
 
 From then on a release goes to testing first; production gets the same tag after it passes.
 

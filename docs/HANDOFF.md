@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.88.0** on master (P3a, resellers); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
+- **Product version 2.89.0** on master (launch phase L1, the production stack); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.89.0 | Launch phase L1: production stack with no open ports, separate database network, limited logins made by the stack, start-up check, nightly encrypted backup to R2 and a restore script | — | `CHG-20261223-production-stack.md` |
 | 2.88.0 | P3a resellers: a reseller invites a company, its owner accepts, BookOne bills the reseller; one wholesale invoice a month for the month ahead (posted in the billing company), payments, reminders, client protection at 30 and 60 days overdue, credits for moved clients; Hub, Control Room and company screens; G26 part 6, CG-R13 | 109 | `CHG-20261222-resellers.md` |
 | 2.87.0 | P2b-2 support share: 20 % per month of service (own bill and account 6055, hold, clawback, 35 % cap), quarterly quality gate, start day and support terms publishing in Control Room, Hub Client health and Quality, notices of a partner's changes and of access that ends; G26 part 5, CG-R08 | 108 | `CHG-20261222-support-share.md` |
 | 2.86.0 | P2b-1 support: Get help (tickets, files, times in support hours, rating), Company → Support partner, Hub Tickets, support role and invitations, Control Room → Support (queues, service levels, emergency access, hours and holidays); ticket and support access; fixes the home company and operator exit of 2.85.0; G27 part 2, CG-R05 revision 2 | 107 | `CHG-20261222-support-partners.md` |
@@ -47,7 +48,7 @@ The owner asked for P2 and P3 together (2026-12-21); they ship one after another
 
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
 
-**Production launch** (owner 2026-12-23) is planned in `docs/PRODUCTION_LAUNCH_PLAN.md`; phase L1 (safe production stack) is the first work.
+**Production launch** (`docs/PRODUCTION_LAUNCH_PLAN.md`): L1 is built (v2.89.0). Next is **L2, with the owner**: accounts, server, Cloudflare tunnel, R2 buckets and keys, Resend, by `docs/PRODUCTION_SETUP.md`. The owner looks for the shops' `.com` domain and the second server; production starts empty.
 
 ## 3. Open points found on the way (not in a slice unless chosen)
 

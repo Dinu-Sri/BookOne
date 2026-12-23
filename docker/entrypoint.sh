@@ -20,6 +20,11 @@ if [ -z "$DATABASE_URL" ]; then
   exit 1
 fi
 
+if [ "$BOOKONE_ENV" = "production" ]; then
+  # The `prepare` service has updated the schema (docker/docker-compose.prod.yml); this login could not.
+  echo "[1/1] Checking the production settings..."
+  pnpm exec tsx scripts/production/check-web.ts
+else
 echo "[1/3] Waiting for Postgres & pushing Drizzle schema (additive only)..."
 MIGRATE_OK=0
 for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -44,6 +49,7 @@ echo "[2/3] SQL migrations (packages/db/migrations/*.sql) — no seed..."
 if ! pnpm exec tsx scripts/init-db.ts 2>&1; then
   echo "ERROR: init-db.ts reported a failure. Starting the app anyway so the ERP does not crash-loop."
   echo "Check the FAILED: line above. Additive features (styles, lots) may be incomplete until that SQL is fixed."
+fi
 fi
 
 # The owner login is for the two steps above only; the web app never gets it (guide Step 12).

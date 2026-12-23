@@ -11,13 +11,12 @@ describe('staging AgentBridge signing compose', () => {
     const staging = readRepo('docker/docker-compose.staging.yml');
     const prod = readRepo('docker/docker-compose.prod.yml');
     const dockerfile = readRepo('docker/Dockerfile.web');
+    for (const name of ['PUBLIC_URL', 'OAUTH_ISSUER']) {
+      expect(staging).toContain(`AGENT_BRIDGE_${name}=\${AGENT_BRIDGE_${name}:-https://bookone.clossyan.com}`);
+      // Production has no default address: it is the app's own, and the stack does not start without it.
+      expect(prod).toContain(`AGENT_BRIDGE_${name}=https://\${WEB_HOST:?`);
+    }
     for (const yaml of [staging, prod]) {
-      expect(yaml).toMatch(
-        /AGENT_BRIDGE_PUBLIC_URL=\$\{AGENT_BRIDGE_PUBLIC_URL:-https:\/\/bookone\.clossyan\.com\}/,
-      );
-      expect(yaml).toMatch(
-        /AGENT_BRIDGE_OAUTH_ISSUER=\$\{AGENT_BRIDGE_OAUTH_ISSUER:-https:\/\/bookone\.clossyan\.com\}/,
-      );
       expect(yaml).toMatch(/AGENT_BRIDGE_OAUTH_KID=\$\{AGENT_BRIDGE_OAUTH_KID:-/);
       expect(yaml).toMatch(/AGENT_BRIDGE_OAUTH_SIGNING_PEM=\$\{AGENT_BRIDGE_OAUTH_SIGNING_PEM:-\}/);
       expect(yaml).toMatch(

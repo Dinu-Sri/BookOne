@@ -142,47 +142,28 @@ The tunnel configuration maps `bookone.clossyan.com` to the internal Traefik ser
 
 ---
 
+## Production (`app.bookone.lk`)
+
+Set-up, settings, backups, restore and going back to an earlier version: [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md). The rest of this page
+describes the testing system.
+
 ## Backup Strategy
 
-| What | How | Frequency |
-|------|-----|-----------|
-| PostgreSQL | `pg_dump` → MinIO bucket | Daily (cron) |
-| Uploaded files | MinIO mirror to secondary bucket | Daily |
-| Docker configs | Git repo (already backed up) | On push |
-
-### Manual Backup
+Production: an encrypted copy every night, to a bucket outside the server (`docker/backup/`). Testing has no scheduled backup; take one by hand
+before a risky change:
 
 ```bash
-ssh user@vps
-docker compose -f docker/docker-compose.prod.yml exec postgres \
-  pg_dump -U bookone bookone > /opt/backups/bookone_$(date +%Y%m%d).sql
+docker exec bookone-postgres pg_dump -U bookone -Fc bookone > bookone_$(date +%Y%m%d).dump
 ```
-
-### Restore
-
-```bash
-ssh user@vps
-docker compose -f docker/docker-compose.prod.yml exec -T postgres \
-  psql -U bookone bookone < /opt/backups/bookone_20260614.sql
-```
-
----
 
 ## Rollback Procedure
 
-```bash
-# 1. Revert commit locally
-git revert <bad-commit-hash>
-git push origin main
-
-# 2. Redeploy via Portainer
-
-# 3. If database migration was part of the bad change:
-ssh user@vps
-cd /opt/bookone
-docker compose -f docker/docker-compose.prod.yml exec web pnpm db:rollback
-```
+1. Production: set `BOOKONE_TAG` to the last good version (`sha-…`, listed under the package on GitHub) and redeploy. Testing always takes
+   `latest`: put the `sha-` tag in the `image:` lines of its stack for the time being.
+2. The database keeps the newer schema. Migrations only go forward and only add, so the version before still works with it; there is no
+   `db:rollback` command. Undo a bad migration with a new one.
+3. Then revert the commit on `master` and release the correction as a new version.
 
 ---
 
-*Last updated: 2026-06-14*
+*Last updated: 2026-12-23*

@@ -1,3 +1,13 @@
+## 2026-12-23 — Safe production stack, launch phase L1 (v2.89.0)
+
+- `docker/docker-compose.prod.yml` rewritten: no open ports, the database on a network without internet, one chosen version (`BOOKONE_TAG`), fixed versions of everything else, limits, no shops, Redis or MinIO.
+- `prepare` service: makes the limited database logins and updates the schema; the web app starts only when it ended well and never holds the owner's or superuser's password.
+- Start-up check: production stops and names the setting when one is missing, an example value, shared, or of the testing system, or when the web login is too strong.
+- Nightly encrypted backup to R2 (image `bookone-backup`), with the private key kept by the owner; restore script for an empty database.
+- `.env.example` no longer shows a value for `OPS_LOG_SECRET`: any server using the old one needs a new one.
+- Owner's decisions L-D1 to L-D5 recorded. Next: L2 with the owner (accounts, server, R2, keys), by `docs/PRODUCTION_SETUP.md`.
+- CHG: `docs/changes/CHG-20261223-production-stack.md`.
+
 ## 2026-12-23 — Production launch plan (v2.88.1)
 
 - `docs/PRODUCTION_LAUNCH_PLAN.md`: addresses, servers, shop domain, how shops are kept apart, phases L1 to L6 and a launch checklist. Nothing built yet; decisions L-D1 to L-D5 wait for the owner.

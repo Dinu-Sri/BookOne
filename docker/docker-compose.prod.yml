@@ -1,256 +1,273 @@
-# BookOne — Production stack (ERP + docs)
-# Compose path: docker/docker-compose.prod.yml
+# BookOne — production stack (docs/PRODUCTION_LAUNCH_PLAN.md L1; how to set it up: docs/PRODUCTION_SETUP.md)
+# Compose path in Portainer: docker/docker-compose.prod.yml
 #
-# Staging: docker/docker-compose.staging.yml (web + optional docs profile)
+#   Internet → Cloudflare → tunnel (cloudflared) → traefik → web → postgres
 #
-# Hosts via Portainer env (examples):
-#   WEB_HOST=app.bookone.lk          (or bookone.clossyan.com until cutover)
-#   DOCS_HOST=docs.bookone.lk   (OK when bookone.lk is the zone root)
-# Staging under clossyan.com must use bookone-docs.clossyan.com (not docs.bookone.clossyan.com)
-#   AUTH_URL=https://app.bookone.lk
+# - No port is opened on the server. A published Docker port would pass the server's firewall and go round Cloudflare.
+# - postgres is on `data`, a network without internet. Only web, prepare, coreguard and backup share it.
+# - `prepare` makes the database logins and updates the schema. web starts only when it ended well, and holds only limited logins.
+# - BOOKONE_TAG is one tested version (sha-1a2b3c4). To go back, set the earlier tag.
+# - Customer shops do not run here. They get their own server and stack (plan, phase L5).
+# - Files are in Cloudflare R2. Backups are encrypted before they leave, with a key this server does not have.
+# - A setting written ${NAME:?…} must be filled in, or the stack does not start.
+# Tests: packages/auth/test/production-stack.test.ts
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
 
 services:
-  traefik:
-    image: traefik:v3
-    pull_policy: missing
-    container_name: bookone-traefik
-    command:
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--certificatesresolvers.letsencrypt.acme.tlschallenge=true"
-      - "--certificatesresolvers.letsencrypt.acme.email=${LETSENCRYPT_EMAIL}"
-      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock:ro"
-      - "letsencrypt_data:/letsencrypt"
-    networks:
-      - bookone_network
-    restart: unless-stopped
+  cloudflared:
+    <<: *service
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    container_name: bookone-cloudflared
+    # In Cloudflare, every public hostname of this tunnel points to http://traefik:80.
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:?the token of the production tunnel}
+    networks: [edge]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
-  # Slim ERP image — built in GitHub Actions, pulled from GHCR (no VPS compile).
+  # The routes are written here and not read from Docker: a service that can list containers can read all their secrets.
+  traefik:
+    <<: *service
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
+    container_name: bookone-traefik
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        cat > /tmp/routes.yml <<'ROUTES'
+        http:
+          routers:
+            # The Storefront API is never public here.
+            app:
+              rule: Host(`${WEB_HOST:?for example app.bookone.lk}`) && !PathPrefix(`/api/storefront`)
+              entryPoints: [web]
+              service: bookone
+            # The help pages have their own address and show nothing but help.
+            docs:
+              rule: Host(`${DOCS_HOST:?for example docs.bookone.lk}`) && (Path(`/`) || PathPrefix(`/docs`) || PathPrefix(`/_next`) || Path(`/api/search`) || PathPrefix(`/favicon`) || PathPrefix(`/logo`))
+              entryPoints: [web]
+              service: bookone
+          services:
+            bookone:
+              loadBalancer:
+                servers:
+                  - url: http://web:3100
+        ROUTES
+        exec traefik --providers.file.filename=/tmp/routes.yml --entrypoints.web.address=:80 --global.checknewversion=false --global.sendanonymoususage=false
+    networks: [edge]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Runs at every deploy and ends. Its log says what is wrong when web does not start.
+  prepare:
+    <<: *service
+    image: ghcr.io/dinu-sri/bookone-web:${BOOKONE_TAG:?one version, for example sha-1a2b3c4}
+    container_name: bookone-prepare
+    entrypoint: ["/bin/sh", "/app/docker/prepare.sh"]
+    restart: "no"
+    environment:
+      - DB_USER=${DB_USER:-bookone}
+      - DB_NAME=${DB_NAME:-bookone}
+      - DB_PASSWORD=${DB_PASSWORD:?24 or more letters and digits}
+      - DB_OWNER_PASSWORD=${DB_OWNER_PASSWORD:?24 or more letters and digits}
+      - DB_APP_PASSWORD=${DB_APP_PASSWORD:?24 or more letters and digits}
+      - DB_PLATFORM_PASSWORD=${DB_PLATFORM_PASSWORD:?24 or more letters and digits}
+      - DB_MAINTENANCE_PASSWORD=${DB_MAINTENANCE_PASSWORD:?24 or more letters and digits}
+      - DB_MONITOR_PASSWORD=${DB_MONITOR_PASSWORD:?24 or more letters and digits}
+      - DB_MONITOR_WRITER_PASSWORD=${DB_MONITOR_WRITER_PASSWORD:?24 or more letters and digits}
+      - DB_BACKUP_PASSWORD=${DB_BACKUP_PASSWORD:?24 or more letters and digits}
+    networks: [data]
+    cap_drop: [ALL]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+
   web:
-    image: ghcr.io/dinu-sri/bookone-web:latest
-    pull_policy: always
+    <<: *service
+    image: ghcr.io/dinu-sri/bookone-web:${BOOKONE_TAG:?one version, for example sha-1a2b3c4}
     container_name: bookone-web
     environment:
-      - DATABASE_URL=${DATABASE_URL}
-      # CoreGuard maintenance login (bookone_maintenance): archive restore only. Guide §4.6, owner action B4.
-      - MAINTENANCE_DATABASE_URL=${MAINTENANCE_DATABASE_URL:-}
-      # Guide Step 12 (docs/coreguard/DATABASE_LOGINS.md). Empty = DATABASE_URL is used for everything, as before.
-      - PLATFORM_DATABASE_URL=${PLATFORM_DATABASE_URL:-}
-      - MIGRATION_DATABASE_URL=${MIGRATION_DATABASE_URL:-}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_NAME=${DB_NAME}
-      - REDIS_URL=${REDIS_URL}
-      - AUTH_SECRET=${AUTH_SECRET:-}
-      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
-      - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:-}
-      - PARTNER_DATA_KEY=${PARTNER_DATA_KEY:-}
-      - AUTH_URL=${AUTH_URL:-https://bookone.clossyan.com}
-      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-https://bookone.clossyan.com}
-      - S3_ENDPOINT=${S3_ENDPOINT}
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY}
-      - S3_SECRET_KEY=${S3_SECRET_KEY}
-      - S3_BUCKET=${S3_BUCKET}
-      - S3_REGION=${S3_REGION:-us-east-1}
+      - BOOKONE_ENV=production
+      - NODE_ENV=production
+      - BOOKONE_TAG=${BOOKONE_TAG:?one version, for example sha-1a2b3c4}
+      # Database: three limited logins (docs/coreguard/DATABASE_LOGINS.md). The owner's and the superuser's stay in `prepare`.
+      - DATABASE_URL=postgres://bookone_app:${DB_APP_PASSWORD:?}@postgres:5432/${DB_NAME:-bookone}
+      - PLATFORM_DATABASE_URL=postgres://bookone_platform:${DB_PLATFORM_PASSWORD:?}@postgres:5432/${DB_NAME:-bookone}
+      - MAINTENANCE_DATABASE_URL=postgres://bookone_maintenance:${DB_MAINTENANCE_PASSWORD:?}@postgres:5432/${DB_NAME:-bookone}
+      # Sign-in
+      - AUTH_URL=https://${WEB_HOST:?for example app.bookone.lk}
+      - BETTER_AUTH_URL=https://${WEB_HOST:?for example app.bookone.lk}
+      - DOCS_HOST=${DOCS_HOST:?for example docs.bookone.lk}
+      - AUTH_SECRET=${BETTER_AUTH_SECRET:?openssl rand -hex 32}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?openssl rand -hex 32}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - PLATFORM_ADMIN_EMAIL=${PLATFORM_ADMIN_EMAIL:?the owner's address for Control Room}
+      # Keys that encrypt stored data. Keep copies in a password manager: without them that data cannot be read again.
+      - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:?openssl rand -hex 32}
+      - PARTNER_DATA_KEY=${PARTNER_DATA_KEY:?openssl rand -hex 32}
+      - PLATFORM_SECRETS_KEY=${PLATFORM_SECRETS_KEY:?openssl rand -hex 32}
+      # Files: Cloudflare R2
+      - S3_ENDPOINT=${S3_ENDPOINT:?https address of the R2 account}
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY:?R2 key of the files bucket}
+      - S3_SECRET_KEY=${S3_SECRET_KEY:?R2 key of the files bucket}
+      - S3_BUCKET=${S3_BUCKET:?name of the files bucket}
+      - S3_REGION=${S3_REGION:-auto}
       - S3_FORCE_PATH_STYLE=${S3_FORCE_PATH_STYLE:-true}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      # AI (docs/AI_AGENTS_DESIGN.md 8.4): 32-byte key that encrypts the provider API keys saved in Control Room -> AI.
-      # Generate once with: openssl rand -hex 32. Keep it; if it changes, saved provider keys must be entered again.
-      - PLATFORM_SECRETS_KEY=${PLATFORM_SECRETS_KEY:-}
-      # Optional: a provider key from the stack instead of Control Room (Control Room's saved key wins).
+      # Email
+      - RESEND_API_KEY=${RESEND_API_KEY:?Resend key of the production domain}
+      - EMAIL_FROM=${EMAIL_FROM:?for example BookOne <noreply@mail.bookone.lk>}
+      # Optional: AI keys are normally saved in Control Room, AI
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
-      - NEXT_PUBLIC_POSTHOG_KEY=${NEXT_PUBLIC_POSTHOG_KEY:-}
       - CRON_SECRET=${CRON_SECRET:-}
+      # Empty closes the public log page /ops/logs.
       - OPS_LOG_SECRET=${OPS_LOG_SECRET:-}
-      - PLATFORM_ADMIN_EMAIL=${PLATFORM_ADMIN_EMAIL:-}
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
-      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
-      # Brand websites (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.1, docs/STOREFRONT_API.md). Shops are {site}.STOREFRONT_BASE_DOMAIN.
-      # STOREFRONT_SERVICE_KEY: one secret of 32+ characters shared with the storefront service (openssl rand -hex 32);
-      # unset turns the Storefront API off. STOREFRONT_PUBLIC=1 lets staff publish once the shop addresses work.
+      # Shops: empty keeps the Storefront API off until phase L5.
       - STOREFRONT_BASE_DOMAIN=${STOREFRONT_BASE_DOMAIN:-bookone.lk}
       - STOREFRONT_SERVICE_KEY=${STOREFRONT_SERVICE_KEY:-}
       - STOREFRONT_PUBLIC=${STOREFRONT_PUBLIC:-}
       - STOREFRONT_TURNSTILE_SECRET=${STOREFRONT_TURNSTILE_SECRET:-}
-      - NODE_ENV=production
-      # AgentBridge BookOne-as-AS. Usual Portainer Re-pull is enough: the web process
-      # generates a PKCS8 RSA key once into the named volume and reuses it.
-      # Optional stack overrides: PUBLIC_URL, ISSUER, KID. Leave AGENT_BRIDGE_ALLOW_HMAC unset.
-      - AGENT_BRIDGE_PUBLIC_URL=${AGENT_BRIDGE_PUBLIC_URL:-https://bookone.clossyan.com}
-      - AGENT_BRIDGE_OAUTH_ISSUER=${AGENT_BRIDGE_OAUTH_ISSUER:-https://bookone.clossyan.com}
+      # AgentBridge makes its signing key once, in the volume below. Leave AGENT_BRIDGE_ALLOW_HMAC unset.
+      - AGENT_BRIDGE_PUBLIC_URL=https://${WEB_HOST:?for example app.bookone.lk}
+      - AGENT_BRIDGE_OAUTH_ISSUER=https://${WEB_HOST:?for example app.bookone.lk}
       - AGENT_BRIDGE_OAUTH_KID=${AGENT_BRIDGE_OAUTH_KID:-bookone-agent-bridge}
       - AGENT_BRIDGE_OAUTH_SIGNING_PEM=${AGENT_BRIDGE_OAUTH_SIGNING_PEM:-}
       - AGENT_BRIDGE_OAUTH_SIGNING_PEM_FILE=${AGENT_BRIDGE_OAUTH_SIGNING_PEM_FILE:-/var/lib/bookone/secrets/agent_bridge_oauth_signing.pem}
     volumes:
       - agent_bridge_signing:/var/lib/bookone/secrets
-    labels:
-      - "traefik.enable=true"
-      # The Storefront API is for the storefront service only (it calls web:3100 inside this network), never the public.
-      - "traefik.http.routers.bookone.rule=Host(`${WEB_HOST:-bookone.clossyan.com}`) && !PathPrefix(`/api/storefront`)"
-      - "traefik.http.routers.bookone.entrypoints=web"
-      - "traefik.http.routers.bookone.priority=1"
-      - "traefik.http.services.bookone.loadbalancer.server.port=3100"
-    networks:
-      - bookone_network
+    networks: [edge, data]
+    cap_drop: [ALL]
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # Proxies real Fumadocs from web (same design as /docs on the ERP)
-  docs:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile.docs
-    container_name: bookone-docs
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.bookone-docs.rule=Host(`${DOCS_HOST:-bookone-docs.clossyan.com}`)"
-      - "traefik.http.routers.bookone-docs.entrypoints=web"
-      - "traefik.http.routers.bookone-docs.priority=100"
-      - "traefik.http.services.bookone-docs.loadbalancer.server.port=80"
-    networks:
-      - bookone_network
-    depends_on:
-      - web
-    restart: unless-stopped
-
-  # Brand websites: the shop app (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.3, release R2d). Off until COMPOSE_PROFILES
-  # includes "shops". No database login: it calls web's Storefront API over this network with STOREFRONT_SERVICE_KEY.
-  # Traefik sends it every shop address ({site}.STOREFRONT_BASE_DOMAIN) except the ERP's and the docs' own hosts.
-  storefront:
-    profiles: ["shops", "full"]
-    image: ghcr.io/dinu-sri/bookone-storefront:latest
-    pull_policy: always
-    container_name: bookone-storefront
-    environment:
-      - STOREFRONT_API_URL=http://web:3100
-      - STOREFRONT_SERVICE_KEY=${STOREFRONT_SERVICE_KEY:-}
-      - STOREFRONT_BASE_DOMAIN=${STOREFRONT_BASE_DOMAIN:-bookone.lk}
-      - STOREFRONT_TURNSTILE_SITE_KEY=${STOREFRONT_TURNSTILE_SITE_KEY:-}
-      - NODE_ENV=production
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.bookone-shops.rule=HostRegexp(`^[a-z0-9-]+\\.${STOREFRONT_BASE_DOMAIN:-bookone.lk}$$`) && !Host(`${WEB_HOST:-bookone.clossyan.com}`) && !Host(`${DOCS_HOST:-bookone-docs.clossyan.com}`)"
-      - "traefik.http.routers.bookone-shops.entrypoints=web"
-      - "traefik.http.routers.bookone-shops.priority=1"
-      - "traefik.http.services.bookone-shops.loadbalancer.server.port=3200"
-    networks:
-      - bookone_network
-    depends_on:
-      - web
-    restart: unless-stopped
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
     deploy:
       resources:
         limits:
-          cpus: '0.50'
-          memory: 384M
+          memory: 2560M
 
-  # CoreGuard worker (guide §6.9): checks the books, never changes them. No port, and web does not depend on it.
-  # Needs the logins from scripts/coreguard/create-db-logins.sql (owner action B4). Without them it exits and restarts.
+  # Checks the books and never changes them.
   coreguard:
-    image: ghcr.io/dinu-sri/bookone-coreguard:latest
-    pull_policy: always
+    <<: *service
+    image: ghcr.io/dinu-sri/bookone-coreguard:${BOOKONE_TAG:?one version, for example sha-1a2b3c4}
     container_name: bookone-coreguard
     environment:
-      - COREGUARD_DATABASE_URL=${COREGUARD_DATABASE_URL:-}
-      - COREGUARD_WRITER_DATABASE_URL=${COREGUARD_WRITER_DATABASE_URL:-}
-      - COREGUARD_LAB_DATABASE_URL=${COREGUARD_LAB_DATABASE_URL:-}
-      - COREGUARD_LAB_ENABLED=${COREGUARD_LAB_ENABLED:-0}
+      - COREGUARD_DATABASE_URL=postgres://coreguard_monitor:${DB_MONITOR_PASSWORD:?}@postgres:5432/${DB_NAME:-bookone}
+      - COREGUARD_WRITER_DATABASE_URL=postgres://coreguard_monitor_rw:${DB_MONITOR_WRITER_PASSWORD:?}@postgres:5432/${DB_NAME:-bookone}
+      - COREGUARD_LAB_ENABLED=0
       - COREGUARD_CONCURRENCY=${COREGUARD_CONCURRENCY:-2}
       - COREGUARD_TZ=Asia/Colombo
-      - COREGUARD_NOTIFY_EMAILS=${PLATFORM_ADMIN_EMAIL:-}
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - COREGUARD_NOTIFY_EMAILS=${PLATFORM_ADMIN_EMAIL:?the owner's address for Control Room}
+      - RESEND_API_KEY=${RESEND_API_KEY:?Resend key of the production domain}
+      - EMAIL_FROM=${EMAIL_FROM:?for example BookOne <noreply@mail.bookone.lk>}
       - NODE_ENV=production
-    networks:
-      - bookone_network
+    networks: [data, outbound]
+    cap_drop: [ALL]
     depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
+      prepare:
+        condition: service_completed_successfully
     deploy:
       resources:
         limits:
-          cpus: '0.50'
+          cpus: "0.50"
+          memory: 512M
+
+  # Every night at 01:30 Colombo time: encrypted database backup and a copy of new files, to the backup bucket.
+  backup:
+    <<: *service
+    image: ghcr.io/dinu-sri/bookone-backup:${BOOKONE_TAG:?one version, for example sha-1a2b3c4}
+    container_name: bookone-backup
+    environment:
+      - BACKUP_DATABASE_URL=postgres://bookone_backup:${DB_BACKUP_PASSWORD:?}@postgres:5432/${DB_NAME:-bookone}
+      # The public half (age1…) of the backup key. The private half stays with the owner, never on this server.
+      - BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:?the public key, age1…}
+      - BACKUP_S3_ENDPOINT=${S3_ENDPOINT:?https address of the R2 account}
+      - BACKUP_S3_BUCKET=${BACKUP_S3_BUCKET:?name of the backup bucket}
+      - BACKUP_S3_ACCESS_KEY=${BACKUP_S3_ACCESS_KEY:?R2 key of the backup bucket}
+      - BACKUP_S3_SECRET_KEY=${BACKUP_S3_SECRET_KEY:?R2 key of the backup bucket}
+      # Optional: a read-only R2 key of the files bucket also copies new files to the backup bucket.
+      - FILES_S3_BUCKET=${S3_BUCKET:?name of the files bucket}
+      - FILES_S3_ACCESS_KEY=${FILES_READ_S3_ACCESS_KEY:-}
+      - FILES_S3_SECRET_KEY=${FILES_READ_S3_SECRET_KEY:-}
+      # Optional: an outside monitor that calls the owner when no backup arrives, for example healthchecks.io.
+      - BACKUP_PING_URL=${BACKUP_PING_URL:-}
+      - BACKUP_NOTIFY_EMAIL=${PLATFORM_ADMIN_EMAIL:?the owner's address for Control Room}
+      - RESEND_API_KEY=${RESEND_API_KEY:?Resend key of the production domain}
+      - EMAIL_FROM=${EMAIL_FROM:?for example BookOne <noreply@mail.bookone.lk>}
+      - TZ=Asia/Colombo
+    volumes:
+      - backup_state:/backup
+    networks: [data, outbound]
+    cap_drop: [ALL]
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
           memory: 512M
 
   postgres:
-    image: postgres:16-alpine
-    pull_policy: missing
+    <<: *service
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: bookone-postgres
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      - POSTGRES_USER=${DB_USER:-bookone}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:?24 or more letters and digits}
+      - POSTGRES_DB=${DB_NAME:-bookone}
+      - POSTGRES_INITDB_ARGS=--data-checksums
+    # Sized for a server with 8 GB of memory. jit slows the many short queries of an ERP and of the schema update.
+    command: postgres -c jit=off -c shared_buffers=768MB -c effective_cache_size=2GB -c maintenance_work_mem=192MB -c work_mem=8MB
+    shm_size: 256m
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-bookone} -d ${DB_NAME:-bookone}"]
       interval: 10s
       timeout: 5s
-      retries: 5
-    networks:
-      - bookone_network
-    restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    pull_policy: missing
-    container_name: bookone-redis
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - bookone_network
-    restart: unless-stopped
-
-  minio:
-    # Docker Hub removed minio/minio. Use a pullable image on a wiped host.
-    image: chainguard/minio:latest
-    pull_policy: missing
-    container_name: bookone-minio
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
-    volumes:
-      - minio_data:/data
-    networks:
-      - bookone_network
-    restart: unless-stopped
-
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    pull_policy: missing
-    container_name: bookone-cloudflared
-    command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
-    networks:
-      - bookone_network
-    restart: unless-stopped
+      retries: 10
+    networks: [data]
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 3072M
 
 volumes:
   postgres_data:
-  redis_data:
-  minio_data:
-  letsencrypt_data:
   agent_bridge_signing:
+  backup_state:
 
 networks:
-  bookone_network:
-    driver: bridge
+  # Traffic from the tunnel to the app.
+  edge:
+  # The database. No way in from, or out to, the internet.
+  data:
+    internal: true
+  # Lets coreguard send email and backup reach R2.
+  outbound:

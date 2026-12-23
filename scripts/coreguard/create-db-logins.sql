@@ -89,3 +89,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE bookone_owner IN SCHEMA coreguard GRANT SELECT
 ALTER DEFAULT PRIVILEGES FOR ROLE bookone_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO bookone_maintenance;
 -- 7. check: this must fail with "must be owner of table journal_lines"
 --    psql -U bookone_app -d <DB_NAME> -c 'ALTER TABLE journal_lines DISABLE TRIGGER ALL'
+
+-- 8. nightly backup (docs/PRODUCTION_SETUP.md): reads every company's rows and can change nothing.
+CREATE ROLE bookone_backup LOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '<password>' IN ROLE pg_read_all_data;
+ALTER  ROLE bookone_backup SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE <DB_NAME> TO bookone_backup;

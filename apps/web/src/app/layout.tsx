@@ -20,7 +20,7 @@ const notoSerifSinhala = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://bookone.clossyan.com'),
+  metadataBase: new URL(process.env.AUTH_URL || 'https://app.bookone.lk'),
   title: {
     default: 'BookOne',
     template: '%s | BookOne',

@@ -3,7 +3,7 @@
 Status: ready-for-QA.
 
 - Author/agent and date: Claude, 2026-12-23
-- Product version and base: 2.91.0 on `e2dc9ec`, master
+- Product version and base: 2.91.0 (record corrected in 2.91.1) on `e2dc9ec`, master
 - Before/after: account emails were one bare link. Now every email has the logo, a heading, a button with the address beneath it, why the person got it, and the company's legal name, address, Terms, Privacy and contact, in HTML and plain text.
 - New messages: welcome (after the address is confirmed, or at once for a Google sign-up) and "Your password was changed" after a reset.
 - Fixed: the mail provider reports a refusal in its answer and does not throw, so a refused email was recorded as sent. `sendAuthEmail` now throws; queued messages are retried, account messages are logged.
@@ -18,4 +18,11 @@ Status: ready-for-QA.
 - Not run: real Outlook, Gmail and Apple Mail; a real message with the new design.
 - UI/UX impact: no app screen changed.
 - Outstanding: the company registration number for the footer (`EMAIL_COMPANY.registration`); a lawyer's check of Terms and Privacy.
-- CoreGuard impact: none. No rule, guard or check changed.
+- Correction (2.91.1): the first push failed gate CI-1, because this record did not name the surface file below. The gate compares commits, and it was run here before the commit. Run it again after committing.
+
+## CoreGuard impact
+
+- Financial surface files touched: `apps/web/src/lib/storefront-api.ts`, function `sendOrderEmail` only.
+- Behaviour before and after: the order total, number and payment method arrive as before (for example LKR 12,450.00) and are only shown in a new design. No price, stock, tax or posting is read or changed.
+- Guards/checks added or changed: none. Covered by: CG-C01 (a posted website order matches its price quote) and CG-C02 (it is sold by the right brand and location).
+- Golden events, properties, waivers: none. CoreGuard version unchanged: 2.37.0.

@@ -29,6 +29,7 @@ Status: built and checked locally; not public.
   - `npm test`: 10 passed, three runs in a row. One earlier run failed on one test while the preview server was rebuilding the same folder; the likely cause is that overlap.
   - Layout check: 11 pages at 375, 768, 1024 and 1440 px, clean. Demo, finish, Orbit and map looked at in the browser.
   - Also written: `docs/DEMO_ACCESS_DESIGN.md` (design only).
+- v2.90.1: published at https://bookone.lk from `Dinu-Sri/bookone-website`; `website/` removed from this repository. 11 site tests pass; ten pages, headers, `www` and crawler access checked live.
 - Open: W1 to W8 in `docs/WEBSITE_PLAN.md`.
 
 ## UI/UX impact

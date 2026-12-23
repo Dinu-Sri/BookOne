@@ -1,3 +1,11 @@
+## 2026-12-23 — bookone.lk is live, website in its own repository (v2.90.1)
+
+- https://bookone.lk is public on Cloudflare Pages; `www` redirects to it. The site moved from `website/` to the private repository `Dinu-Sri/bookone-website`; this repository now ignores that folder.
+- The site also shows rental, fixed assets, shop options, the Commerce API and AgentBridge, each checked against the code first.
+- Terms and Privacy were published on the owner's decision before a lawyer's check.
+- Demo access decisions DM-D1 to DM-D7 confirmed: `demo.bookone.lk` on the staging VPS (`docs/DEMO_ACCESS_DESIGN.md`).
+- No product code changed. CHG: `docs/changes/CHG-20261223-website.md`.
+
 ## 2026-12-23 — bookone.lk website, first version (v2.90.0)
 
 - `docs/WEBSITE_PLAN.md`: study of surge.cloud (position, page order, motion, prices), our positioning, what the site may claim, and what is open before it goes public.

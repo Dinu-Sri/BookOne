@@ -46,7 +46,7 @@ Never renumber an invoice already issued. Cover every route that makes one: sale
 
 ### Demo access for prospects (owner request 2026-12-23)
 
-Planned in `docs/DEMO_ACCESS_DESIGN.md`: a visitor asks on the website and gets their own copy of a demo company, with its own demo shop, erased after 24 hours. Slices D0 (trial of copy and erase), D1 (books), D2 (shop, after launch phase L5), D3 (follow-up). D1 comes after launch phase L3.
+Planned in `docs/DEMO_ACCESS_DESIGN.md`, decisions confirmed; runs at `demo.bookone.lk` on the staging VPS: a visitor asks on the website and gets their own copy of a demo company, with its own demo shop, erased after 24 hours. Slices D0 (trial of copy and erase), D1 (books), D2 (shop, after launch phase L5), D3 (follow-up). D1 comes after launch phase L3.
 
 ### Design docs for items 5–8 (2026-12-11)
 

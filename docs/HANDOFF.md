@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.90.0** (first version of the bookone.lk website, `website/`; not public yet); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
+- **Product version 2.90.1** (first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -49,7 +49,7 @@ The owner asked for P2 and P3 together (2026-12-21); they ship one after another
 
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
 
-**Demo access for prospects** is designed, not built: `docs/DEMO_ACCESS_DESIGN.md` (decisions DM-D1 to DM-D7 wait for the owner).
+**Demo access for prospects** is designed, not built: `docs/DEMO_ACCESS_DESIGN.md` (decisions DM-D1 to DM-D7 confirmed 2026-12-23; runs at `demo.bookone.lk` on the staging VPS).
 
 **Production launch** (`docs/PRODUCTION_LAUNCH_PLAN.md`): L1 is built (v2.89.0). Next is **L2, with the owner**: accounts, server, Cloudflare tunnel, R2 buckets and keys, Resend, by `docs/PRODUCTION_SETUP.md`. The owner looks for the shops' `.com` domain and the second server; production starts empty.
 

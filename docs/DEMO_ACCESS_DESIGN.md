@@ -1,6 +1,6 @@
 # Demo access: a private BookOne for each visitor
 
-Written 2026-12-23. **Design only; nothing here is built.** The owner's request: a page where a visitor gives their name, business name and email, receives a username and password by email, tries BookOne and a demo website, may enter any transaction, never sees another visitor's changes, and everything returns to our default after about a day.
+Written 2026-12-23. **Design confirmed by the owner the same day; nothing here is built.** The owner's request: a page where a visitor gives their name, business name and email, receives a username and password by email, tries BookOne and a demo website, may enter any transaction, never sees another visitor's changes, and everything returns to our default after about a day.
 
 ## 1. The decision in short
 
@@ -37,9 +37,13 @@ Read from the code on 2026-12-23.
 - Strangers will type anything and upload anything. It should not reach the server customers depend on.
 - A busy demo day must not slow the real product.
 
-So `demo.bookone.lk` runs the same BookOne image as its own stack, with its own database, file storage and secrets. It is **not** on the production server. The present testing VPS can hold it once testing no longer needs the room.
+So `demo.bookone.lk` runs the same BookOne image as its own stack, with its own database, file storage and secrets. It is **not** on the production server: it runs on the staging VPS, beside testing (DM-D5).
 
 **The lock:** the demo database is marked as a demo when it is created. The erase routine checks that mark and a demo setting, and refuses otherwise. A database holding a company that was not made as a demo can never receive the mark.
+
+**On the staging VPS (DM-D5).** Its own stack, database, storage bucket, secrets and tunnel address, with nothing shared with testing. Memory and CPU limits on both stacks keep a busy demo and a test from slowing each other; the pool size and the limit on live copies come from the free memory measured in D0. The demo follows the released version, like production, and never a version still being tested.
+
+**Beside `app.bookone.lk`.** The two addresses share a domain, but BookOne's sign-in cookie is tied to one exact address (`__Host-`, `packages/auth/src/session-cookie.ts`), so a demo login cannot act on the real system. D1 tests this.
 
 ## 5. How a copy is made and erased
 
@@ -93,14 +97,16 @@ Only the request: name, business name, email, date, whether they signed in, whic
 - The master passes every CoreGuard check before a copy is made from it.
 - Copy A's session, files, shop and numbers never answer for copy B.
 
-## 10. Decisions for the owner
+## 10. Decisions
 
-| # | Question | Recommendation |
+**All confirmed by the owner on 2026-12-23**, with the address `demo.bookone.lk` on the staging VPS.
+
+| # | Question | Decision |
 |---|---|---|
 | DM-D1 | One shared demo login, or a copy each? | **A copy each** (section 1) |
 | DM-D2 | How long? | **24 hours from the first sign-in**, as a setting |
 | DM-D3 | Sign in how? | **Button in the email, with username and password beside it** |
 | DM-D4 | Which business? | **A shop with stock, cheques, VAT and an online shop.** An event-hire demo can follow |
-| DM-D5 | Where does it run? | **The present testing VPS, as its own stack.** Never on production |
+| DM-D5 | Where does it run? | **The staging VPS, as its own stack, at `demo.bookone.lk`.** Never on production |
 | DM-D6 | May we contact them afterwards? | **Only if they tick the box**, apart from the one email when the demo ends |
 | DM-D7 | Before D1 is ready? | The website offers "Get early access", and we show BookOne in a call |

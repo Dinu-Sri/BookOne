@@ -16,7 +16,8 @@ without signing in, so the launch does not wait for them or carry their risk.
 | `mail.bookone.lk` | Sending domain for system email | Resend (DNS records only) |
 | `{shop}.<shop domain>` | Customer shops (phase L5) | Shop VPS, own tunnel |
 | `shop-api.bookone.lk` | The shops' only way into BookOne (phase L5) | Production VPS, locked by Cloudflare Access |
-| `*.clossyan.com` | Testing | The present VPS |
+| `demo.bookone.lk` | Demo copies for visitors (after L3) | Staging VPS, own stack |
+| `*.clossyan.com` | Testing | Staging VPS (the present one) |
 
 ```
 Shopper → Cloudflare → Shop VPS (shop app only; no database, no files, no customer books)
@@ -122,7 +123,7 @@ From then on a release goes to testing first; production gets the same tag after
 
 ### L4 — Main website (can run beside L1–L3)
 
-**First version built 2026-12-23** in `website/`, not public. Study, positioning and open items: `docs/WEBSITE_PLAN.md`.
+**First version built 2026-12-23**, now in the private repository `Dinu-Sri/bookone-website`, with its plan and open items. **Live at https://bookone.lk** on Cloudflare Pages; each push to its `main` branch publishes.
 
 1. New GitHub repository, `bookone-website`: static pages, no database, no secret of BookOne.
 2. Cloudflare Pages builds it on each push; `bookone.lk` and `www`.
@@ -141,7 +142,8 @@ From then on a release goes to testing first; production gets the same tag after
 
 ### Demo access (after L3)
 
-A private copy of a demo company for each visitor, erased after 24 hours, on its own stack at `demo.bookone.lk`. The demo shop for
+A private copy of a demo company for each visitor, erased after 24 hours, on its own stack at `demo.bookone.lk`, on the
+staging VPS (confirmed 2026-12-23). The demo shop for
 each copy waits for L5. Design, limits and decisions: `docs/DEMO_ACCESS_DESIGN.md`.
 
 ### L6 — After launch

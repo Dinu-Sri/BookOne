@@ -19,7 +19,7 @@ describe('emails', () => {
     for (const [name, m] of Object.entries(all)) {
       if (name === 'order') continue;
       for (const part of [m.html, m.text]) {
-        for (const must of [EMAIL_COMPANY.legalName, EMAIL_COMPANY.address, EMAIL_COMPANY.terms, EMAIL_COMPANY.privacy, EMAIL_COMPANY.supportEmail]) expect(part, name).toContain(must);
+        for (const must of [EMAIL_COMPANY.legalName, 'PV 00272084', EMAIL_COMPANY.address, EMAIL_COMPANY.terms, EMAIL_COMPANY.privacy, EMAIL_COMPANY.supportEmail]) expect(part, name).toContain(must);
       }
     }
   });

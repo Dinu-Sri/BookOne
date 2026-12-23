@@ -5,6 +5,7 @@
 - New: a welcome message after the address is confirmed, and a notice when a password was reset.
 - Fixed: an email the provider refused was counted as sent. It is now tried again, and shows as failed after six tries.
 - `scripts/production/new-secrets.ps1` makes the production secrets and the backup key on the owner's PC without showing them.
+- The email footer also shows the company registration number, PV 00272084 (v2.91.2).
 - bookone.lk links to Sign in and Help guides.
 - CHG: `docs/changes/CHG-20261223-designed-emails.md`.
 

@@ -8,8 +8,8 @@ export const EMAIL_COMPANY = {
   product: 'BookOne',
   legalName: 'Clossyan Technologies (Pvt) Ltd',
   address: '78/A2, Pattiyagama, Madampe, Sri Lanka',
-  /** Company registration number (for example "PV 00012345"); left out of the footer while empty. */
-  registration: '',
+  /** Company registration number; left out of the footer while empty. */
+  registration: 'Company Registration No. PV 00272084',
   website: 'https://bookone.lk',
   terms: 'https://bookone.lk/terms/',
   privacy: 'https://bookone.lk/privacy/',

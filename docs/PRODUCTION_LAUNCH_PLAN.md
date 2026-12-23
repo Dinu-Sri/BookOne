@@ -122,6 +122,8 @@ From then on a release goes to testing first; production gets the same tag after
 
 ### L4 — Main website (can run beside L1–L3)
 
+**First version built 2026-12-23** in `website/`, not public. Study, positioning and open items: `docs/WEBSITE_PLAN.md`.
+
 1. New GitHub repository, `bookone-website`: static pages, no database, no secret of BookOne.
 2. Cloudflare Pages builds it on each push; `bookone.lk` and `www`.
 3. Home, features, prices (from `docs/pricing/`), contact, terms, privacy; Sign in and Start free trial lead to `app.bookone.lk`.
@@ -136,6 +138,11 @@ From then on a release goes to testing first; production gets the same tag after
 5. Load test on testing: one shop under heavy load while a second shop and BookOne are measured. Write down the numbers and set the limits from
    them.
 6. One friendly brand first, then open to all. Customers' own domains (R3) after that.
+
+### Demo access (after L3)
+
+A private copy of a demo company for each visitor, erased after 24 hours, on its own stack at `demo.bookone.lk`. The demo shop for
+each copy waits for L5. Design, limits and decisions: `docs/DEMO_ACCESS_DESIGN.md`.
 
 ### L6 — After launch
 
@@ -154,6 +161,7 @@ From then on a release goes to testing first; production gets the same tag after
 - [ ] Email arrives from `mail.bookone.lk`, not in spam
 - [ ] No storefront on the production VPS
 - [ ] Billing company and "How to pay" set
+- [ ] Tax invoices follow gazette 2481/22 (`ROADMAP_REMAINING.md` item 16)
 
 ## 7. Cost
 

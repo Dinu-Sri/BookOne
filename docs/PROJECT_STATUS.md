@@ -1,3 +1,14 @@
+## 2026-12-23 — bookone.lk website, first version (v2.90.0)
+
+- `docs/WEBSITE_PLAN.md`: study of surge.cloud (position, page order, motion, prices), our positioning, what the site may claim, and what is open before it goes public.
+- `website/`: eleven static pages with our own small build script, no packages, no trackers, strict security headers. Working pieces: approve or decline an AI suggestion, withholding tax, price, the life of a post-dated cheque.
+- The marketplace is shown as "Coming"; payroll, manufacturing, restaurant, hotel and foreign currency are listed as not there yet. Tests keep it so.
+- Not public. `npm run release` stops until the mail address works, a lawyer has passed Terms and Privacy, and the legal name and address are in.
+- Added the same day: premium look and motion, Orbit section, map, Standards and Questions pages, facts for search engines and AI assistants.
+- `docs/DEMO_ACCESS_DESIGN.md`: a private demo company and shop for each visitor, erased after 24 hours. Design only.
+- Found: the tax invoice number differs from gazette 2481/22, in force since 1 October 2026 (`docs/HANDOFF.md` section 3). Not fixed.
+- CHG: `docs/changes/CHG-20261223-website.md`.
+
 ## 2026-12-23 — Safe production stack, launch phase L1 (v2.89.0)
 
 - `docker/docker-compose.prod.yml` rewritten: no open ports, the database on a network without internet, one chosen version (`BOOKONE_TAG`), fixed versions of everything else, limits, no shops, Redis or MinIO.

@@ -1,0 +1,12 @@
+{
+  "name": "bookone-website",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.mjs",
+    "release": "node build.mjs --release",
+    "test": "node --test",
+    "dev": "node serve.mjs"
+  }
+}

@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.89.0** on master (launch phase L1, the production stack); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
+- **Product version 2.90.0** (first version of the bookone.lk website, `website/`; not public yet); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.90.0 | First version of the bookone.lk website in `website/` (moves to its own repository), with `docs/WEBSITE_PLAN.md`: competitor study, positioning, allowed claims, open items W1 to W5 | — | `CHG-20261223-website.md` |
 | 2.89.0 | Launch phase L1: production stack with no open ports, separate database network, limited logins made by the stack, start-up check, nightly encrypted backup to R2 and a restore script | — | `CHG-20261223-production-stack.md` |
 | 2.88.0 | P3a resellers: a reseller invites a company, its owner accepts, BookOne bills the reseller; one wholesale invoice a month for the month ahead (posted in the billing company), payments, reminders, client protection at 30 and 60 days overdue, credits for moved clients; Hub, Control Room and company screens; G26 part 6, CG-R13 | 109 | `CHG-20261222-resellers.md` |
 | 2.87.0 | P2b-2 support share: 20 % per month of service (own bill and account 6055, hold, clawback, 35 % cap), quarterly quality gate, start day and support terms publishing in Control Room, Hub Client health and Quality, notices of a partner's changes and of access that ends; G26 part 5, CG-R08 | 108 | `CHG-20261222-support-share.md` |
@@ -48,9 +49,13 @@ The owner asked for P2 and P3 together (2026-12-21); they ship one after another
 
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
 
+**Demo access for prospects** is designed, not built: `docs/DEMO_ACCESS_DESIGN.md` (decisions DM-D1 to DM-D7 wait for the owner).
+
 **Production launch** (`docs/PRODUCTION_LAUNCH_PLAN.md`): L1 is built (v2.89.0). Next is **L2, with the owner**: accounts, server, Cloudflare tunnel, R2 buckets and keys, Resend, by `docs/PRODUCTION_SETUP.md`. The owner looks for the shops' `.com` domain and the second server; production starts empty.
 
 ## 3. Open points found on the way (not in a slice unless chosen)
+
+- **Tax invoice number does not follow the gazette (roadmap item 16, before customers use `app.bookone.lk`).** Gazette 2481/22 (27 March 2026), in force since **1 October 2026** by gazette 2500/106, asks for `YYMMM_QQQQ_XXXXX`; its example is `26JUL-BR03-1`. BookOne makes `26JUL_01/1` (`nextTaxInvoiceNumber` in `apps/web/src/app/actions/commercial-docs.ts`). The unit code is limited to 15 characters (the setting allows 40), the whole number to 40, with no spaces. Date of supply is compulsory; BookOne prints a delivery date only when one is entered. Numbers may restart each month, as BookOne does. Tax change: CoreGuard rule and tests first. Until it ships, the website says "in progress" (`taxInvoiceNumberReady` in `website/site.config.mjs`).
 
 - **Support holidays for 2027** (Control Room → Support → Hours) come from a third-party calendar (officeholidays.com); seven dates agree with a news report of gazette 2493/05. The Central Bank's page could not be read. Check them against the gazette before support goes live.
 - **Billing company not chosen on live** (Control Room → Billing → Settings → Billing company). No BookOne invoice can be issued until it is. Choose BookOne's own company and keep it *not* VAT-registered in its Sales settings: invoices take VAT from that company.

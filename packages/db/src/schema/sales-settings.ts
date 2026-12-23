@@ -11,7 +11,8 @@ export const salesSettings = pgTable('sales_settings', {
   /** '1' (default): delivery fees charged to customers carry VAT like the goods; '0': outside VAT (migration 095). */
   vatOnDelivery: varchar('vat_on_delivery', { length: 1 }).notNull().default('1'),
   taxInvoiceDeptCode: varchar('tax_invoice_dept_code', { length: 40 }).notNull().default('01'),
-  taxInvoiceSerialReset: varchar('tax_invoice_serial_reset', { length: 20 }).notNull().default('monthly'),
+  /** 'never' (default): the serial continues from the month before; 'monthly' or 'yearly' restart it (migration 110). */
+  taxInvoiceSerialReset: varchar('tax_invoice_serial_reset', { length: 20 }).notNull().default('never'),
   defaultSaleChannel: varchar('default_sale_channel', { length: 20 }).notNull().default('local'),
   defaultInvoiceKind: varchar('default_invoice_kind', { length: 20 }).notNull().default('commercial'),
   /** When '1', block sales invoices that would exceed party creditLimit */

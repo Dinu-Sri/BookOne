@@ -146,6 +146,21 @@ export function printDataFromPos(input: {
   };
 }
 
+/** What a tax invoice slip must show besides the lines and totals (gazette 2481/22): dates as MM/DD/YYYY, and both sides' name, address and TIN. */
+export function posTaxInvoiceDetails(
+  doc: { invoiceKind: string; documentType: string; issueDate: string; deliveryDate: string | null },
+  company: PrintData['company'],
+  party: { address?: string | null; tin?: string | null } | null,
+) {
+  if (doc.invoiceKind !== 'tax_invoice' || doc.documentType === 'sales_return') return null;
+  return {
+    date: d(doc.issueDate),
+    supplied: d(doc.deliveryDate),
+    seller: [company.name !== company.tradingName && company.tradingName ? company.name : '', company.address, `TIN ${company.tin || '—'}`].filter(Boolean),
+    buyer: [party?.address ?? '', `TIN ${party?.tin || '—'}`].filter(Boolean),
+  };
+}
+
 /** Purchase order or cash purchase (payment voucher) → print data. */
 export function printDataFromPurchase(
   kind: 'purchase_order' | 'payment_voucher',

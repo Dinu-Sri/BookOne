@@ -30,7 +30,8 @@ CREATE TABLE period_locks (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant
   period varchar(7) NOT NULL, status varchar(20) NOT NULL DEFAULT 'locked', locked_at timestamptz NOT NULL DEFAULT now(), unlocked_at timestamptz, notes text,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
 CREATE TABLE business_documents (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, user_id uuid, party_id uuid, transaction_id uuid,
-  document_type varchar(30) NOT NULL, status varchar(20) DEFAULT 'open', subtotal numeric(18,2) DEFAULT 0, discount_total numeric(18,2) DEFAULT 0,
+  document_type varchar(30) NOT NULL, issue_date varchar(10), delivery_date varchar(10), invoice_kind varchar(20) NOT NULL DEFAULT 'commercial', tax_invoice_number varchar(80),
+  status varchar(20) DEFAULT 'open', subtotal numeric(18,2) DEFAULT 0, discount_total numeric(18,2) DEFAULT 0,
   tax_total numeric(18,2) DEFAULT 0, total numeric(18,2) DEFAULT 0, paid_amount numeric(18,2) DEFAULT 0, balance_due numeric(18,2) DEFAULT 0,
   freight_amount numeric(18,2), duty_amount numeric(18,2), other_charges numeric(18,2), vat_rate numeric(6,2), posted_at timestamptz,
   created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), voided_at timestamptz);

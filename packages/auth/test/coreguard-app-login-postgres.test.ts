@@ -36,7 +36,7 @@ describe.skipIf(!runPg)('the database logins of the web app', () => {
   afterAll(async () => {
     for (const sql of open) await sql.end({ timeout: 5 });
     if (seed) await cleanupPilotSeed(assertPilotTargets().databaseUrl, seed);
-  });
+  }, 120_000);
 
   it('none is a superuser, only the platform login passes row-level security, only the owner login owns tables', async () => {
     const rows = await admin`

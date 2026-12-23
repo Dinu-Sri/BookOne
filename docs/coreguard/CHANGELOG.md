@@ -2,6 +2,12 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.38.0
+
+- Guard **G29** (migration `110_tax_invoice_number.sql`, gazette 2481/22, roadmap item 16): a new tax invoice number is `YYMMM_CODE_SERIAL` for the month of its issue date, at most 40 characters, and used once in a company, voided documents included (`cg_tax_invoice_number_uidx`). A given number and its date never change. Numbers in the old form stay as issued, and a restore brings them back. Six tests (`tax-invoice-number-g29.postgres.test.ts`).
+- New check **CG-T06** (high): a posted tax invoice without a number, with a number of another form or month, with an old-form number given after the company's first new one, with a number used twice, or without a date of supply. Six detector cases.
+- 80 checks.
+
 ## 2.37.0
 
 - Guard G26, part 6 (migration `109_resellers.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 11.9, partner programme P3a):

@@ -14,6 +14,7 @@ function readAppVersion() {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
   env: {
     NEXT_PUBLIC_APP_VERSION: readAppVersion(),
   },
@@ -37,6 +38,24 @@ const nextConfig = {
       { source: '/purchase/withholding/:path*', destination: '/tax/withholding/:path*', permanent: true },
       { source: '/company/tax', destination: '/tax/registrations', permanent: true },
       { source: '/company/commerce/packing-slip', destination: '/ecommerce/orders/packing-slip', permanent: true },
+    ];
+  },
+  // Browser protections on every page. No script or style policy yet: that needs a value made for each request (as the shop app does).
+  // HSTS is per host on purpose (no includeSubDomains), and browsers ignore it on plain http, so local work is unaffected.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // The asset scanner uses the camera, the POS printer the serial port.
+          { key: 'Permissions-Policy', value: 'camera=(self), serial=(self), microphone=(), geolocation=(), payment=(), usb=()' },
+        ],
+      },
     ];
   },
   // Intentionally NO global no-cache headers: Cloudflare's edge cache was

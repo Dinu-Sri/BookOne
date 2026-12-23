@@ -55,7 +55,7 @@ export function defaultDesignInput(kind: PrintKind): Record<string, unknown> {
     quotation: ['number', 'date', 'valid_until', 'reference'],
     proforma_invoice: ['number', 'date', 'valid_until', 'reference'],
     invoice: ['number', 'date', 'due_date', 'reference'],
-    tax_invoice: ['number', 'date', 'due_date', 'place_of_supply', 'payment_mode', 'reference'],
+    tax_invoice: ['number', 'date', 'delivery_date', 'due_date', 'place_of_supply', 'payment_mode', 'reference'],
     receipt: ['date', 'deposited_to'],
     credit_note: ['number', 'date', 'reference'],
     sales_order: ['number', 'date', 'delivery_date', 'reference'],

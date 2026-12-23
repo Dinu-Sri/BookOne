@@ -2,6 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import {
+  TAX_INVOICE_CODE_RULE,
+  TAX_INVOICE_SERIAL_RESETS,
+  isTaxInvoiceCode,
+  taxInvoiceCode,
+  type TaxInvoiceSerialReset,
+} from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import { db, eq, salesSettings, withTenantContext } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
@@ -12,7 +19,8 @@ const vatSchema = z.object({
   vatRatePercent: z.number().min(0).max(100),
   exportVatRatePercent: z.number().min(0).max(100),
   vatRegistered: z.boolean(),
-  taxInvoiceDeptCode: z.string().min(1).max(40),
+  taxInvoiceDeptCode: z.string().refine(isTaxInvoiceCode),
+  taxInvoiceSerialReset: z.enum(TAX_INVOICE_SERIAL_RESETS),
   /** Delivery fees charged to customers carry VAT (migration 095; default yes). */
   vatOnDelivery: z.boolean(),
 });
@@ -41,6 +49,7 @@ export interface SalesSettingsRow {
   exportVatRatePercent: number;
   vatRegistered: boolean;
   taxInvoiceDeptCode: string;
+  taxInvoiceSerialReset: TaxInvoiceSerialReset;
   vatOnDelivery: boolean;
   defaultSaleChannel: string;
   defaultInvoiceKind: string;
@@ -63,6 +72,7 @@ const DEFAULTS: SalesSettingsRow = {
   exportVatRatePercent: 0,
   vatRegistered: false,
   taxInvoiceDeptCode: '01',
+  taxInvoiceSerialReset: 'never',
   vatOnDelivery: true,
   defaultSaleChannel: 'local',
   defaultInvoiceKind: 'commercial',
@@ -93,7 +103,9 @@ export async function getSalesSettings(): Promise<SalesSettingsRow> {
       vatRatePercent: Number(row.vatRatePercent),
       exportVatRatePercent: Number(row.exportVatRatePercent),
       vatRegistered: row.vatRegistered === '1',
-      taxInvoiceDeptCode: row.taxInvoiceDeptCode,
+      // What invoices use: a code saved before the rule is shown as it is printed.
+      taxInvoiceDeptCode: taxInvoiceCode(row.taxInvoiceDeptCode),
+      taxInvoiceSerialReset: TAX_INVOICE_SERIAL_RESETS.find((r) => r === row.taxInvoiceSerialReset) ?? 'never',
       vatOnDelivery: row.vatOnDelivery !== '0',
       defaultSaleChannel: row.defaultSaleChannel,
       defaultInvoiceKind: row.defaultInvoiceKind,
@@ -182,24 +194,31 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
 }
 
 function vatColumns(
-  v: Pick<SalesSettingsRow, 'vatRatePercent' | 'exportVatRatePercent' | 'vatRegistered' | 'taxInvoiceDeptCode' | 'vatOnDelivery'>,
+  v: Pick<SalesSettingsRow, 'vatRatePercent' | 'exportVatRatePercent' | 'vatRegistered' | 'taxInvoiceDeptCode' | 'taxInvoiceSerialReset' | 'vatOnDelivery'>,
 ) {
   return {
     vatRatePercent: v.vatRatePercent.toFixed(2),
     exportVatRatePercent: v.exportVatRatePercent.toFixed(2),
     vatRegistered: v.vatRegistered ? '1' : '0',
     taxInvoiceDeptCode: v.taxInvoiceDeptCode,
+    taxInvoiceSerialReset: v.taxInvoiceSerialReset,
     vatOnDelivery: v.vatOnDelivery ? '1' : '0',
   };
 }
 
 /** Tax → VAT settings: writes only the VAT columns, under the Sales settings permission they always had. */
 export async function saveVatSettingsFromForm(formData: FormData): Promise<void> {
+  const code = String(formData.get('taxInvoiceDeptCode') ?? '01').trim().toUpperCase() || '01';
+  if (!isTaxInvoiceCode(code)) {
+    const { redirect } = await import('next/navigation');
+    redirect(`/tax/vat?err=${encodeURIComponent(`Tax invoice code: ${TAX_INVOICE_CODE_RULE}`)}`);
+  }
   const parsed = vatSchema.parse({
     vatRatePercent: Number(String(formData.get('vatRatePercent') ?? '18').replace(/[^0-9.]/g, '')) || 18,
     exportVatRatePercent: Number(String(formData.get('exportVatRatePercent') ?? '0').replace(/[^0-9.]/g, '')) || 0,
     vatRegistered: formData.get('vatRegistered') === 'on' || formData.get('vatRegistered') === '1',
-    taxInvoiceDeptCode: String(formData.get('taxInvoiceDeptCode') ?? '01').trim() || '01',
+    taxInvoiceDeptCode: code,
+    taxInvoiceSerialReset: String(formData.get('taxInvoiceSerialReset') ?? 'never'),
     // Absent from the form (an older page) keeps the recommended default.
     vatOnDelivery: String(formData.get('vatOnDelivery') ?? '1') !== '0',
   });

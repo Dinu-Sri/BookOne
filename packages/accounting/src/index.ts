@@ -127,6 +127,7 @@ export {
   INELIGIBLE_TAX_INVOICE_MESSAGE,
 } from './engine/sales-vat';
 export type { SalesTaxProfile, SalesDocumentPresentation } from './engine/sales-vat';
+export * from './engine/tax-invoice-number';
 export {
   isPurchaseInputVatPostingDocument,
   isPurchaseCommercialDocument,

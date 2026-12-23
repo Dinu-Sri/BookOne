@@ -80,9 +80,9 @@ export function samplePrintData(kind: PrintKind): PrintData {
             tin: '987654321-7000',
           },
     shipTo: { name: 'Nimal Perera', address: '45 Kandy Road, Kadawatha', phone: '077 123 4567' },
-    number: kind === 'tax_invoice' ? 'TAX-000123' : `${info.defaultTitle.slice(0, 3).toUpperCase()}-000123`,
+    number: kind === 'tax_invoice' ? '26NOV_01_123' : `${info.defaultTitle.slice(0, 3).toUpperCase()}-000123`,
     meta: {
-      number: kind === 'tax_invoice' ? 'TAX-000123' : `${info.defaultTitle.slice(0, 3).toUpperCase()}-000123`,
+      number: kind === 'tax_invoice' ? '26NOV_01_123' : `${info.defaultTitle.slice(0, 3).toUpperCase()}-000123`,
       date: '27 Nov 2026',
       due_date: '27 Dec 2026',
       valid_until: '11 Dec 2026',

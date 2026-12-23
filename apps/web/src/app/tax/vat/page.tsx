@@ -1,3 +1,4 @@
+import { TAX_INVOICE_CODE_PATTERN, TAX_INVOICE_CODE_RULE } from '@bookone/accounting';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSalesSettings, saveVatSettingsFromForm } from '@/app/actions/sales-settings';
@@ -53,11 +54,26 @@ export default async function VatSettingsPage() {
                 />
                 <TextRow name="vatRatePercent" label="VAT rate %" help="For local tax invoices." inputMode="decimal" defaultValue={settings.vatRatePercent} />
                 <TextRow name="exportVatRatePercent" label="Export VAT rate %" inputMode="decimal" defaultValue={settings.exportVatRatePercent} />
+              </SettingsSection>
+              <SettingsSection title="Tax invoice numbers" help="The form set by gazette 2481/22. Invoices already issued keep their numbers.">
                 <TextRow
                   name="taxInvoiceDeptCode"
-                  label="Tax invoice department code"
-                  help="Tax invoice serials look like 26JUL_01/1, where 01 is this code."
+                  label="Branch or unit code"
+                  help={`Up to 15 letters and numbers, with at least one number. Numbers look like 26JUL_${settings.taxInvoiceDeptCode}_1.`}
                   defaultValue={settings.taxInvoiceDeptCode}
+                  rule={{ pattern: TAX_INVOICE_CODE_PATTERN, message: TAX_INVOICE_CODE_RULE, maxLength: 15 }}
+                />
+                <SelectRow
+                  name="taxInvoiceSerialReset"
+                  wide
+                  label="Last part of the number"
+                  help="The gazette allows a restart only where it is necessary."
+                  defaultValue={settings.taxInvoiceSerialReset}
+                  options={[
+                    { value: 'never', label: 'Continue each month (recommended)' },
+                    { value: 'monthly', label: 'Restart each month' },
+                    { value: 'yearly', label: 'Restart each year' },
+                  ]}
                 />
               </SettingsSection>
               <SettingsSection title="Delivery fees" help="The delivery fee your websites charge customers.">

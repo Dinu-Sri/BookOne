@@ -332,7 +332,7 @@ export function InvoiceDocumentForm({
             />
           </div>
           <div className="field">
-            <label>Date of delivery</label>
+            <label>Date of supply</label>
             <input
               className="input"
               name="deliveryDate"

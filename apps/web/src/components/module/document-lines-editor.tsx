@@ -377,7 +377,7 @@ export function DocumentLinesEditor({
           <thead>
             <tr>
               <th className="col-item">SKU</th>
-              <th>Description</th>
+              <th className="col-desc">Description</th>
               <th className="col-qty">Qty</th>
               <th className="col-price">{linePriceMode === 'cost' ? 'Lot cost' : 'Unit price'}</th>
               {linePriceMode === 'sell' ? <th className="col-disc">Discount</th> : null}

@@ -156,11 +156,19 @@ describe('website price quote', () => {
   });
 
   it('works out VAT exactly as a BookOne sales invoice does (@bookone/accounting vatOn)', () => {
+    // One expect for all 32,436 pairs: one each takes longer than the time limit on a busy computer.
+    const different: string[] = [];
+    let compared = 0;
     for (let cents = 0; cents <= 300000; cents += 37) {
       for (const rate of [18, 15, 8, 2.5]) {
-        expect(centsText(vatCents(cents, rate)), `${cents} at ${rate}`).toBe(vatOn(cents / 100, rate).toFixed(2));
+        compared += 1;
+        const ours = centsText(vatCents(cents, rate));
+        const books = vatOn(cents / 100, rate).toFixed(2);
+        if (ours !== books) different.push(`${cents} at ${rate}: ${ours}, books ${books}`);
       }
     }
+    expect(different).toEqual([]);
+    expect(compared).toBe(32436);
   });
 
   it('agrees with a browser total only to the cent', () => {

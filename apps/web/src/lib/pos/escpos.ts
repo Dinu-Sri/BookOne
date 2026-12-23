@@ -78,6 +78,9 @@ export interface EscposReceiptInput {
   documentNumber: string;
   dateLabel: string;
   customer?: string;
+  /** Under the store name and the customer: address and TIN, on a tax invoice. */
+  sellerLines?: string[];
+  customerLines?: string[];
   paymentMode?: string;
   lines: EscposReceiptLine[];
   subtotal: number;
@@ -108,13 +111,17 @@ export function buildEscposReceipt(input: EscposReceiptInput): Uint8Array {
   parts.push(escDouble(true));
   parts.push(text(`${input.storeName}\n`));
   parts.push(escDouble(false));
+  for (const line of input.sellerLines ?? []) parts.push(text(`${line}\n`));
   if (input.registerLabel) parts.push(text(`${input.registerLabel}\n`));
+  if (input.title === 'TAX INVOICE') parts.push(escBold(true));
   parts.push(text(`${input.title ?? 'SALES RECEIPT'}\n`));
+  parts.push(escBold(false));
   parts.push(escAlign(0));
   parts.push(text(`${'-'.repeat(w)}\n`));
   parts.push(text(`${input.documentNumber}\n`));
   parts.push(text(`${input.dateLabel}\n`));
   if (input.customer) parts.push(text(`Customer: ${input.customer}\n`));
+  for (const line of input.customerLines ?? []) parts.push(text(`${line}\n`));
   if (input.paymentMode) parts.push(text(`Pay: ${input.paymentMode}\n`));
   parts.push(text(`${'-'.repeat(w)}\n`));
 

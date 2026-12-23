@@ -17,6 +17,12 @@ import {
   isRentalProduct,
   isLiquidTenderCode,
   lineIsOutputTaxable,
+  TAX_INVOICE_SERIAL_RESETS,
+  formatTaxInvoiceNumber,
+  nextTaxInvoiceSerial,
+  taxInvoiceCode,
+  taxInvoicePeriod,
+  type TaxInvoiceSerialReset,
   salesOutputVatRatePercent,
   resolveSalesTaxProfile,
   ineligibleTaxInvoice,
@@ -245,45 +251,22 @@ const createSchema = z.object({
   lines: z.array(lineSchema).min(1),
 });
 
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'] as const;
-
-/** Tax invoice no: YYMMM_DEPT/SERIAL e.g. 26JUL_01/1 */
-async function nextTaxInvoiceNumber(tenantId: string, issueDate: string, deptCode: string): Promise<string> {
-  const d = new Date(`${issueDate}T12:00:00`);
-  const yy = String(d.getFullYear()).slice(-2);
-  const mmm = MONTHS[d.getMonth()];
-  const dept = (deptCode || '01').trim().toUpperCase();
-
-  const [seq] = await db()
+/** The next tax invoice number, YYMMM_CODE_SERIAL (gazette 2481/22; guard G29). Two invoices at once wait for each other here. */
+async function nextTaxInvoiceNumber(tenantId: string, issueDate: string, code: string, reset: TaxInvoiceSerialReset): Promise<string> {
+  await lockNumberSeries(`${tenantId}:tax_invoice:${code}`);
+  const months = await db()
     .select()
     .from(taxInvoiceSequences)
-    .where(
-      and(
-        eq(taxInvoiceSequences.tenantId, tenantId),
-        eq(taxInvoiceSequences.yearYy, yy),
-        eq(taxInvoiceSequences.monthMmm, mmm),
-        eq(taxInvoiceSequences.deptCode, dept),
-      ),
-    )
-    .limit(1);
-
-  let serial = 1;
-  if (seq) {
-    serial = Number(seq.lastSerial) + 1;
-    await db()
-      .update(taxInvoiceSequences)
-      .set({ lastSerial: serial, updatedAt: new Date() })
-      .where(eq(taxInvoiceSequences.id, seq.id));
-  } else {
-    await db().insert(taxInvoiceSequences).values({
-      tenantId,
-      yearYy: yy,
-      monthMmm: mmm,
-      deptCode: dept,
-      lastSerial: serial,
+    .where(and(eq(taxInvoiceSequences.tenantId, tenantId), eq(taxInvoiceSequences.deptCode, code)));
+  const lastSerial = nextTaxInvoiceSerial(reset, months, issueDate);
+  await db()
+    .insert(taxInvoiceSequences)
+    .values({ tenantId, ...taxInvoicePeriod(issueDate), deptCode: code, lastSerial })
+    .onConflictDoUpdate({
+      target: [taxInvoiceSequences.tenantId, taxInvoiceSequences.yearYy, taxInvoiceSequences.monthMmm, taxInvoiceSequences.deptCode],
+      set: { lastSerial, updatedAt: new Date() },
     });
-  }
-  return `${yy}${mmm}_${dept}/${serial}`;
+  return formatTaxInvoiceNumber(issueDate, code, lastSerial);
 }
 
 async function loadSalesVatConfig(tenantId: string, saleChannel: string) {
@@ -293,14 +276,15 @@ async function loadSalesVatConfig(tenantId: string, saleChannel: string) {
     .where(eq(salesSettings.tenantId, tenantId))
     .limit(1);
   const vatRegistered = settings?.vatRegistered === '1';
-  const dept = settings?.taxInvoiceDeptCode ?? '01';
+  const code = taxInvoiceCode(settings?.taxInvoiceDeptCode);
+  const serialReset = TAX_INVOICE_SERIAL_RESETS.find((r) => r === settings?.taxInvoiceSerialReset) ?? 'never';
   const vatRate = salesOutputVatRatePercent({
     vatRegistered,
     saleChannel,
     domesticRatePercent: Number(settings?.vatRatePercent ?? 18),
     exportRatePercent: Number(settings?.exportVatRatePercent ?? 0),
   });
-  return { vatRate, dept, vatRegistered };
+  return { vatRate, code, serialReset, vatRegistered };
 }
 
 const PREFIX: Record<string, string> = {
@@ -2044,7 +2028,7 @@ export async function createCommercialDocumentWithUser(
         vatCfg.vatRegistered &&
         parsed.intent !== 'draft'
       ) {
-        taxInvoiceNumber = await nextTaxInvoiceNumber(user.tenantId, parsed.issueDate, vatCfg.dept);
+        taxInvoiceNumber = await nextTaxInvoiceNumber(user.tenantId, parsed.issueDate, vatCfg.code, vatCfg.serialReset);
       }
 
       const asDraft =
@@ -2613,7 +2597,8 @@ export async function createCommercialDocumentWithUser(
         notes: parsed.notes ?? null,
         saleChannel,
         invoiceKind,
-        deliveryDate: parsed.deliveryDate || null,
+        // A tax invoice must show a date of supply (gazette 2481/22): the invoice date unless another was entered.
+        deliveryDate: parsed.deliveryDate || (taxInvoiceNumber ? parsed.issueDate : null),
         placeOfSupply: parsed.placeOfSupply || null,
         paymentMode: parsed.paymentMode || null,
         taxInvoiceNumber,

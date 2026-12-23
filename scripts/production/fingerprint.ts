@@ -8,6 +8,7 @@ export const SCHEMA_SOURCES = [
   'packages/db/migrations',
   'packages/db/drizzle.config.ts',
   'packages/db/src/push-filter.ts',
+  'packages/db/src/run-tool.ts',
   'packages/db/scripts/push-additive.ts',
   'scripts/init-db.ts',
 ];

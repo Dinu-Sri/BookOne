@@ -109,12 +109,25 @@ in PostgreSQL first (`ALTER ROLE`), then here.
 2. Set `BOOKONE_TAG` to its `sha-` tag and redeploy.
 3. To go back, set the earlier tag and redeploy. The database keeps the newer schema: migrations add and never remove, so the version
    before still works with it. **A migration that says in its change record that it cannot be used by the version before needs a backup
-   first and is not undone by the tag.**
+   first and is not undone by the tag.** From v2.92.0, a version before 2.92.0 cannot post tax invoices (guard G29); the rest works.
 
 ## 6. Restore
 
 Try this once a month, on a computer that is not the production server. It needs Docker, a backup file from R2 and the private key.
-Files `backup.dump.age` and `bookone-backup.key` are in the present folder (PowerShell):
+
+1. In Cloudflare, open the backup bucket and download the newest `bookone-….dump.age` into the folder that holds `bookone-backup.key`
+   (`bookone-production` in your user folder).
+2. Start Docker Desktop.
+3. From the repository's folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/production/restore-test.ps1
+```
+
+It restores into a throw-away database, checks every company's books with CoreGuard, says how long it took and removes the copy.
+Write the date and the time in `docs/PRODUCTION_LAUNCH_PLAN.md`. Delete the downloaded backup afterwards.
+
+By hand, step by step, if the script cannot be used. Files `backup.dump.age` and `bookone-backup.key` are in the present folder (PowerShell):
 
 ```powershell
 docker network create restore-test

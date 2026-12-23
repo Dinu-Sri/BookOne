@@ -31,6 +31,7 @@ describe('CoreGuard error messages', () => {
       G22: "Loyalty points stay as they were recorded. Points are used once, only from the customer's own points, and expire on or after their date. Correct them with an adjustment.",
       G26: "This company is read-only or suspended, so nothing can be posted in it. Pay BookOne's open invoice or contact BookOne support to make it active again.",
       G27: "This is not allowed for a partner or a support ticket now. If your access to this company has ended, ask the company to give it again.",
+      G29: "A tax invoice keeps the number and the date it was issued with. To correct it, credit it and post a new one.",
       G25: "A website stays on its brand, its channel and its addresses, and an order keeps the price quote it was placed at. A channel of a brand sells from that brand's locations; choose its brand before its first order.",
       G24: "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions.",
     });

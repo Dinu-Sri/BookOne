@@ -10,7 +10,7 @@ Everything about tax sits in the **Tax** menu (from v2.66.0). Until then these s
 | Screen | What it does | Who can open it |
 |--------|--------------|-----------------|
 | **Tax overview** | This month's output VAT, input VAT and VAT to pay, and withholding tax not yet paid to the IRD | Tax Info permission; each figure needs the screen it comes from (Reports, Withholding tax) |
-| **VAT settings** | VAT registered, VAT rate, export VAT rate, tax invoice department code, VAT on delivery fees, and [VAT on shared costs](/docs/purchase/input-vat-apportionment) | Sales Settings permission |
+| **VAT settings** | VAT registered, VAT rate, export VAT rate, tax invoice numbers, VAT on delivery fees, and [VAT on shared costs](/docs/purchase/input-vat-apportionment) | Sales Settings permission |
 | **Input VAT** | VAT on purchases for exempt or shared use, and the year-end adjustment | Purchases permission; needs the Purchase module |
 | **Withholding tax** | Tax kept from supplier payments, certificates, and paying it to the IRD. See [Withholding tax](/docs/purchase/withholding-tax) | Pay Vendors permission; needs the Purchase module |
 | **Tax numbers** | TIN, VAT number, SVAT number and tax office, as the tax office issued them | Tax Info permission |
@@ -22,6 +22,15 @@ VAT registration and rates are saved only from **Tax → VAT settings**. Saving 
 ## Good to know
 
 - A change to VAT settings applies to documents saved after it. Posted invoices and purchases keep the VAT they were posted with.
+
+## Tax invoice numbers
+
+Tax invoices are numbered in the form set by gazette 2481/22, for example **26JUL_BR03_1**: the year and month, your branch or unit code, and a serial number.
+
+- **Branch or unit code**: 1 to 15 letters and numbers, with at least one number. No spaces or symbols.
+- **Last part of the number**: it continues from the month before (recommended). The gazette allows a restart each month or year only where it is necessary; ask your accountant first.
+- Invoices already issued keep their numbers, also those in the older form 26JUL_01/1.
+- Every tax invoice shows a **date of supply**. It is the invoice date unless you enter another one.
 
 ## VAT on delivery fees
 

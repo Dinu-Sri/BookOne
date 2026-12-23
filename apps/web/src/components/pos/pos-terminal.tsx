@@ -766,7 +766,11 @@ export function PosTerminal({
                   ? 'TAX INVOICE'
                   : 'SALES RECEIPT',
             documentNumber: data.doc.taxInvoiceNumber || data.doc.documentNumber,
-            dateLabel: data.doc.issueDate,
+            dateLabel: data.taxInvoice
+              ? [`Date: ${data.taxInvoice.date}`, data.taxInvoice.supplied && `Date of supply: ${data.taxInvoice.supplied}`].filter(Boolean).join('\n')
+              : data.doc.issueDate,
+            sellerLines: data.taxInvoice?.seller,
+            customerLines: data.taxInvoice?.buyer,
             customer: data.party?.displayName || data.party?.name || 'Walk-in',
             paymentMode: data.doc.paymentMode ?? undefined,
             lines: data.lines.map((l) => ({

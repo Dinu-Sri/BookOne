@@ -186,6 +186,7 @@ export function TextRow({
   inputMode,
   placeholder,
   type = 'text',
+  rule,
 }: {
   name: string;
   label: string;
@@ -194,6 +195,8 @@ export function TextRow({
   inputMode?: 'decimal' | 'numeric' | 'text';
   placeholder?: string;
   type?: 'text' | 'email' | 'url' | 'tel';
+  /** Checked by the browser before saving, so what was typed stays; the server checks again. */
+  rule?: { pattern: string; message: string; maxLength?: number };
 }) {
   const id = `set-${name}`;
   return (
@@ -209,6 +212,7 @@ export function TextRow({
           inputMode={inputMode}
           placeholder={placeholder}
           autoComplete="off"
+          {...(rule ? { required: true, pattern: rule.pattern, title: rule.message, maxLength: rule.maxLength } : {})}
         />
       </div>
     </div>

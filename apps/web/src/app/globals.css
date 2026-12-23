@@ -3269,7 +3269,11 @@ textarea.input {
 }
 
 .doc-lines-table .col-item {
-  width: 160px;
+  width: 110px;
+}
+
+.doc-lines-table .col-desc {
+  min-width: 180px;
 }
 
 .doc-form-bottom {
@@ -3316,6 +3320,7 @@ textarea.input {
 
 .doc-totals-row strong {
   color: var(--ink);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

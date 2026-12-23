@@ -100,9 +100,12 @@ function renderBlock(block: Block, data: PrintData, design: PrintDesign, preview
     case 'document_title':
       return <Title block={block} data={data} design={design} />;
     case 'document_meta': {
-      const fields = (block.fields ?? []) as MetaField[];
+      const chosen = (block.fields ?? []) as MetaField[];
+      // A tax invoice must show its date of supply (gazette 2481/22), also on a design made before the rule.
+      const supply = data.kind === 'tax_invoice';
+      const fields = supply && chosen.includes('date') && !chosen.includes('delivery_date') ? chosen.flatMap((f): MetaField[] => (f === 'date' ? [f, 'delivery_date'] : [f])) : chosen;
       const rows = fields
-        .map((f) => ({ f, label: META_FIELD_LABELS[f], value: f === 'number' ? data.number : data.meta[f] }))
+        .map((f) => ({ f, label: supply && f === 'delivery_date' ? 'Date of supply' : META_FIELD_LABELS[f], value: f === 'number' ? data.number : data.meta[f] }))
         .filter((r) => r.value || r.f === 'number' || r.f === 'date' || r.f === 'place_of_supply' || r.f === 'payment_mode');
       if (!rows.length) return null;
       return (
@@ -449,6 +452,7 @@ export function DesignPrintSheet({
         .pd-lines { width:100%; border-collapse: collapse; }
         .pd-lines th { text-align:left; font-size: .85em; font-weight: 700; color: var(--pd-muted); background: var(--pd-th-bg); padding: 6px; border-bottom: 1.5px solid var(--pd-accent); }
         .pd-lines td { padding: 6px; vertical-align: top; }
+        .pd-lines th.num { text-align:right; }
         .pd-lines.is-compact td, .pd-lines.is-compact th { padding: 3px 4px; }
         .pd-lines.is-lines td { border-bottom: 1px solid #e5e7eb; }
         .pd-lines.is-boxed th, .pd-lines.is-boxed td { border: 1px solid #d1d5db; }

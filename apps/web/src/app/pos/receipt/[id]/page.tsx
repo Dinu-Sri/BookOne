@@ -25,7 +25,7 @@ export default async function PosReceiptPage({
   }
   if (!data) redirect('/pos');
 
-  const { doc, party, lines, company, register } = data;
+  const { doc, party, lines, company, register, taxInvoice } = data;
   const points = await getDocumentPoints(id).catch(() => null);
   const total = Number(doc.total);
   const subtotal = Number(doc.subtotal);
@@ -34,8 +34,9 @@ export default async function PosReceiptPage({
   const auto = sp.autoprint === '1';
   const isReturn = doc.documentType === 'sales_return' || doc.posMode === 'return';
 
-  // An approved POS bill design prints the sale; returns keep the standard slip.
-  if (!isReturn) {
+  // An approved POS bill design prints the sale. Returns keep the standard slip, and so does a tax invoice: it has the title, dates and
+  // TINs the gazette asks for, which a bill design may leave out. Tax invoices numbered in the old form reprint as they did.
+  if (!isReturn && !(taxInvoice && !doc.taxInvoiceNumber?.includes('/'))) {
     const user = await requireTenantContext();
     const view = await withTenantContext(user.tenantId, async () => {
       const chosen = await designForDocument(user.tenantId, { id: doc.id }, 'pos_bill');
@@ -87,28 +88,39 @@ export default async function PosReceiptPage({
 
       <article className="pos-receipt-sheet">
         <h1>{name}</h1>
+        {taxInvoice ? (
+          <p className="center">
+            {taxInvoice.seller.map((line) => (
+              <span key={line} className="line">
+                {line}
+              </span>
+            ))}
+          </p>
+        ) : null}
         <p className="center muted">
           {register ? `${register.code} · ${register.name}` : 'POS'}
           <br />
-          {doc.documentType === 'sales_return' || doc.posMode === 'return'
-            ? 'RETURN / REFUND'
-            : doc.invoiceKind === 'tax_invoice'
-              ? 'TAX INVOICE'
-              : 'SALES RECEIPT'}
+          {isReturn ? 'RETURN / REFUND' : doc.invoiceKind === 'tax_invoice' ? <strong className="tax-title">TAX INVOICE</strong> : 'SALES RECEIPT'}
         </p>
         <p>
           <strong>{doc.taxInvoiceNumber || doc.documentNumber}</strong>
           <br />
-          {doc.issueDate} · {doc.paymentMode || '—'}
+          {taxInvoice?.date || doc.issueDate} · {doc.paymentMode || '—'}
           <br />
+          {taxInvoice?.supplied ? <span className="line">Date of supply: {taxInvoice.supplied}</span> : null}
           Customer: {party?.displayName || party?.name || 'Walk-in'}
+          {taxInvoice?.buyer.map((line) => (
+            <span key={line} className="line">
+              {line}
+            </span>
+          ))}
         </p>
         <table>
           <thead>
             <tr>
               <th>Item</th>
-              <th>Qty</th>
-              <th>Amt</th>
+              <th className="num">Qty</th>
+              <th className="num">Amt</th>
             </tr>
           </thead>
           <tbody>
@@ -186,10 +198,12 @@ export default async function PosReceiptPage({
         .pos-receipt-sheet { width: min(320px, 100%); margin: 0 auto; padding: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color:#111; }
         .pos-receipt-sheet h1 { text-align:center; font-size: 15px; margin: 0 0 6px; }
         .center { text-align:center; }
+        .line { display:block; overflow-wrap:anywhere; }
         .muted { color:#555; }
         table { width:100%; border-collapse: collapse; margin: 10px 0; }
         th, td { text-align:left; padding: 3px 0; border-bottom: 1px dashed #ccc; }
-        .num { text-align:right; white-space:nowrap; }
+        .num, th.num { text-align:right; white-space:nowrap; }
+        .tax-title { color:#111; font-size:14px; }
         .totals { margin-top: 8px; }
         .totals div { display:flex; justify-content:space-between; padding: 2px 0; }
         .totals .grand { font-weight: 800; font-size: 14px; border-top: 1px solid #111; margin-top: 6px; padding-top: 6px; }

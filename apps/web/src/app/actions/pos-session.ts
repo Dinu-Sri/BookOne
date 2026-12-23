@@ -1085,6 +1085,10 @@ export async function getPosReceiptData(saleId: string) {
       }
     }
 
-    return { doc, party, lines, company, register };
+    const { companyTin } = await import('@/lib/print-designs');
+    const { companyFromProfile, posTaxInvoiceDetails } = await import('@/lib/print-data');
+    const taxInvoice = posTaxInvoiceDetails(doc, companyFromProfile(company ?? null, await companyTin(user.tenantId), 'Store'), party ?? null);
+
+    return { doc, party, lines, company, register, taxInvoice };
   });
 }

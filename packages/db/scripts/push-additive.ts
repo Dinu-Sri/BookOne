@@ -15,7 +15,6 @@
  * Output keeps the strings docker/entrypoint.sh used to look for:
  * "Changes applied" or "No changes".
  */
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +23,7 @@ import { Pool } from 'pg';
 import config from '../drizzle.config';
 import * as schema from '../src/schema';
 import { filterAdditive, summarizeSkipped, withoutFilteredTables } from '../src/push-filter';
+import { runNodeTool } from '../src/run-tool';
 
 /** The owner login when the stack has one (guide Step 12). */
 const databaseUrl = () => process.env.MIGRATION_DATABASE_URL?.trim() || process.env.DATABASE_URL;
@@ -39,15 +39,9 @@ function pullSnapshot(url: string): Record<string, unknown> {
   try {
     // bin.cjs is not in drizzle-kit's "exports"; it sits beside the exported api.
     const bin = path.join(path.dirname(require.resolve('drizzle-kit/api')), 'bin.cjs');
-    const res = spawnSync(
-      process.execPath,
-      [bin, 'pull', '--dialect', 'postgresql', '--url', url, '--out', out, ...tablesFilterArgs()],
-      { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    if (res.status !== 0) {
-      const detail = `${res.stdout ?? ''}${res.stderr ?? ''}`.split(url).join('<DATABASE_URL>').slice(-800);
-      throw new Error(`drizzle-kit pull exited ${res.status}: ${detail}`);
-    }
+    const args = [bin, 'pull', '--dialect', 'postgresql', '--url', url, '--out', out, ...tablesFilterArgs()];
+    const pull = runNodeTool(args, path.resolve(__dirname, '..'));
+    if (!pull.ok) throw new Error(`drizzle-kit pull ${pull.reason}: ${pull.output.split(url).join('<DATABASE_URL>').slice(-800)}`);
     return JSON.parse(readFileSync(path.join(out, 'meta', '0000_snapshot.json'), 'utf8'));
   } finally {
     rmSync(out, { recursive: true, force: true });

@@ -35,6 +35,7 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
         vatRatePercent: 18,
         exportVatRatePercent: 0,
         taxInvoiceDeptCode: '01',
+        taxInvoiceSerialReset: 'never' as const,
         defaultSaleChannel: 'local' as const,
         defaultInvoiceKind: 'commercial' as const,
       })),

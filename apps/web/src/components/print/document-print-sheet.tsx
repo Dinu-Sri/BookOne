@@ -109,7 +109,7 @@ export function DocumentPrintSheet({
           ) : null}
           {kind !== 'receipt' && meta.deliveryDate ? (
             <div>
-              <span className="doc-print-label">Delivery</span>
+              <span className="doc-print-label">{taxLocked ? 'Date of supply' : 'Delivery'}</span>
               <strong>{formatDateMmDdYyyy(meta.deliveryDate)}</strong>
             </div>
           ) : null}
@@ -225,7 +225,7 @@ export function DocumentPrintSheet({
               ) : null}
               <tr className="doc-print-grand">
                 <td>
-                  <strong>{kind === 'receipt' ? 'Received' : 'Total'}</strong>
+                  <strong>{kind === 'receipt' ? 'Received' : taxLocked ? 'Total (LKR)' : 'Total'}</strong>
                 </td>
                 <td className="num">
                   <strong>{money(totals.total)}</strong>
@@ -257,6 +257,7 @@ export function DocumentPrintSheet({
         .doc-print-tablewrap { width:100%; overflow-x:auto; -webkit-overflow-scrolling: touch; }
         .doc-print-lines { width:100%; border-collapse:collapse; margin-top:4px; }
         .doc-print-lines th { text-align:left; font-size: 9px; letter-spacing:.08em; text-transform:uppercase; color:#6b7280; border-bottom:1px solid #e5e7eb; padding:8px 6px; }
+        .doc-print-lines th.num { text-align:right; }
         .doc-print-lines td { border-bottom:1px solid #f1f5f9; padding:8px 6px; }
         .doc-print-totals { width: 240px; border-collapse:collapse; margin-left:auto; }
         .doc-print-totals td { padding:6px 0; }

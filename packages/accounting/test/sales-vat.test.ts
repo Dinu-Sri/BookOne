@@ -202,12 +202,12 @@ describe('VAT profile through quote → order → invoice', () => {
       documentType: 'sales_invoice',
       invoiceKind: 'tax_invoice',
       documentNumber: 'INV-0001',
-      taxInvoiceNumber: '26NOV_01/1',
+      taxInvoiceNumber: '26NOV_01_1',
       posted: true,
     });
     expect(invoice.typeLabel).toBe('Invoice');
     expect(invoice.taxTreatmentLabel).toBe('Tax invoice');
     expect(invoice.taxNumberLabel).toBe('Tax invoice no.');
-    expect(invoice.taxNumberValue).toBe('26NOV_01/1');
+    expect(invoice.taxNumberValue).toBe('26NOV_01_1');
   });
 });

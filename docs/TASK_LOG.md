@@ -1,3 +1,14 @@
+## 2026-12-23 — Tax invoices as the gazette asks; browser security headers (v2.92.0)
+
+- New tax invoices are numbered `YYMMM_CODE_SERIAL` (gazette 2481/22), for example `26DEC_BR03_1`. The serial continues from the month before; a company may choose to restart it monthly or yearly. Issued numbers never change.
+- Two invoices posted at the same moment can no longer take the same number.
+- Every tax invoice keeps and prints a date of supply. POS tax invoice receipts show both sides' address and TIN.
+- CoreGuard 2.38.0: guard G29 and check CG-T06, migration 110.
+- The app sends browser security headers and no longer names its framework.
+- Fixed: the startup schema step could be stopped on a slow server because its tool wrote too much progress output.
+- Open: exempt lines on a tax invoice (gazette rule 4.2), for the owner to decide.
+- CHG: `docs/changes/CHG-20261223-tax-invoice-number.md`.
+
 ## 2026-12-23 — Production is running; designed emails (v2.91.0)
 
 - `https://app.bookone.lk` runs v2.90.1 on the owner's server: healthy, no open ports from BookOne, first encrypted backup in R2, Google sign-in connected.

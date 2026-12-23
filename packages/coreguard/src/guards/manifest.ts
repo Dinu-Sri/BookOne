@@ -145,6 +145,7 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_reseller_payments', 'reseller_payments', '109'),
   t('cg_g26_reseller_credits', 'reseller_credits', '109'),
   t('cg_g26_reseller_overdue', 'reseller_overdue_events', '109'),
+  t('cg_g29_tax_invoice_number', 'business_documents', '110'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -278,6 +279,8 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_reseller_payments', '109'),
   f('trg_g26_reseller_credits', '109'),
   f('trg_g26_reseller_overdue', '109'),
+  f('tax_invoice_number_ok', '110'),
+  f('trg_g29_tax_invoice_number', '110'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });
@@ -304,4 +307,5 @@ export const MANIFEST_INDEXES: readonly ManifestIndex[] = [
   i('cg_post_once_live', 'transactions', '064'),
   i('cg_movement_once', 'inventory_movements', '064'),
   i('cg_allocation_once', 'settlement_allocations', '066'),
+  i('cg_tax_invoice_number_uidx', 'business_documents', '110'),
 ];

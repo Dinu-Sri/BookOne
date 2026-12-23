@@ -1,3 +1,9 @@
+## 2026-12-23 — Production launch plan (v2.88.1)
+
+- `docs/PRODUCTION_LAUNCH_PLAN.md`: addresses, servers, shop domain, how shops are kept apart, phases L1 to L6 and a launch checklist. Nothing built yet; decisions L-D1 to L-D5 wait for the owner.
+- `docs/HANDOFF.md` corrected: live runs v2.88.0.
+- CHG: `docs/changes/CHG-20261223-production-launch-plan.md`.
+
 ## 2026-12-22 — Partner programme P3a: resellers and wholesale billing (v2.88.0)
 
 - Migration 109: the reseller role and terms, links between a reseller and its clients, who bills a company, wholesale invoices with their lines, payments, credits and overdue steps, four settings.

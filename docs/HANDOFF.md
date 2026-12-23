@@ -5,7 +5,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 ## 1. Where things stand
 
 - **Product version 2.88.0** on master (P3a, resellers); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
-- **Live:** https://bookone.clossyan.com runs v2.80.1 (`c6a153c`), deployed by the owner through Portainer. 2.80.2 to 2.80.4 are documentation only. **2.81.0 to 2.88.0 need a redeploy** (there is no 2.86.0 image: its CI browser step had a dead S3 setting, fixed in 2.87.0) (Commerce API fixes for the Areloo connection; FIFO default and CG-I09; partner payouts, migration 104; partner slice 3b, migration 105; access grants, migration 106, with the home-company fix in 2.86.0; support, migration 107; support share, migration 108; resellers, migration 109). Payouts need the billing company chosen on live (section 3).
+- **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
 ### Shipped, newest first
@@ -46,6 +46,8 @@ The owner asked for P2 and P3 together (2026-12-21); they ship one after another
 3. **P3b:** creating a client company from the Hub, the `reseller_admin` grant, packages and modules, add-ons, client health for a reseller's clients, their tickets to the reseller first (section 11). Later: yearly wholesale billing, a list of resellers for companies.
 
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
+
+**Production launch** (owner 2026-12-23) is planned in `docs/PRODUCTION_LAUNCH_PLAN.md`; phase L1 (safe production stack) is the first work.
 
 ## 3. Open points found on the way (not in a slice unless chosen)
 

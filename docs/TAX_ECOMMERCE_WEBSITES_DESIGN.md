@@ -371,7 +371,7 @@ For R3: Cloudflare for SaaS turned on for the zone, `origin.bookone.lk` as the f
 
 ## 16. Decisions (owner, 2026-12-13)
 
-- **D1 Addresses:** production ERP at `app.bookone.lk`; shops on `bookone.lk` subdomains. A dedicated shop domain can be bought later if needed. The base is one setting, so that move is configuration.
+- **D1 Addresses:** production ERP at `app.bookone.lk`; shops on `bookone.lk` subdomains. A dedicated shop domain can be bought later if needed. The base is one setting, so that move is configuration. Proposed change (2026-12-23, owner to confirm): a separate shop domain before the first production shop, `PRODUCTION_LAUNCH_PLAN.md` section 3.
 - **D2 Own domains:** Cloudflare for SaaS.
 - **D3 Payments now:** cash on delivery and bank transfer.
 - **D4 Card payments:** later, together with item 8 (PayHere-style gateway connections per website).

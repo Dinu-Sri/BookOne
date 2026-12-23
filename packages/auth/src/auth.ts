@@ -8,6 +8,7 @@ import { secondFactorState } from './two-factor';
 import { Pool } from 'pg';
 import { platformDatabaseUrl } from '@bookone/db';
 import { sendAuthEmail } from './email';
+import { passwordChangedEmail, resetPasswordEmail, verifyEmail, welcomeEmail, type ReadyEmail } from './email-messages';
 import { sessionCookieOptions } from './session-cookie';
 
 const databaseUrl = platformDatabaseUrl();
@@ -20,6 +21,17 @@ const authSecret = process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET ?? 
 const emailDeliveryEnabled = Boolean(process.env.RESEND_API_KEY?.trim());
 
 const baseURL = process.env.BETTER_AUTH_URL ?? process.env.AUTH_URL ?? process.env.APP_URL;
+
+/** Sends without holding up sign-in; a refused message is logged, never thrown into the request. */
+function sendInBackground(to: string, email: ReadyEmail): void {
+  void sendAuthEmail({ to, ...email }).catch((error: unknown) => {
+    console.error(`[email] "${email.subject}" was not sent:`, error instanceof Error ? error.message : error);
+  });
+}
+
+const sendWelcome = (to: string) => {
+  if (emailDeliveryEnabled && baseURL) sendInBackground(to, welcomeEmail(baseURL));
+};
 
 const SECOND_FACTOR_GUARDED = [
   '/change-password',
@@ -60,18 +72,26 @@ export const auth = betterAuth({
   verification: {
     modelName: 'auth_verifications',
   },
+  // Google has already confirmed the address, so there is no confirmation step to welcome them after.
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          if (user.emailVerified) sendWelcome(user.email);
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     // Staging/dev without RESEND_API_KEY: no verification gate (E2E-friendly).
     requireEmailVerification: emailDeliveryEnabled,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      void sendAuthEmail({
-        to: user.email,
-        subject: 'Reset your BookOne password',
-        text: `Reset your BookOne password: ${url}`,
-        html: `<p>Reset your BookOne password:</p><p><a href="${url}">Reset password</a></p>`,
-      });
+      sendInBackground(user.email, resetPasswordEmail(url));
+    },
+    onPasswordReset: async ({ user }) => {
+      sendInBackground(user.email, passwordChangedEmail());
     },
   },
   emailVerification: {
@@ -85,13 +105,9 @@ export const auth = betterAuth({
         );
         return;
       }
-      void sendAuthEmail({
-        to: user.email,
-        subject: 'Verify your BookOne email',
-        text: `Verify your BookOne email address: ${url}`,
-        html: `<p>Verify your BookOne email address:</p><p><a href="${url}">Verify email</a></p>`,
-      });
+      sendInBackground(user.email, verifyEmail(url));
     },
+    afterEmailVerification: async (user) => sendWelcome(user.email),
   },
   socialProviders: {
     ...(googleClientId && googleClientSecret

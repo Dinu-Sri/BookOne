@@ -25,6 +25,16 @@ If a setting is missing or unsafe, `web` stops and its log names the setting.
 
 ## 2. Make the secrets
 
+**The easy way:** on your own computer with Docker Desktop running, in the repository's folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/production/new-secrets.ps1 -Tag <tag> -S3Endpoint https://<account id>.r2.cloudflarestorage.com
+```
+
+It makes the twelve secrets and the backup key in the folder `bookone-production` of your Windows user, outside OneDrive, and shows none of
+them. Fill in the empty lines of `bookone-production.env` (tunnel token, R2 and Resend keys, your address), then in Portainer choose
+**Load variables from .env file**. It never overwrites a file. The rest of this section is the same by hand.
+
 Database passwords, eight different ones, letters and digits only:
 
 ```bash
@@ -46,7 +56,7 @@ AI keys cannot be read, even from a backup.
 docker run --rm ghcr.io/dinu-sri/bookone-backup:<tag> age-keygen | Out-File -Encoding ascii bookone-backup.key
 ```
 
-The line with `public key: age1…` goes into the stack as `BACKUP_AGE_RECIPIENT`. The file itself goes into your password manager, with a second
+The line with `public key: age1…` (about 2,000 characters with the present kind of key, `age1pq1…`) goes into the stack as `BACKUP_AGE_RECIPIENT`. The file itself goes into your password manager, with a second
 copy somewhere else, for example printed in a safe. **If it is lost, no backup can be opened.** The server never has it, so a person who
 breaks into the server or into R2 cannot read old backups.
 

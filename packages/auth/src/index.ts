@@ -1,5 +1,6 @@
 export { auth } from './auth';
 export { sendAuthEmail } from './email';
+export { expertInviteEmail, noticeEmail, shopOrderEmail } from './email-messages';
 export { migrateLegacyCredentials } from './legacy-login';
 export { createCredentialLogin, setCredentialPassword } from './create-login';
 export { signOut } from './sign-out';

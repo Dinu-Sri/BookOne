@@ -35,6 +35,7 @@ User    → Cloudflare → Production VPS: Traefik → BookOne → PostgreSQL
 | L-D3 | File storage | Cloudflare R2 instead of MinIO on the VPS: files survive the loss of the server. The app already takes any S3 address; uploads, images and company backups are tested against R2 in L3 | **Confirmed 2026-12-23:** R2, set up together |
 | L-D4 | Existing companies on `bookone.clossyan.com` | Production starts empty. Real companies move with Company → Backup and restore, one at a time, checked by trial balance | **Confirmed 2026-12-23:** no real company to move; production starts empty |
 | L-D5 | Mailboxes such as `hello@bookone.lk` | Cloudflare Email Routing to begin with (receives and forwards); a paid mailbox when replies must come from the address | **Confirmed 2026-12-23:** set up during L2 |
+| L-D6 | Which server runs production | A server that runs nothing else: another project's break-in or memory use must not reach the books | **Decided 2026-12-23 by the owner, against the advice:** the present shared server; the owner moves the other projects away step by step. Until then: watch memory, keep Portainer private, and treat the move as open work before outside customers join |
 
 ## 3. Shop domain: subdomain or new domain?
 
@@ -99,15 +100,19 @@ Database logins and backups touch the CoreGuard surface: rules and tests come fi
    automatic security updates.
 3. Portainer: not public on 9443. Reach it through Cloudflare Access or an SSH tunnel. Do the same on the present VPS, where it was
    public when last used.
-4. Cloudflare: tunnel for `app` and `docs`; DNSSEC; HTTPS always; managed firewall rules; a rate limit on sign-in.
+4. **Tunnel `bookone-production` with `app` and `docs` made 2026-12-23**, the rest open. Cloudflare: tunnel for `app` and `docs`; DNSSEC; HTTPS always; managed firewall rules; a rate limit on sign-in.
 5. New secrets for production, never copied from testing, kept in a password manager. Losing `MFA_ENCRYPTION_KEY`,
    `PARTNER_DATA_KEY` or `PLATFORM_SECRETS_KEY` makes the data they protect unreadable.
 6. The limited database logins: made by the stack itself from L1 on (service `prepare`). Only their passwords are needed.
-7. R2: one bucket for files, one for backups, each with its own key; bucket lock rules keep backups from being deleted (R2 has no
+7. **Buckets and rules made 2026-12-23** (keys still to make). R2: one bucket for files, one for backups, each with its own key; bucket lock rules keep backups from being deleted (R2 has no
    write-only key). Steps: `docs/PRODUCTION_SETUP.md` section 3.
 8. Resend: verify `mail.bookone.lk` (SPF, DKIM, DMARC). Google sign-in: add the `app.bookone.lk` address.
 
 ### L3 — Rehearsal and launch of `app.bookone.lk`
+
+**First start 2026-12-23**, version `sha-e2dc9ec`: all services healthy, `prepare` ended with code 0, no BookOne port open, `/api/storefront`
+refused, the first encrypted backup stored in R2, `app` and `docs` answer. All steps below are still open. Found: the web app sends no
+`Strict-Transport-Security` or other security headers; Portainer is still public.
 
 1. Deploy the chosen version. Sign up, two-factor, emails, invoice, POS, uploads, printing, AI, company backup and restore on R2.
 2. Control Room → Health check: all green, `CG-P03` included.

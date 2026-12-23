@@ -1,3 +1,13 @@
+## 2026-12-23 — Production is running; designed emails (v2.91.0)
+
+- `https://app.bookone.lk` runs v2.90.1 on the owner's server: healthy, no open ports from BookOne, first encrypted backup in R2, Google sign-in connected.
+- Every BookOne email has one design with the company's name, address, terms, privacy and help links, in HTML and plain text: confirm address, reset password, partner and support notices, expert invitation, shop order.
+- New: a welcome message after the address is confirmed, and a notice when a password was reset.
+- Fixed: an email the provider refused was counted as sent. It is now tried again, and shows as failed after six tries.
+- `scripts/production/new-secrets.ps1` makes the production secrets and the backup key on the owner's PC without showing them.
+- bookone.lk links to Sign in and Help guides.
+- CHG: `docs/changes/CHG-20261223-designed-emails.md`.
+
 ## 2026-12-23 — bookone.lk is live, website in its own repository (v2.90.1)
 
 - https://bookone.lk is public on Cloudflare Pages; `www` redirects to it. The site moved from `website/` to the private repository `Dinu-Sri/bookone-website`; this repository now ignores that folder.

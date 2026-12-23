@@ -1,6 +1,6 @@
 import 'server-only';
 import { platformSql } from '@bookone/db';
-import { sendAuthEmail } from '@bookone/auth';
+import { noticeEmail, sendAuthEmail } from '@bookone/auth';
 
 /**
  * Notifications (docs/PARTNER_PROGRAMME_DESIGN.md 17, migration 102): messages are queued in `notification_outbox` and
@@ -26,15 +26,13 @@ export type QueuedEmail = {
   userId?: string | null;
 };
 
-const SIGN_OFF = '\n\n— BookOne\nYou get this message because of your BookOne account. Security messages are always sent.';
-
 /** Queues an email; returns false when the same event was queued before. Never throws for a missing table. */
 export async function queueEmail(message: QueuedEmail): Promise<boolean> {
   try {
     const rows = await sqlp()`
       INSERT INTO notification_outbox (dedupe_key, recipient_email, recipient_user_id, template, subject, body_text)
       VALUES (${message.dedupeKey ?? null}, ${message.to.trim().toLowerCase()}, ${message.userId ?? null}, ${message.template},
-              ${message.subject.slice(0, 300)}, ${message.body + SIGN_OFF})
+              ${message.subject.slice(0, 300)}, ${message.body})
       ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
       RETURNING id`;
     return rows.length > 0;
@@ -84,7 +82,7 @@ export async function markInAppRead(userId: string): Promise<void> {
   }
 }
 
-type Sender = (message: { to: string; subject: string; text: string }) => Promise<void>;
+type Sender = (message: { to: string; subject: string; text: string; html?: string }) => Promise<void>;
 
 /** Sends what is due: claims a batch (SKIP LOCKED, so two processes never send one message twice), sends, records. */
 export async function runOutboxOnce(send: Sender = sendAuthEmail): Promise<{ sent: number; failed: number; skipped: number }> {
@@ -96,7 +94,7 @@ export async function runOutboxOnce(send: Sender = sendAuthEmail): Promise<{ sen
        WHERE o.id IN (
          SELECT id FROM notification_outbox WHERE status = 'queued' AND next_attempt_at <= now()
           ORDER BY next_attempt_at LIMIT ${BATCH} FOR UPDATE SKIP LOCKED)
-      RETURNING o.id, o.recipient_email, o.subject, o.body_text, o.attempts`;
+      RETURNING o.id, o.recipient_email, o.template, o.subject, o.body_text, o.attempts`;
   } catch (error) {
     if (missing(error)) return out;
     throw error;
@@ -110,7 +108,10 @@ export async function runOutboxOnce(send: Sender = sendAuthEmail): Promise<{ sen
       continue;
     }
     try {
-      await send({ to: String(row.recipient_email), subject: String(row.subject), text: String(row.body_text) });
+      await send({
+        to: String(row.recipient_email),
+        ...noticeEmail({ subject: String(row.subject), body: String(row.body_text), template: String(row.template), appUrl: process.env.BETTER_AUTH_URL ?? process.env.APP_URL }),
+      });
       await sqlp()`UPDATE notification_outbox SET status = 'sent', sent_at = now(), last_error = NULL WHERE id = ${id}::uuid`;
       out.sent += 1;
     } catch (error) {

@@ -3,7 +3,7 @@
 import { randomInt } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { hashPassword } from 'better-auth/crypto';
-import { requireTenantContext, sendAuthEmail } from '@bookone/auth';
+import { expertInviteEmail, requireTenantContext, sendAuthEmail } from '@bookone/auth';
 import { INVITE_VALIDITY, inviteValidUntil, temporaryPasswordProblem, type InviteValidity } from '@bookone/coreguard';
 import { and, eq, isNull } from 'drizzle-orm';
 import {
@@ -58,22 +58,6 @@ export async function suggestTemporaryPassword(): Promise<string> {
   return Array.from({ length: 16 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 }
 
-function inviteEmail(link: string, password: string, validLabel: string) {
-  const text = [
-    'You are invited to review the BookOne golden companies as an accounting expert.',
-    '',
-    `Open: ${link}`,
-    `Temporary password: ${password}`,
-    `It works once and is valid for: ${validLabel}.`,
-    '',
-    'After signing in you set your own password and add your qualifications. Then you can approve or not approve each event, citing the Sri Lankan standard that supports your decision.',
-  ].join('\n');
-  const html = `<p>You are invited to review the BookOne golden companies as an accounting expert.</p>
-<p><a href="${link}">Open the review</a><br>Temporary password: <code>${password.replace(/[<>&]/g, '')}</code><br>It works once and is valid for: ${validLabel}.</p>
-<p>After signing in you set your own password and add your qualifications. Then you can approve or not approve each event, citing the Sri Lankan standard that supports your decision.</p>`;
-  return { text, html };
-}
-
 /** Invites a person (or re-invites one, which also works as a password reset). Earlier open invites stop working. */
 export async function inviteExpert(input: { email: string; tempPassword: string; validity: string }): Promise<InviteResult> {
   const userId = await admin();
@@ -98,7 +82,7 @@ export async function inviteExpert(input: { email: string; tempPassword: string;
   let emailSent = false;
   if (process.env.RESEND_API_KEY) {
     try {
-      await sendAuthEmail({ to: email, subject: 'BookOne: expert review invitation', ...inviteEmail(link, input.tempPassword, validLabel) });
+      await sendAuthEmail({ to: email, ...expertInviteEmail({ link, password: input.tempPassword, validLabel }) });
       emailSent = true;
     } catch (error) {
       console.error('Expert invite email failed:', error);

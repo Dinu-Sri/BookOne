@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.90.1** (first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
+- **Product version 2.91.0** (designed emails; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.37.0**; last migration **109_resellers.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.91.0 | One design for every email, welcome and password-reset notices, refused emails tried again; script for production secrets; production started | — | `CHG-20261223-designed-emails.md` |
 | 2.90.0 | First version of the bookone.lk website in `website/` (moves to its own repository), with `docs/WEBSITE_PLAN.md`: competitor study, positioning, allowed claims, open items W1 to W5 | — | `CHG-20261223-website.md` |
 | 2.89.0 | Launch phase L1: production stack with no open ports, separate database network, limited logins made by the stack, start-up check, nightly encrypted backup to R2 and a restore script | — | `CHG-20261223-production-stack.md` |
 | 2.88.0 | P3a resellers: a reseller invites a company, its owner accepts, BookOne bills the reseller; one wholesale invoice a month for the month ahead (posted in the billing company), payments, reminders, client protection at 30 and 60 days overdue, credits for moved clients; Hub, Control Room and company screens; G26 part 6, CG-R13 | 109 | `CHG-20261222-resellers.md` |

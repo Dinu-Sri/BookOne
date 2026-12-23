@@ -17,7 +17,7 @@ import {
   type SiteDelivery,
   type SitePaymentMethod,
 } from '@bookone/commerce';
-import { sendAuthEmail } from '@bookone/auth';
+import { sendAuthEmail, shopOrderEmail } from '@bookone/auth';
 import type { WebsiteDetail } from '@/lib/storefront-sites';
 
 /**
@@ -221,19 +221,16 @@ export async function sendOrderEmail(args: {
   trackUrl: string | null;
 }) {
   if (!args.to) return;
-  const lines = [
-    `Thank you for your order from ${args.shopName}.`,
-    '',
-    `Order number: ${args.orderNumber}`,
-    `Total: ${args.currency} ${args.total}`,
-    `Payment: ${SITE_PAYMENT_LABELS[args.method]}`,
-  ];
-  if (args.method === 'bank_transfer' && args.bankDetails) {
-    lines.push('', 'Please pay by bank transfer to:', args.bankDetails, `Quote ${args.orderNumber} as the reference.`);
-  }
-  lines.push('', `${args.shopName} will confirm your order soon.`);
-  if (args.trackUrl) lines.push(`Track it at ${args.trackUrl} with your order number and phone number.`);
-  await sendAuthEmail({ to: args.to, subject: `${args.shopName}: order ${args.orderNumber}`, text: lines.join('\n') }).catch((e: unknown) => {
+  const email = shopOrderEmail({
+    shopName: args.shopName,
+    orderNumber: args.orderNumber,
+    total: args.total,
+    currency: args.currency,
+    payment: SITE_PAYMENT_LABELS[args.method],
+    bankDetails: args.method === 'bank_transfer' ? args.bankDetails : null,
+    trackUrl: args.trackUrl,
+  });
+  await sendAuthEmail({ to: args.to, ...email, replyToBookOne: false }).catch((e: unknown) => {
     console.warn('[storefront] order email not sent', args.orderNumber, e instanceof Error ? e.message : e);
   });
 }

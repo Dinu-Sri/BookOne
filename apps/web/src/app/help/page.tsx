@@ -4,7 +4,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { TicketTable } from '@/components/support/ticket-list';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
-import { companyLinks } from '@/lib/support-links';
+import { firstHelper } from '@/lib/reseller-work';
 import { listTickets } from '@/lib/support-tickets';
 import { companyViewer } from '@/lib/support-viewer';
 
@@ -22,8 +22,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   // A partner's or BookOne's person in the books works on tickets from the Hub or Control Room.
   if (tenant.externalAccess) redirect('/?denied=1');
   const v = await companyViewer();
-  const [tickets, links] = await Promise.all([listTickets(v), companyLinks(v.tenantId)]);
-  const partner = links.find((l) => l.status === 'active')?.partnerName;
+  const [tickets, helper] = await Promise.all([listTickets(v), firstHelper(v.tenantId)]);
+  const partner = helper?.name;
   const { from } = await searchParams;
   const open = tickets.filter((t) => !['resolved', 'closed'].includes(t.status));
   const done = tickets.filter((t) => ['resolved', 'closed'].includes(t.status));

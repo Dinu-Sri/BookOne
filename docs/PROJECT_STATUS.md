@@ -1,3 +1,13 @@
+## 2026-12-24 — The reseller's daily work (v2.98.0)
+
+- Partner Hub → Clients → **New client** creates a company for a client and invites its owner; joining accepts the reseller and starts the trial.
+- **Manage** sets a client's package (modules), adds companies and websites, asks for people, and lists every change. The company approves each person and is told of each change. The reseller never sees the books.
+- Client health and tickets now cover a reseller's clients. When the link ends, every module is on again and open tickets go to BookOne.
+- Fixed: invitation links (`/invite/…`) failed to open in the production build, for every company.
+- Launch items: prices name VAT only while BookOne charges it; Control Room → AI opens the tab in its link; the owner's remaining launch steps are in `PRODUCTION_LAUNCH_PLAN.md` section 8.
+- Migration 114, CoreGuard 2.42.0 (G26 part 6, G27, CG-R14; 81 checks).
+- CHG: `docs/changes/CHG-20261224-reseller-daily-work.md`.
+
 ## 2026-12-24 — General journal, and the guide for moving a running business to BookOne (v2.97.0)
 
 - Accounting → Journal → **New entry** posts an accrual or a correction: date, reason, balanced lines. **Reverse** posts the opposite on a chosen date, once. Accounts BookOne keeps itself (money, customers, suppliers, stock, VAT, registers) are not offered, and guard G31 refuses them.

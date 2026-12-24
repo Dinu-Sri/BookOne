@@ -48,7 +48,7 @@ export const ACCESS_LENGTHS = [
 /** The permissions that make a job sensitive (design 8.5): team, settings, banking and payments, danger zone. */
 const SENSITIVE = /^(team\.|company\.[a-z_]+\.write$|accounting\.(cashbook|reconciliation)\.write$|(sales|purchase)\.payments\.write$)/;
 
-export type JobChoice = { id: string; name: string; slug: string; write: boolean; sensitive: boolean };
+export type JobChoice = { id: string; name: string; slug: string; templateKey?: string | null; write: boolean; sensitive: boolean };
 
 /** A company's jobs with what each can do: writes, and the sensitive writes only an owner may hand out. */
 export async function companyJobs(tenantId: string): Promise<JobChoice[]> {
@@ -65,6 +65,7 @@ export async function companyJobs(tenantId: string): Promise<JobChoice[]> {
       id: String(r.id),
       name: String(r.name),
       slug: String(r.slug),
+      templateKey: r.template_key ? String(r.template_key) : null,
       write: writes.length > 0,
       sensitive: writes.some((k) => SENSITIVE.test(k)) || String(r.template_key ?? r.slug) === 'owner',
     };

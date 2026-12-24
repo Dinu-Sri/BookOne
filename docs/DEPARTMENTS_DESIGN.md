@@ -30,7 +30,8 @@ The common shape: one optional tag on each ledger line, defaulted from the docum
 7. **Posted lines are not edited.** Moving an amount to another department is a **department reclassification**: a journal on the same account, one line out of department A and one into department B, net zero per account. It has a reason and is logged (same rule as every correction, decision D2 of the ledger).
 8. **One level of sub-departments** (for example Sales → Colombo sales). Reports can roll sub-departments up.
 9. **Archived departments** cannot be chosen on new entries; their history stays and reports still show them.
-10. **Brands, locations and departments are three separate tags.** A sale can be brand "Perera Paints", location "Kandy shop", department "Retail sales".
+10. **Brands and locations must be filled first (found 2026-12-24, roadmap item 19).** In the test data income and expense lines almost never carry a brand, and the location is mostly on the entry, not the line. DP1 therefore makes every posting path fill `brand_id` and `location_id` beside the department, and fills old lines from their documents where that is certain; lines it cannot place show as "Not set".
+11. **Brands, locations and departments are three separate tags.** A sale can be brand "Perera Paints", location "Kandy shop", department "Retail sales".
 
 ## 4. Data
 

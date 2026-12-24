@@ -250,6 +250,10 @@ test('support partner, ticket, access, escalation, rating and emergency access',
   await checkLayout(one, 'control-levels');
   await open(one, '/control-room/support?tab=hours');
   await checkLayout(one, 'control-hours');
+  // Saved as they are, so other runs keep their hours: the times by priority must stay an object, not text.
+  await one.getByRole('form', { name: 'Support hours' }).getByRole('button', { name: 'Save' }).click();
+  await expect(toast(one)).toContainText(/saved/i, TOAST);
+  expect((await sql<{ kind: string }[]>`SELECT jsonb_typeof(targets) AS kind FROM support_settings WHERE id = 1`)[0]!.kind).toBe('object');
   // The support terms and the day the share starts (not published or set here: neither can be undone).
   await open(one, '/control-room/partners?tab=terms');
   await choose(one, 'Publish a new version', 'Terms', /^Support partner terms/);

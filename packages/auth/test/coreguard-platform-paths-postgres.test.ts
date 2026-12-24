@@ -151,10 +151,15 @@ describe.skipIf(!runPg)('sign-in, workspaces and Control Room on the restricted 
     const token = randomUUID();
     await admin`INSERT INTO tenant_invites (tenant_id, email, role_id, token_hash, status, expires_at, invited_by)
                 VALUES (${alpha}, ${email}, ${role!.id}, ${createHash('sha256').update(token).digest('hex')}, 'pending', now() + interval '1 day', ${seed.companies.alpha.owner.id})`;
-    const { peekInvite, acceptInvite } = await actions('invite-accept');
+    const { peekInvite, continueInvite, acceptInvite } = await actions('invite-accept');
     expect(await peekInvite!('wrong' as never)).toMatchObject({ ok: false });
     expect(await peekInvite!(token as never)).toMatchObject({ ok: true, company: seed.companies.alpha.name, email });
     who.email = email;
+    // Without Continue there is no remembered invitation, so nothing is joined.
+    expect(await acceptInvite!()).toMatchObject({ ok: false });
+    await expect(continueInvite!(form({ token }))).rejects.toThrow('redirect /invite/complete');
+    expect(await acceptInvite!()).toMatchObject({ ok: true });
+    // The sign-in page can finish twice; the second time changes nothing.
     expect(await acceptInvite!()).toMatchObject({ ok: true });
     expect((await userRow(email)).active_tenant_id).toBe(alpha);
     expect((await admin`SELECT status FROM tenant_invites WHERE email = ${email}`)[0]!.status).toBe('accepted');

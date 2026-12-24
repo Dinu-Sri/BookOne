@@ -15,6 +15,7 @@ import {
   type PlatformInvoiceRow,
   type PlatformPaymentRow,
 } from '@/lib/platform-invoices';
+import { tellClientEvents } from '@/lib/reseller-work';
 import { tellResellerChanges } from '@/lib/resellers';
 import { tellCompanySide } from '@/lib/support-links';
 
@@ -378,6 +379,9 @@ export async function runResellersOnce(): Promise<{ invoices: number; failures: 
   try {
     await sqlp()`SELECT public.reseller_sweep()`;
     await tellResellerChanges();
+    // Tickets of a reseller that no longer answers go to BookOne; changes it made are told (migration 114).
+    await sqlp()`SELECT public.reseller_tickets_home()`;
+    await tellClientEvents();
     await tellOverdue();
     if (!(await invoiceSettings()).billingTenantId) return { invoices, failures };
     const attempt = async (what: string, fn: () => Promise<unknown>) => {

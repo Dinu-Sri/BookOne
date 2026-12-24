@@ -110,6 +110,12 @@ test('welcome discount, fraud review, adjustments and the printable statement', 
   test.setTimeout(300_000);
   await makeReferrer();
   await makeReferredCompany();
+
+  // The partner's link, with campaign tags: the visit is counted with its tags.
+  const link = `E2E${tag.toUpperCase()}`;
+  const visit = await page.request.get(`/r/${link}?utm_source=facebook&utm_campaign=avurudu`, { maxRedirects: 0 });
+  expect(new URL(visit.headers().location!).searchParams.get('ref')).toBe(link);
+  expect((await sql<{ utm: unknown }[]>`SELECT utm FROM referral_clicks WHERE partner_id = ${partnerId}`).map((c) => c.utm)).toEqual([{ utm_source: 'facebook', utm_campaign: 'avurudu' }]);
   const [me] = await sql<{ id: string }[]>`SELECT id FROM auth_users WHERE lower(email) = ${owner.email.toLowerCase()}`;
   await login(page, owner.email, owner.password);
 

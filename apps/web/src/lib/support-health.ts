@@ -2,9 +2,9 @@ import 'server-only';
 import { platformSql } from '@bookone/db';
 
 /**
- * Client health (docs/PARTNER_PROGRAMME_DESIGN.md 10.5): what a support partner sees of a company it supports without any
+ * Client health (docs/PARTNER_PROGRAMME_DESIGN.md 10.5): what a support partner sees of a company it supports, or a reseller of one it manages, without any
  * access to its books: the subscription, counts and dates, never an amount, a name or a document of the books. Only while
- * the support link is active. The company reads the same list on Company → Support partner.
+ * the link is active. The company reads the same list on Company → Support partner.
  */
 const sqlp = () => platformSql();
 const iso = (v: unknown): string | null => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
@@ -46,7 +46,7 @@ export async function supportedHealth(partnerId: string): Promise<ClientHealth[]
            EXISTS (SELECT 1 FROM bank_reconciliation_sessions r WHERE r.tenant_id = t.id) AS has_reconciliation,
            doc.week AS doc_week, doc.month AS doc_month, ppl.week AS people_week, ppl.month AS people_month,
            f.critical, f.high, f.other, k.open, k.late
-      FROM support_links l
+      FROM public.partner_helped_companies(${partnerId}::uuid) l
       JOIN tenants t ON t.id = l.tenant_id
       LEFT JOIN LATERAL public.tenant_access_detail(t.id) d ON true
       LEFT JOIN platform_subscriptions s ON s.id = public.tenant_subscription_id(t.id)
@@ -61,7 +61,6 @@ export async function supportedHealth(partnerId: string): Promise<ClientHealth[]
                            FROM coreguard.findings x WHERE x.tenant_id = t.id AND x.status = 'open') f ON true
       LEFT JOIN LATERAL (SELECT count(*)::int AS open, count(*) FILTER (WHERE y.fix_due < now() OR (y.first_responded_at IS NULL AND y.first_due < now()))::int AS late
                            FROM support_tickets y WHERE y.tenant_id = t.id AND y.status NOT IN ('resolved', 'closed')) k ON true
-     WHERE l.partner_id = ${partnerId}::uuid AND l.status = 'active'
      ORDER BY t.name`;
   const list = rows.map(toHealth);
   const rank = { danger: 0, warning: 1, success: 2 };

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { RESELLER_LINK_STATUS, ROLE_STATUS } from '@bookone/partners';
 import { applyForResellerAction, inviteClientAction, stopClientAction, withdrawInvitationAction } from '@/app/actions/resellers';
 import { useSupportWrite } from '@/components/support/use-write';
+import { resendOwnerInvitationAction } from '@/app/actions/reseller-work';
 import { askText } from '@/components/ui/ask';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { PagedTable } from '@/components/ui/paged-table';
@@ -125,7 +126,7 @@ export function ResellerClients({
     <section className="ux-card" aria-label="Companies you bill">
       <div className="ux-card-head">
         <h2>Companies you bill</h2>
-        <span>{next?.clients ? `Next invoice from BookOne on ${longDate(next.on)}: ${formatPriceText(next.amount)} + VAT` : 'They pay you; you pay BookOne'}</span>
+        <span>{next?.clients ? `Next invoice from BookOne on ${longDate(next.on)}: ${formatPriceText(next.amount)} before VAT` : 'They pay you; you pay BookOne'}</span>
       </div>
       <div className="ux-card-body stack" style={{ gap: 16 }}>
         {live.length ? (
@@ -144,6 +145,8 @@ export function ResellerClients({
                 <td className="asset-wrap">
                   {l.tenantName}
                   {l.note ? <div className="muted-line">{l.note}</div> : null}
+                  {l.status === 'proposed' && l.createdCompany ? <div className="muted-line">Waits for its owner to join</div> : null}
+                  {l.status === 'active' && !l.manages ? <div className="muted-line">Its owner has not let you manage its package yet (Company → Subscription)</div> : null}
                 </td>
                 <td>{l.subscription && l.status === 'active' ? <Badge tone={subscriptionStatusTone(l.subscription)}>{subscriptionStatusLabel(l.subscription)}</Badge> : '—'}</td>
                 <td>
@@ -154,6 +157,16 @@ export function ResellerClients({
                   {l.endsOn ? ` until ${longDate(l.endsOn)}` : ''}
                 </td>
                 <td className="hub-row-actions">
+                  {canDecide && l.status === 'proposed' && l.createdCompany ? (
+                    <Button variant="ghost" type="button" disabled={busy} onClick={() => void write(resendOwnerInvitationAction, { linkId: l.id })}>
+                      Send again
+                    </Button>
+                  ) : null}
+                  {canDecide && l.status === 'active' && l.manages ? (
+                    <Link className="button secondary" href={`/hub/clients/${l.tenantId}`}>
+                      Manage
+                    </Link>
+                  ) : null}
                   {canDecide && l.status === 'proposed' ? (
                     <Button variant="ghost" type="button" disabled={busy} onClick={() => void write(withdrawInvitationAction, { linkId: l.id })}>
                       Withdraw
@@ -169,8 +182,19 @@ export function ResellerClients({
             ))}
           />
         ) : (
-          <p className="muted-line">None yet. Invite a company below; you bill it once its owner accepts.</p>
+          <p className="muted-line">None yet. Create a company for a new client, or invite one that uses BookOne already.</p>
         )}
+        {canDecide ? (
+          <div className="ux-row reseller-new">
+            <div className="ux-row-text">
+              <strong>New to BookOne?</strong>
+              <span>Create the client&apos;s company here. Its owner joins from an email.</span>
+            </div>
+            <Link className="button primary" href="/hub/clients/new">
+              New client
+            </Link>
+          </div>
+        ) : null}
         {canDecide ? (
           <form
             className="stack"
@@ -185,7 +209,7 @@ export function ResellerClients({
             }}
           >
             <div className="hub-grid">
-              <TextField id="client-email" label="Invite a company: its owner's email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={320} />
+              <TextField id="client-email" label="Uses BookOne already? Its owner's email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={320} />
               <TextField id="client-note" label="Message (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="For example: your price a month" />
             </div>
             <div className="support-actions">

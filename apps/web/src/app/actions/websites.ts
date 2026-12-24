@@ -26,6 +26,7 @@ import { getTenantInfo } from '@/app/actions/workspace';
 import { jobCanWrite } from '@/lib/access';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { probeModuleWriteDetail } from '@/lib/module-access';
+import { companyPackage } from '@/lib/reseller-work';
 import { previewLink, shopOrigin, storefrontApiEnabled } from '@/lib/storefront-api';
 import {
   auditWebsite,
@@ -108,6 +109,12 @@ export async function createWebsite(input: { brandId: string; templateId: string
     if (!UUID.test(input.locationId)) fields.locationId = 'Choose the location orders take stock from.';
     if (Object.keys(fields).length) return { ok: false, error: 'Check the marked fields.', fields };
     const siteName = (name as { name: string }).name;
+
+    // A reseller's client has the websites its reseller pays for: one, and each it added (migration 114).
+    const pack = await companyPackage(user.tenantId);
+    if (pack?.manages && pack.websites.open >= pack.websites.slots) {
+      return { ok: false, error: `Your package has ${pack.websites.slots === 1 ? 'one website' : `${pack.websites.slots} websites`}. Ask ${pack.reseller} to add another.` };
+    }
 
     return await withTenantContext(user.tenantId, () =>
       db().transaction(async (): Promise<Result<{ id: string; host: string }>> => {

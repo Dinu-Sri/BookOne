@@ -9,12 +9,12 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 
 | File | Uses | Why it cannot run inside one company |
 |---|---|---|
-| `apps/web/src/app/actions/company-settings.ts` | 4 | An owner creates an additional company, or opens another company they belong to. |
+| `apps/web/src/app/actions/company-settings.ts` | 5 | An owner creates an additional company, or opens another company they belong to; the list of the signed-in person's own companies. |
 | `apps/web/src/app/actions/coreguard.ts` | 4 | Health check: asks for checks, notes and waivers on findings of any company (super admin only). |
 | `apps/web/src/app/actions/document-print.ts` | 1 | A shared document link: finds the company of the link's secret token. The document itself is read in that company. |
 | `apps/web/src/app/actions/entity-lifecycle.ts` | 2 | Incorporation: a free name for the new company, then the new company, its owner and the archived one in one transaction. |
 | `apps/web/src/app/actions/expert-review-admin.ts` | 10 | Expert review of the golden companies: invites, standards library, disputes and sign-offs. Platform tables, no company data (super admin only). |
-| `apps/web/src/app/actions/invite-accept.ts` | 7 | Accepting an invite: the person does not belong to the company yet. |
+| `apps/web/src/app/actions/invite-accept.ts` | 9 | Accepting an invite: the person does not belong to the company yet. The first owner of a company a reseller created accepts the reseller by joining (migration 114). |
 | `apps/web/src/app/actions/platform-ai.ts` | 1 | Control Room → AI: platform AI tables (providers, keys, models, defaults) and every company's AI usage and limits (super admin only). |
 | `apps/web/src/app/actions/platform.ts` | 6 | Control Room lists, audit history and new companies (super admin only). |
 | `apps/web/src/app/actions/review-portal.ts` | 5 | Expert review: a reviewer signs in and records decisions. Reviewers are not company users; platform tables only. |
@@ -38,6 +38,8 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/lib/support-share.ts` | 1 | The support share's start day and the quality reviews (migration 108, guard G26 part 5), which belong to BookOne and a partner, not to a company; Control Room, Hub → Tickets → Quality and the housekeeping. |
 | `apps/web/src/lib/reseller-invoices.ts` | 1 | BookOne's wholesale invoices to resellers, their payments and credits (migration 109, guard G26 part 6): they belong to BookOne and a partner; Control Room, Partner Hub → Payouts and the billing job. Postings go through the ordinary sales invoice, receipt and sales return of the billing company. |
 | `apps/web/src/lib/resellers.ts` | 1 | Links between a reseller and its clients (migration 109, guard G26 part 6), which neither owns alone; Company → Subscription, the Partner Hub and the billing job. |
+| `apps/web/src/lib/reseller-work.ts` | 3 | A reseller's daily work (migration 114, guards G26 part 6 and G27): a client company nobody is in yet, its package, add-ons and people requests, which join a partner and a company; Partner Hub, Company → Team and Subscription. Never a figure of the books. |
+| `apps/web/src/lib/new-company.ts` | 2 | A new company before anyone is in it: its settings, accounts and a free short name. |
 | `apps/web/src/lib/support-links.ts` | 1 | Support partners (migration 107, guard G27): the directory, invitations and links between a company and a partner, which neither owns alone; Company → Support partner, the Partner Hub and the housekeeping. |
 | `apps/web/src/lib/support-tickets.ts` | 1 | Support tickets (migration 107, guard G27): read and written by the company, its support partner and BookOne; each read is limited to what that side may see. |
 | `packages/auth/src/auth.ts` | 1 | Better Auth's own tables (sign-in, sessions). |

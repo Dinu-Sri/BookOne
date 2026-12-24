@@ -15,7 +15,8 @@ const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
 const CREATORS = [
   'packages/auth/src/session.ts',
   'apps/web/src/app/actions/platform.ts',
-  'apps/web/src/app/actions/company-settings.ts',
+  // Company details → Add a company, and a reseller's new client (v2.98.0).
+  'apps/web/src/lib/new-company.ts',
   'apps/web/src/app/actions/entity-lifecycle.ts',
 ];
 
@@ -27,7 +28,7 @@ describe('new companies start on FIFO (D1)', () => {
   it.each(CREATORS)('%s inserts the inventory settings row with the company', (file) => {
     const src = read(file);
     expect(src).toMatch(/\.insert\(tenants\)/);
-    expect(src).toMatch(/insert\(inventorySettings\)\.values\(\{ tenantId: [\w.]+, \.\.\.(\(soleStock \?\? )?NEW_COMPANY_INVENTORY_SETTINGS/);
+    expect(src).toMatch(/insert\(inventorySettings\)\.values\(\{ tenantId(: [\w.]+)?, \.\.\.(\(soleStock \?\? )?NEW_COMPANY_INVENTORY_SETTINGS/);
   });
 
   it('no other app code inserts a tenant', () => {

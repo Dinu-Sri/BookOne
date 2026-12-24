@@ -60,7 +60,7 @@ export default async function ControlRoomBillingPage() {
               <p className="cr-billing-head">
                 <span>
                   Licence <strong>{licence ? formatPriceText(licence.amount) : '—'}</strong> a month
-                  {wholesale ? <> · partners {formatPriceText(wholesale.amount)}</> : null} + VAT
+                  {wholesale ? <> · partners {formatPriceText(wholesale.amount)}</> : null}, before VAT
                 </span>
                 <span>
                   <Badge tone="success">{count('active')} active</Badge> <Badge tone="info">{count('trial')} on trial</Badge>{' '}

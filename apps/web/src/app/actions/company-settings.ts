@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { DEFAULT_CHART_OF_ACCOUNTS, classifiedSeedValues } from '@bookone/accounting';
 import { requireTenantContext, seedJobsForTenant } from '@bookone/auth';
 import {
   accounts,
@@ -14,9 +13,7 @@ import {
   db,
   eq,
   and,
-  inventorySettings,
   isNull,
-  NEW_COMPANY_INVENTORY_SETTINGS,
   or,
   sql,
   asc,
@@ -39,6 +36,8 @@ import {
   platformDb,
   withTenantContext,
 } from '@bookone/db';
+import { insertNewCompany } from '@/lib/new-company';
+import { companyPackage } from '@/lib/reseller-work';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
 import { AttachmentRuleError, changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
 import { assertModuleWrite } from '@/lib/module-access';
@@ -298,7 +297,8 @@ export async function getCompanySettingsData(): Promise<CompanySettingsData> {
       .where(and(eq(locations.tenantId, user.tenantId), isNull(locations.voidedAt)))
       .orderBy(asc(locations.name));
 
-    const companyRows = await db()
+    // Every company of the signed-in person: row security shows only the open one, so this asks the platform login for their own.
+    const companyRows = await platformDb()
       .select({
         id: tenants.id,
         name: tenants.name,
@@ -307,7 +307,7 @@ export async function getCompanySettingsData(): Promise<CompanySettingsData> {
       })
       .from(tenantMemberships)
       .innerJoin(tenants, eq(tenants.id, tenantMemberships.tenantId))
-      .where(and(eq(tenantMemberships.userId, user.id), isNull(tenantMemberships.voidedAt), isNull(tenants.voidedAt)))
+      .where(and(eq(tenantMemberships.userId, user.id), eq(tenantMemberships.status, 'active'), eq(tenantMemberships.kind, 'member'), isNull(tenantMemberships.voidedAt), isNull(tenants.voidedAt)))
       .orderBy(asc(tenants.name));
 
     return {
@@ -935,62 +935,27 @@ export async function createCompany(formData: FormData): Promise<void> {
 
   const [slugExists] = await platformDb().select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, parsed.slug)).limit(1);
   if (slugExists) throw new Error('Company slug already exists.');
+  const pack = await companyPackage(user.tenantId);
+  if (pack) throw new Error(`${pack.reseller} bills you for BookOne. Ask it to add another company.`);
 
   let createdId: string | null = null;
   await platformDb().transaction(async (tx) => {
-    const [createdTenant] = await tx
-      .insert(tenants)
-      .values({
-        name: parsed.name.trim(),
-        slug: parsed.slug,
-        plan: 'starter',
-        entityKind: 'company',
-        rbacEnforced: true,
-        modules: modulesForPlan('starter'),
-      })
-      .returning({ id: tenants.id });
-
-    if (!createdTenant) throw new Error('Could not create company.');
-    createdId = createdTenant.id;
-
-    await tx.insert(tenantMemberships).values({
-      tenantId: createdTenant.id,
-      userId: user.id,
-      role: 'owner',
-      status: 'active',
-    });
-
-    await tx.insert(companyProfiles).values({
-      tenantId: createdTenant.id,
-      legalName: parsed.name.trim(),
-      country: parsed.country.trim(),
-      baseCurrency: parsed.baseCurrency.trim().toUpperCase(),
-      timezone: 'Asia/Colombo',
-    });
-
-    await tx.insert(taxProfiles).values({ tenantId: createdTenant.id });
-    // D1 (2026-12-21): a new company values stock by FIFO, an LKAS 2 method.
-    await tx.insert(inventorySettings).values({ tenantId: createdTenant.id, ...NEW_COMPANY_INVENTORY_SETTINGS });
-
-    await tx.insert(accounts).values(
-      DEFAULT_CHART_OF_ACCOUNTS.map((account) => ({
-        tenantId: createdTenant.id,
-        ...classifiedSeedValues(account),
-      })),
-    );
+    const newId = await insertNewCompany(tx, { name: parsed.name, slug: parsed.slug, country: parsed.country, baseCurrency: parsed.baseCurrency, modules: modulesForPlan('starter') });
+    createdId = newId;
+    await tx.insert(tenantMemberships).values({ tenantId: newId, userId: user.id, role: 'owner', status: 'active' });
 
     await tx.insert(auditLog).values({
-      tenantId: createdTenant.id,
+      tenantId: newId,
       userId: user.id,
       action: 'CREATE',
       tableName: 'tenants',
-      recordId: createdTenant.id,
+      recordId: newId,
       newValues: { name: parsed.name, slug: parsed.slug },
       notes: 'Created additional company and seeded chart of accounts.',
     });
 
     // P0b: the new company is an extra company on the subscription of the company it was made from (design 6.6).
-    await attachExtraCompany(tx, user.tenantId, createdTenant.id, user.id);
+    await attachExtraCompany(tx, user.tenantId, newId, user.id);
   });
 
   if (createdId) {

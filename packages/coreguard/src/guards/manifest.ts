@@ -149,6 +149,12 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g30_tax_invoice_goods', 'business_document_lines', '111'),
   t('cg_g31_general_journal', 'journal_lines', '113'),
   t('cg_g31_no_stock', 'inventory_movements', '113'),
+  t('cg_g27_reseller_manages', 'reseller_links', '114'),
+  t('cg_g27_reseller_link_over', 'reseller_links', '114'),
+  t('cg_g27_reseller_modules_off', 'reseller_modules_off', '114'),
+  t('cg_g26_reseller_items', 'platform_subscription_items', '114'),
+  t('cg_g27_partner_invites', 'tenant_invites', '114'),
+  t('cg_g27_reseller_client_events', 'reseller_client_events', '114'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -288,6 +294,12 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('general_journal_refusal', '113'),
   f('trg_g31_general_journal', '113'),
   f('trg_g31_no_stock', '113'),
+  f('trg_g27_reseller_manages', '114'),
+  f('trg_g27_reseller_link_over', '114'),
+  f('trg_g27_reseller_modules_off', '114'),
+  f('trg_g26_reseller_items', '114'),
+  f('trg_g27_partner_invites', '114'),
+  f('trg_g27_reseller_client_events', '114'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

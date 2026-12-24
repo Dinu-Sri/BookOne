@@ -62,6 +62,7 @@ export const STEP2_MIGRATIONS = [
   '111_tax_invoice_exempt_goods.sql',
   '112_original_number.sql',
   '113_general_journal.sql',
+  '114_reseller_daily_work.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

@@ -12,7 +12,8 @@ import { isPlatformAdmin } from '@/lib/platform-admin';
 export const metadata = { title: 'AI · Control Room' };
 
 /** Control Room → AI (docs/AI_AGENTS_DESIGN.md section 8.5): the platform's AI switch, providers, models, defaults and companies. */
-export default async function ControlRoomAiPage() {
+export default async function ControlRoomAiPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   let tenant;
   try {
     tenant = await getTenantInfo();
@@ -32,6 +33,7 @@ export default async function ControlRoomAiPage() {
         <h1 className="sr-only">AI</h1>
         <ScreenTabs
           label="AI"
+          initial={tab}
           head={
             <div className="screen-head">
               <p className="cr-ai-head-sum">

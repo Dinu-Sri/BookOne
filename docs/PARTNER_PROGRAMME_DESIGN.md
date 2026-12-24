@@ -876,6 +876,7 @@ A reseller buys BookOne at a wholesale price and sells it to its clients at its 
 
 ### 11.5 Reseller access to clients
 
+- **As built (v2.98.0): no grant.** The reseller's authority is the link itself, once the company agreed to it, and it works from the Hub only. Rules: 11.10. What follows is the first design:
 - **Reseller admin grant**, standing while the link lasts: manage the client's users and invites; see subscription status, add-ons and AI credit use; **switch modules on or off** for the client's package (6.8); add or remove add-ons. **No books.**
 - Books access only with a support or engagement grant the client approves (section 8), as for any partner.
 
@@ -932,6 +933,17 @@ Settings → Subscription shows the reseller and its contact, the package and ad
 7. **Prices.** Each line uses the wholesale price in force on the first day it covers. No AI pack is ever on a reseller's invoice.
 8. **No commission.** A payment by a reseller earns no referral commission and no support share. The referral attribution ends when billing moves (`moved_to_reseller`).
 9. **Reseller overdue.** The client's access never follows the reseller's debt. From 30 days overdue the client is told and can move to direct billing at once; from 60 days, or when the partnership ends, every client moves to direct billing with 30 days before any reminder step.
+
+### 11.10 The reseller's daily work (P3b, as built in v2.98.0)
+
+1. **Authority is the link.** `reseller_links.manages` is set when an owner or admin of the company accepts the reseller; a link accepted before v2.98.0 starts without it, and the owner can agree later in Company → Subscription. It ends with the link. An access grant for a reseller admin is refused: the reseller manages the client from outside and never enters the books. Only the reseller's owners and admins do so.
+2. **Package.** Sales, Purchase, Inventory, POS, Rental, Fixed assets and E-commerce can be in or out, for the client and its extra companies. HR and AI are not the reseller's. A module does not leave while a cashier has a shift open there or its website takes orders. Whatever the reseller left out is on again when the link ends. The wholesale price does not depend on modules (D11).
+3. **Add-ons.** On a subscription a reseller pays for, only the reseller adds an extra company or website: it gets the bill. The client's owners own a new company. An extra company leaves the bill once it is closed; a website place once it is not in use. A managed client has one website and each one its reseller added.
+4. **A new client company.** The reseller gives the name, the owner's email, the package and a message. The company waits on trial with nobody in it. The owner's email names the reseller, what it may do and what it cannot see; joining is accepting. The free trial starts that day, in full. A company nobody joins is put away when the invitation is withdrawn or lapses (30 days). At most 20 wait at a time.
+5. **People.** The reseller sees who is in the company and the job of each, and asks to add a person; an owner or admin of the company approves. Never an owner or admin job, and never one of the reseller's own people, because that would open the books. Changing and removing people stays with the company (narrower than 11.5, which gave this to the reseller).
+6. **Tickets.** The first line is the company's support partner, else the reseller that manages it, billing questions included. Complaints about the partner go to BookOne only. When the link ends or the reseller is suspended, its open tickets go to BookOne.
+7. **Told.** Every change is kept in `reseller_client_events`, listed to the reseller, and told to the company's owners and admins by email.
+8. **Checks.** Guards G26 part 6 and G27 (migration 114); CG-R14 looks again every day.
 
 ## 12. Programme D: the services marketplace
 
@@ -1821,6 +1833,13 @@ The Partner Hub has its own help: programme rules, payouts and withholding, the 
 - **The new check is CG-R13**; CG-R08 is unchanged.
 - **Minimum clients** (5 within 6 months) is written in the terms and checked by hand.
 - **The terms are placeholder text** until the lawyer approves them. Control Room → Partners → Terms publishes the next version.
+
+**As built, v2.98.0 (migration 114, P3b):** creating a client company, packages, add-ons, people requests, client health and first-line tickets for resellers (`docs/changes/CHG-20261224-reseller-daily-work.md`). The rules are in 11.10. Differences from the design:
+- **No reseller admin grant**: the accepted link is the authority (11.10, 1).
+- **The company approves each person** its reseller asks for, and changes and removes people itself (11.10, 5).
+- **AI credit use** is in Client health, not on the client's page.
+- **Entity kind** is not asked: a client company created from the Hub is a company.
+- **AgentBridge** does not offer any of this.
 
 P1 can launch with BookOne's six partners as the first referrers while P2 is built. P4 launches with the six partners as the first providers.
 

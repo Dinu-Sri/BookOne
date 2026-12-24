@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserPlus } from 'lucide-react';
@@ -237,6 +237,7 @@ export function TeamPeopleScreen({
   seats,
   history,
   teams = [],
+  asked,
   createAction,
   inviteAction,
   revokeAction,
@@ -247,6 +248,8 @@ export function TeamPeopleScreen({
   seats: { used: number; cap: number };
   history: HistoryRow[];
   teams?: Team[];
+  /** People the company's reseller asked to add. */
+  asked?: ReactNode;
   createAction: (formData: FormData) => Promise<{ ok: boolean; error?: string; message?: string }>;
   inviteAction: (formData: FormData) => Promise<{ ok: boolean; error?: string; message?: string; url?: string }>;
   revokeAction: (formData: FormData) => Promise<void>;
@@ -292,6 +295,8 @@ export function TeamPeopleScreen({
               ))}
             </ul>
           </section>
+
+          {asked}
 
           {invites.length ? (
             <section className="ux-card" aria-labelledby="ppl-inv-title">

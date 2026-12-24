@@ -26,9 +26,9 @@ export default async function HubClientsPage() {
   for (const c of clients) jobs[c.tenantId] = await companyJobs(c.tenantId);
   const [links, me] = await Promise.all([partnerLinks(p.partnerId), hubPartner(p.partnerId, ctx.user.userId)]);
   const supports = me?.roles.some((r) => r.role === 'support' && r.status === 'active') ?? false;
-  const health = supports ? await supportedHealth(p.partnerId) : [];
   // A suspended reseller still sees the clients it bills; it invites no new ones.
   const resells = me?.roles.find((r) => r.role === 'reseller' && ['active', 'suspended'].includes(r.status)) ?? null;
+  const health = supports || resells ? await supportedHealth(p.partnerId) : [];
   const billed = resells ? await resellerClients(p.partnerId) : [];
   const next = resells && hubCan(p.hubRole, 'money') ? await nextResellerInvoice(p.partnerId).catch(() => null) : null;
   const decides = ctx.user.twoFactor && p.status === 'active' && ['owner', 'admin'].includes(p.hubRole);
@@ -42,12 +42,10 @@ export default async function HubClientsPage() {
         canWork={canWork}
         reseller={resells ? <ResellerClients links={billed} next={next} canDecide={decides && resells.status === 'active'} /> : null}
         support={
-          supports ? (
-            <>
-              <ClientHealthList rows={health} />
-              <SupportCompanies links={links} canDecide={decides} />
-            </>
-          ) : null
+          <>
+            <ClientHealthList rows={health} />
+            {supports ? <SupportCompanies links={links} canDecide={decides} /> : null}
+          </>
         }
         why={
           !ctx.user.twoFactor

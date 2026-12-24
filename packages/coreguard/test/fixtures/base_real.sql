@@ -89,3 +89,9 @@ CREATE UNIQUE INDEX tenant_memberships_user_alive_uidx ON tenant_memberships (te
 CREATE TABLE audit_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, user_id uuid NOT NULL, action varchar(50) NOT NULL,
   table_name varchar(100) NOT NULL, record_id uuid NOT NULL, old_values jsonb, new_values jsonb, ip_address varchar(45), notes text,
   created_at timestamptz NOT NULL DEFAULT now());
+-- Invitations and cashier shifts, with BookOne's real columns (reseller daily work, migration 114, reads them).
+CREATE TABLE tenant_invites (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), email varchar(320) NOT NULL,
+  role_id uuid NOT NULL REFERENCES tenant_roles(id), invited_by uuid REFERENCES users(id), token_hash varchar(64) NOT NULL, status varchar(20) NOT NULL DEFAULT 'pending',
+  expires_at timestamptz NOT NULL, accepted_at timestamptz, accepted_user_id uuid REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE TABLE pos_shifts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), status varchar(20) NOT NULL DEFAULT 'open');

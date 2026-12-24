@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { TicketForm } from '@/components/support/ticket-form';
-import { companyLinks } from '@/lib/support-links';
+import { firstHelper } from '@/lib/reseller-work';
 
 export const metadata = { title: 'New ticket' };
 export const dynamic = 'force-dynamic';
@@ -16,11 +16,11 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
   }
   if (tenant.externalAccess) redirect('/?denied=1');
   const { from } = await searchParams;
-  const partner = (await companyLinks(tenant.id)).find((l) => l.status === 'active');
+  const helper = await firstHelper(tenant.id);
   return (
     <BookOneShell active="Get help" tenant={tenant}>
       <div className="workspace ux-page">
-        <TicketForm side="company" base="/help" page={from?.startsWith('/') ? from : undefined} partnerName={partner?.partnerName ?? null} />
+        <TicketForm side="company" base="/help" page={from?.startsWith('/') ? from : undefined} partnerName={helper?.name ?? null} viaReseller={helper?.reseller} />
       </div>
     </BookOneShell>
   );

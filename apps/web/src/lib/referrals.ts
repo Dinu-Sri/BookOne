@@ -152,7 +152,7 @@ export async function recordReferralVisit(rawCode: string, visitorId: string, ut
     const visitor = createHash('sha256').update(`bookone-visit:${visitorId}`).digest('hex');
     await sqlp()`
       INSERT INTO referral_clicks (code_id, partner_id, visitor_hash, utm)
-      SELECT ${String(c.id)}::uuid, ${String(c.partner_id)}::uuid, ${visitor}, ${Object.keys(utm).length ? sqlp().json(utm) : null}
+      SELECT ${String(c.id)}::uuid, ${String(c.partner_id)}::uuid, ${visitor}, ${Object.keys(utm).length ? JSON.stringify(utm) : null}::text::jsonb
        WHERE NOT EXISTS (SELECT 1 FROM referral_clicks WHERE code_id = ${String(c.id)}::uuid AND visitor_hash = ${visitor}
                            AND landed_at > now() - interval '1 day')`;
     return code;

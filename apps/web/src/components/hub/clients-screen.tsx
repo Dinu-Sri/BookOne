@@ -95,7 +95,7 @@ export function ClientsScreen({
   jobs: Record<string, JobChoice[]>;
   canWork: boolean;
   why: string | null;
-  /** The companies it supports (a support partner). */
+  /** The health of the companies it helps, and those it supports (a support partner). */
   support?: ReactNode;
   /** The companies it bills (a reseller). */
   reseller?: ReactNode;

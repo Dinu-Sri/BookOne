@@ -1,6 +1,6 @@
 # BookOne — remaining product work (after Phase 5 + switcher)
 
-> Last updated: 2026-12-24. Owner order: production launch and P3b, then departments with reports by brand, location and department (items 14 and 19), then the partner marketplace (P4). (v2.88.0 resellers and wholesale billing, P3a; next: P3b, the reseller's daily work, see `HANDOFF.md`; production launch: `PRODUCTION_LAUNCH_PLAN.md`)  
+> Last updated: 2026-12-24. Owner order: production launch and P3b, then departments with reports by brand, location and department (items 14 and 19), then the partner marketplace (P4). P3b is built (v2.98.0). The launch now waits for the owner's steps: `PRODUCTION_LAUNCH_PLAN.md` section 8. Next to build: departments (14) with 19.  
 > Companion: `ENTITY_TIERS_AND_TAX_ARCHITECTURE.md`, `ENTITY_UX_FLOWS.md`
 
 ## Next, in this order (owner decision 2026-12-08, after v2.46.0)

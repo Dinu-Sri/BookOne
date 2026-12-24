@@ -209,7 +209,7 @@ export function SubscriptionPanel({
         <label>Billing</label>
         <div>
           {sub.reseller ? `Through ${sub.reseller.name} (reseller), on its wholesale invoice` : sub.status === 'complimentary' ? 'Not billed (complimentary)' : sub.billingPeriod === 'year' ? 'Yearly' : 'Monthly'}
-          {!sub.reseller && sub.status !== 'complimentary' && sub.licencePrice ? ` · licence ${formatPriceText(sub.licencePrice.amount)} ${periodLabel(sub.licencePrice.period)} + VAT` : ''}
+          {!sub.reseller && sub.status !== 'complimentary' && sub.licencePrice ? ` · licence ${formatPriceText(sub.licencePrice.amount)} ${periodLabel(sub.licencePrice.period)} before VAT` : ''}
         </div>
       </div>
 

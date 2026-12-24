@@ -11,7 +11,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { TextAreaField, TextField } from '@/components/ui/text-field';
 
 /** Get help → New ticket, and Partner Hub → Tickets → New ticket for a company the partner supports (design 10.4). */
-export function TicketForm({ side, base, companies, page, partnerName }: { side: 'company' | 'partner'; base: string; companies?: { value: string; label: string }[]; page?: string; partnerName: string | null }) {
+export function TicketForm({ side, base, companies, page, partnerName, viaReseller = false }: { side: 'company' | 'partner'; base: string; companies?: { value: string; label: string }[]; page?: string; partnerName: string | null; viaReseller?: boolean }) {
   const router = useRouter();
   const { write, busy } = useSupportWrite();
   const [tenantId, setTenantId] = useState(companies?.[0]?.value ?? '');
@@ -21,7 +21,7 @@ export function TicketForm({ side, base, companies, page, partnerName }: { side:
   const [description, setDescription] = useState('');
   const [recordingUrl, setRecordingUrl] = useState('');
   const [files, setFiles] = useState<File[]>([]);
-  const toBookOne = category === 'billing' || category === 'partner' || !partnerName;
+  const toBookOne = (category === 'billing' && !viaReseller) || category === 'partner' || !partnerName;
   return (
     <form
       className="ux-card support-form"
@@ -36,7 +36,7 @@ export function TicketForm({ side, base, companies, page, partnerName }: { side:
     >
       <div className="ux-card-head">
         <h2>New ticket</h2>
-        <span>{side === 'partner' ? 'For a company you support' : toBookOne ? 'BookOne support answers this' : `${partnerName}, your support partner, answers this`}</span>
+        <span>{side === 'partner' ? 'For a company you support or bill' : toBookOne ? 'BookOne support answers this' : `${partnerName}, your ${viaReseller ? 'reseller' : 'support partner'}, answers this`}</span>
       </div>
       <div className="ux-card-body stack" style={{ gap: 12 }}>
         <div className="hub-grid">

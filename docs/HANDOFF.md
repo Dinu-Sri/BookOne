@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.97.0** (general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.41.0**; last migration **113_general_journal.sql**.
+- **Product version 2.98.0** (the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.42.0**; last migration **114_reseller_daily_work.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.98.0 | P3b the reseller's daily work: New client from the Hub, packages, add-ons, people the company approves, client health and first-line tickets for resellers; VAT named with prices only while BookOne charges it; G26 part 6, G27, CG-R14 | 114 | `CHG-20261224-reseller-daily-work.md` |
 | 2.97.0 | General journal: post and reverse adjustments, never on accounts BookOne keeps itself (guard G31); help guide for companies moving in; roadmap item 18 S4 | 113 | `CHG-20261224-general-journal.md` |
 | 2.96.0 | A past sales invoice keeps its paper number, used once in a company, searchable and printed; Post and add next; roadmap item 18 S3 | 112 | `CHG-20261224-paper-invoice-numbers.md` |
 | 2.95.0 | Products from an Excel or CSV file with opening stock: preview, all or nothing, the same save function as the product form; roadmap item 18 S2 | — | `CHG-20261224-product-import.md` |
@@ -45,14 +46,18 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 Older history: `docs/TASK_LOG.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP_REMAINING.md`.
 
-## 2. Next: P3b, the reseller's daily work
+## 2. Next: departments, with reports by brand, location and department
+
+Owner order (2026-12-24): production launch and P3b, then departments (roadmap item 14, `DEPARTMENTS_DESIGN.md`) with item 19, then the marketplace P4 (item design: `PARTNER_PROGRAMME_DESIGN.md` section 12). P3b is built (v2.98.0). The launch waits for the owner: `PRODUCTION_LAUNCH_PLAN.md` section 8. SLFRS 18 (item 20, `SLFRS18_PRESENTATION_DESIGN.md`) must be ready before years that begin on 1 January 2027 are reported.
+
+How the partner programme stands:
 
 The owner asked for P2 and P3 together (2026-12-21); they ship one after another. P2a (v2.85.0) is built; as-built notes in `docs/PARTNER_PROGRAMME_DESIGN.md` section 28 and `docs/changes/CHG-20261222-access-grants.md`. How it fits: grants and their rules are in migration 106 (guard G27); the session takes an external membership only while `access_grant_live` holds (`packages/auth` `session.ts` `andMem`, `permissions/load.ts`) and sends the person back to their own company otherwise; screens use `lib/access-grants.ts`.
 
 1. **P2b-1 (v2.86.0) is built:** support links, tickets, escalation, satisfaction, service levels, emergency access. Rules in migration 107 (guard G27 part 2); screens use `lib/support-links.ts`, `lib/support-tickets.ts`, `lib/emergency-access.ts`; who is asking comes from `lib/support-viewer.ts`. Deviations in `docs/PARTNER_PROGRAMME_DESIGN.md` section 28.
    **P2b-2 (v2.87.0) is built:** the support share, its quality gate, client health and the access notices. Rules in migration 108 (guard G26 part 5, CG-R08); screens use `lib/support-share.ts`, `lib/support-health.ts`, `lib/access-notices.ts`; bookings in `lib/partner-payouts.ts`. **It earns nothing until the owner publishes the approved support terms (version 1 is placeholder text) and sets the start day** (Control Room → Partners → Terms, then Settings). The day cannot be moved once it has begun.
 2. **P3a (v2.88.0) is built:** links, billing owner, wholesale invoices, payments, credits, client protection. Rules in migration 109 (guard G26 part 6, CG-R13) and design 11.9; screens use `lib/resellers.ts` and `lib/reseller-invoices.ts`; the billing job runs resellers before BookOne's own renewals. **The reseller terms are placeholder text** until the lawyer approves them (publish the next version in Control Room → Partners → Terms).
-3. **P3b:** creating a client company from the Hub, the `reseller_admin` grant, packages and modules, add-ons, client health for a reseller's clients, their tickets to the reseller first (section 11). Later: yearly wholesale billing, a list of resellers for companies.
+3. **P3b (v2.98.0) is built:** design 11.10, migration 114, `lib/reseller-work.ts`, Hub → Clients → New client and Manage. The reseller's authority is the accepted link (`reseller_links.manages`), never a grant. Later: yearly wholesale billing, a list of resellers for companies.
 
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
 
@@ -68,8 +73,6 @@ Slice 3c of the referral programme (VAT-registered partners, bank layouts, more 
 - **Support holidays for 2027** (Control Room → Support → Hours) come from a third-party calendar (officeholidays.com); seven dates agree with a news report of gazette 2493/05. The Central Bank's page could not be read. Check them against the gazette before support goes live.
 - **Billing company not chosen on live** (Control Room → Billing → Settings → Billing company). No BookOne invoice can be issued until it is. Choose BookOne's own company and keep it *not* VAT-registered in its Sales settings: invoices take VAT from that company.
 - **"How to pay" text empty** on live (bank details or payment link needed before the first invoice).
-- **"+ VAT" labels** still print at 0 % VAT: `app/company/subscription/page.tsx` (licence prices, AI packs), `app/control-room/billing/page.tsx` header, `components/control-room/subscription-panel.tsx`. Show only when the VAT rate > 0. Owner asked whether to fix now or with slice 3; not decided.
-- **Control Room → AI ignores `?tab=`** and always opens Overview (other Control Room screens honour it).
 - Repo defaults for new installs still seed AI allowance 1,000 and LKR/USD 300 (live was changed by hand); change the defaults if new installs should match PC-2.
 - Pricing record: `docs/pricing/PRICING_AND_COSTING.md` (PC-2); edit `docs/pricing/cost-model.json` and run `pnpm pricing:calc -- --write` for any cost or price change.
 

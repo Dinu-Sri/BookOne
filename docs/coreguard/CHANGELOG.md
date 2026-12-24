@@ -2,6 +2,19 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.42.0
+
+- Guards **G26 part 6** and **G27** for a reseller's daily work (migration `114_reseller_daily_work.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 11.10, partner programme P3b):
+  - A reseller manages a client only once an owner or admin of the company agreed (`trg_g27_reseller_manages`); an access grant for a reseller admin is refused.
+  - A package leaves a module out only through the reseller in force, never with an open cashier shift or a live website; its history is kept, and everything is on again when the link ends (`trg_g27_reseller_modules_off`, `trg_g27_reseller_link_over`).
+  - On a subscription a reseller pays for, only the reseller adds an extra company or website (`trg_g26_reseller_items`).
+  - A person a reseller asks for joins only after the company approves; never an owner, an admin or one of the reseller's own people (`trg_g27_partner_invites`).
+  - A ticket goes to the support partner, else the managing reseller; it leaves a reseller that no longer answers (`trg_g27_support_tickets`, 107, changed).
+  - What a reseller did is never changed or deleted (`trg_g27_reseller_client_events`).
+- New check **CG-R14** (high): a module still off after the reseller left, a person who joined without the company's approval, an add-on the reseller did not add, a ticket with a partner that no longer answers.
+- Tests: `reseller-daily-g27.postgres.test.ts` (21) and `CG-R14.test.ts` (5).
+- 81 checks.
+
 ## 2.41.0
 
 - Guard **G31** (migration `113_general_journal.sql`, roadmap item 18): an entry of the general journal may not use an account BookOne keeps itself (money, customers, suppliers, advances, deposits, stock, VAT, registered fixed assets, withholding tax, loyalty points) and moves no stock. The form lists accounts with the same function, `coreguard.general_journal_refusal`. Its reversal is always allowed. Tests: `general-journal-g31.postgres.test.ts`.

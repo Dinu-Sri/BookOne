@@ -65,12 +65,12 @@ export function moduleWriteDenialMessage(module: ModuleWriteKey, reason: ModuleW
   if (reason === 'read_only') return COMPANY_READ_ONLY_MESSAGE;
   if (reason === 'module_off') {
     if (module === 'inventory') {
-      return 'This catalogue is view-only because Inventory is not part of this company’s plan. Stock, products and rental items come with the Growth or Pro plan; contact BookOne support to upgrade. Your job permissions are not the cause.';
+      return 'This catalogue is view-only because Inventory is not part of this company’s plan. Stock, products and rental items come with the Growth or Pro plan; contact BookOne support, or your reseller if one bills you, to add it. Your job permissions are not the cause.';
     }
     if (module === 'rental') {
       return 'Rental dispatch and calendar writes need the Rental module enabled for this company. A rental product in the catalogue is not enough for booking, deposit, dispatch or return.';
     }
-    return 'This area is view-only because the module is off for this company.';
+    return 'This area is view-only because the module is off for this company. If a reseller bills you for BookOne, ask it to add the module.';
   }
   if (reason === 'tier') {
     return 'This area is view-only on Sole lite. Upgrade to Sole full (or ask admin) to create or edit.';

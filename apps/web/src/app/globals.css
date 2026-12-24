@@ -13981,6 +13981,35 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
   margin: 0 0 16px;
 }
 
+/* A reseller's client: the modules of its package, and adding a company or website (design 11.10). */
+.reseller-modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.reseller-modules label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.reseller-modules:disabled label { cursor: default; }
+.reseller-modules input { flex: none; margin-top: 3px; }
+.reseller-modules label > span { display: grid; gap: 2px; min-width: 0; }
+.reseller-modules label > span > span { font-size: 13px; color: var(--ink-muted); line-height: 1.45; }
+.reseller-add { display: grid; gap: 10px; align-content: start; justify-items: start; }
+.reseller-add > :first-child { width: 100%; }
+/* A row between a table and a form of the same card: no second line, no second indent. */
+.reseller-new { padding: 0; border-top: 0; }
+.set-add-note { margin: 12px 16px 16px; }
+
 /* Support tickets (Get help, Partner Hub → Tickets, Control Room → Support; design section 10). */
 .support-health {
   display: grid;

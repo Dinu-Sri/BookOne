@@ -453,7 +453,7 @@ export async function saveSupportSettings(s: Omit<SupportSettings, 'holidays'>, 
   if (!/^\d{2}:\d{2}$/.test(s.dayStart) || !/^\d{2}:\d{2}$/.test(s.dayEnd) || s.dayEnd <= s.dayStart) throw new Error('The support day ends after it starts (for example 08:30 to 17:30).');
   if (s.workdays.length === 0) throw new Error('Choose at least one working day.');
   await sqlp()`
-    UPDATE support_settings SET day_start = ${s.dayStart}::time, day_end = ${s.dayEnd}::time, workdays = ${s.workdays}, targets = ${sqlp().json(s.targets)},
+    UPDATE support_settings SET day_start = ${s.dayStart}::time, day_end = ${s.dayEnd}::time, workdays = ${s.workdays}, targets = ${JSON.stringify(s.targets)}::text::jsonb,
            close_days = ${s.closeDays}, reopen_days = ${s.reopenDays}, proposal_days = ${s.proposalDays}, updated_by = ${by} WHERE id = 1`;
 }
 

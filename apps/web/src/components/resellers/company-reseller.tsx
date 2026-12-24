@@ -1,10 +1,12 @@
 'use client';
 
 import { answerResellerAction, keepResellerAction, moveToDirectAction } from '@/app/actions/resellers';
+import { letResellerManageAction } from '@/app/actions/reseller-work';
 import { useSupportWrite } from '@/components/support/use-write';
 import { askConfirm, askText } from '@/components/ui/ask';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { longDate } from '@/lib/billing-words';
+import { RESELLER_MAY, RESELLER_NEVER } from '@/lib/reseller-words';
 import type { CompanyReseller, ResellerLink } from '@/lib/resellers';
 
 /** Company → Subscription: who bills the company when a BookOne reseller does, and answering a reseller's invitation. */
@@ -12,15 +14,23 @@ export function CompanyResellerCard({ data, publicPrice, canDecide }: { data: Co
   const { write, busy } = useSupportWrite();
   const { current, planned, invitations, canLeaveNow } = data;
   if (!current && !planned && invitations.length === 0) return null;
-  const price = publicPrice ? ` at its public price (${publicPrice} a month + VAT)` : ' at its public price';
+  const price = publicPrice ? ` at its public price (${publicPrice})` : ' at its public price';
 
   async function accept(l: ResellerLink) {
     const ok = await askConfirm({
       title: `Accept ${l.partnerName}?`,
-      message: `${l.partnerName} bills you for BookOne at the price you agree with it, instead of BookOne. A free trial or a period you paid for runs to its end first. Your data and your people stay as they are, and you can move to direct billing at any month's end.`,
+      message: `${l.partnerName} bills you for BookOne at the price you agree with it, instead of BookOne. It may ${RESELLER_MAY}. ${RESELLER_NEVER} A free trial or a period you paid for runs to its end first. Your data and your people stay as they are, and you can move to direct billing at any month's end.`,
       confirmLabel: 'Accept',
     });
     if (ok) await write(answerResellerAction, { linkId: l.id, accept: 'yes' });
+  }
+  async function letManage(l: ResellerLink) {
+    const ok = await askConfirm({
+      title: `Let ${l.partnerName} manage your package?`,
+      message: `It may ${RESELLER_MAY}. ${RESELLER_NEVER} You are told of every change. This lasts while it bills you.`,
+      confirmLabel: 'Let it manage',
+    });
+    if (ok) await write(letResellerManageAction, { linkId: l.id });
   }
   async function move() {
     if (!current) return;
@@ -82,12 +92,28 @@ export function CompanyResellerCard({ data, publicPrice, canDecide }: { data: Co
             ) : null}
           </div>
         ) : null}
+        {current ? (
+          <div className="ux-row">
+            <div className="ux-row-text">
+              <strong>{current.manages ? `${current.partnerName} manages your package` : `${current.partnerName} does not manage your package yet`}</strong>
+              <span>
+                {current.manages ? `It may ${RESELLER_MAY}. ` : `If you let it, it may ${RESELLER_MAY}. `}
+                {RESELLER_NEVER}
+              </span>
+            </div>
+            {canDecide && !current.manages && !current.endsOn ? (
+              <Button variant="secondary" type="button" disabled={busy} onClick={() => void letManage(current)}>
+                Let it manage
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {invitations.map((l) => (
           <div className="ux-row" key={l.id}>
             <div className="ux-row-text">
               <strong>{l.partnerName} would like to bill you for BookOne</strong>
               <span>
-                You would pay it instead of BookOne, at the price you agree with it.
+                You would pay it instead of BookOne, at the price you agree with it. It may {RESELLER_MAY}. {RESELLER_NEVER}
                 {l.note ? ` It says: ${l.note}` : ''}
               </span>
             </div>

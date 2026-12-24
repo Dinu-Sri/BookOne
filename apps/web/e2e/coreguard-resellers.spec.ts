@@ -117,7 +117,7 @@ test('a reseller bills a company, BookOne bills the reseller, and the company ca
              WHERE partner_id = ${partnerId} AND role = 'reseller'`;
   await open(hub, '/hub/clients');
   const billed = hub.getByRole('region', { name: 'Companies you bill' });
-  await billed.getByLabel("Invite a company: its owner's email").fill(owner.email);
+  await billed.getByLabel("Uses BookOne already? Its owner's email").fill(owner.email);
   await billed.getByLabel('Message (optional)').fill('LKR 6,500 a month with our help');
   await billed.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(billed.getByRole('row', { name: new RegExp(company) })).toContainText('Waiting for an answer', TOAST);

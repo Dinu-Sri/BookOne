@@ -112,6 +112,8 @@ test('an operator books, pays and records a returned payout; the partner sees it
   await open(page, HOME);
   await page.getByRole('button', { name: 'Book ended months' }).click();
   await expect(toast(page)).toContainText(/booked/i, TOAST);
+  // When housekeeping is booking at the same moment, the button returns while the second bill is still being posted.
+  await expect.poll(async () => (await sql`SELECT 1 FROM partner_commission_bookings WHERE partner_id = ${partnerId}`).length, TOAST).toBe(2);
   const bookings = await sql<{ document_id: string; amount: string; programme: string; party_id: string }[]>`
     SELECT b.document_id, b.amount::text AS amount, b.programme, p.party_id FROM partner_commission_bookings b
       JOIN partner_billing_parties p ON p.partner_id = b.partner_id AND p.billing_tenant_id = b.billing_tenant_id

@@ -5,7 +5,7 @@ import { QualityPanel } from '@/components/support/quality-panel';
 import { TicketTable } from '@/components/support/ticket-list';
 import { ScreenTabs } from '@/components/ui/screen-tabs';
 import { hubContext } from '@/lib/partner-hub-session';
-import { partnerLinks } from '@/lib/support-links';
+import { answeredCompanies } from '@/lib/reseller-work';
 import { partnerQuality } from '@/lib/support-share';
 import { listTickets } from '@/lib/support-tickets';
 import { partnerViewer } from '@/lib/support-viewer';
@@ -25,8 +25,8 @@ export default async function HubTicketsPage() {
   } catch (error) {
     why = error instanceof Error ? error.message : 'You cannot open tickets.';
   }
-  const [tickets, links] = viewer ? await Promise.all([listTickets(viewer), partnerLinks(viewer.partnerId)]) : [[], []];
-  const supports = links.some((l) => l.status === 'active');
+  const [tickets, companies] = viewer ? await Promise.all([listTickets(viewer), answeredCompanies(viewer.partnerId)]) : [[], []];
+  const supports = companies.length > 0;
   const finished = (s: string) => s === 'resolved' || s === 'closed';
   const mine = tickets.filter((t) => !finished(t.status) && (t.handler === 'partner' || t.status === 'waiting_partner'));
   const bookone = tickets.filter((t) => !finished(t.status) && t.handler === 'bookone' && t.status !== 'waiting_partner');
@@ -45,7 +45,7 @@ export default async function HubTicketsPage() {
         head={
           <div className="screen-head hub-screen-head">
             <strong>Tickets</strong>
-            <span className="muted-line">{why || 'From the companies you support, the nearest time to keep first'}</span>
+            <span className="muted-line">{why || 'From the companies you support or bill, the nearest time to keep first'}</span>
           </div>
         }
         actions={
@@ -62,7 +62,7 @@ export default async function HubTicketsPage() {
           ...(quality ? [{ id: 'quality', label: 'Quality', ...(quality.reviews[0] && quality.reviews[0].outcome !== 'ok' ? { count: 1, tone: 'warning' as const } : {}) }] : []),
         ]}
         panels={{
-          mine: list(mine, 'Tickets for you', supports ? 'Nothing waits for you.' : 'You support no company yet. Apply in Profile → Support, then invite a company in Clients.'),
+          mine: list(mine, 'Tickets for you', supports ? 'Nothing waits for you.' : 'No company’s tickets come to you yet. They do once you support a company, or bill one that lets you manage it.'),
           bookone: list(bookone, 'Tickets with BookOne', 'Nothing is with BookOne.'),
           done: list(done, 'Resolved tickets', 'Nothing yet.'),
           ...(quality ? { quality: <QualityPanel quality={quality} canSeeMoney={hubCan(ctx.current.hubRole, 'money')} /> } : {}),

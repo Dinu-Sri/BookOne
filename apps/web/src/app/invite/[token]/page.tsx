@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { peekInvite } from '@/app/actions/invite-accept';
+import { continueInvite, peekInvite } from '@/app/actions/invite-accept';
 import { LegalLink } from '@/components/layout/legal-links';
+import { RESELLER_MAY, RESELLER_NEVER } from '@/lib/reseller-words';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 
 export default async function InviteTokenPage({ params }: { params: Promise<{ token: string }> }) {
@@ -8,8 +9,8 @@ export default async function InviteTokenPage({ params }: { params: Promise<{ to
   const peek = await peekInvite(token);
 
   return (
-    <main className="auth-shell">
-      <div className="auth-card">
+    <main className="auth-page">
+      <div className="auth-panel auth-card">
         <BrandLockup />
         <h1>Join a BookOne workspace</h1>
         {peek.ok ? (
@@ -17,12 +18,18 @@ export default async function InviteTokenPage({ params }: { params: Promise<{ to
             <p>
               You were invited to <strong>{peek.company}</strong> as {peek.email}.
             </p>
+            {peek.reseller ? (
+              <p>
+                <strong>{peek.reseller}</strong> set this company up for you. You become its owner, and {peek.reseller} bills you for BookOne at the price you agree with it. It may {RESELLER_MAY}. {RESELLER_NEVER} Your free trial starts when you join.
+              </p>
+            ) : null}
             <p>Sign in or create an account with that email to join. You will not get a separate company.</p>
-            <Link href={`/login?invite=1&from=${encodeURIComponent('/invite/complete')}`}>
-              <Button variant="primary" type="button">
+            <form action={continueInvite}>
+              <input type="hidden" name="token" value={token} />
+              <Button variant="primary" type="submit">
                 Continue
               </Button>
-            </Link>
+            </form>
             <p className="auth-terms">
               By joining, you agree to the <LegalLink page="terms" /> and <LegalLink page="privacy" />.
             </p>

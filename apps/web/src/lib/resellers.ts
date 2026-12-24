@@ -2,6 +2,7 @@ import 'server-only';
 import { platformSql } from '@bookone/db';
 import { longDate } from '@/lib/billing-words';
 import { resellerSettings } from '@/lib/platform-invoices';
+import { RESELLER_MAY, RESELLER_NEVER } from '@/lib/reseller-words';
 import { supportErrorText, tellCompanySide, tellPartnerSide } from '@/lib/support-links';
 
 /**
@@ -28,6 +29,10 @@ export type ResellerLink = {
   partnerEmail: string;
   partnerPhone: string;
   status: string;
+  /** The company agreed that the reseller manages its package, add-ons and people requests (migration 114). */
+  manages: boolean;
+  /** The reseller created the company; it waits for its owner while the link is proposed. */
+  createdCompany: boolean;
   note: string | null;
   /** The company's BookOne subscription: trial, active, … */
   subscription: string | null;
@@ -55,6 +60,8 @@ const toLink = (r: Record<string, unknown>): ResellerLink => ({
   partnerEmail: String(r.partner_email ?? ''),
   partnerPhone: String(r.partner_phone ?? ''),
   status: String(r.status),
+  manages: Boolean(r.manages),
+  createdCompany: Boolean(r.created_company),
   note: r.note ? String(r.note) : null,
   subscription: r.subscription ? String(r.subscription) : null,
   startsOn: day(r.started_on ?? r.starts_on),
@@ -117,7 +124,7 @@ export async function inviteClient(input: { partnerId: string; userId: string; e
       VALUES (${t.id}, ${input.partnerId}, ${input.userId}, ${input.note.trim().slice(0, 500) || null})
       ON CONFLICT (tenant_id, partner_id) WHERE status IN ('proposed', 'scheduled', 'active') DO NOTHING
       RETURNING id, (SELECT coalesce(trading_name, legal_name) FROM partner_orgs WHERE id = ${input.partnerId}) AS name`;
-    if (l) await tellCompanySide(String(t.id), `${String(l.name)} would like to bill you for BookOne`, `You would pay ${String(l.name)} instead of BookOne. Accept or decline in Company → Subscription of ${String(t.name)}.`, `reseller_invite:${String(l.id)}`);
+    if (l) await tellCompanySide(String(t.id), `${String(l.name)} would like to bill you for BookOne`, `You would pay ${String(l.name)} instead of BookOne, and it may ${RESELLER_MAY}. ${RESELLER_NEVER} Accept or decline in Company → Subscription of ${String(t.name)}.`, `reseller_invite:${String(l.id)}`);
   }
 }
 
@@ -145,6 +152,7 @@ export async function answerReseller(input: { linkId: string; tenantId: string; 
 
 export async function withdrawInvitation(input: { linkId: string; partnerId: string; by: string }): Promise<void> {
   await ownLink(input);
+  // A company the reseller created, that nobody joined, is put away with it (migration 114).
   const rows = await sqlp()`UPDATE reseller_links SET status = 'withdrawn', ended_by = ${input.by}, end_reason = 'Withdrawn.' WHERE id = ${input.linkId} AND status = 'proposed' RETURNING id`;
   if (!rows[0]) throw new Error('This has already been answered.');
 }

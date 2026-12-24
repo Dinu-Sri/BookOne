@@ -8,6 +8,8 @@ import { TextField } from '@/components/ui/text-field';
 import { SelectRow, SettingsForm, SettingsSection, TextRow } from '@/components/settings/settings-kit';
 import { BUSINESS_SECTORS } from '@/lib/third-party-rules';
 
+import { companyPackage } from '@/lib/reseller-work';
+
 export default async function CompanyDetailsPage() {
   let tenant;
   let data;
@@ -19,6 +21,8 @@ export default async function CompanyDetailsPage() {
 
   const profile = data.profile;
   const tax = data.tax;
+  // A reseller's client gets another company from its reseller, whose bill it is on (guard G26).
+  const pack = await companyPackage(tenant.id);
 
   return (
     <BookOneShell active="Company Details" tenant={tenant}>
@@ -98,7 +102,7 @@ export default async function CompanyDetailsPage() {
                   </div>
                 ))}
               </div>
-              <details className="ux-disclosure set-add">
+              {pack ? <p className="ux-muted set-add-note">{pack.reseller} bills you for BookOne. Ask it to add another company.</p> : <details className="ux-disclosure set-add">
                 <summary>Add a company</summary>
                 <form action={createCompany} className="set-add-grid is-single">
                   <TextField id="new-company-name" name="name" label="Company name" placeholder="Clossyan Retail Pvt Ltd" />
@@ -111,7 +115,7 @@ export default async function CompanyDetailsPage() {
                     </Button>
                   </div>
                 </form>
-              </details>
+              </details>}
             </section>
           </aside>
         </div>

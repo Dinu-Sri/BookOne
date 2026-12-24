@@ -8,6 +8,8 @@ import { BuyAiCredits } from "@/components/company/buy-ai-credits";
 import { ReferralCard } from "@/components/company/referral-card";
 import { CompanyResellerCard } from "@/components/resellers/company-reseller";
 import { companyReferral } from "@/lib/referrals";
+import { companyPackage } from "@/lib/reseller-work";
+import { moduleName } from "@/lib/reseller-words";
 import { companyReseller } from "@/lib/resellers";
 import { pgClient, withTenantContext } from "@bookone/db";
 import { aiMonth } from "@/lib/ai-budget";
@@ -26,7 +28,7 @@ import {
   subscriptionStatusTone,
 } from "@/lib/billing-words";
 import { isPlatformAdmin } from "@/lib/platform-admin";
-import { listPrices, subscriptionForTenant } from "@/lib/platform-billing";
+import { billingSettings, listPrices, subscriptionForTenant } from "@/lib/platform-billing";
 import { aiPackOptions, invoiceSettings, listAiCreditLots, listPlatformInvoices } from "@/lib/platform-invoices";
 import Link from "next/link";
 
@@ -75,11 +77,16 @@ export default async function CompanySubscriptionPage() {
     withTenantContext(tenant.id, () => readCredits(pgClient(), tenant.id, month)).catch(() => null),
   ]);
   const lots = await listAiCreditLots(tenant.id);
+  // BookOne names VAT beside its prices only while it charges VAT (Control Room → Billing → Settings).
+  const vatted = (await billingSettings().catch(() => null))?.vatRateBp !== 0;
+  const plusVat = vatted ? " + VAT" : "";
   // P1: who the company joined through (design 9.3); an extra company follows its licence company.
   const referral = await companyReferral(tenant.id).catch(() => null);
   // P3: who bills the company when a reseller does (design 11.9); an extra company follows its licence company.
   const reseller = sub && sub.tenantId === tenant.id ? await companyReseller(tenant.id) : null;
   const viaReseller = Boolean(sub?.reseller);
+  const pack = viaReseller ? await companyPackage(tenant.id) : null;
+  const leftOut = pack?.off ?? [];
   // A company sees the invoices addressed to it: its licence (an extra company's go to its licence company) and its own AI
   // credits.
   const invoices = sub ? await listPlatformInvoices({ tenantId: tenant.id }) : [];
@@ -211,7 +218,7 @@ export default async function CompanySubscriptionPage() {
                         {licenceYear
                           ? ` or ${formatPriceText(licenceYear.amount)} ${periodLabel("year")} (two months free)`
                           : ""}
-                        , plus VAT.
+                        {vatted ? ", plus VAT" : ""}.
                       </span>
                     </div>
                   </div>
@@ -224,7 +231,7 @@ export default async function CompanySubscriptionPage() {
         {reseller ? (
           <CompanyResellerCard
             data={reseller}
-            publicPrice={licenceMonth ? formatPriceText(licenceMonth.amount) : null}
+            publicPrice={licenceMonth ? `${formatPriceText(licenceMonth.amount)} a month${plusVat}` : null}
             canDecide={tenant.userRole === "owner" || tenant.userRole === "admin"}
           />
         ) : null}
@@ -232,9 +239,14 @@ export default async function CompanySubscriptionPage() {
         <section className="ux-card">
           <div className="ux-card-head">
             <h2>What the licence includes</h2>
-            <span>One licence, everything included</span>
+            <span>{leftOut.length ? "Your reseller chose your package" : "One licence, everything included"}</span>
           </div>
           <div className="ux-card-body">
+            {pack && leftOut.length ? (
+              <p style={{ marginBottom: 12 }}>
+                Not in your package now: <strong>{leftOut.map(moduleName).join(", ")}</strong>. Ask {pack.reseller} to add it. What you entered there is kept.
+              </p>
+            ) : null}
             <ul className="subscription-includes">
               <li>
                 One company with every module: accounting, sales, purchases,
@@ -249,7 +261,7 @@ export default async function CompanySubscriptionPage() {
               <li>
                 Another company is an extra company
                 {extraMonth && !viaReseller
-                  ? ` (${formatPriceText(extraMonth.amount)} ${periodLabel("month")} plus VAT)`
+                  ? ` (${formatPriceText(extraMonth.amount)} ${periodLabel("month")}${vatted ? " plus VAT" : ""})`
                   : ""}{" "}
                 on this licence
               </li>
@@ -312,8 +324,8 @@ export default async function CompanySubscriptionPage() {
                     when money is returned: <LegalLink page="refunds" />.
                   </p>
                   <ChoosePlan
-                    monthly={`${formatPriceText(licenceMonth.amount)} + VAT`}
-                    yearly={`${formatPriceText(licenceYear.amount)} + VAT`}
+                    monthly={`${formatPriceText(licenceMonth.amount)}${plusVat}`}
+                    yearly={`${formatPriceText(licenceYear.amount)}${plusVat}`}
                     canChoose={tenant.userRole === "owner" || isPlatformAdmin(tenant)}
                   />
                 </>
@@ -398,7 +410,7 @@ export default async function CompanySubscriptionPage() {
                   <BuyAiCredits
                     packs={packs.map((p) => ({
                       code: p.code,
-                      label: `${p.credits.toLocaleString("en-LK")} credits · ${formatPriceText(p.price)} + VAT`,
+                      label: `${p.credits.toLocaleString("en-LK")} credits · ${formatPriceText(p.price)}${plusVat}`,
                     }))}
                     canBuy={canBuyCredits}
                     reason={buyReason}

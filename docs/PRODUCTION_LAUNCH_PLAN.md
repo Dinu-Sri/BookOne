@@ -176,3 +176,25 @@ each copy waits for L5. Design, limits and decisions: `docs/DEMO_ACCESS_DESIGN.m
 
 New costs beyond `docs/pricing/cost-model.json`: the shop domain (yearly) and, from L5, one more VPS (USD 6.93 to 7.70 a month at present prices).
 Update the cost model when they are bought. Cloudflare Pages, Tunnel, Access and Email Routing have free plans; check their limits when setting up.
+
+## 8. What is left, in order (2026-12-24)
+
+Everything that could be done in the repository is done. These steps need the owner's accounts, or the live server. Each has its
+details in `docs/PRODUCTION_SETUP.md`. Nothing here is a password to send to anyone.
+
+| # | Step | Who | Done when |
+|---|---|---|---|
+| 1 | Two-factor sign-in on Cloudflare, GitHub, Contabo, the domain registrar, Resend and Google; production secrets kept in a password manager | Owner | Every account asks for a code; the secrets can be read back from the manager |
+| 2 | Cloudflare: DNSSEC on, Always Use HTTPS, a rate limit on the sign-in address | Owner, with Claude's settings | The three show as on |
+| 3 | Resend: `mail.bookone.lk` verified; Google sign-in accepts `app.bookone.lk` | Owner | A welcome email arrives, not in spam; Google sign-in works |
+| 4 | Deploy v2.98.0 to production (`BOOKONE_TAG`), after it ran on testing | Owner | The sign-in page shows the version |
+| 5 | Walk through: sign up, two-factor, an invoice, a POS sale, a file, a print, AI, company backup and restore | Owner and Claude | No open problem that stops work |
+| 6 | Control Room → Health check, all green, `CG-P03` included | Claude reads, owner signs in | 0 critical and high findings |
+| 7 | Restore last night's backup into an empty database (`scripts/production/restore-test.ps1`); go back one version and forward again | Owner runs, Claude checks | Time written here |
+| 8 | Alerts: `app.bookone.lk` does not answer, disk above 80 %, no backup last night | Owner | A test alert arrives |
+| 9 | Control Room → Billing → Settings: BookOne's own company as billing company, not VAT-registered; VAT rate 0; "How to pay". Control Room → AI → Defaults: 500 credits a month, LKR 335 | Owner | A test invoice looks right |
+| 10 | A lawyer reads the five legal pages and the partner, support and reseller terms | Owner | Changes published |
+| 11 | One real company for a week, then open to others | Owner | A week without a stop |
+| 12 | Move the other projects off the shared server (L-D6) | Owner | Before outside customers join |
+
+Steps 1 to 9 come before any real books. 10 and 12 come before outside customers.

@@ -23,6 +23,22 @@ The date is the day you had the opening quantity. It is today unless you change 
 
 Opening stock is credited to **3000 Owner Equity**. Leave stock out of **Accounts → Opening balances**, or it is counted twice.
 
+## Import products
+
+**Inventory → Products → Import** adds many products from one Excel (.xlsx, .xls) or CSV file.
+
+1. Put one product in each row. **Item code** and **Name** are needed. You may add type, category, brand, unit, barcode, cost price, selling price, opening quantity, reorder level and description. A sample file is on the import screen.
+2. Choose the file. BookOne matches the columns by their headings and lists every product with **New**, **Already in BookOne** or **Needs a fix**. Open **Columns in your file** to choose a column yourself.
+3. If the file has quantities, choose the **opening stock date** and the location. They apply to the whole file; for a second location or date, use a second file.
+4. **Import**. All products are added, or none of them.
+
+Good to know:
+
+- Items already in BookOne are not changed, so you can add rows to the same file and import it again.
+- A category that does not exist is created. A brand must exist first.
+- Prices are rounded to 2 decimals. A value BookOne cannot read as a number is reported, never guessed.
+- Up to 500 products in a file. Add rental items one by one.
+
 ## Free-text lines on documents
 
 On sales/purchase forms you can type a free-text line and **save as product** (quick create) so stocked items stay on the master list.

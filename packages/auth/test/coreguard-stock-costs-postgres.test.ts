@@ -261,4 +261,73 @@ describe.skipIf(!runPg)('what stock costs is the same in the lots and in the led
       expect(await findings()).toEqual([]);
     });
   });
+
+  describe('products from a file', () => {
+    const form = (csv: string, extra: Record<string, string> = {}) => {
+      const data = new FormData();
+      data.set('file', new File([csv], 'items.csv'));
+      for (const [k, v] of Object.entries({ idempotencyKey: key(), openingDate: '2026-04-01', openingLocationId: shop, ...extra })) data.set(k, v);
+      return data;
+    };
+    const run = async (name: string, data: FormData) => (await actions('inventory'))[name]!(data as never);
+    const skus = async (like: string) => (await sql`SELECT sku FROM inventory_products WHERE tenant_id = ${who.tenantId} AND sku LIKE ${like} ORDER BY sku`).map((r) => r.sku);
+    const checked = async (csv: string, extra = {}) => {
+      const preview = await run('previewProductImport', form(csv, extra));
+      expect(preview.ok, JSON.stringify(preview)).toBe(true);
+      return { preview: preview.data, data: form(csv, { expected: JSON.stringify(preview.data.summary), ...extra }) };
+    };
+
+    it('adds the products with stock, journal and lots on the opening date; the same form twice adds them once', async () => {
+      const csv = 'Item code,Name,Category,Cost,Selling price,Opening qty\nIMP-1,Brush,Brushes,250,400,10\nIMP-2,Paper,Papers,33.33,60,3\nIMP-3,Easel,Brushes,900,1500,\n';
+      const { preview, data } = await checked(csv);
+      // 10 x 250 + 3 x 33.33 = 2,500.00 + 99.99
+      expect(preview.summary).toEqual({ create: 3, skip: 0, problems: 0, withStock: 2, noCost: 0, stockValue: 2599.99 });
+      expect(preview.newCategories).toEqual(['Brushes', 'Papers']);
+      expect(await skus('IMP-%')).toEqual([]);
+      expect(await run('importProducts', data)).toEqual({ ok: true, created: 3, skipped: 0, stockValue: 2599.99 });
+      expect(await run('importProducts', data)).toEqual({ ok: true, created: 3, skipped: 0, stockValue: 2599.99 });
+      const posted = await sql`
+        SELECT p.sku, e.entry_date::text AS day, a.code, l.side, l.amount::text AS amount FROM inventory_products p
+          JOIN inventory_movements m ON m.product_id = p.id JOIN journal_entries e ON e.transaction_id = m.transaction_id
+          JOIN journal_lines l ON l.journal_entry_id = e.id JOIN accounts a ON a.id = l.account_id
+         WHERE p.tenant_id = ${who.tenantId} AND p.sku LIKE 'IMP-%' ORDER BY p.sku, a.code DESC`;
+      expect(posted.map((r) => `${r.sku} ${r.day} ${r.side} ${r.code} ${r.amount}`)).toEqual([
+        'IMP-1 2026-04-01 debit 5100 2500.00', 'IMP-1 2026-04-01 credit 3000 2500.00',
+        'IMP-2 2026-04-01 debit 5100 99.99', 'IMP-2 2026-04-01 credit 3000 99.99',
+      ]);
+      expect((await sql`SELECT count(*)::int AS n FROM inventory_product_categories WHERE tenant_id = ${who.tenantId} AND name IN ('Brushes', 'Papers')`)[0]!.n).toBe(2);
+      // An imported item is a normal item: it can be sold at once.
+      const [p] = await sql`SELECT id FROM inventory_products WHERE tenant_id = ${who.tenantId} AND sku = 'IMP-1'`;
+      const sale = await document('sales_invoice', { lines: [line(String(p!.id), 2, 400)] });
+      expect(await entry(sale)).toEqual(expect.arrayContaining(['debit 5000 500.00', 'credit 5100 500.00']));
+      expect(await findings()).toEqual([]);
+    });
+
+    it('items already in BookOne are left alone; the rest are added', async () => {
+      const { preview, data } = await checked('sku,name,cost,qty\nimp-1,Other name,1,99\nIMP-4,Ink,20,5\n');
+      expect(preview.summary).toMatchObject({ create: 1, skip: 1, stockValue: 100 });
+      expect(await run('importProducts', data)).toMatchObject({ ok: true, created: 1, skipped: 1 });
+      expect((await sql`SELECT name FROM inventory_products WHERE tenant_id = ${who.tenantId} AND sku = 'IMP-1'`)[0]!.name).toBe('Brush');
+      expect(await findings()).toEqual([]);
+    });
+
+    it('one refused item leaves nothing behind', async () => {
+      const csv = 'sku,name,category,cost,qty\nBAD-1,Good,Fresh,10,1\nBAD-2,Also good,,10,1\n';
+      for (const [extra, error] of [
+        [{ openingDate: '' }, /Choose the opening stock date/], [{ openingDate: '2999-01-01' }, /future/], [{ openingLocationId: '' }, /location/i],
+        [{ openingLocationId: randomUUID() }, /location was not found/], [{ expected: '{}' }, /changed since the check/],
+      ] as const) {
+        const { data } = await checked(csv, extra);
+        const r = await run('importProducts', data);
+        expect(r.ok, JSON.stringify(extra)).toBe(false);
+        expect(r.error).toMatch(error);
+      }
+      const broken = await checked('sku,name,brand\nBAD-1,Good,\nBAD-3,Unknown brand,Nobody\n');
+      expect(broken.preview.summary).toMatchObject({ create: 1, problems: 1 });
+      expect((await run('importProducts', broken.data)).ok).toBe(false);
+      expect(await skus('BAD-%')).toEqual([]);
+      expect((await sql`SELECT count(*)::int AS n FROM inventory_product_categories WHERE tenant_id = ${who.tenantId} AND name = 'Fresh'`)[0]!.n).toBe(0);
+      expect(await findings()).toEqual([]);
+    });
+  });
 });

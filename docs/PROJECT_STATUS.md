@@ -1,3 +1,10 @@
+## 2026-12-24 — Product import from Excel or CSV (v2.95.0)
+
+- Inventory → Products → **Import** adds up to 500 products from one file, with their opening stock on one date and at one place. BookOne shows what it will add, and what is wrong, before it saves. All products are added or none; items already in BookOne are left unchanged.
+- The form and the import save a product through the same function, so stock, cost lots and journals are the same.
+- Roadmap item 18, release S2. Next S3: original paper numbers on past invoices.
+- CHG: `docs/changes/CHG-20261224-product-import.md`.
+
 ## 2026-12-24 — Opening stock date; moving a running business into BookOne (v2.94.0)
 
 - A new product's opening quantity has its own date. The journal, the stock movement and the cost lot take it; before, all three were always dated the day of entry. Future dates and closed months are refused. Empty means today, now the day in Sri Lanka instead of the UTC day.

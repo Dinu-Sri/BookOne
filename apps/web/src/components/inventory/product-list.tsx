@@ -349,6 +349,9 @@ export function ProductListScreen({ rows: initialRows }: { rows: ProductRow[] })
         <div className="party-toolbar-period">
           <DateRangePicker compact />
         </div>
+        <Link href="/inventory/products/import" className="button secondary">
+          Import
+        </Link>
         <Link href="/inventory/products/new">
           <Button variant="primary" type="button">
             New product

@@ -21,7 +21,9 @@ export function loadWorkbookMatrix(
   bytes: Uint8Array | Buffer,
   fileName: string,
   sheetName?: string,
-): { matrix: unknown[][]; sheetNames: string[]; sheetName: string } {
+  /** Keep empty rows, so a row keeps the number the spreadsheet shows. */
+  options: { keepBlankRows?: boolean } = {},
+): { matrix: unknown[][]; sheetNames: string[]; sheetName: string; firstRow: number } {
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   try {
     assertWorkbookReadable(buf, fileName);
@@ -48,12 +50,15 @@ export function loadWorkbookMatrix(
   }
   const names = workbook.SheetNames ?? [];
   const name = sheetName && names.includes(sheetName) ? sheetName : names[0] ?? '';
-  if (!name) return { matrix: [], sheetNames: names, sheetName: '' };
+  if (!name) return { matrix: [], sheetNames: names, sheetName: '', firstRow: 0 };
   let matrix = XLSX.utils.sheet_to_json(workbook.Sheets[name]!, {
     header: 1,
     defval: '',
     raw: true,
+    blankrows: true,
   }) as unknown[][];
-  matrix = matrix.filter((row) => row.some((c) => cellStr(c) !== ''));
-  return { matrix, sheetNames: names, sheetName: name };
+  const ref = workbook.Sheets[name]!['!ref'];
+  const firstRow = ref ? XLSX.utils.decode_range(ref).s.r : 0;
+  if (!options.keepBlankRows) matrix = matrix.filter((row) => row.some((c) => cellStr(c) !== ''));
+  return { matrix, sheetNames: names, sheetName: name, firstRow };
 }

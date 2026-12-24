@@ -1,6 +1,6 @@
 'use server';
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import {
   tracksStockQty,
 } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
+import { loadWorkbookMatrix } from '@bookone/statement-import';
 import {
   accounts,
   auditLog,
@@ -61,6 +62,7 @@ import { applyQtyDelta, lockLocationsForUpdate, lockTransferStock } from '@/lib/
 import { loadInventorySettings } from '@/lib/tenant-settings';
 import { stockLevelValue } from '@/lib/stock-level-value';
 import { openingStockDate } from '@/lib/opening-stock-date';
+import { IMPORT_FIELDS, IMPORT_MAX_ROWS, findHeaderRow, matchColumns, readRows, type ImportColumns, type ImportField } from '@/lib/product-import';
 
 const productTypeSchema = z.enum(['physical', 'digital', 'service', 'stocked', 'rental']);
 
@@ -1063,6 +1065,156 @@ export async function createProductFromForm(
   }
 }
 
+/**
+ * Saves one new product with its opening stock: stock level, cost lot, journal and movement. The product form and the
+ * product import both use it, inside their own transaction and once-per-form key.
+ */
+async function saveNewProduct(
+  user: { id: string; tenantId: string },
+  operationKey: string,
+  parsed: ProductInput,
+  { type, catalog = null, formData }: {
+    type: ReturnType<typeof normalizeType>;
+    catalog?: ReturnType<typeof catalogValuesFromForm>;
+    formData?: FormData;
+  },
+): Promise<string> {
+  await applyCategory(user.tenantId, parsed);
+  await assertProductBrandAndLocation(user.tenantId, parsed.brandId ?? null, parsed.openingLocationId ?? null);
+  if (catalog) await assertCatalogRefs(user.tenantId, catalog, null);
+  const [dup] = await db()
+    .select({ id: inventoryProducts.id })
+    .from(inventoryProducts)
+    .where(
+      and(
+        eq(inventoryProducts.tenantId, user.tenantId),
+        sql`lower(${inventoryProducts.sku}) = lower(${parsed.sku.trim()})`,
+        isNull(inventoryProducts.voidedAt),
+      ),
+    )
+    .limit(1);
+  if (dup) throw new Error('SKU already exists.');
+
+  const [product] = await db()
+    .insert(inventoryProducts)
+    .values({ ...toProductValues(user.tenantId, { ...parsed, productType: type }), ...(catalog ? catalogColumns(catalog) : {}) })
+    .returning({ id: inventoryProducts.id });
+  const audit = {
+    tableName: 'inventory_products',
+    recordId: product.id,
+    newValues: { sku: parsed.sku, name: parsed.name, productType: type },
+    notes: 'Created product.',
+  };
+  let transactionId: string | null = null;
+
+  if (type === 'rental' && formData) {
+    await replaceKitComponents(user.tenantId, product.id, parseKitComponents(formData));
+    await replaceSerials(user.tenantId, product.id, parsed.tracksSerials ? parseSerialCodes(formData) : []);
+  }
+
+  const photo = formData?.get('photo');
+  if (photo instanceof File && photo.size > 0) {
+    const { saveProductPhoto } = await import('@/lib/product-image');
+    const { imageKey } = await saveProductPhoto({
+      tenantId: user.tenantId,
+      productId: product.id,
+      file: photo,
+    });
+    await db()
+      .update(inventoryProducts)
+      .set({ imageKey, updatedAt: new Date() })
+      .where(eq(inventoryProducts.id, product.id));
+  }
+
+  if (tracksStockQty(type)) {
+    const openingLocationId = parsed.openingLocationId || null;
+    const locRows = await db()
+      .select({ id: locations.id, locationType: locations.locationType })
+      .from(locations)
+      .where(and(eq(locations.tenantId, user.tenantId), isNull(locations.voidedAt)));
+    const operational = locRows.filter(
+      (l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash',
+    );
+    if (operational.length > 0 && parsed.openingQty > 0 && !openingLocationId) {
+      throw new Error('Pick a location for opening stock.');
+    }
+    await assertProductBrandAndLocation(user.tenantId, parsed.brandId ?? null, openingLocationId);
+    await db().insert(inventoryStockLevels).values({
+      tenantId: user.tenantId,
+      productId: product.id,
+      locationId: openingLocationId,
+      qtyOnHand: parsed.openingQty.toFixed(4),
+    });
+    if (parsed.openingQty > 0) {
+      const openDate = openingStockDate(parsed.openingDate);
+      await receiveCostLayer({
+        tenantId: user.tenantId,
+        productId: product.id,
+        locationId: openingLocationId,
+        qty: parsed.openingQty,
+        unitCost: parsed.unitCost,
+        date: openDate,
+        sourceType: 'opening',
+        sourceId: product.id,
+      });
+      // P0: capitalise opening inventory (Dr 5100 / Cr Owner Equity 3000)
+      const glLines = buildOpeningStockPosting({
+        quantity: parsed.openingQty,
+        unitCost: parsed.unitCost,
+        inventoryAccountCode: parsed.inventoryAccountCode || '5100',
+        memo: `Opening stock ${parsed.sku}`,
+      });
+      if (glLines.length > 0) {
+        const posted = await postOperation({
+          tenantId: user.tenantId,
+          userId: user.id,
+          operationKey: childKey(operationKey, 'opening'),
+          kind: 'opening_balance',
+          source: { kind: 'opening_stock', id: product.id },
+          date: openDate,
+          transaction: {
+            accountingType: 'adjustment',
+            direction: 'move_money',
+            party: 'Opening balance',
+            description: `Opening stock ${parsed.sku} ${parsed.name}`.slice(0, 1000),
+            paymentMethod: 'Credit',
+            paymentAccountId: (await resolveAccount(user.tenantId, '5100')).id,
+            categoryCode: '5100',
+            categoryName: 'Inventory',
+            categoryConfidence: '1.00',
+            categorySource: 'document',
+            invoiceRef: parsed.sku,
+            notes: 'Opening stock capitalisation',
+          },
+          memo: `Opening stock ${parsed.sku}`,
+          lines: await ledgerLines(user.tenantId, glLines),
+          audit,
+        });
+        transactionId = posted.transactionId;
+      }
+      await recordMovements([{
+        tenantId: user.tenantId,
+        userId: user.id,
+        movementType: 'adjustment',
+        productId: product.id,
+        quantity: parsed.openingQty.toFixed(4),
+        unitCost: parsed.unitCost.toFixed(2),
+        toLocationId: openingLocationId,
+        referenceType: 'opening',
+        referenceId: product.id,
+        sourceLineId: product.id,
+        transactionId,
+        memo: 'Opening stock',
+        movementDate: openDate,
+      }]);
+    }
+  }
+
+  // The opening entry already wrote this row.
+  if (!transactionId) await db().insert(auditLog).values({ tenantId: user.tenantId, userId: user.id, action: 'CREATE', ...audit });
+  return product.id;
+}
+
 async function createProductFromFormInner(formData: FormData): Promise<void> {
   await assertModuleWrite('inventory');
   const parsed = productInputSchema.parse(formToProductInput(formData));
@@ -1076,140 +1228,8 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
   // opening-stock journal commit together or not at all, once per form.
   const created = await withTenantContext(user.tenantId, () =>
     oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'product', request: { parsed, catalog } }, async () => {
-      await applyCategory(user.tenantId, parsed);
-      await assertProductBrandAndLocation(user.tenantId, parsed.brandId ?? null, parsed.openingLocationId ?? null);
-      if (catalog) await assertCatalogRefs(user.tenantId, catalog, null);
-      const [dup] = await db()
-        .select({ id: inventoryProducts.id })
-        .from(inventoryProducts)
-        .where(
-          and(
-            eq(inventoryProducts.tenantId, user.tenantId),
-            sql`lower(${inventoryProducts.sku}) = lower(${parsed.sku.trim()})`,
-            isNull(inventoryProducts.voidedAt),
-          ),
-        )
-        .limit(1);
-      if (dup) throw new Error('SKU already exists.');
-
-      const [product] = await db()
-        .insert(inventoryProducts)
-        .values({ ...toProductValues(user.tenantId, { ...parsed, productType: type }), ...(catalog ? catalogColumns(catalog) : {}) })
-        .returning({ id: inventoryProducts.id });
-      const audit = {
-        tableName: 'inventory_products',
-        recordId: product.id,
-        newValues: { sku: parsed.sku, name: parsed.name, productType: type },
-        notes: 'Created product.',
-      };
-      let transactionId: string | null = null;
-
-      if (type === 'rental') {
-        await replaceKitComponents(user.tenantId, product.id, parseKitComponents(formData));
-        await replaceSerials(user.tenantId, product.id, parsed.tracksSerials ? parseSerialCodes(formData) : []);
-      }
-
-      const photo = formData.get('photo');
-      if (photo instanceof File && photo.size > 0) {
-        const { saveProductPhoto } = await import('@/lib/product-image');
-        const { imageKey } = await saveProductPhoto({
-          tenantId: user.tenantId,
-          productId: product.id,
-          file: photo,
-        });
-        await db()
-          .update(inventoryProducts)
-          .set({ imageKey, updatedAt: new Date() })
-          .where(eq(inventoryProducts.id, product.id));
-      }
-
-      if (tracksStockQty(type)) {
-        const openingLocationId = parsed.openingLocationId || null;
-        const locRows = await db()
-          .select({ id: locations.id, locationType: locations.locationType })
-          .from(locations)
-          .where(and(eq(locations.tenantId, user.tenantId), isNull(locations.voidedAt)));
-        const operational = locRows.filter(
-          (l) => l.locationType !== 'on_rent' && l.locationType !== 'repair' && l.locationType !== 'wash',
-        );
-        if (operational.length > 0 && parsed.openingQty > 0 && !openingLocationId) {
-          throw new Error('Pick a location for opening stock.');
-        }
-        await assertProductBrandAndLocation(user.tenantId, parsed.brandId ?? null, openingLocationId);
-        await db().insert(inventoryStockLevels).values({
-          tenantId: user.tenantId,
-          productId: product.id,
-          locationId: openingLocationId,
-          qtyOnHand: parsed.openingQty.toFixed(4),
-        });
-        if (parsed.openingQty > 0) {
-          const openDate = openingStockDate(parsed.openingDate);
-          await receiveCostLayer({
-            tenantId: user.tenantId,
-            productId: product.id,
-            locationId: openingLocationId,
-            qty: parsed.openingQty,
-            unitCost: parsed.unitCost,
-            date: openDate,
-            sourceType: 'opening',
-            sourceId: product.id,
-          });
-          // P0: capitalise opening inventory (Dr 5100 / Cr Owner Equity 3000)
-          const glLines = buildOpeningStockPosting({
-            quantity: parsed.openingQty,
-            unitCost: parsed.unitCost,
-            inventoryAccountCode: parsed.inventoryAccountCode || '5100',
-            memo: `Opening stock ${parsed.sku}`,
-          });
-          if (glLines.length > 0) {
-            const posted = await postOperation({
-              tenantId: user.tenantId,
-              userId: user.id,
-              operationKey: childKey(operationKey, 'opening'),
-              kind: 'opening_balance',
-              source: { kind: 'opening_stock', id: product.id },
-              date: openDate,
-              transaction: {
-                accountingType: 'adjustment',
-                direction: 'move_money',
-                party: 'Opening balance',
-                description: `Opening stock ${parsed.sku} ${parsed.name}`.slice(0, 1000),
-                paymentMethod: 'Credit',
-                paymentAccountId: (await resolveAccount(user.tenantId, '5100')).id,
-                categoryCode: '5100',
-                categoryName: 'Inventory',
-                categoryConfidence: '1.00',
-                categorySource: 'document',
-                invoiceRef: parsed.sku,
-                notes: 'Opening stock capitalisation',
-              },
-              memo: `Opening stock ${parsed.sku}`,
-              lines: await ledgerLines(user.tenantId, glLines),
-              audit,
-            });
-            transactionId = posted.transactionId;
-          }
-          await recordMovements([{
-            tenantId: user.tenantId,
-            userId: user.id,
-            movementType: 'adjustment',
-            productId: product.id,
-            quantity: parsed.openingQty.toFixed(4),
-            unitCost: parsed.unitCost.toFixed(2),
-            toLocationId: openingLocationId,
-            referenceType: 'opening',
-            referenceId: product.id,
-            sourceLineId: product.id,
-            transactionId,
-            memo: 'Opening stock',
-            movementDate: openDate,
-          }]);
-        }
-      }
-
-      // The opening entry already wrote this row.
-      if (!transactionId) await db().insert(auditLog).values({ tenantId: user.tenantId, userId: user.id, action: 'CREATE', ...audit });
-      return { ok: true, id: product.id };
+      const id = await saveNewProduct(user, operationKey, parsed, { type, catalog, formData });
+      return { ok: true, id };
     }),
   );
 
@@ -1217,6 +1237,126 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
   revalidateInventory();
   const { redirect } = await import('next/navigation');
   redirect('/inventory/products?flash=created');
+}
+
+/** What the file would do, read and checked against the company. The preview shows it and the import runs it again. */
+async function planProductImport(user: { id: string; tenantId: string }, formData: FormData) {
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) throw new Error('Choose a CSV or Excel file.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('The file is larger than 5 MB. Split it and import the parts.');
+  let sheet: ReturnType<typeof loadWorkbookMatrix>;
+  try {
+    sheet = loadWorkbookMatrix(new Uint8Array(await file.arrayBuffer()), file.name, undefined, { keepBlankRows: true });
+  } catch {
+    throw new Error('Could not read this file. Save it as .xlsx or .csv without a password, then choose it again.');
+  }
+  const headerRow = findHeaderRow(sheet.matrix);
+  const header = (sheet.matrix[headerRow] ?? []).map((h) => String(h ?? '').trim());
+  if (!header.some(Boolean)) throw new Error('The first sheet of this file is empty.');
+  const chosen = String(formData.get('columns') ?? '');
+  const columns: ImportColumns = chosen
+    ? z.partialRecord(z.enum(IMPORT_FIELDS.map((f) => f.key) as [ImportField, ...ImportField[]]), z.number().int().min(0).max(header.length - 1)).parse(JSON.parse(chosen))
+    : matchColumns(header);
+  const missing = IMPORT_FIELDS.filter((f) => 'required' in f && columns[f.key] == null).map((f) => f.label);
+  const rows = missing.length ? [] : readRows(sheet.matrix, headerRow, columns, sheet.firstRow);
+  if (rows.length > IMPORT_MAX_ROWS) throw new Error(`The file has ${rows.length} products. Import up to ${IMPORT_MAX_ROWS} at a time.`);
+
+  const existing = new Set((await db().select({ sku: sql<string>`lower(${inventoryProducts.sku})` }).from(inventoryProducts)
+    .where(and(eq(inventoryProducts.tenantId, user.tenantId), isNull(inventoryProducts.voidedAt)))).map((r) => r.sku));
+  const brandIds = new Map((await db().select({ id: brands.id, name: brands.name }).from(brands)
+    .where(and(eq(brands.tenantId, user.tenantId), isNull(brands.voidedAt)))).map((r) => [r.name.trim().toLowerCase(), r.id]));
+  const categories = new Set((await db().select({ name: inventoryProductCategories.name }).from(inventoryProductCategories)
+    .where(and(eq(inventoryProductCategories.tenantId, user.tenantId), isNull(inventoryProductCategories.voidedAt)))).map((r) => r.name.trim().toLowerCase()));
+
+  const newCategories = new Map<string, string>();
+  const planned = rows.map((r) => {
+    const exists = existing.has(r.sku.toLowerCase());
+    const problems = exists ? [] : [...r.problems];
+    if (!exists && r.brand && !brandIds.has(r.brand.toLowerCase())) problems.push(`Brand "${r.brand}" is not in BookOne. Add it under Company, or clear it.`);
+    const status = exists ? ('exists' as const) : problems.length ? ('problem' as const) : ('new' as const);
+    if (status === 'new' && r.category && !categories.has(r.category.toLowerCase())) newCategories.set(r.category.toLowerCase(), r.category);
+    // The same function that posts the value, so the preview and the journal cannot differ.
+    const value = r.openingQty > 0
+      ? Number(buildOpeningStockPosting({ quantity: r.openingQty, unitCost: r.unitCost, inventoryAccountCode: '5100', memo: '' })[0]?.amount ?? 0)
+      : 0;
+    return { ...r, problems, status, value, brandId: r.brand ? brandIds.get(r.brand.toLowerCase()) ?? null : null };
+  });
+  const fresh = planned.filter((r) => r.status === 'new');
+  const summary = {
+    create: fresh.length,
+    skip: planned.filter((r) => r.status === 'exists').length,
+    problems: planned.filter((r) => r.status === 'problem').length,
+    withStock: fresh.filter((r) => r.openingQty > 0).length,
+    noCost: fresh.filter((r) => r.openingQty > 0 && r.value === 0).length,
+    stockValue: Number(fresh.reduce((sum, r) => sum + r.value, 0).toFixed(2)),
+  };
+  return { header, columns, missing, rows: planned, newCategories: [...newCategories.values()], summary };
+}
+
+export type ProductImportPreview = Awaited<ReturnType<typeof planProductImport>>;
+
+/** Reads the file and says what it would add. Saves nothing. */
+export async function previewProductImport(formData: FormData): Promise<{ ok: true; data: ProductImportPreview } | { ok: false; error: string }> {
+  try {
+    await assertModuleWrite('inventory');
+    const user = await requireTenantContext();
+    return { ok: true, data: await withTenantContext(user.tenantId, () => planProductImport(user, formData)) };
+  } catch (error) {
+    return { ok: false, error: userMessageForError(error, 'Could not read the file.') };
+  }
+}
+
+/** Adds every new product of the file with its opening stock, or none of them. */
+export async function importProducts(formData: FormData): Promise<{ ok: true; created: number; skipped: number; stockValue: number } | { ok: false; error: string }> {
+  try {
+    await assertModuleWrite('inventory');
+    const user = await requireTenantContext();
+    const operationKey = String(formData.get('idempotencyKey') ?? '');
+    const file = formData.get('file');
+    const request = {
+      file: file instanceof File ? createHash('sha256').update(new Uint8Array(await file.arrayBuffer())).digest('hex') : null,
+      columns: String(formData.get('columns') ?? ''),
+      openingDate: String(formData.get('openingDate') ?? ''),
+      openingLocationId: String(formData.get('openingLocationId') ?? ''),
+      expected: String(formData.get('expected') ?? ''),
+    };
+    const done = await withTenantContext(user.tenantId, () =>
+      oncePerForm({ tenantId: user.tenantId, operationKey, kind: 'product_import', request }, async () => {
+        const plan = await planProductImport(user, formData);
+        if (plan.missing.length) throw new Error(`Choose the column for: ${plan.missing.join(', ')}.`);
+        if (plan.summary.problems) throw new Error('Some rows have a problem. Correct the file and choose it again.');
+        if (!plan.summary.create) throw new Error('Every product in this file is already in BookOne.');
+        if (request.expected !== JSON.stringify(plan.summary)) throw new Error('Something changed since the check. Check the file again.');
+        if (plan.summary.withStock && !request.openingDate) throw new Error('Choose the opening stock date.');
+        const openingDate = plan.summary.withStock ? openingStockDate(request.openingDate) : undefined;
+
+        for (const name of plan.newCategories) {
+          const [row] = await db().insert(inventoryProductCategories)
+            .values({ tenantId: user.tenantId, name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'category' })
+            .returning({ id: inventoryProductCategories.id });
+          await db().insert(auditLog).values({
+            tenantId: user.tenantId, userId: user.id, action: 'CREATE', tableName: 'inventory_product_categories', recordId: row.id,
+            newValues: { name }, notes: 'Created product category from a product import.',
+          });
+        }
+        const ids: string[] = [];
+        for (const r of plan.rows.filter((x) => x.status === 'new')) {
+          const parsed = productInputSchema.parse({
+            sku: r.sku, name: r.name, description: r.description, productType: r.productType, unit: r.unit, unitCost: r.unitCost, sellPrice: r.sellPrice,
+            openingQty: r.openingQty, category: r.category, brandId: r.brandId, barcode: r.barcode, reorderLevel: r.reorderLevel,
+            openingLocationId: r.openingQty > 0 ? request.openingLocationId || null : null, openingDate,
+          });
+          ids.push(await saveNewProduct(user, childKey(operationKey, `product ${r.sku.toLowerCase()}`), parsed, { type: r.productType }));
+        }
+        return { ok: true, ids, created: ids.length, skipped: plan.summary.skip, stockValue: plan.summary.stockValue };
+      }),
+    );
+    await notifyCommerce(user.tenantId, done.ids, 'product');
+    revalidateInventory();
+    return { ok: true, created: done.created, skipped: done.skipped, stockValue: done.stockValue };
+  } catch (error) {
+    return { ok: false, error: userMessageForError(error, 'Could not import the products.') };
+  }
 }
 
 export async function updateProductFromForm(

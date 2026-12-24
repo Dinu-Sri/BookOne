@@ -8,6 +8,8 @@ import { createProductFromForm, updateProductFromForm, type ProductRow } from '@
 import { submitRetainingFields } from '@/components/module/document-lines-editor';
 import { createProductCategory, type ProductCategoryRow } from '@/app/actions/product-categories';
 import { Button } from '@/components/ui/bookone-ui';
+import { DateField } from '@/components/ui/date-field';
+import { sriLankaToday } from '@/lib/opening-stock-date';
 import { RichTextEditor, RichTextPopup } from '@/components/ui/rich-text-editor';
 import { categoryOptionLabel } from '@/lib/product-category-display';
 import { normalizeProductUnit, productUnitOptions } from '@/lib/product-units';
@@ -64,6 +66,7 @@ export function ProductForm({
   );
   const [brandId, setBrandId] = useState(product?.brandId ?? (brands.length === 1 ? brands[0]!.id : ''));
   const defaultOpeningLocation = locations.length === 1 ? locations[0]!.id : '';
+  const [openingDate, setOpeningDate] = useState(() => sriLankaToday());
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [categoryName, setCategoryName] = useState('');
   const [categoryParentId, setCategoryParentId] = useState('');
@@ -525,6 +528,15 @@ export function ProductForm({
                     <label>Opening qty</label>
                     <input className="input" name="openingQty" inputMode="decimal" defaultValue="0" />
                   </div>
+                  <DateField
+                    id="opening-date"
+                    name="openingDate"
+                    label="Opening stock date"
+                    value={openingDate}
+                    onChange={setOpeningDate}
+                    max={sriLankaToday()}
+                    help="The day you had this quantity. Sales and purchases after it are entered with their own dates."
+                  />
                   <div className="field">
                     <label>Opening location</label>
                     <select className="input" name="openingLocationId" defaultValue={defaultOpeningLocation}>

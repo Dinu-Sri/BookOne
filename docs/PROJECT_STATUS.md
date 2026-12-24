@@ -1,3 +1,10 @@
+## 2026-12-24 — Opening stock date; moving a running business into BookOne (v2.94.0)
+
+- A new product's opening quantity has its own date. The journal, the stock movement and the cost lot take it; before, all three were always dated the day of entry. Future dates and closed months are refused. Empty means today, now the day in Sri Lanka instead of the UTC day.
+- A business can start at its last year end and enter purchases and sales in date order up to today.
+- Roadmap item 18 and `docs/MOVE_IN_DESIGN.md`: S1 is this change; next S2 product import, S3 original paper numbers, S4 general journal. The item-by-item counting mode is parked because it would change shared sales code.
+- CHG: `docs/changes/CHG-20261224-opening-stock-date.md`.
+
 ## 2026-12-24 — No exempt goods on a tax invoice; full legal pages (v2.93.0)
 
 - A tax invoice with VAT-exempt goods is refused when it is posted, with an explanation of what to do (gazette 2481/22, rule 4.2). Drafts and exports at 0 % are not affected. Closes roadmap item 16.

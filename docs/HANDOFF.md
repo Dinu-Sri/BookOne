@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.93.0** (no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.39.0**; last migration **111_tax_invoice_exempt_goods.sql**.
+- **Product version 2.94.0** (opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.39.0**; last migration **111_tax_invoice_exempt_goods.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.94.0 | Opening stock of a new product has its own date (journal, movement and cost lot), so a company can start at its last year end and fill in the past in date order; roadmap item 18, next S2 product import | — | `CHG-20261224-opening-stock-date.md` |
 | 2.93.0 | Tax invoices refuse VAT-exempt goods, mixed till bills print as sales receipts; five legal pages on bookone.lk linked from the app; G30, CG-T06 revision 2 | 111 | `CHG-20261224-exempt-goods-and-legal-pages.md` |
 | 2.92.0 | Tax invoice numbers `26JUL_BR03_1` with a serial that continues, date of supply on every tax invoice, POS receipts with both TINs; browser security headers; G29, CG-T06 | 110 | `CHG-20261223-tax-invoice-number.md` |
 | 2.91.0 | One design for every email, welcome and password-reset notices, refused emails tried again; script for production secrets; production started | — | `CHG-20261223-designed-emails.md` |

@@ -77,7 +77,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     return found;
   };
 
-  const newProduct = async (sku: string, opening?: { location: string; qty: string; unitCost: number }) => {
+  const newProduct = async (sku: string, opening?: { location: string; qty: string; unitCost: number }, openingDate = '') => {
     const p = product(sku);
     // The key names the account, or only what kind of goods it is (the chart then has an account of that name).
     const account = /account (\d{4})/i.exec(p.note)?.[1] ?? company.accounts.find((a) => p.note && a.name.toLowerCase().startsWith(`${p.note.toLowerCase()}s`))?.code;
@@ -87,7 +87,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           idempotencyKey: randomUUID(), sku, name: p.name, productType: 'physical', unit: p.unit, sellable: 'on', purchasable: 'on',
           taxStatus: /exempt/i.test(p.vat) ? 'exempt' : 'standard',
           ...(account ? { inventoryAccountCode: account } : {}),
-          ...(opening ? { unitCost: String(rupees(opening.unitCost)), openingQty: opening.qty, openingLocationId: places.get(opening.location)! } : {}),
+          ...(opening ? { unitCost: String(rupees(opening.unitCost)), openingQty: opening.qty, openingLocationId: places.get(opening.location)!, openingDate } : {}),
         }),
       ),
     );
@@ -289,7 +289,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           })),
         } as never),
       ),
-    opening_stock: (e) => newProduct(e.inputs.product, e.inputs as never),
+    opening_stock: (e) => newProduct(e.inputs.product, e.inputs as never, e.date),
     move_money: (e) => move(e, e.inputs.fromAccount, e.inputs.toAccount, e.inputs.amount),
     owner_drawings: (e) => spend(e, e.inputs.account, '3100', e.inputs.amount),
     simple_entry: (e) => {

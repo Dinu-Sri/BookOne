@@ -11,9 +11,17 @@ description: Create and maintain product master data.
 2. SKU, name, type (physical / digital / service / **rental**). Rental SKUs use revenue **4400** and do not COGS on the invoice.  
 3. Unit cost, sell price.  
 4. Account codes (revenue, COGS, inventory) — defaults 4000 / 5000 / 5100.  
-5. Optional opening quantity (physical) — posts opening stock GL when qty & cost > 0.  
+5. Optional opening quantity (physical) with its **opening stock date** — posts opening stock GL when qty & cost > 0, on that date.  
 6. Selling online? Fill in the **Online store** tab (weight, brand, variants) — see [Selling online](/docs/inventory/online-store).  
 7. Save.
+
+## Opening stock date
+
+The date is the day you had the opening quantity. It is today unless you change it. The journal, the stock movement and the cost lot all take this date. A future date and a day in a closed month are refused.
+
+**Starting part way through your year:** use your start date (for example 1 April) and the quantity you had then, not the quantity on the shelf today. Then enter purchases and sales in date order, purchases first. BookOne refuses an older purchase of an item once a later sale of it is entered. When you reach today, count the items with a [stocktake](/docs/inventory/stocktake).
+
+Opening stock is credited to **3000 Owner Equity**. Leave stock out of **Accounts → Opening balances**, or it is counted twice.
 
 ## Free-text lines on documents
 

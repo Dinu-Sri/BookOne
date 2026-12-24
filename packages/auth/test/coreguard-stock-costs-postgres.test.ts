@@ -14,6 +14,7 @@ vi.mock('@/lib/access', () => ({
     if (job.denied.includes(key)) throw new Error('You do not have permission to do that.');
   },
   requireWriteOrRedirect: async () => undefined,
+  writeDeniedMessage: async () => null,
   getMyAccess: async () => ({ jobSlug: job.slug, allows: (key: string) => !job.denied.includes(key) }),
 }));
 vi.mock('@/lib/module-access', () => ({ assertModuleWrite: async () => undefined, requireModuleWriteOrRedirect: async () => undefined }));
@@ -212,5 +213,52 @@ describe.skipIf(!runPg)('what stock costs is the same in the lots and in the led
     const rows = await sql`SELECT qty_remaining::float AS q, received_on, source_id FROM inventory_cost_layers WHERE product_id = ${p} AND location_id = ${store}`;
     expect(rows.map((r) => ({ ...r }))).toEqual([{ q: 2, received_on: '2026-06-01', source_id: bill }]);
     expect(await findings()).toEqual([]);
+  });
+
+  describe('opening stock with its own date', () => {
+    const open = async (sku: string, openingDate: string) => {
+      const data = new FormData();
+      for (const [k, v] of Object.entries({ idempotencyKey: key(), sku, name: sku, productType: 'physical', unitCost: '250.00', sellPrice: '400.00', openingQty: '10', openingLocationId: shop, openingDate, sellable: 'on' })) data.set(k, v);
+      try {
+        return (await (await actions('inventory')).createProductFromForm!(data as never)) as { ok: false; error: string };
+      } catch (e) {
+        if (!String((e as { digest?: string }).digest).startsWith('NEXT_REDIRECT')) throw e;
+        return { ok: true as const };
+      }
+    };
+    const saved = async (sku: string) => (await sql`SELECT id FROM inventory_products WHERE tenant_id = ${who.tenantId} AND sku = ${sku}`).map((r) => String(r.id));
+
+    it('the journal, the movement and the lot take the date, and later sales use the opening goods first', async () => {
+      expect(await open('OPENED-APRIL', '2026-04-01')).toEqual({ ok: true });
+      const [p] = await saved('OPENED-APRIL');
+      const dates = await sql`
+        SELECT (SELECT entry_date::text FROM journal_entries e WHERE e.transaction_id = m.transaction_id) AS journal, m.movement_date::text AS movement,
+               (SELECT received_on::text FROM inventory_cost_layers WHERE product_id = ${p!}) AS lot
+          FROM inventory_movements m WHERE m.product_id = ${p!}`;
+      expect(dates.map((r) => ({ ...r }))).toEqual([{ journal: '2026-04-01', movement: '2026-04-01', lot: '2026-04-01' }]);
+      // An older month is entered after it: May goods at 300, then a June sale of 12 = 10 x 250 + 2 x 300 = 3,100.
+      await document('purchase', { issueDate: '2026-05-10', lines: [line(p!, 5, 300)] });
+      const sale = await document('sales_invoice', { lines: [line(p!, 12, 400)] });
+      expect(await entry(sale)).toEqual(expect.arrayContaining(['debit 5000 3100.00', 'credit 5100 3100.00']));
+      expect(await lots(p!)).toEqual(['3 x 300']);
+      expect(await findings()).toEqual([]);
+    });
+
+    it('a future date or a closed month is refused and nothing is saved', async () => {
+      expect(await open('OPENED-LATER', '2999-01-01')).toEqual({ ok: false, error: 'Opening stock date cannot be in the future.' });
+      expect(await saved('OPENED-LATER')).toEqual([]);
+      // The month is closed inside a transaction that is rolled back, so the company can be removed afterwards.
+      const { db, withTenantContext } = await import('@bookone/db');
+      const undo = new Error('undo');
+      let closed: { ok: boolean; error?: string } | undefined;
+      await withTenantContext(who.tenantId, () => db().transaction(async () => {
+        expect(await (await actions('period-close')).closeMonth!('2026-03' as never)).toMatchObject({ ok: true });
+        closed = await open('OPENED-CLOSED', '2026-03-31');
+        throw undo;
+      })).catch((e) => { if (e !== undo) throw e; });
+      expect(closed?.ok, JSON.stringify(closed)).toBe(false);
+      expect(await saved('OPENED-CLOSED')).toEqual([]);
+      expect(await findings()).toEqual([]);
+    });
   });
 });

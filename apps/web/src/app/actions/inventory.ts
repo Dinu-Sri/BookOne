@@ -60,6 +60,7 @@ import {
 import { applyQtyDelta, lockLocationsForUpdate, lockTransferStock } from '@/lib/stock-moves';
 import { loadInventorySettings } from '@/lib/tenant-settings';
 import { stockLevelValue } from '@/lib/stock-level-value';
+import { openingStockDate } from '@/lib/opening-stock-date';
 
 const productTypeSchema = z.enum(['physical', 'digital', 'service', 'stocked', 'rental']);
 
@@ -77,6 +78,7 @@ const productInputSchema = z.object({
   categoryId: z.string().uuid().optional().nullable(),
   brandId: z.string().uuid().optional().nullable(),
   openingLocationId: z.string().uuid().optional().nullable(),
+  openingDate: z.string().max(10).optional(),
   assignLocationId: z.string().uuid().optional().nullable(),
   barcode: z.string().max(80).optional(),
   sellable: z.boolean().default(true),
@@ -819,6 +821,7 @@ function formToProductInput(formData: FormData): ProductInput {
     categoryId: String(formData.get('categoryId') ?? '').trim() || null,
     brandId: String(formData.get('brandId') ?? '').trim() || null,
     openingLocationId: String(formData.get('openingLocationId') ?? '').trim() || null,
+    openingDate: String(formData.get('openingDate') ?? '').trim() || undefined,
     assignLocationId: String(formData.get('assignLocationId') ?? '').trim() || null,
     barcode: String(formData.get('barcode') ?? ''),
     sellable: formData.get('sellable') === 'on' || formData.get('sellable') === '1' || formData.get('sellable') === 'true',
@@ -1140,7 +1143,7 @@ async function createProductFromFormInner(formData: FormData): Promise<void> {
           qtyOnHand: parsed.openingQty.toFixed(4),
         });
         if (parsed.openingQty > 0) {
-          const openDate = new Date().toISOString().slice(0, 10);
+          const openDate = openingStockDate(parsed.openingDate);
           await receiveCostLayer({
             tenantId: user.tenantId,
             productId: product.id,

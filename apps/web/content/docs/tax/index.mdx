@@ -32,6 +32,24 @@ Tax invoices are numbered in the form set by gazette 2481/22, for example **26JU
 - Invoices already issued keep their numbers, also those in the older form 26JUL_01/1.
 - Every tax invoice shows a **date of supply**. It is the invoice date unless you enter another one.
 
+## Goods without VAT on a tax invoice
+
+Some goods are exempt from VAT, for example rice or fresh vegetables. The gazette allows only items that carry VAT on a tax invoice, so BookOne does the same. You mark goods as exempt in the product: **Tax status → Exempt**.
+
+- **Invoices**: BookOne refuses a tax invoice with exempt goods on it and names them. Nothing is posted. Make two invoices: a **tax invoice** for the items with VAT and a **commercial invoice** for the exempt ones. The form tells you while you are still typing, and you can save a draft.
+- **POS**: a mixed bill is sold as usual, with VAT on the items that carry it. It prints as a **sales receipt**, not as a tax invoice, and gets no tax invoice number. If the customer needs a tax invoice, sell the exempt goods on a separate bill.
+- **Exports** carry VAT at 0 %. They are not exempt, so they can be on a tax invoice.
+
+**Example.** A customer buys soap for 300.00 and rice for 700.00.
+
+| | Tax invoice | Commercial invoice |
+| --- | --- | --- |
+| Goods | Soap 300.00 | Rice 700.00 |
+| VAT 18 % | 54.00 | none |
+| Total | 354.00 | 700.00 |
+
+The customer pays 1,054.00 in all, the same as on one bill.
+
 ## VAT on delivery fees
 
 The delivery fee your websites charge customers. **Charge VAT (recommended)**: the fee goes on the tax invoice as a **Delivery** line, is taxed at your VAT rate like the goods, and is income on **4050 Delivery charges**. **Outside VAT**: the fee is added to the invoice without VAT. A VAT-registered company usually charges VAT on delivery it charges for; ask your accountant if you are unsure. An order keeps the choice made when it was placed. WooCommerce and other shops work out their own tax, so this setting does not change them.

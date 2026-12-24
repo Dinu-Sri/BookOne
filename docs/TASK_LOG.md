@@ -1,3 +1,13 @@
+## 2026-12-24 — No exempt goods on a tax invoice; full legal pages (v2.93.0)
+
+- A tax invoice with VAT-exempt goods is refused when it is posted, with an explanation of what to do (gazette 2481/22, rule 4.2). Drafts and exports at 0 % are not affected. Closes roadmap item 16.
+- A till bill with exempt and taxable goods still sells, but prints as a sales receipt without a tax invoice number. The till screen no longer shows VAT on exempt goods.
+- CoreGuard 2.39.0: guard G30, check CG-T06 revision 2, migration 111.
+- bookone.lk has full Terms, Privacy, Cookies, Billing and Refunds, and Data Protection pages (not yet checked by a lawyer). The app links to them from sign-in, sign-up, invitations, the partner application, the subscription screen and the help guides.
+- Production server: Portainer started again without its public ports.
+- Found: website orders of a VAT-registered shop charge VAT on exempt goods (roadmap item 17).
+- CHG: `docs/changes/CHG-20261224-exempt-goods-and-legal-pages.md`.
+
 ## 2026-12-23 — Tax invoices as the gazette asks; browser security headers (v2.92.0)
 
 - New tax invoices are numbered `YYMMM_CODE_SERIAL` (gazette 2481/22), for example `26DEC_BR03_1`. The serial continues from the month before; a company may choose to restart it monthly or yearly. Issued numbers never change.

@@ -122,8 +122,10 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
         });
       }
     }
+    // Exempt goods cannot be on a tax invoice (guard G30): a sale of only those goes on a commercial invoice.
+    const onlyExempt = documentType === 'sales_invoice' && (e.inputs.lines as Inputs[]).every((l) => l.product && /exempt/i.test(product(l.product).vat));
     return commercial(e.inputs.document ?? e.id, {
-      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), ...extra, lines,
+      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered && !onlyExempt ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), ...extra, lines,
     });
   };
 

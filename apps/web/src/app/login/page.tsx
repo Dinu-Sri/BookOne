@@ -7,6 +7,7 @@ import { signUpMessage } from '@/lib/sign-up-message';
 import { createAuthClient } from 'better-auth/react';
 import { Eye, Gift, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
+import { LegalLink } from '@/components/layout/legal-links';
 import { withFormPending } from '@/components/ui/form-busy';
 import { migrateLegacyLogin } from '@/app/actions/legacy-auth';
 import { signInStepAction, skipTwoFactorSetupAction } from '@/app/actions/two-factor';
@@ -366,7 +367,7 @@ function LoginContent() {
           ) : null}
 
           <div className="auth-terms">
-            By signing {mode === 'signin' ? 'in' : 'up'}, you agree to the <a href="#">Terms of Use</a>, <a href="#">Privacy Policy</a>, and <a href="#">Cookies Policy</a>.
+            By signing {mode === 'signin' ? 'in' : 'up'}, you agree to the <LegalLink page="terms" />, <LegalLink page="privacy" /> and <LegalLink page="cookies" />.
           </div>
           <p className="auth-terms" data-testid="bookone-build" style={{ marginTop: 8 }}>
             {bookoneVersionLabel()}

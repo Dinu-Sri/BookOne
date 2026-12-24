@@ -11,6 +11,7 @@ import {
   loadInvoiceForReturn,
   searchInvoicesForReturn,
 } from '@/app/actions/commercial-docs';
+import { ExemptGoodsNote } from '@/components/sales/exempt-goods-note';
 import {
   amountCreditNoteTotal,
   creditNoteAccountOptions,
@@ -628,6 +629,7 @@ export function SalesDocumentForm({
             setCatalog((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev]))
           }
         />
+        <ExemptGoodsNote invoiceKind={documentType === 'sales_return' ? 'commercial' : invoiceKind} lines={lines} products={catalog} />
 
         <div className="doc-form-bottom">
           <div className="field doc-notes" style={{ margin: 0 }}>

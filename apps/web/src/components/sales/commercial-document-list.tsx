@@ -644,7 +644,7 @@ export function CommercialDocumentList({
                       </td>
                       {config.showTaxCols ? (
                         <td>
-                          {row.invoiceKind === 'tax_invoice' ? 'TAX' : 'Commercial'}
+                          {row.invoiceKind !== 'tax_invoice' ? 'Commercial' : row.documentType === 'pos_sale' && !row.taxInvoiceNumber ? 'VAT receipt' : 'TAX'}
                           <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>
                             {row.saleChannel === 'export' ? 'Export' : 'Local'}
                           </div>

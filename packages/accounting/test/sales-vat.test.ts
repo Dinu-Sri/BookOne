@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   INELIGIBLE_TAX_INVOICE_MESSAGE,
+  exemptGoods,
+  exemptOnTaxInvoiceMessage,
   expectedInvoiceVat,
+  taxableNetOf,
   salesDocumentPresentation,
   ineligibleTaxInvoice,
   lineIsOutputTaxable,
@@ -209,5 +212,27 @@ describe('VAT profile through quote → order → invoice', () => {
     expect(invoice.taxTreatmentLabel).toBe('Tax invoice');
     expect(invoice.taxNumberLabel).toBe('Tax invoice no.');
     expect(invoice.taxNumberValue).toBe('26NOV_01_1');
+  });
+});
+
+describe('exempt goods (gazette 2481/22, rule 4.2)', () => {
+  const soap = { description: 'Soap', lineTotal: 300, taxStatus: 'standard' };
+  const rice = { description: 'Rice', lineTotal: 700, taxStatus: 'exempt' };
+
+  it('VAT is on the goods that carry it, with their share of the discount off', () => {
+    expect(taxableNetOf([soap, rice], 0)).toBe(300);
+    expect(taxableNetOf([soap, rice], 100)).toBe(270);
+    expect(taxableNetOf([soap, { ...rice, taxStatus: undefined }], 0)).toBe(1000);
+    expect(taxableNetOf([], 10)).toBe(0);
+  });
+
+  it('names the exempt goods, each once, three at most', () => {
+    const named = (...names: string[]) => exemptGoods([soap, ...names.map((description) => ({ description, taxStatus: 'exempt' }))]);
+    expect(named()).toBe('');
+    expect(named('Rice', 'Rice')).toBe('Rice');
+    expect(named('Rice', 'Milk')).toBe('Rice and Milk');
+    expect(named('Rice', 'Milk', 'Fish', 'Eggs', 'Salt')).toBe('Rice, Milk, Fish and 2 more');
+    expect(exemptOnTaxInvoiceMessage('')).toBeNull();
+    expect(exemptOnTaxInvoiceMessage('Rice')).toMatch(/Exempt from VAT here: Rice\..*separate commercial invoice/);
   });
 });

@@ -24,6 +24,7 @@ import { documentHasRentalLines, EventHireFields } from '@/components/sales/even
 import { Button } from '@/components/ui/bookone-ui';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { DiscountPicker, type DiscountPick } from '@/components/sales/discount-picker';
+import { ExemptGoodsNote } from '@/components/sales/exempt-goods-note';
 import { hydrateDraftLineState, vatOn } from '@bookone/accounting';
 
 type PartyOpt = { id: string; name: string; code: string | null };
@@ -405,6 +406,7 @@ export function InvoiceDocumentForm({
             setCatalog((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev]))
           }
         />
+        <ExemptGoodsNote invoiceKind={invoiceKind} lines={lines} products={catalog} />
 
         <div className="doc-form-bottom">
           <div className="field" style={{ margin: 0 }}>

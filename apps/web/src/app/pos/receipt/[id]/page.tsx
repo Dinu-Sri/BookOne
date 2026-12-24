@@ -100,7 +100,7 @@ export default async function PosReceiptPage({
         <p className="center muted">
           {register ? `${register.code} · ${register.name}` : 'POS'}
           <br />
-          {isReturn ? 'RETURN / REFUND' : doc.invoiceKind === 'tax_invoice' ? <strong className="tax-title">TAX INVOICE</strong> : 'SALES RECEIPT'}
+          {isReturn ? 'RETURN / REFUND' : taxInvoice ? <strong className="tax-title">TAX INVOICE</strong> : 'SALES RECEIPT'}
         </p>
         <p>
           <strong>{doc.taxInvoiceNumber || doc.documentNumber}</strong>

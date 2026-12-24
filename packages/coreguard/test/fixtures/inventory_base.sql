@@ -7,7 +7,7 @@ CREATE TABLE inventory_stock_levels (id uuid PRIMARY KEY DEFAULT gen_random_uuid
   location_id uuid, qty_on_hand numeric(18,4) NOT NULL DEFAULT 0);
 CREATE TABLE inventory_products (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, sku varchar(80) NOT NULL, name varchar(255) NOT NULL DEFAULT '',
   product_type varchar(20) NOT NULL DEFAULT 'physical', unit_cost numeric(18,2) NOT NULL DEFAULT 0, inventory_account_code varchar(20) NOT NULL DEFAULT '5100',
-  voided_at timestamptz);
+  tax_status varchar(20) NOT NULL DEFAULT 'unknown', voided_at timestamptz);
 -- Stock documents and lot consumptions: migration 076 (stocktake posting) links to them; CG-I08 reads them.
 CREATE TABLE inventory_stock_docs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, user_id uuid, doc_type varchar(20) NOT NULL,
   document_number varchar(50) NOT NULL, doc_date varchar(10) NOT NULL, status varchar(20) NOT NULL DEFAULT 'posted', from_location_id uuid, to_location_id uuid,

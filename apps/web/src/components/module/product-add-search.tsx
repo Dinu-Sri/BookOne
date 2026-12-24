@@ -22,6 +22,8 @@ export type ProductPick = {
   barcode?: string | null;
   imageUrl?: string | null;
   productType?: string;
+  /** 'exempt' goods cannot be on a tax invoice. */
+  taxStatus?: string;
   kitComponents?: {
     productId: string;
     sku: string;

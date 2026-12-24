@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/bookone-ui';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { DiscountPicker } from '@/components/sales/discount-picker';
 import { SalesTaxProfileFields, type SalesTaxSettings } from '@/components/sales/sales-tax-profile-fields';
+import { ExemptGoodsNote } from '@/components/sales/exempt-goods-note';
 import { expectedInvoiceVat } from '@bookone/accounting';
 
 type PartyOpt = {
@@ -267,6 +268,7 @@ export function QuotationForm({
             setCatalog((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev]))
           }
         />
+        <ExemptGoodsNote invoiceKind={invoiceKind} lines={lines} products={catalog} />
 
         <div className="doc-form-bottom">
           <div className="field doc-notes" style={{ margin: 0 }}>

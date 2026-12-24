@@ -13,6 +13,7 @@ import {
   savePartnerContactAction,
   uploadPartnerDocumentAction,
 } from '@/app/actions/partner-hub';
+import { LegalLink } from '@/components/layout/legal-links';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { askConfirm } from '@/components/ui/ask';
 import { Badge, Button } from '@/components/ui/bookone-ui';
@@ -130,6 +131,9 @@ export function ApplyForm({ agreement, referral, defaultEmail }: { agreement: Te
               </label>
             </div>
           ))}
+          <p className="muted-line">
+            How we use your details is in the <LegalLink page="privacy" />.
+          </p>
         </div>
       </section>
       <div>

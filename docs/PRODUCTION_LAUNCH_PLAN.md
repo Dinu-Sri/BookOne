@@ -112,7 +112,7 @@ Database logins and backups touch the CoreGuard surface: rules and tests come fi
 
 **First start 2026-12-23**, version `sha-e2dc9ec`: all services healthy, `prepare` ended with code 0, no BookOne port open, `/api/storefront`
 refused, the first encrypted backup stored in R2, `app` and `docs` answer. All steps below are still open. Found: the web app sent no
-`Strict-Transport-Security` or other security headers (added in v2.92.0); Portainer has its own private address, and its old port 9443 is still open.
+`Strict-Transport-Security` or other security headers (added in v2.92.0); Portainer has its own private address, and its old ports 9443 and 8000 were closed on 2026-12-24 (checked on the server: closed on the public address).
 
 1. Deploy the chosen version. Sign up, two-factor, emails, invoice, POS, uploads, printing, AI, company backup and restore on R2.
 2. Control Room → Health check: all green, `CG-P03` included.
@@ -168,8 +168,9 @@ each copy waits for L5. Design, limits and decisions: `docs/DEMO_ACCESS_DESIGN.m
 - [ ] Email arrives from `mail.bookone.lk`, not in spam
 - [ ] No storefront on the production VPS
 - [ ] Billing company and "How to pay" set
-- [x] Tax invoices follow gazette 2481/22 (v2.92.0); exempt lines on a tax invoice still to decide
-- [ ] Terms, Privacy and Cookies pages for the app itself (the links under the sign-in form go nowhere)
+- [x] Tax invoices follow gazette 2481/22 (v2.92.0) and refuse exempt goods (v2.93.0)
+- [x] Terms, Privacy, Cookies, Refunds and Data Protection pages, linked from the app (v2.93.0)
+- [ ] A lawyer has checked them
 
 ## 7. Cost
 

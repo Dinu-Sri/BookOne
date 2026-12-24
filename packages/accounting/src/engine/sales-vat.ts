@@ -12,6 +12,33 @@ export function lineIsOutputTaxable(taxStatus: string | null | undefined): boole
   return String(taxStatus ?? 'unknown') !== 'exempt';
 }
 
+/** The part of a sale that carries VAT: each line's share of the header discount off, exempt goods left out. */
+export function taxableNetOf(lines: readonly { lineTotal: number; taxStatus?: string | null }[], headerDiscount: number): number {
+  const sum = lines.reduce((s, l) => s + l.lineTotal, 0) || 1;
+  let net = 0;
+  for (const line of lines) {
+    if (lineIsOutputTaxable(line.taxStatus)) net += Math.max(0, line.lineTotal - headerDiscount * (line.lineTotal / sum));
+  }
+  return Math.round(net * 100) / 100;
+}
+
+/** The names of the exempt goods, each once, at most three and how many more: "Rice, Carrots and 2 more". Empty when there are none. */
+export function exemptGoods(lines: readonly { description: string; taxStatus?: string | null }[]): string {
+  const names = [...new Set(lines.filter((l) => !lineIsOutputTaxable(l.taxStatus)).map((l) => l.description))];
+  if (names.length <= 1) return names[0] ?? '';
+  const shown = names.slice(0, 3);
+  return names.length > 3 ? `${shown.join(', ')} and ${names.length - 3} more` : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
+}
+
+/**
+ * A tax invoice lists only supplies that carry VAT (gazette 2481/22, Annexure I, rule 4.2; guard G30). Null when `goods` is empty.
+ * A mixed POS bill is not refused: it posts its VAT as a receipt without a tax invoice number.
+ */
+export function exemptOnTaxInvoiceMessage(goods: string): string | null {
+  if (!goods) return null;
+  return `A tax invoice can list only items that carry VAT. Exempt from VAT here: ${goods}. Put the exempt items on a separate commercial invoice. If nothing here carries VAT, choose Commercial invoice instead.`;
+}
+
 export function salesOutputVatRatePercent(args: {
   vatRegistered: boolean;
   saleChannel: string;

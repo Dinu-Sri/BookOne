@@ -146,13 +146,13 @@ export function printDataFromPos(input: {
   };
 }
 
-/** What a tax invoice slip must show besides the lines and totals (gazette 2481/22): dates as MM/DD/YYYY, and both sides' name, address and TIN. */
+/** Null for a mixed POS bill: with exempt goods on it, it has VAT but no tax invoice number, so it prints as a receipt. What a tax invoice slip must show besides the lines and totals (gazette 2481/22): dates as MM/DD/YYYY, and both sides' name, address and TIN. */
 export function posTaxInvoiceDetails(
-  doc: { invoiceKind: string; documentType: string; issueDate: string; deliveryDate: string | null },
+  doc: { invoiceKind: string; taxInvoiceNumber: string | null; documentType: string; issueDate: string; deliveryDate: string | null },
   company: PrintData['company'],
   party: { address?: string | null; tin?: string | null } | null,
 ) {
-  if (doc.invoiceKind !== 'tax_invoice' || doc.documentType === 'sales_return') return null;
+  if (doc.invoiceKind !== 'tax_invoice' || !doc.taxInvoiceNumber || doc.documentType === 'sales_return') return null;
   return {
     date: d(doc.issueDate),
     supplied: d(doc.deliveryDate),

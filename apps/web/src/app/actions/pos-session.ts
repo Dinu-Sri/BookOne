@@ -34,6 +34,7 @@ export interface PosProductLite {
   sellPrice: number;
   unitCost: number;
   productType: string;
+  taxStatus?: string;
   imageUrl: string | null;
   qtyOnHand: number;
 }
@@ -114,6 +115,7 @@ export async function getPosBootstrap(): Promise<PosBootstrap> {
       sellPrice: p.sellPrice,
       unitCost: p.unitCost,
       productType: p.productType,
+      taxStatus: p.taxStatus,
       imageUrl: p.imageUrl ?? null,
       qtyOnHand: p.qtyOnHand,
     })),

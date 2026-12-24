@@ -16,7 +16,9 @@ import {
   isPhysicalProduct,
   isRentalProduct,
   isLiquidTenderCode,
-  lineIsOutputTaxable,
+  exemptGoods,
+  exemptOnTaxInvoiceMessage,
+  taxableNetOf,
   TAX_INVOICE_SERIAL_RESETS,
   formatTaxInvoiceNumber,
   nextTaxInvoiceSerial,
@@ -1949,13 +1951,13 @@ export async function createCommercialDocumentWithUser(
         }
       }
 
-      const lineNetSumForVat = enriched.reduce((s, l) => s + l.lineTotal, 0) || 1;
-      let taxableNet = 0;
-      for (const line of enriched) {
-        const afterHeader = Math.max(0, line.lineTotal - headerDiscount * (line.lineTotal / lineNetSumForVat));
-        if (lineIsOutputTaxable(line.taxStatus)) taxableNet += afterHeader;
+      const taxableNet = taxableNetOf(enriched, headerDiscount);
+      // Gazette 2481/22, rule 4.2: a tax invoice is refused with exempt goods on it. A mixed POS bill goes on as a receipt, without a tax invoice number.
+      const exempt = exemptGoods(enriched);
+      if (isSalesInvoiceType && invoiceKind === 'tax_invoice' && parsed.intent !== 'draft') {
+        const refusal = exemptOnTaxInvoiceMessage(exempt);
+        if (refusal) throw new Error(`${refusal} No document was posted.`);
       }
-      taxableNet = Math.round(taxableNet * 100) / 100;
 
       let effectiveVatRate = 0;
       if (linkedSource) {
@@ -2026,7 +2028,8 @@ export async function createCommercialDocumentWithUser(
         (isSalesInvoiceType || isPosSale) &&
         invoiceKind === 'tax_invoice' &&
         vatCfg.vatRegistered &&
-        parsed.intent !== 'draft'
+        parsed.intent !== 'draft' &&
+        !exempt
       ) {
         taxInvoiceNumber = await nextTaxInvoiceNumber(user.tenantId, parsed.issueDate, vatCfg.code, vatCfg.serialReset);
       }

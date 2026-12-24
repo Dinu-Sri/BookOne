@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { peekInvite } from '@/app/actions/invite-accept';
+import { LegalLink } from '@/components/layout/legal-links';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 
 export default async function InviteTokenPage({ params }: { params: Promise<{ token: string }> }) {
@@ -22,6 +23,9 @@ export default async function InviteTokenPage({ params }: { params: Promise<{ to
                 Continue
               </Button>
             </Link>
+            <p className="auth-terms">
+              By joining, you agree to the <LegalLink page="terms" /> and <LegalLink page="privacy" />.
+            </p>
           </>
         ) : (
           <>

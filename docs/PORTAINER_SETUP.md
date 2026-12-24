@@ -47,13 +47,16 @@ sudo usermod -aG docker $USER
 
 # Install Portainer CE
 docker volume create portainer_data
-docker run -d -p 8000:8000 -p 9443:9443 --name portainer \
+# Never publish 9443 or 8000 to the internet: Docker opens published ports past the server's firewall.
+# 172.17.0.1 is the server's internal Docker address; a Cloudflare Tunnel with Access leads to it.
+docker run -d -p 172.17.0.1:9443:9443 --name portainer \
   --restart=always \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v portainer_data:/data \
   portainer/portainer-ce:latest
 
-# Access Portainer at https://VPS_IP:9443
+# Open it through the Cloudflare address (Access login first), or over SSH:
+#   ssh -L 9443:172.17.0.1:9443 USER@SERVER   then https://localhost:9443
 ```
 
 ---

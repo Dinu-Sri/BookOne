@@ -59,6 +59,7 @@ export const STEP2_MIGRATIONS = [
   '108_support_share.sql',
   '109_resellers.sql',
   '110_tax_invoice_number.sql',
+  '111_tax_invoice_exempt_goods.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

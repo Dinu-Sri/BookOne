@@ -275,6 +275,7 @@ img {
   text-align: center;
 }
 
+.legal-link,
 .auth-terms a {
   text-decoration: underline;
 }
@@ -3182,6 +3183,16 @@ textarea.input {
 
 .doc-form-header .field-span-2 {
   grid-column: span 2;
+}
+
+.doc-lines-note {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--warning-line, var(--line));
+  border-radius: var(--radius-md);
+  background: var(--warning-soft, var(--bg-subtle));
+  color: var(--ink);
+  font-size: 13px;
 }
 
 .doc-lines-card {

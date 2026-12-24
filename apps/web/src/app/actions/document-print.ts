@@ -162,7 +162,8 @@ export async function getDocumentPrintModel(
       .limit(1);
     if (!doc) return null;
 
-    const kind = kindFromDocument(doc.documentType, doc.invoiceKind);
+    // A POS bill with exempt goods has VAT but no tax invoice number: it prints as an invoice.
+    const kind = kindFromDocument(doc.documentType, doc.documentType === 'pos_sale' && !doc.taxInvoiceNumber ? 'commercial' : doc.invoiceKind);
     const creditTitle = creditPrintTitle(doc.documentType);
     const credit = isCreditPrintDocument(doc.documentType);
     let sourceNumber: string | null = null;

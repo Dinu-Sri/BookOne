@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getTenantInfo } from "@/app/actions/workspace";
 import { BookOneShell } from "@/components/layout/bookone-shell";
 import { SubscriptionHistory } from "@/components/company/subscription-history";
+import { LegalLink } from "@/components/layout/legal-links";
 import { ChoosePlan } from "@/components/company/choose-plan";
 import { BuyAiCredits } from "@/components/company/buy-ai-credits";
 import { ReferralCard } from "@/components/company/referral-card";
@@ -307,7 +308,8 @@ export default async function CompanySubscriptionPage() {
                     Choose how you want to be billed. BookOne issues your first
                     invoice now
                     {sub.status === "trial" ? ", for the period that starts when your trial ends" : ""}
-                    ; paying it keeps everything working.
+                    ; paying it keeps everything working. How to cancel and
+                    when money is returned: <LegalLink page="refunds" />.
                   </p>
                   <ChoosePlan
                     monthly={`${formatPriceText(licenceMonth.amount)} + VAT`}
@@ -390,7 +392,8 @@ export default async function CompanySubscriptionPage() {
                   <p className="ux-muted">
                     Need more? Buy a pack: BookOne issues an invoice now and adds
                     the credits when it is paid. Bought credits stay valid for 12
-                    months and are not refundable.
+                    months and are not refundable, except as{" "}
+                    <LegalLink page="refunds" /> says.
                   </p>
                   <BuyAiCredits
                     packs={packs.map((p) => ({

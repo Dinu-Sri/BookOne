@@ -32,7 +32,7 @@ import {
 } from '@/lib/pos/customer-display-channel';
 import { createQuickProduct } from '@/app/actions/inventory';
 import { getCustomerPoints, getDocumentPoints, previewReturnPoints } from '@/app/actions/loyalty';
-import { posLinkedReturnPreview, posPrintEffects, posPrintModeLabel, vatOn } from '@bookone/accounting';
+import { posLinkedReturnPreview, posPrintEffects, posPrintModeLabel, exemptGoods, taxableNetOf, vatOn } from '@bookone/accounting';
 
 import { askConfirm } from '@/components/ui/ask';
 type CartLine = {
@@ -273,10 +273,21 @@ export function PosTerminal({
       : mode === 'sale' && invoiceKind === 'tax_invoice' && bootstrap.vatRegistered
         ? bootstrap.vatRatePercent
         : 0;
+  // VAT is on the goods that carry it, as the books post it. With exempt goods on the bill it is a receipt, not a tax invoice.
+  const vatLines = useMemo(
+    () =>
+      cart.map((l) => ({
+        description: l.description,
+        lineTotal: Math.round(l.quantity * l.unitPrice * 100) / 100,
+        taxStatus: products.find((p) => p.id === l.productId)?.taxStatus,
+      })),
+    [cart, products],
+  );
+  const exemptOnTaxBill = mode === 'sale' && vatRate > 0 ? exemptGoods(vatLines) : '';
   const vat =
     linkedReturnPreview?.kind === 'ok'
       ? linkedReturnPreview.vat
-      : vatOn(net, vatRate);
+      : vatOn(taxableNetOf(vatLines, saleDiscountAmt), vatRate);
   const total =
     linkedReturnPreview?.kind === 'ok'
       ? linkedReturnPreview.total
@@ -762,7 +773,7 @@ export function PosTerminal({
             title:
               data.doc.documentType === 'sales_return' || data.doc.posMode === 'return'
                 ? 'RETURN / REFUND'
-                : data.doc.invoiceKind === 'tax_invoice'
+                : data.taxInvoice
                   ? 'TAX INVOICE'
                   : 'SALES RECEIPT',
             documentNumber: data.doc.taxInvoiceNumber || data.doc.documentNumber,
@@ -1341,6 +1352,13 @@ export function PosTerminal({
             ) : null}
             {mode === 'return' && freeReturn ? (
               <p className="pos-cart-banner warn">Free return — not linked to a ticket</p>
+            ) : null}
+
+            {exemptOnTaxBill ? (
+              <p className="pos-cart-banner" role="status" data-testid="pos-exempt-note">
+                Exempt from VAT: {exemptOnTaxBill}. This bill prints as a receipt with VAT on the other items, not as a tax invoice. If the
+                customer needs a tax invoice, sell the exempt items on a separate bill.
+              </p>
             ) : null}
 
             <div className="pos-cart-lines">

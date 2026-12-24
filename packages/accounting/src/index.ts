@@ -116,6 +116,9 @@ export type {
 } from './engine/document-posting';
 export {
   lineIsOutputTaxable,
+  taxableNetOf,
+  exemptGoods,
+  exemptOnTaxInvoiceMessage,
   salesOutputVatRatePercent,
   isSalesTaxPostingDocument,
   salesDocumentPostsOutputVat,

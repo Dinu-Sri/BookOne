@@ -63,6 +63,7 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
       unitCost: p.unitCost,
       barcode: p.barcode,
       imageUrl: p.imageUrl ?? null,
+      taxStatus: p.taxStatus,
       productType: p.productType,
       kitComponents: p.kitComponents,
     })),

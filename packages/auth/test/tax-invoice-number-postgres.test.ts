@@ -135,6 +135,31 @@ describe.skipIf(!runPg)('tax invoice numbers', () => {
     expect((await invoice()).number).toBe(`${prefix}_HEADOFFICE01_1`);
   });
 
+  it('refuses exempt goods on a tax invoice, and says what to do; a draft and a commercial invoice may have them', async () => {
+    const [rice] = await sql`INSERT INTO inventory_products (tenant_id, sku, name, product_type, tax_status) VALUES (${who.tenantId}, 'ZZ-RICE', 'ZZ-TEST rice', 'service', 'exempt') RETURNING id`;
+    const lines = [
+      { description: 'ZZ-TEST repair', quantity: 1, unitPrice: 1000 },
+      { productId: rice!.id, description: 'ZZ-TEST rice', quantity: 2, unitPrice: 250 },
+    ];
+    const before = await sql`SELECT count(*)::int AS n FROM business_documents WHERE tenant_id = ${who.tenantId}`;
+    const refused = (await (await actions('commercial-docs')).createCommercialDocument!({
+      documentType: 'sales_invoice', partyName: 'ZZ-TEST Buyer', issueDate: today, invoiceKind: 'tax_invoice', idempotencyKey: key(), lines,
+    } as never)) as { ok: boolean; error?: string };
+    expect(refused).toMatchObject({ ok: false, error: expect.stringMatching(/Exempt from VAT here: ZZ-TEST rice\. Put the exempt items on a separate commercial invoice/) });
+    expect(await sql`SELECT count(*)::int AS n FROM business_documents WHERE tenant_id = ${who.tenantId}`).toEqual(before);
+    expect((await invoice({ lines, intent: 'draft' })).number).toBeNull();
+    expect((await invoice({ lines, invoiceKind: 'commercial' })).number).toBeNull();
+
+    // The till: one bill, VAT on the repair only, no tax invoice number; the next tax invoice follows without a gap.
+    const sold = (await (await actions('commercial-docs')).createCommercialDocument!({
+      documentType: 'pos_sale', partyName: 'Walk-in', issueDate: today, invoiceKind: 'tax_invoice', paymentAccountCode: '1000', idempotencyKey: key(), lines,
+    } as never)) as { ok: boolean; id?: string; error?: string };
+    expect(sold.error ?? '').toBe('');
+    const [bill] = await sql`SELECT tax_invoice_number AS number, tax_total::text AS vat, total::text AS total FROM business_documents WHERE id = ${sold.id!}`;
+    expect(bill).toEqual({ number: null, vat: '180.00', total: '1680.00' });
+    expect((await invoice()).number).toBe(`${prefix}_HEADOFFICE01_2`);
+  }, 60_000);
+
   it('leaves CoreGuard clean', async () => {
     const { runSentinel } = await import('../../../scripts/coreguard/sentinel-cli');
     const { runs } = await runSentinel({ db: databaseUrl, tenant: who.tenantId, json: false });

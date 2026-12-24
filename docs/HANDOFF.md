@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.92.0** (tax invoices as gazette 2481/22, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.38.0**; last migration **110_tax_invoice_number.sql**.
+- **Product version 2.93.0** (no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.39.0**; last migration **111_tax_invoice_exempt_goods.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.93.0 | Tax invoices refuse VAT-exempt goods, mixed till bills print as sales receipts; five legal pages on bookone.lk linked from the app; G30, CG-T06 revision 2 | 111 | `CHG-20261224-exempt-goods-and-legal-pages.md` |
 | 2.92.0 | Tax invoice numbers `26JUL_BR03_1` with a serial that continues, date of supply on every tax invoice, POS receipts with both TINs; browser security headers; G29, CG-T06 | 110 | `CHG-20261223-tax-invoice-number.md` |
 | 2.91.0 | One design for every email, welcome and password-reset notices, refused emails tried again; script for production secrets; production started | — | `CHG-20261223-designed-emails.md` |
 | 2.90.0 | First version of the bookone.lk website in `website/` (moves to its own repository), with `docs/WEBSITE_PLAN.md`: competitor study, positioning, allowed claims, open items W1 to W5 | — | `CHG-20261223-website.md` |
@@ -57,8 +58,8 @@ Slice 3c of the referral programme (VAT-registered partners, bank layouts, more 
 
 ## 3. Open points found on the way (not in a slice unless chosen)
 
-- **Exempt lines on a tax invoice** (gazette 2481/22, rule 4.2: only supplies subject to VAT). BookOne still accepts them; the owner decides between refusing and splitting. The number and date of supply are done (v2.92.0). After it is live, set `taxInvoiceNumberReady` to true in the website's `site.config.mjs`.
-- **The app has no Terms, Privacy or Cookies pages of its own**: the three links under the sign-in form (`apps/web/src/app/login/page.tsx`) go nowhere, and bookone.lk's pages cover only the website. Needed before the first customer; the text comes from the owner's lawyer.
+- **Website orders with exempt goods** (roadmap item 17): the shop charges VAT on exempt goods for a VAT-registered company, and the order is then held. Fix before shops open. Once v2.92.0 or later is live, set `taxInvoiceNumberReady` to true in the website's `site.config.mjs`.
+- **Legal pages are published but not checked by a lawyer** (`website/src/pages/legal.mjs`). What to confirm is listed in `CHG-20261224-exempt-goods-and-legal-pages.md`. Change a page when the product changes: cookies, providers, trial and overdue days, backup ages. The partner, support and reseller agreements in Control Room are still placeholder text.
 
 - **Support holidays for 2027** (Control Room → Support → Hours) come from a third-party calendar (officeholidays.com); seven dates agree with a news report of gazette 2493/05. The Central Bank's page could not be read. Check them against the gazette before support goes live.
 - **Billing company not chosen on live** (Control Room → Billing → Settings → Billing company). No BookOne invoice can be issued until it is. Choose BookOne's own company and keep it *not* VAT-registered in its Sales settings: invoices take VAT from that company.

@@ -870,6 +870,9 @@ export interface JournalEntryRow {
   accountingType: string;
   amount: number;
   currency: string;
+  invoiceRef: string | null;
+  /** A general journal entry that has no reversal yet. */
+  canReverse: boolean;
   lines: {
     id: string;
     accountCode: string;
@@ -903,6 +906,10 @@ export async function listJournalEntries(period?: string): Promise<JournalEntryR
         accountingType: transactions.accountingType,
         amount: transactions.amount,
         currency: transactions.currency,
+        invoiceRef: transactions.invoiceRef,
+        sourceKind: transactions.sourceKind,
+        reversedBy: transactions.reversedByTransactionId,
+        reverses: transactions.reversesTransactionId,
       })
       .from(journalEntries)
       .innerJoin(transactions, eq(transactions.id, journalEntries.transactionId))
@@ -962,6 +969,8 @@ export async function listJournalEntries(period?: string): Promise<JournalEntryR
       accountingType: e.accountingType,
       amount: parseFloat(e.amount),
       currency: e.currency,
+      invoiceRef: e.invoiceRef,
+      canReverse: e.sourceKind === 'general_journal' && !e.reversedBy && !e.reverses,
       lines: linesByEntry.get(e.id) ?? [],
     }));
   });

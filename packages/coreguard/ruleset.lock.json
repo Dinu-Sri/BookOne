@@ -1,7 +1,7 @@
 {
-  "coreguardVersion": "2.40.0",
-  "rulesetHash": "796e788c614ad3d01ce137b7122c5fa37cbee3592e24a467b40b567a9d69f0df",
-  "sourceHash": "21b1f6d9a843193ef8e7ffe6a704e86a97981b2e11b77e476a5fdea4c6658bf3",
+  "coreguardVersion": "2.41.0",
+  "rulesetHash": "95607dac13eab56eb9f71b963f5b393bc9fa6c66c75cd31d3da7d220a3bf865e",
+  "sourceHash": "e5bda52f973c2d48bb67f44bb0c929ec81ea1b6ca8e6b34a87ad8d4a77caa3f4",
   "checks": {
     "CG-A01": {
       "revision": 2,
@@ -261,7 +261,7 @@
     "CG-P01": {
       "revision": 1,
       "severity": "critical",
-      "hash": "0953a88aee988ebae29f4978ae135e81f18ef42f262994dba8027889257dd473"
+      "hash": "143486ef860e10b72bf320565c28451c57f9b46ca6c971d10eb5bb70f35a39b6"
     },
     "CG-P02": {
       "revision": 1,

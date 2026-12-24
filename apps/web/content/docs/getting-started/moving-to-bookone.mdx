@@ -1,0 +1,84 @@
+---
+title: Moving a running business to BookOne
+description: Start part way through the year, bring in products and past invoices, and catch up without stopping the shop or counting everything in one day.
+---
+
+# Moving a running business to BookOne
+
+Many businesses start BookOne with months of paper invoices, no exact stock count and no time to stop selling. You do not need a perfect start. You need a **start date**, the balances of that date, and the papers since then in date order.
+
+## Choose your way
+
+| Your situation | What to do |
+|---|---|
+| New business, or you are happy to start today | Use today as the start date. Enter opening balances, import products with today's quantities, and sell |
+| You must have the whole tax year in one place | Use the day after your last accounts as the start date (for example 1 April) and **fill in the past in date order**. This page explains how |
+| You have the papers but not the time | Start today and keep the earlier months in your old records. Ask your accountant how the two parts will be joined for the year's accounts |
+
+## The rule that makes it work
+
+**Enter things in the order they happened, and purchases before the sales that used them.** BookOne takes the cost of each sale from the goods you had on that day. If a later sale of an item is already entered, an older purchase of it is refused.
+
+Until you catch up, keep writing new invoices on paper. Entering today's sale before last month's purchase would break the order.
+
+## Step 1: Opening balances
+
+In **Accounting → Accounts → Opening balances**, use the start date and the closing figures of your last accounts: bank, cash, unpaid customers, unpaid suppliers, loans.
+
+**Leave stock out.** It comes in with the products in step 2, and would be counted twice.
+
+## Step 2: Products and opening stock
+
+Put your items in an Excel or CSV file and use **Inventory → Products → Import** ([how it works](/docs/inventory/products#import-products)). Choose the start date as the **opening stock date**. For a few items, use **New product** and set the date there.
+
+**You need the quantity on the start date, not the quantity on the shelf today.**
+
+### No count on the start date?
+
+Work it back for each item:
+
+> Quantity on the start date = quantity today + sold since the start − bought since the start
+
+Example: 14 brushes on the shelf today, 26 sold since 1 April, 30 bought since then: 14 + 26 − 30 = **10** on 1 April.
+
+If you kept purchase papers but no count, use *bought before the start − sold before the start*.
+
+### Compare it with your last accounts
+
+Add up the opening stock (the import shows the total) and compare it with the closing stock in your last accounts. If that figure was an estimate, the two will differ. **Do not change quantities to force them to agree.** Show the difference to your accountant before you go on: it may need a correction of last year, not a cost of this year.
+
+## Step 3: Fill in the past, one month at a time
+
+For each month:
+
+1. **Purchases**, on the day the goods arrived, with the supplier's invoice number. For goods from abroad use **Purchase → Import Purchases** with freight and duty, so they become part of the cost.
+2. **Sales invoices**, oldest first, with the items on each invoice. Set the **invoice date** to the date on the paper. The box **Paper invoice no.** then appears: enter the number you wrote on the paper. BookOne refuses the same paper number twice, and you can search by it. **Post and add next** opens the next invoice with the same date and location.
+3. **Payments** received and paid, on their real dates.
+4. **Other costs** in Simple Entry.
+5. **Bank statement**: import it and match it to what you entered. It shows what you forgot. See [Bank reconciliation](/docs/accounting/bank-reconciliation).
+
+When the bank agrees, go on to the next month.
+
+## Step 4: Count, a few items at a time
+
+When you reach today, compare the shelf with BookOne. You do not need to close the shop or count everything at once: in **Inventory → Stocktakes** choose **Spot check** (up to 20 products) or **Selected products** and count one shelf or one box a day. Sales at that location wait only while you count, so keep each count short. See [Stocktake](/docs/inventory/stocktake).
+
+Start with the items that are worth the most.
+
+## Step 5: Stop the paper
+
+Once the last paper invoice is in, write new invoices in BookOne and put the paper book away. When your accountant agrees with a month, close it so nothing in it can change.
+
+## Corrections your accountant asks for
+
+An accountant can enter an adjustment that is not a sale, a purchase or a payment, such as an accrual, in **Accounting → Journal → New entry**. See [General journal](/docs/accounting/general-journal).
+
+## Common questions
+
+**Do my old invoices get new numbers?** BookOne gives each invoice its own number and keeps the paper number beside it. The customer's copy stays valid; do not send a new one.
+
+**Are you registered for VAT?** Tax invoices you already gave to customers have their own tax invoice numbers. Speak to your accountant before you enter them, because BookOne would give a new tax invoice number.
+
+**Something was sold more than I had.** The opening quantity or a purchase is wrong or missing. Find it before you go on.
+
+**Can BookOne staff do it for me?** You can invite your accountant or a BookOne partner with their own access. See [Partner access](/docs/getting-started/partner-access).

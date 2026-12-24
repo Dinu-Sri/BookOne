@@ -12164,6 +12164,7 @@ label.party-check { display: inline-flex; align-items: center; gap: 10px; }
 .table th { text-transform: none; letter-spacing: 0; }
 .eyebrow { text-transform: none; letter-spacing: 0; }
 a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { display: none; }
+.form-shell a.party-back-btn[href='/journal'] { display: inline-flex; }
 .party-form-top:has(> a.party-back-btn[href='/company/details']:only-child),
 .party-form-top:has(> a.party-back-btn[href='/journal']:only-child) { display: none; }
 .tx-page .status-stack { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -12368,7 +12369,18 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .jr-amount { font-variant-numeric: tabular-nums; }
 .jr-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .jr-memo { margin: 0 0 8px; font-size: 13px; color: var(--ink-muted); }
+.jr-list .table { min-width: 0; }
 .jr-list tfoot td { font-weight: 700; border-top: 1px solid var(--line); }
+/* General journal (v2.97.0): the entry form reuses the opening balances grid. */
+.journal-entry-head { display: grid; grid-template-columns: 12rem minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: start; margin: 12px 0 16px; }
+.journal-entry-head .field { margin: 0; min-width: 0; }
+.journal-reverse-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.journal-reverse { display: grid; grid-template-columns: 12rem minmax(0, 1fr) auto auto; gap: 10px; align-items: end; width: 100%; }
+.journal-reverse .field { margin: 0; min-width: 0; }
+.journal-reverse .form-error { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 720px) {
+  .journal-entry-head, .journal-reverse { grid-template-columns: 1fr; }
+}
 .jr-summary h2 { margin-bottom: 10px; }
 .jr-verdict { margin: 12px 0 0 !important; font-size: 13px; }
 .jr-verdict.is-good { color: var(--success); }

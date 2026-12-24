@@ -33,6 +33,7 @@ describe('CoreGuard error messages', () => {
       G27: "This is not allowed for a partner or a support ticket now. If your access to this company has ended, ask the company to give it again.",
       G29: "A tax invoice keeps the number and the date it was issued with. To correct it, credit it and post a new one.",
       G30: "A tax invoice can list only goods and services that carry VAT. Take the exempt items off and sell them on a separate commercial invoice.",
+      G31: 'A journal entry cannot use this account, because BookOne keeps it from your documents, stock or registers. Choose another account.',
       G25: "A website stays on its brand, its channel and its addresses, and an order keeps the price quote it was placed at. A channel of a brand sells from that brand's locations; choose its brand before its first order.",
       G24: "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions.",
     });

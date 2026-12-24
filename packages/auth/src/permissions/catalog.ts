@@ -11,6 +11,8 @@ export const PERMISSION_KEYS = [
   'accounting.dashboard.read',
   'accounting.transactions.read',
   'accounting.journal.read',
+  // General journal (v2.97.0): post and reverse adjustments. Reading the journal is separate.
+  'accounting.journal.write',
   'accounting.reports.read',
   'accounting.accounts.read',
   'accounting.accounts.write',
@@ -145,7 +147,7 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'accounting.cashbook', label: 'Cashbook', href: '/cashbook', module: 'accounting', writeable: true },
   { keyPrefix: 'accounting.dashboard', label: 'Dashboard', href: '/dashboard', module: 'accounting', writeable: false },
   { keyPrefix: 'accounting.transactions', label: 'Transactions', href: '/transactions', module: 'accounting', writeable: false },
-  { keyPrefix: 'accounting.journal', label: 'Journal', href: '/journal', module: 'accounting', writeable: false },
+  { keyPrefix: 'accounting.journal', label: 'Journal', href: '/journal', module: 'accounting', writeable: true },
   { keyPrefix: 'accounting.reports', label: 'Reports', href: '/reports', module: 'accounting', writeable: false },
   { keyPrefix: 'accounting.accounts', label: 'Accounts', href: '/accounts', module: 'accounting', writeable: true },
   { keyPrefix: 'accounting.reconciliation', label: 'Reconciliation', href: '/reconciliation', module: 'accounting', writeable: true },

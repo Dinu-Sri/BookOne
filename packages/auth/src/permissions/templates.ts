@@ -80,6 +80,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
           'accounting.simple_entry',
           'accounting.cashbook',
           'accounting.accounts',
+          'accounting.journal',
           'accounting.reconciliation',
           'assets.register',
         ],

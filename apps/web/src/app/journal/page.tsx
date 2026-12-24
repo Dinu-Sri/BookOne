@@ -2,7 +2,10 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getPeriodOptions, getTenantInfo, listJournalEntries } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
+import { ReverseJournalEntry } from '@/components/journal/reverse-journal-entry';
 import { Badge, Button } from '@/components/ui/bookone-ui';
+import { jobCanWrite } from '@/lib/access';
+import { sriLankaToday } from '@/lib/opening-stock-date';
 
 function formatLKR(value: number) {
   return `LKR ${Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -40,6 +43,8 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const unbalancedCount = audited.filter((row) => !row.balanced).length;
 
   const allBalance = unbalancedCount === 0;
+  const canWrite = jobCanWrite(tenant, 'Journal');
+  const today = sriLankaToday();
 
   return (
     <BookOneShell active="Journal" tenant={tenant} period={periodOptions}>
@@ -55,6 +60,11 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
             <Link href="/journal/audit" className="button secondary">
               Activity
             </Link>
+            {canWrite ? (
+              <Link href="/journal/new" className="button primary">
+                New entry
+              </Link>
+            ) : null}
           </div>
         </header>
 
@@ -92,7 +102,8 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
                       </Badge>
                     </summary>
                     <div className="audit-row-detail">
-                      {entry.memo ? <p className="jr-memo">{entry.memo}</p> : null}
+                      {entry.memo && entry.memo !== entry.description ? <p className="jr-memo">{entry.memo}</p> : null}
+                      {entry.canReverse && entry.invoiceRef ? <p className="jr-memo">Reference: {entry.invoiceRef}</p> : null}
                       <div className="table-wrap">
                         <table className="table">
                           <thead>
@@ -124,6 +135,11 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
                           </tfoot>
                         </table>
                       </div>
+                      {canWrite && entry.canReverse ? (
+                        <div className="journal-reverse-row">
+                          <ReverseJournalEntry transactionId={entry.transactionId} entryDate={entry.entryDate} today={today} />
+                        </div>
+                      ) : null}
                     </div>
                   </details>
                 ))}

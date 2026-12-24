@@ -20,5 +20,5 @@ packages/db/src/schema/{accounts,transactions,journal-entries,journal-lines,busi
 apps/web/src/app/actions/{record-entry,commercial-docs,documents,inventory,entity-lifecycle,rental-money,rental-bookings,
   advances,supplier-rebate,cheques,stocktakes,opening-balances,bank-reconciliation,reconciliation,statement-import,bank-import-studio,financial-statements,
   workspace,dashboard,cashbook,cashbook-banks,chart-of-accounts,accounts,parties,pos-session,pos-registers,commerce,
-  agent-bridge,withholding,assets,asset-tracking,asset-verification,loyalty,ai-reconcile,input-vat}.ts
+  agent-bridge,withholding,assets,asset-tracking,asset-verification,loyalty,ai-reconcile,input-vat,general-journal}.ts
 ```

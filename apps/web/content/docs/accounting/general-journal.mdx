@@ -1,0 +1,55 @@
+---
+title: General journal
+description: Post and reverse adjustments that are not a sale, a purchase, a payment or stock, such as accruals and corrections.
+---
+
+# General journal
+
+**Accounting → Journal** lists every entry in your books. **New entry** adds one of your own. Use it for what has no screen of its own:
+
+- a cost of this month whose bill has not arrived (an accrual);
+- moving an amount that went to the wrong expense account;
+- interest on a loan, a provision, or an adjustment your accountant asks for.
+
+## Post an entry
+
+1. Choose the **date**. It cannot be in the future or in a closed month.
+2. Write the **reason**. It is kept with the entry. Add a **reference** if there is a paper.
+3. If the company has more than one brand, choose the brand, or leave **Whole company**.
+4. On each line choose an **account** and enter a **debit** or a **credit**.
+5. When debits and credits are equal, choose **Post entry**.
+
+Example: electricity for March, about 12,000.00, bill not received by 31 March:
+
+| Account | Debit | Credit |
+|---|---|---|
+| Electricity | 12,000.00 | |
+| Accrued expenses | | 12,000.00 |
+
+## Reverse an entry
+
+A posted entry never changes. Open it on the Journal page, choose **Reverse**, then the date and the reason. BookOne posts the opposite entry on that date. The accrual above is reversed on 1 April, and the bill is then entered as usual.
+
+If your accounts have no **Accrued expenses**, add it first in [Accounts](/docs/accounting/chart-of-accounts) as a liability.
+
+An entry can be reversed once. A reversal cannot be reversed: post a new entry.
+
+## Accounts you cannot use here
+
+These accounts are not in the list, because BookOne keeps them from your documents. A journal entry would make them disagree with your invoices, bills, stock or registers.
+
+| Account | Where to make the entry |
+|---|---|
+| Cash, bank, card clearing | Simple Entry, or a payment |
+| Receivables, payables, goods received not invoiced | Invoices, bills, returns, payments |
+| Advances and customer deposits | Accounting → Advances, Sales |
+| Stock | Stock adjustment or stocktake |
+| VAT | Invoices and bills with VAT |
+| Fixed asset cost and depreciation accounts in the asset register | Fixed assets |
+| Withholding tax payable, loyalty points | Supplier payments, Loyalty points |
+
+The database refuses them too (guard G31).
+
+## Who can post
+
+Owner, Admin and Accountant. For another job, turn on writing for **Journal** in its permissions. Everyone who can read the journal can see the entries.

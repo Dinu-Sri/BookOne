@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.41.0
+
+- Guard **G31** (migration `113_general_journal.sql`, roadmap item 18): an entry of the general journal may not use an account BookOne keeps itself (money, customers, suppliers, advances, deposits, stock, VAT, registered fixed assets, withholding tax, loyalty points) and moves no stock. The form lists accounts with the same function, `coreguard.general_journal_refusal`. Its reversal is always allowed. Tests: `general-journal-g31.postgres.test.ts`.
+- 80 checks.
+
 ## 2.40.0
 
 - Index `cg_original_number_uidx` (migration `112_original_number.sql`, roadmap item 18): the number of a paper sales invoice is used once in a company, whatever its capitals and spaces; a voided invoice frees it. Three tests (`original-number.postgres.test.ts`).

@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.96.0** (paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.40.0**; last migration **112_original_number.sql**.
+- **Product version 2.97.0** (general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.41.0**; last migration **113_general_journal.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.97.0 | General journal: post and reverse adjustments, never on accounts BookOne keeps itself (guard G31); help guide for companies moving in; roadmap item 18 S4 | 113 | `CHG-20261224-general-journal.md` |
 | 2.96.0 | A past sales invoice keeps its paper number, used once in a company, searchable and printed; Post and add next; roadmap item 18 S3 | 112 | `CHG-20261224-paper-invoice-numbers.md` |
 | 2.95.0 | Products from an Excel or CSV file with opening stock: preview, all or nothing, the same save function as the product form; roadmap item 18 S2 | — | `CHG-20261224-product-import.md` |
 | 2.94.0 | Opening stock of a new product has its own date (journal, movement and cost lot), so a company can start at its last year end and fill in the past in date order; roadmap item 18 | — | `CHG-20261224-opening-stock-date.md` |

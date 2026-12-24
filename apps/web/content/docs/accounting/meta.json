@@ -1,4 +1,4 @@
 {
   "title": "Accounting",
-  "pages": ["index", "simple-entry", "chart-of-accounts", "bank-reconciliation", "fixed-assets", "reports"]
+  "pages": ["index", "simple-entry", "general-journal", "chart-of-accounts", "bank-reconciliation", "fixed-assets", "reports"]
 }

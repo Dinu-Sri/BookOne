@@ -291,11 +291,13 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
 
     const result = await withTenantContext(user.tenantId, async () => {
       const [original] = await db()
-        .select({ brandId: transactions.brandId, locationId: transactions.locationId })
+        .select({ brandId: transactions.brandId, locationId: transactions.locationId, sourceKind: transactions.sourceKind })
         .from(transactions)
         .where(and(eq(transactions.tenantId, user.tenantId), eq(transactions.id, transactionId), isNull(transactions.voidedAt)))
         .limit(1);
       if (!original) throw new Error('Original transaction not found.');
+      // Journal entries have their own permission and reversal date.
+      if (original.sourceKind === 'general_journal') throw new Error('This is a journal entry. Reverse it in Accounting → Journal.');
       await assertDimensionScope(original);
       const { withholdingReversalProblem } = await import('@/lib/withholding-db');
       const { assetReversalProblem } = await import('@/lib/assets-db');

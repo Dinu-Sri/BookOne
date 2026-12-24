@@ -140,7 +140,7 @@ New golden scenario proposed: a trader that moves in part way through its year, 
 | **S1** | Opening stock date on a new product: the journal, movement and cost lot take it; future dates and closed months are refused | **Built, v2.94.0** |
 | **S2** | Product import (CSV and Excel) with preview, and optional opening quantity, with one date and place for each file | **Built, v2.95.0** |
 | **S3** | Original paper number on past sales, unique for each company, searchable and printed (purchases already keep the supplier's number); quicker entry of past invoices | **Built, v2.96.0** |
-| **S4** | General journal (section 7) | Any time |
+| **S4** | General journal (section 7), without attachments; help guide “Moving a running business to BookOne” | **Built, v2.97.0** |
 | Parked | Item-by-item mode: item states, account 5170, one-item count, closing (sections 3 to 6, 8, 9) | Only on a real need, under the conditions at the top |
 
 Each release meets the roadmap's definition of done. The onboarding questionnaire (item 13, step 9) will explain the date-order way and get its help page and video.

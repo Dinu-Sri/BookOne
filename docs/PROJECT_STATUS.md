@@ -1,3 +1,11 @@
+## 2026-12-24 — General journal, and the guide for moving a running business to BookOne (v2.97.0)
+
+- Accounting → Journal → **New entry** posts an accrual or a correction: date, reason, balanced lines. **Reverse** posts the opposite on a chosen date, once. Accounts BookOne keeps itself (money, customers, suppliers, stock, VAT, registers) are not offered, and guard G31 refuses them.
+- New permission `accounting.journal.write`: Owner, Admin and Accountant have it.
+- Help: **Moving a running business to BookOne** (start date, uncounted stock, paper invoices, counting a few items at a time) and General journal.
+- Migration 113, CoreGuard 2.41.0. Roadmap item 18: S1 to S4 are built.
+- CHG: `docs/changes/CHG-20261224-general-journal.md`.
+
 ## 2026-12-24 — Paper invoice numbers and quicker entry of past invoices (v2.96.0)
 
 - A sales invoice dated before today can keep the number of the paper it was written on. BookOne refuses the same paper number twice, finds the invoice by it, and prints it.

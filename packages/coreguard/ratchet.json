@@ -110,7 +110,8 @@
     "G26",
     "G27",
     "G29",
-    "G30"
+    "G30",
+    "G31"
   ],
   "ledgerWriterFiles": 0,
   "goldenScenarios": [
@@ -144,5 +145,5 @@
   ],
   "propertyRunsCi": 200,
   "mutationScore": null,
-  "financialSurfaceEntries": 87
+  "financialSurfaceEntries": 88
 }

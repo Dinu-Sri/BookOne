@@ -32,6 +32,8 @@ export type DocumentPrintModel = {
   title: string;
   credit: boolean;
   sourceNumber: string | null;
+  /** Number of the paper invoice this sale was first written on. */
+  originalNumber?: string | null;
   style: DocumentStyleSnapshot;
   company: {
     name: string;
@@ -258,6 +260,7 @@ export async function getDocumentPrintModel(
       title: creditTitle ?? titleFor(kind),
       credit,
       sourceNumber,
+      originalNumber: doc.originalNumber,
       style,
       company: {
         name: companyName,

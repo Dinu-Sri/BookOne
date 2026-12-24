@@ -1,3 +1,10 @@
+## 2026-12-24 — Paper invoice numbers and quicker entry of past invoices (v2.96.0)
+
+- A sales invoice dated before today can keep the number of the paper it was written on. BookOne refuses the same paper number twice, finds the invoice by it, and prints it.
+- **Post and add next** posts a past invoice and opens the next one with the same date and place. The date of supply follows the invoice date. An invoice dated today is unchanged.
+- Migration 112, CoreGuard 2.40.0 (index `cg_original_number_uidx`). Roadmap item 18, release S3. Next S4: general journal.
+- CHG: `docs/changes/CHG-20261224-paper-invoice-numbers.md`.
+
 ## 2026-12-24 — Product import from Excel or CSV (v2.95.0)
 
 - Inventory → Products → **Import** adds up to 500 products from one file, with their opening stock on one date and at one place. BookOne shows what it will add, and what is wrong, before it saves. All products are added or none; items already in BookOne are left unchanged.

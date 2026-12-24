@@ -119,6 +119,12 @@ export function DocumentPrintSheet({
               <strong>{model.sourceNumber}</strong>
             </div>
           ) : null}
+          {model.originalNumber ? (
+            <div>
+              <span className="doc-print-label">Paper invoice no.</span>
+              <strong>{model.originalNumber}</strong>
+            </div>
+          ) : null}
           {taxLocked ? (
             <div>
               <span className="doc-print-label">Place of supply</span>

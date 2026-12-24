@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.40.0
+
+- Index `cg_original_number_uidx` (migration `112_original_number.sql`, roadmap item 18): the number of a paper sales invoice is used once in a company, whatever its capitals and spaces; a voided invoice frees it. Three tests (`original-number.postgres.test.ts`).
+- 80 checks.
+
 ## 2.39.0
 
 - Guard **G30** (migration `111_tax_invoice_exempt_goods.sql`, gazette 2481/22 rule 4.2, roadmap item 16): a line of a sales invoice or POS sale with a tax invoice number may not name a product exempt from VAT. Numbers in the old form and restores are left alone. Four tests (`tax-invoice-goods-g30.postgres.test.ts`).

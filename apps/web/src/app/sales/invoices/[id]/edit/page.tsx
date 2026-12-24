@@ -93,6 +93,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
               saleChannel: doc.saleChannel,
               invoiceKind: doc.invoiceKind,
               paymentMode: doc.paymentMode,
+              originalNumber: doc.originalNumber,
               notes: doc.notes,
               brandId: doc.brandId,
               locationId: doc.locationId,

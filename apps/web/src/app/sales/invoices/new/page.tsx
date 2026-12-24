@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { listCommercialDocuments } from '@/app/actions/commercial-docs';
+import { getCommercialDocument, listCommercialDocuments } from '@/app/actions/commercial-docs';
 import { getSalesSettings } from '@/app/actions/sales-settings';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { loadSalesFormData } from '@/lib/module-page-helpers';
@@ -8,7 +8,14 @@ import { InvoiceDocumentForm } from '@/components/sales/invoice-document-form';
 import { PermissionDeniedCard } from '@/components/layout/permission-denied-card';
 import { jobCanWrite } from '@/lib/access';
 
-export default async function NewSalesInvoicePage() {
+const isDay = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+
+export default async function NewSalesInvoicePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ after?: string; date?: string; brand?: string; location?: string; kind?: string; mode?: string }>;
+}) {
+  const q = await searchParams;
   let tenant;
   let form;
   let settings;
@@ -37,6 +44,19 @@ export default async function NewSalesInvoicePage() {
     );
   }
 
+  // After “Post and add next”: the posted invoice names itself, and the next form starts with its date and place.
+  const posted = q.after ? await getCommercialDocument(q.after).catch(() => null) : null;
+  const next = posted
+    ? {
+        date: isDay(q.date),
+        brandId: q.brand ?? '',
+        locationId: q.location ?? '',
+        invoiceKind: q.kind === 'tax_invoice' && settings.vatRegistered ? 'tax_invoice' : q.kind ? 'commercial' : '',
+        paymentMode: q.mode ?? '',
+        posted: posted.originalNumber ? `${posted.documentNumber} (paper ${posted.originalNumber})` : posted.documentNumber,
+      }
+    : undefined;
+
   const orders = openOrders
     .filter((o) => o.status !== 'fully_invoiced' && o.status !== 'converted')
     .map((o) => ({
@@ -51,6 +71,8 @@ export default async function NewSalesInvoicePage() {
     <BookOneShell active="Sales Invoices" tenant={tenant}>
       <div className="workspace party-workspace">
         <InvoiceDocumentForm
+          key={q.after ?? 'first'}
+          next={next}
           products={form.products}
           partyOptions={form.partyOptions}
           settings={settings}

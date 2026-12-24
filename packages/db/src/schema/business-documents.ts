@@ -48,6 +48,8 @@ export const businessDocuments = pgTable('business_documents', {
   taxInvoiceNumber: varchar('tax_invoice_number', { length: 80 }),
   /** Vendor's invoice / bill number (AP matching / duplicate guard) */
   supplierInvoiceNumber: varchar('supplier_invoice_number', { length: 80 }),
+  /** Number on the paper invoice this sales invoice was first written on; used once in a company (cg_original_number_uidx). */
+  originalNumber: varchar('original_number', { length: 80 }),
   exportCountry: varchar('export_country', { length: 100 }),
   exportRef: varchar('export_ref', { length: 120 }),
   additionalInfo: text('additional_info'),

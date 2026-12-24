@@ -210,6 +210,7 @@ export function CommercialDocumentList({
         const blob = [
           r.documentNumber,
           r.taxInvoiceNumber,
+          r.originalNumber,
           r.partyName,
           r.status,
           r.issueDate,
@@ -640,6 +641,9 @@ export function CommercialDocumentList({
                         <strong>{row.taxInvoiceNumber || row.documentNumber}</strong>
                         {row.taxInvoiceNumber ? (
                           <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{row.documentNumber}</div>
+                        ) : null}
+                        {row.originalNumber ? (
+                          <div style={{ fontSize: 11, color: 'var(--ink-soft)' }}>Paper {row.originalNumber}</div>
                         ) : null}
                       </td>
                       {config.showTaxCols ? (

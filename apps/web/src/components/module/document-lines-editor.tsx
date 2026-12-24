@@ -181,7 +181,7 @@ function appendSubmitter(fd: FormData, event: FormEvent<HTMLFormElement>): void 
  */
 export async function submitRetainingFields(
   event: FormEvent<HTMLFormElement>,
-  action: (formData: FormData) => Promise<{ ok: false; error: string } | void>,
+  action: (formData: FormData) => Promise<{ ok: false; error: string } | { ok: true } | void>,
 ): Promise<void> {
   event.preventDefault();
   const form = event.currentTarget;
@@ -190,9 +190,8 @@ export async function submitRetainingFields(
   appendSubmitter(fd, event);
   await withFormPending(async () => {
     const result = await action(fd);
-    if (result && result.ok === false) {
-      showFormRefusal(form, result.error);
-    }
+    if (!result || result.ok) return;
+    showFormRefusal(form, result.error);
     await toastIfFormError(result);
   });
 }

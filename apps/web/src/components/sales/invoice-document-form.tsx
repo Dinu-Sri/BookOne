@@ -22,6 +22,7 @@ import {
 import { PartyNameFields } from '@/components/module/party-name-fields';
 import { documentHasRentalLines, EventHireFields } from '@/components/sales/event-hire-fields';
 import { Button } from '@/components/ui/bookone-ui';
+import { TextField } from '@/components/ui/text-field';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { DiscountPicker, type DiscountPick } from '@/components/sales/discount-picker';
 import { ExemptGoodsNote } from '@/components/sales/exempt-goods-note';
@@ -44,6 +45,7 @@ type DraftInvoice = {
   saleChannel: string;
   invoiceKind: string;
   paymentMode: string | null;
+  originalNumber?: string | null;
   notes: string | null;
   additionalInfo?: string | null;
   brandId: string | null;
@@ -71,6 +73,7 @@ export function InvoiceDocumentForm({
   locations,
   discounts = [],
   draft,
+  next,
 }: {
   products: ProductPick[];
   partyOptions: PartyOpt[];
@@ -85,6 +88,8 @@ export function InvoiceDocumentForm({
   locations?: LocationOption[];
   discounts?: DiscountPick[];
   draft?: DraftInvoice;
+  /** Carried over from the past invoice that was just posted with “Post and add next”. */
+  next?: { date: string; brandId: string; locationId: string; invoiceKind: string; paymentMode: string; posted: string };
 }) {
   const [lines, setLines] = useState<DocLineState[]>(() =>
     draft ? draft.lines.map((l) => hydrateDraftLineState(l)) : [],
@@ -96,7 +101,7 @@ export function InvoiceDocumentForm({
     draft?.saleChannel || settings.defaultSaleChannel || 'local',
   );
   const [invoiceKind, setInvoiceKind] = useState(
-    draft?.invoiceKind || settings.defaultInvoiceKind || 'commercial',
+    draft?.invoiceKind || next?.invoiceKind || settings.defaultInvoiceKind || 'commercial',
   );
   const [headerDiscount, setHeaderDiscount] = useState(
     draft && draft.headerDiscount > 0 ? String(draft.headerDiscount) : '0',
@@ -107,12 +112,18 @@ export function InvoiceDocumentForm({
   const [discountId, setDiscountId] = useState('');
   const [partyName, setPartyName] = useState(draft?.partyName || partyOptions[0]?.name || '');
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
-  const [loadedBrandId, setLoadedBrandId] = useState(draft?.brandId ?? '');
-  const [loadedLocationId, setLoadedLocationId] = useState(draft?.locationId ?? '');
+  const [loadedBrandId, setLoadedBrandId] = useState(draft?.brandId ?? next?.brandId ?? '');
+  const [loadedLocationId, setLoadedLocationId] = useState(draft?.locationId ?? next?.locationId ?? '');
   const [combineOpen, setCombineOpen] = useState(false);
   const [combineCustomer, setCombineCustomer] = useState('');
   const [combinePicked, setCombinePicked] = useState<string[]>([]);
   const [combineBusy, setCombineBusy] = useState(false);
+  const today = todayString();
+  const [issueDate, setIssueDate] = useState(draft?.issueDate || next?.date || today);
+  // The goods left on the invoice date unless another day is entered; for an invoice of today nothing changes.
+  const [deliveryDate, setDeliveryDate] = useState(draft?.deliveryDate || next?.date || today);
+  const [deliveryTouched, setDeliveryTouched] = useState(Boolean(draft?.deliveryDate));
+  const isPast = Boolean(issueDate) && issueDate < today;
   const showExportFields = saleChannel === 'export';
   const showTaxFields = invoiceKind === 'tax_invoice';
   const showHireFields = documentHasRentalLines(lines, catalog);
@@ -231,7 +242,19 @@ export function InvoiceDocumentForm({
         ) {
           return;
         }
-        await submitRetainingFields(e, createCommercialDocumentFromForm);
+        await submitRetainingFields(e, async (fd) => {
+          const result = await createCommercialDocumentFromForm(fd);
+          if (!result?.ok) return result;
+          // “Post and add next”: a whole new page, so nothing of the posted invoice stays in the form.
+          const query = new URLSearchParams({ after: result.id });
+          for (const [key, field] of [['date', 'issueDate'], ['brand', 'brandId'], ['location', 'locationId'], ['kind', 'invoiceKind'], ['mode', 'paymentMode']] as const) {
+            const value = String(fd.get(field) ?? '');
+            if (value) query.set(key, value);
+          }
+          window.location.assign(`/sales/invoices/new?${query}`);
+          // Keep “Working… please wait” while the new page loads; posting again would find this invoice by its form key.
+          await new Promise((resolve) => setTimeout(resolve, 10_000));
+        });
       }}
     >
       <input type="hidden" name="documentType" value="sales_invoice" />
@@ -261,7 +284,9 @@ export function InvoiceDocumentForm({
         <div style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: 'var(--ink-soft)' }}>
           {draft
             ? `Draft ${draft.documentNumber} · edit lines, then Post`
-            : 'Save draft to edit later · Post writes stock and ledger'}
+            : next
+              ? `${next.posted} posted · enter the next one`
+              : 'Save draft to edit later · Post writes stock and ledger'}
         </div>
       </div>
 
@@ -328,7 +353,11 @@ export function InvoiceDocumentForm({
               className="input"
               name="issueDate"
               type="date"
-              defaultValue={draft?.issueDate || todayString()}
+              value={issueDate}
+              onChange={(e) => {
+                setIssueDate(e.target.value);
+                if (!deliveryTouched && e.target.value) setDeliveryDate(e.target.value);
+              }}
               required
             />
           </div>
@@ -338,13 +367,28 @@ export function InvoiceDocumentForm({
               className="input"
               name="deliveryDate"
               type="date"
-              defaultValue={draft?.deliveryDate || todayString()}
+              value={deliveryDate}
+              onChange={(e) => {
+                setDeliveryTouched(true);
+                setDeliveryDate(e.target.value);
+              }}
             />
           </div>
           <div className="field">
             <label>Due date</label>
             <input className="input" name="dueDate" type="date" defaultValue={draft?.dueDate ?? ''} />
           </div>
+          {isPast || draft?.originalNumber ? (
+            <TextField
+              id="invoice-original-number"
+              name="originalNumber"
+              label="Paper invoice no."
+              maxLength={80}
+              autoComplete="off"
+              defaultValue={draft?.originalNumber ?? ''}
+              placeholder="If first written on paper"
+            />
+          ) : null}
           <BrandLocationFields
             key={`${loadedBrandId}-${loadedLocationId}`}
             brands={brands}
@@ -355,7 +399,7 @@ export function InvoiceDocumentForm({
           <EventHireFields visible={showHireFields} />
           <div className="field">
             <label>Mode of payment</label>
-            <select className="input" name="paymentMode" defaultValue={draft?.paymentMode || 'Credit'}>
+            <select className="input" name="paymentMode" defaultValue={draft?.paymentMode || next?.paymentMode || 'Credit'}>
               <option value="Credit">Credit</option>
               <option value="Cash">Cash</option>
               <option value="Bank">Bank</option>
@@ -479,6 +523,11 @@ export function InvoiceDocumentForm({
         <Button variant="secondary" type="submit" name="intent" value="draft" disabled={lines.length === 0}>
           Save draft
         </Button>
+        {isPast && !draft ? (
+          <Button variant="secondary" type="submit" name="intent" value="post_next" disabled={lines.length === 0}>
+            Post and add next
+          </Button>
+        ) : null}
         <Button variant="primary" type="submit" name="intent" value="post" disabled={lines.length === 0}>
           Post
         </Button>

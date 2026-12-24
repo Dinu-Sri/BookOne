@@ -310,4 +310,5 @@ export const MANIFEST_INDEXES: readonly ManifestIndex[] = [
   i('cg_movement_once', 'inventory_movements', '064'),
   i('cg_allocation_once', 'settlement_allocations', '066'),
   i('cg_tax_invoice_number_uidx', 'business_documents', '110'),
+  i('cg_original_number_uidx', 'business_documents', '112'),
 ];

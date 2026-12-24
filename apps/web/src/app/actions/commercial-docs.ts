@@ -217,6 +217,8 @@ const createSchema = z.object({
   placeOfSupply: z.string().max(255).optional(),
   paymentMode: z.string().max(40).optional(),
   supplierInvoiceNumber: z.string().max(80).optional(),
+  /** Number of the paper invoice, for a sale first written on paper. */
+  originalNumber: z.string().max(80).optional(),
   freightAmount: z.number().min(0).optional().default(0),
   dutyAmount: z.number().min(0).optional().default(0),
   otherCharges: z.number().min(0).optional().default(0),
@@ -650,6 +652,7 @@ export interface CommercialDocRow {
   documentType: string;
   documentNumber: string;
   taxInvoiceNumber: string | null;
+  originalNumber: string | null;
   invoiceKind: string;
   saleChannel: string;
   partyName: string;
@@ -996,6 +999,7 @@ export async function listCommercialDocuments(types: string[], period?: string):
         documentType: businessDocuments.documentType,
         documentNumber: businessDocuments.documentNumber,
         taxInvoiceNumber: businessDocuments.taxInvoiceNumber,
+        originalNumber: businessDocuments.originalNumber,
         invoiceKind: businessDocuments.invoiceKind,
         saleChannel: businessDocuments.saleChannel,
         partyName: parties.name,
@@ -1020,6 +1024,7 @@ export async function listCommercialDocuments(types: string[], period?: string):
       documentType: row.documentType,
       documentNumber: row.documentNumber,
       taxInvoiceNumber: row.taxInvoiceNumber,
+      originalNumber: row.originalNumber,
       invoiceKind: row.invoiceKind ?? 'commercial',
       saleChannel: row.saleChannel ?? 'local',
       partyName: row.partyName ?? 'Unknown',
@@ -1244,6 +1249,7 @@ export async function createCommercialDocumentWithUser(
 
     const isApBill = isPurchaseBillType(parsed.documentType);
     const supplierInv = parsed.supplierInvoiceNumber?.trim() || '';
+    const originalNumber = parsed.documentType === 'sales_invoice' ? parsed.originalNumber?.replace(/\s+/g, ' ').trim() || null : null;
 
     if (isApBill && purchaseCfg.requireSupplierInvoiceNo && !supplierInv) {
       return refuseAfterClaim('Supplier invoice number is required (Purchase settings).');
@@ -1303,6 +1309,25 @@ export async function createCommercialDocumentWithUser(
         }
         if (party.status === 'inactive') {
           throw new Error('This party is inactive. Restore them in Parties before posting.');
+        }
+
+        if (originalNumber) {
+          const [taken] = await db()
+            .select({ documentNumber: businessDocuments.documentNumber, issueDate: businessDocuments.issueDate, status: businessDocuments.status })
+            .from(businessDocuments)
+            .where(
+              and(
+                eq(businessDocuments.tenantId, user.tenantId),
+                eq(businessDocuments.documentType, 'sales_invoice'),
+                sql`lower(btrim(${businessDocuments.originalNumber})) = lower(${originalNumber})`,
+                isNull(businessDocuments.voidedAt),
+                parsed.existingDraftId ? sql`${businessDocuments.id} <> ${parsed.existingDraftId}` : undefined,
+              ),
+            )
+            .limit(1);
+          if (taken) {
+            throw new Error(`Paper invoice ${originalNumber} is already entered: ${taken.documentNumber}, dated ${taken.issueDate}${taken.status === 'draft' ? ' (draft)' : ''}.`);
+          }
         }
 
         if (isApBill && purchaseCfg.blockDuplicateBills && supplierInv) {
@@ -2606,6 +2631,7 @@ export async function createCommercialDocumentWithUser(
         paymentMode: parsed.paymentMode || null,
         taxInvoiceNumber,
         supplierInvoiceNumber: parsed.supplierInvoiceNumber?.trim() || null,
+        originalNumber,
         exportCountry: saleChannel === 'export' ? parsed.exportCountry || null : null,
         exportRef: saleChannel === 'export' ? parsed.exportRef || null : null,
         additionalInfo: parsed.additionalInfo || null,
@@ -3077,7 +3103,7 @@ export async function createCommercialDocumentWithUser(
 
 export async function createCommercialDocumentFromForm(
   formData: FormData,
-): Promise<{ ok: false; error: string } | void> {
+): Promise<{ ok: false; error: string } | { ok: true; id: string } | void> {
   const documentType = String(formData.get('documentType') ?? 'quotation') as z.infer<typeof createSchema>['documentType'];
   const lineCount = Number(formData.get('lineCount') ?? 1);
   const lines = [];
@@ -3207,6 +3233,7 @@ export async function createCommercialDocumentFromForm(
     placeOfSupply: String(formData.get('placeOfSupply') ?? ''),
     paymentMode: String(formData.get('paymentMode') ?? ''),
     supplierInvoiceNumber: String(formData.get('supplierInvoiceNumber') ?? ''),
+    originalNumber: String(formData.get('originalNumber') ?? ''),
     freightAmount: Number(String(formData.get('freightAmount') ?? '0').replace(/[^0-9.-]/g, '')) || 0,
     dutyAmount: Number(String(formData.get('dutyAmount') ?? '0').replace(/[^0-9.-]/g, '')) || 0,
     otherCharges: Number(String(formData.get('otherCharges') ?? '0').replace(/[^0-9.-]/g, '')) || 0,
@@ -3259,6 +3286,8 @@ export async function createCommercialDocumentFromForm(
   if (intent === 'post_print' && result.id) {
     redirect(`${base}?print=${result.id}`);
   }
+  // “Post and add next”: the form opens a fresh one itself, with the same date, brand and place.
+  if (intent === 'post_next' && result.id) return { ok: true, id: result.id };
   redirect(base);
 }
 
@@ -4027,6 +4056,7 @@ export interface CommercialDocDetail {
   saleChannel: string;
   invoiceKind: string;
   taxInvoiceNumber: string | null;
+  originalNumber: string | null;
   exportCountry: string | null;
   exportRef: string | null;
   transactionId: string | null;
@@ -4139,6 +4169,7 @@ export async function getCommercialDocument(id: string): Promise<CommercialDocDe
       saleChannel: doc.saleChannel ?? 'local',
       invoiceKind: doc.invoiceKind ?? 'commercial',
       taxInvoiceNumber: doc.taxInvoiceNumber ?? null,
+      originalNumber: doc.originalNumber ?? null,
       exportCountry: doc.exportCountry ?? null,
       exportRef: doc.exportRef ?? null,
       transactionId: doc.transactionId ?? null,

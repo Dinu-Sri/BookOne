@@ -386,6 +386,14 @@ export function CommercialDocumentDetail({
                 </div>
               </div>
             ) : null}
+            {doc.originalNumber ? (
+              <div>
+                <span style={{ color: 'var(--ink-soft)', fontWeight: 600 }}>Paper invoice no.</span>
+                <div>
+                  <strong>{doc.originalNumber}</strong>
+                </div>
+              </div>
+            ) : null}
             {isPurchaseDoc && doc.supplierInvoiceNumber ? (
               <div>
                 <span style={{ color: 'var(--ink-soft)', fontWeight: 600 }}>Supplier inv #</span>

@@ -54,7 +54,7 @@ export function printDataFromModel(
       due_date: quoteLike ? '' : d(model.meta.dueDate),
       valid_until: quoteLike ? d(model.meta.dueDate) : '',
       delivery_date: d(model.meta.deliveryDate),
-      reference: model.sourceNumber ?? '',
+      reference: [model.sourceNumber, model.originalNumber ? `Paper invoice ${model.originalNumber}` : ''].filter(Boolean).join(' · '),
       payment_mode: model.meta.paymentMode ?? '',
       place_of_supply: model.meta.placeOfSupply ?? '',
       channel: model.meta.channel ?? '',

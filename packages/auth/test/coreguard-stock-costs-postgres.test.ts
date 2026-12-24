@@ -330,4 +330,39 @@ describe.skipIf(!runPg)('what stock costs is the same in the lots and in the led
       expect(await findings()).toEqual([]);
     });
   });
+
+  describe('past invoices first written on paper', () => {
+    const paper = async (originalNumber: string, extra: Record<string, unknown> = {}) =>
+      (await actions('commercial-docs')).createCommercialDocument!({
+        documentType: 'sales_invoice', partyName: 'Customer', issueDate: '2026-04-20', locationId: shop, idempotencyKey: key(), invoiceKind: 'commercial', originalNumber,
+        lines: [{ description: 'Class', quantity: 1, unitPrice: 100 }], ...extra,
+      } as never);
+    const kept = async (id: string) => (await sql`SELECT original_number, issue_date, status FROM business_documents WHERE id = ${id}`)[0];
+
+    it('keeps the paper number beside its own, once in the company', async () => {
+      const first = await paper(' A-1045 ');
+      expect(first.ok, JSON.stringify(first)).toBe(true);
+      expect(await kept(first.id)).toMatchObject({ original_number: 'A-1045', issue_date: '2026-04-20' });
+      const again = await paper('a-1045');
+      expect(again.ok).toBe(false);
+      expect(again.error).toMatch(/Paper invoice a-1045 is already entered: .+, dated 2026-04-20/);
+      expect((await paper('A-1046')).ok).toBe(true);
+      expect(await findings()).toEqual([]);
+    });
+
+    it('a draft keeps it when it is posted; no number stays no number', async () => {
+      const draft = await paper('B-7', { intent: 'draft' });
+      expect(draft.ok, JSON.stringify(draft)).toBe(true);
+      expect((await paper('B-7')).error).toMatch(/\(draft\)/);
+      const posted = await paper('B-7', { existingDraftId: draft.id });
+      expect(posted.ok, JSON.stringify(posted)).toBe(true);
+      expect(await kept(draft.id)).toMatchObject({ original_number: 'B-7', status: 'open' });
+      for (let i = 0; i < 2; i += 1) {
+        const none = await paper('  ');
+        expect(none.ok, JSON.stringify(none)).toBe(true);
+        expect(await kept(none.id)).toMatchObject({ original_number: null });
+      }
+      expect(await findings()).toEqual([]);
+    });
+  });
 });

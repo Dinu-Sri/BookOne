@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { DepartmentField } from '@/components/module/department-field';
 
 export type BrandOption = { id: string; name: string; code: string | null };
 export type LocationOption = {
@@ -11,7 +12,7 @@ export type LocationOption = {
 };
 
 /**
- * Brand + location selectors for commercial documents.
+ * Brand, location and department selectors for commercial documents (the department only while the company tracks them).
  * Shown only when the company has configured brands and/or locations.
  * Required when options exist (matches Simple Entry behaviour).
  */
@@ -20,15 +21,16 @@ export function BrandLocationFields({
   locations = [],
   defaultBrandId = '',
   defaultLocationId = '',
+  defaultDepartmentId = '',
 }: {
   brands?: BrandOption[];
   locations?: LocationOption[];
   defaultBrandId?: string;
   defaultLocationId?: string;
+  defaultDepartmentId?: string;
 }) {
   const hasBrands = brands.length > 0;
   const hasLocations = locations.length > 0;
-  if (!hasBrands && !hasLocations) return null;
 
   const initialBrand =
     defaultBrandId ||
@@ -103,6 +105,7 @@ export function BrandLocationFields({
           </select>
         </div>
       ) : null}
+      <DepartmentField name="departmentId" defaultValue={defaultDepartmentId} locationId={locationId} />
     </>
   );
 }

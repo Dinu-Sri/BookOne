@@ -5,6 +5,7 @@ import { parties } from './parties';
 import { transactions } from './transactions';
 import { accounts } from './accounts';
 import { brands, locations } from './company-settings';
+import { departments } from './departments';
 import { inventoryProducts } from './inventory';
 import { salesDiscounts } from './sales-discounts';
 
@@ -31,6 +32,8 @@ export const businessDocuments = pgTable('business_documents', {
   discountTotal: numeric('discount_total', { precision: 18, scale: 2 }).notNull().default('0'),
   brandId: uuid('brand_id').references(() => brands.id),
   locationId: uuid('location_id').references(() => locations.id),
+  /** For the lines that name none. */
+  departmentId: uuid('department_id').references(() => departments.id),
   /** personal | business */
   bookDomain: varchar('book_domain', { length: 20 }),
   subtotal: numeric('subtotal', { precision: 18, scale: 2 }).notNull(),
@@ -84,6 +87,7 @@ export const businessDocumentLines = pgTable('business_document_lines', {
   documentId: uuid('document_id').notNull().references(() => businessDocuments.id),
   productId: uuid('product_id').references(() => inventoryProducts.id),
   accountId: uuid('account_id').references(() => accounts.id),
+  departmentId: uuid('department_id').references(() => departments.id),
   lineRef: varchar('line_ref', { length: 80 }),
   description: varchar('description', { length: 1000 }).notNull(),
   quantity: numeric('quantity', { precision: 18, scale: 4 }).notNull().default('1'),

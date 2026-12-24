@@ -59,6 +59,7 @@ export { salesDiscounts } from './sales-discounts';
 export { salesSettings, taxInvoiceSequences, salesInvoiceSources } from './sales-settings';
 export { purchaseSettings } from './purchase-settings';
 export { inventorySettings, NEW_COMPANY_INVENTORY_SETTINGS } from './inventory-settings';
+export { departments, departmentSettings } from './departments';
 export { rentalSettings } from './rental-settings';
 export { rentalEvents, rentalBookingLines, rentalReturnPhotos, rentalKitComponents, rentalSerials } from './rental';
 

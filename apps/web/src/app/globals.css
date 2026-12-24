@@ -11065,6 +11065,97 @@ a.bih-card:hover {
 .opening-editor-actions {
   margin-top: 8px;
 }
+@media (min-width: 721px) {
+  .opening-editor.has-department {
+    --opening-tracks: minmax(0, 1.7fr) minmax(0, 1.3fr) minmax(6.5rem, 0.8fr) minmax(6.5rem, 0.8fr) 6.5rem;
+  }
+}
+/* Tablet: account and department on one row, the amounts under them, each with its label. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .opening-editor.has-department {
+    --opening-tracks: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 6.5rem;
+  }
+  .has-department .opening-line-head,
+  .has-department .opening-review > span:empty {
+    display: none;
+  }
+  .has-department .opening-line-grid {
+    align-items: end;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .has-department .opening-line-grid > :nth-child(1),
+  .has-department .opening-line-grid > :nth-child(2) {
+    grid-column: span 2;
+  }
+  .has-department .opening-line-grid .field > label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+  }
+  .has-department .opening-review > :first-child {
+    grid-column: 1 / -1;
+  }
+  .has-department .opening-action {
+    grid-column: 4;
+  }
+}
+.journal-no-department {
+  align-self: center;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.dep-row-sub {
+  padding-left: 20px;
+}
+.dep-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dep-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.dep-account-form {
+  display: grid;
+  grid-template-columns: minmax(0, 28rem) auto;
+  gap: 12px;
+  align-items: end;
+  justify-content: start;
+}
+.dep-account-form .field,
+.dep-usual {
+  margin: 0;
+  min-width: 0;
+}
+.dep-usual {
+  max-width: 22rem;
+}
+.dep-usual > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.dep-off {
+  margin: 0;
+  padding: 10px 16px;
+}
+.dep-form .field {
+  margin: 0;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .dep-form {
+    grid-template-columns: 1fr;
+  }
+}
 .import-guide {
   margin: 0 0 12px;
   font-size: 13px;

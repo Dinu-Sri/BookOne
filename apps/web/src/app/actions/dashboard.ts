@@ -174,8 +174,9 @@ async function loadJournalLines(
   if (from) conditions.push(gte(journalEntries.entryDate, from));
   if (to) conditions.push(lte(journalEntries.entryDate, to));
   const scope = await currentDimensionScope();
-  const loc = columnInScope(journalLines.locationId, scope.locationIds);
-  const brand = columnInScope(journalLines.brandId, scope.brandIds);
+  // Whole entries: only the income and expense lines carry the tags, and half an entry gives wrong totals.
+  const loc = columnInScope(journalEntries.locationId, scope.locationIds);
+  const brand = columnInScope(journalEntries.brandId, scope.brandIds);
   if (loc) conditions.push(loc);
   if (brand) conditions.push(brand);
 

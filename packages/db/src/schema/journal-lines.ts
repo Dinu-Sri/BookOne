@@ -1,4 +1,5 @@
 import { pgTable, uuid, varchar, timestamp, numeric } from 'drizzle-orm/pg-core';
+import { departments } from './departments';
 import { tenants } from './tenants';
 import { accounts } from './accounts';
 import { journalEntries } from './journal-entries';
@@ -12,6 +13,8 @@ export const journalLines = pgTable('journal_lines', {
   accountId: uuid('account_id').notNull().references(() => accounts.id),
   brandId: uuid('brand_id').references(() => brands.id),
   locationId: uuid('location_id').references(() => locations.id),
+  /** Income and expense lines only; fixed after posting (guard G32). */
+  departmentId: uuid('department_id').references(() => departments.id),
   /** Customer/supplier/staff on control-account lines (CoreGuard D11); fixed after posting (G04). */
   partyId: uuid('party_id').references(() => parties.id),
   side: varchar('side', { length: 10 }).notNull(),

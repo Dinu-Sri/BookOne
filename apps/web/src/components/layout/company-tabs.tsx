@@ -5,6 +5,7 @@ export const COMPANY_TABS: Array<{ label: string; tab: string; href: string }> =
   { label: 'Company Details', tab: 'Details', href: '/company/details' },
   { label: 'Brands', tab: 'Brands', href: '/company/brands' },
   { label: 'Locations', tab: 'Locations', href: '/company/locations' },
+  { label: 'Departments', tab: 'Departments', href: '/company/departments' },
   { label: 'Domain Verification', tab: 'Domains', href: '/company/domains' },
   { label: 'Team', tab: 'People', href: '/company/team' },
   { label: 'Jobs', tab: 'Jobs', href: '/company/team/jobs' },

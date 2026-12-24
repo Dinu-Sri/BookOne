@@ -78,6 +78,8 @@ export interface TenantInfo {
   /** BookOne subscription status and, for a trial, when it ends (Settings → Subscription, the trial notice). */
   subscriptionStatus?: string | null;
   trialEndsAt?: string | null;
+  /** The Department field of the forms, while the company tracks departments. */
+  departments?: import('@/lib/department-words').DepartmentChoices | null;
   /** First screen this job can open; used when a typed URL is denied. */
   landingHref?: string;
   /** A partner's person in the company through an access grant (migration 106): the banner (design 8.3). */
@@ -277,6 +279,7 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       landingHref: landingHrefForAccess(access),
       agentBridgeEnabled: await loadAgentBridgeEnabled(user.tenantId),
       aiAssistant,
+      departments: await (await import('@/lib/departments')).departmentChoices(user.tenantId, user.id),
       timezone: profile?.timezone || 'Asia/Colombo',
       baseCurrency: profile?.baseCurrency || 'LKR',
       externalAccess: user.externalGrantId ? await loadExternalAccess(user.externalGrantId, user.tenantId, user.id) : null,

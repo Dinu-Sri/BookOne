@@ -1,6 +1,6 @@
 # Departments (cost centres): design
 
-> Status: design, not built. Written 2026-12-21 (v2.82.0) from owner decision D2 in `docs/ONBOARDING_DESIGN.md`:
+> Status: DP1 built (v2.99.0, 2026-12-24); DP2 is next; section 12 says what differs from this design. Written 2026-12-21 (v2.82.0) from owner decision D2 in `docs/ONBOARDING_DESIGN.md`:
 > "yes we need to build department. lets follow similar approach if possible like in sage or quickbooks. this may be a big feature which require lots of tests."
 > Rule Zero: this changes what journal lines carry and what reports add up, so the CoreGuard rules in section 8 and their tests come before code.
 
@@ -102,3 +102,18 @@ The owner expects this to need many tests. Per release: unit tests for defaultin
 1. Balance sheet lines with a department (CA-Q20): off in DP1.
 2. Should a POS register or a website order carry a department (for example "Online sales")? Proposed: yes, from the register's or the website's default.
 3. Payroll (HR module): salaries split by employee department when payroll posts; needs the HR posting design.
+
+## 12. Decisions while building DP1 (2026-12-24)
+
+1. **Posted lines are not filled afterwards** (changes rule 10). The entry already holds the brand and location of old lines, so reports read the line's tag, then the entry's, then the location's brand. Posted history stays as it is.
+2. **One place fills the tags:** `packages/ledger-core/src/tags.ts`, called by `postOperation`, so every posting path has them. Brand and location are filled with departments off too. Balance sheet lines keep only what they name.
+3. **"Required" stops a person, not BookOne.** A form does not save without a department. An entry BookOne posts by itself (a website order, depreciation) goes through and CG-D02 lists it.
+4. **Guard G32** is G-D1 and G-D2 together, and refuses a department on a balance sheet line. **CG-D03** covers another company's department and a balance sheet line, so CG-D04 is not needed.
+5. **Rules that need a screen come with it:** CG-D01 with the report by department (DP2); G-D3 and CG-D05 with reclassification (DP3).
+6. **Fixed assets keep their own department list** (`asset_departments`, migration 079): it says who looks after an item. Turning departments on offers those names as a first list.
+7. Migration 115, not 105.
+8. **One department per document in DP1.** Every income and expense line of a sale or a bill takes the document's department, and its cost of sales with it. A department per document line is left for DP2: the posting adds lines of one account together, so it must first split them. The column `business_document_lines.department_id` is ready. Journal entries have one per line now.
+9. **An empty field takes the usual department** (location, then person), and the field says which: "Sales (usual)". With "ask when empty" a person answers "No department" once.
+10. **What a person is asked about:** forms (documents, Simple Entry, journal entries). Not asked: the till, cashbook, bank reconciliation, statement import, approving a bill, and making one document from another; they take the document's or the usual department, and CG-D02 lists what has none.
+11. **A copied department that was archived since is left out** of the new document, so the document can still be saved.
+12. **Found on the way:** approving a purchase bill posted it without its brand and location (fixed); an invoice made from several orders did not pass them on (fixed); the dashboard of a person limited to some shops filtered single lines, and now filters whole entries.

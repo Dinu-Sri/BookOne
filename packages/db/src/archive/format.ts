@@ -138,6 +138,8 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'tax_profiles',
   'financial_years',
   'brands',
+  'departments',
+  'department_settings',
   'locations',
   'company_domains',
   'inventory_products',
@@ -241,6 +243,8 @@ export type TradingCountKey = (typeof TRADING_COUNT_KEYS)[number];
 export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'accounts',
   'brands',
+  'departments',
+  'department_settings',
   'locations',
   'company_profiles',
   'tax_profiles',

@@ -116,6 +116,7 @@ export function SalesDocumentForm({
   const [partyName, setPartyName] = useState(partyOptions[0]?.name ?? '');
   const [loadedBrandId, setLoadedBrandId] = useState('');
   const [loadedLocationId, setLoadedLocationId] = useState('');
+  const [loadedDepartmentId, setLoadedDepartmentId] = useState('');
   const isReturn = documentType === 'sales_return';
 
   const [headerDiscount, setHeaderDiscount] = useState('0');
@@ -203,6 +204,7 @@ export function SalesDocumentForm({
     setPartyName(loaded.partyName);
     setLoadedBrandId(loaded.brandId ?? '');
     setLoadedLocationId(loaded.locationId ?? '');
+    setLoadedDepartmentId(loaded.departmentId ?? '');
     setInvoiceQuery(loaded.documentNumber);
     setInvoiceHits([]);
     setInvoiceOpen(false);
@@ -608,11 +610,12 @@ export function SalesDocumentForm({
             />
           ) : null}
           <BrandLocationFields
-            key={`${sourceInvoiceId}-${loadedBrandId}-${loadedLocationId}`}
+            key={`${sourceInvoiceId}-${loadedBrandId}-${loadedLocationId}-${loadedDepartmentId}`}
             brands={brands}
             locations={locations}
             defaultBrandId={loadedBrandId}
             defaultLocationId={loadedLocationId}
+            defaultDepartmentId={loadedDepartmentId}
           />
           {documentType === 'sales_order' || documentType === 'sales_invoice' ? (
             <EventHireFields visible={documentHasRentalLines(lines, catalog)} />

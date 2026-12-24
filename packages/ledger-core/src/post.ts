@@ -5,6 +5,7 @@ import { allocate, assertNoAllocationsTo, reverseAllocations, type AllocationInp
 import { GuardError, OperationKeyRequiredError, UnbalancedError, ValidationError, toLedgerError } from './errors';
 import { requestHash } from './hash';
 import { fromCents, toCents, toQuantity } from './money';
+import { lineTags, type DepartmentRule } from './tags';
 
 export type OperationKind =
   | 'simple_entry' | 'sales_invoice' | 'customer_invoice' | 'pos_sale' | 'sales_return' | 'purchase_bill' | 'purchase_return'
@@ -26,15 +27,17 @@ export interface PostOperationInput {
   partyId?: string;
   transaction: {
     accountingType: string; direction: string; party: string; description: string; paymentMethod: string; paymentAccountId: string;
-    transferSourceAccountId?: string; brandId?: string; locationId?: string; bookDomain?: string; notes?: string; receiptRef?: string;
+    transferSourceAccountId?: string; brandId?: string; locationId?: string; /** For every income and expense line that names none. */ departmentId?: string; bookDomain?: string; notes?: string; receiptRef?: string;
     invoiceRef?: string; categoryCode?: string; categoryName?: string; categoryConfidence?: string; categorySource?: string;
     isAlreadySettled?: boolean;
     /** Headline amount when it is not the sum of the debits, for example a sale whose entry also has cost of sales. */
     amount?: string;
   };
+  /** Set where a person enters: the company's department setting can then stop the entry. Entries BookOne makes by itself leave it out. */
+  departmentRule?: DepartmentRule;
   memo: string;
   entryNotes?: string;
-  lines: Array<{ accountId: string; side: 'debit' | 'credit'; amount: string; partyId?: string; memo?: string; brandId?: string; locationId?: string }>;
+  lines: Array<{ accountId: string; side: 'debit' | 'credit'; amount: string; partyId?: string; memo?: string; brandId?: string; locationId?: string; departmentId?: string }>;
   stock?: Array<{
     productId: string; movementType: string; quantity: string; unitCost?: string; fromLocationId?: string; toLocationId?: string;
     referenceType: string; referenceId: string; sourceLineId: string;
@@ -124,7 +127,7 @@ export async function postOperation(input: PostOperationInput): Promise<PostResu
   const amount = input.transaction.amount === undefined ? debit : toCents(input.transaction.amount);
   if (amount < 0n) throw new ValidationError('The amount cannot be negative.');
 
-  const { operationKey: _key, audit: _audit, kind, ...request } = input;
+  const { operationKey: _key, audit: _audit, kind, departmentRule, ...request } = input;
   const hash = requestHash({
     ...request,
     transaction: { ...input.transaction, amount },
@@ -134,7 +137,7 @@ export async function postOperation(input: PostOperationInput): Promise<PostResu
   const { tenantId, userId, date, transaction: t } = input;
 
   return once(input, kind, hash, async (tx) => {
-    const { isAlreadySettled, amount: _amount, ...fields } = t;
+    const { isAlreadySettled, amount: _amount, departmentId: _department, ...fields } = t;
     const [posted] = await tx
       .insert(transactions)
       .values({
@@ -151,17 +154,15 @@ export async function postOperation(input: PostOperationInput): Promise<PostResu
       })
       .returning({ id: journalEntries.id });
     const journalId = journal!.id;
-    const control = input.partyId
-      ? await tx.select({ id: accounts.id }).from(accounts).where(
-          and(eq(accounts.tenantId, tenantId), inArray(accounts.id, lines.map((l) => l.accountId)), inArray(accounts.controlRole, PARTY_CONTROL_ROLES)),
-        )
-      : [];
-    const named = new Set(control.map((a) => a.id));
+    const used = await tx.select({ id: accounts.id, code: accounts.code, name: accounts.name, type: accounts.type, role: accounts.controlRole, since: accounts.requiresDepartmentSince }).from(accounts)
+      .where(and(eq(accounts.tenantId, tenantId), inArray(accounts.id, lines.map((l) => l.accountId))));
+    const named = new Set(used.filter((a) => a.role && PARTY_CONTROL_ROLES.includes(a.role)).map((a) => a.id));
+    const tags = await lineTags(tx, { tenantId, userId }, t, lines, new Map(used.map((a) => [a.id, { ...a, needsDepartment: a.since !== null }])), departmentRule);
     await tx.insert(journalLines).values(
-      lines.map((l) => ({
+      lines.map((l, i) => ({
         tenantId, journalEntryId: journalId, accountId: l.accountId, side: l.side, amount: fromCents(l.cents),
         partyId: l.partyId ?? (named.has(l.accountId) ? input.partyId : undefined),
-        memo: l.memo, brandId: l.brandId, locationId: l.locationId,
+        memo: l.memo, ...tags[i],
       })),
     );
     if (stock.length) {
@@ -258,7 +259,7 @@ export async function reverseOperation(input: {
     const now = new Map(merged.map((p) => [p.id, p.into ?? p.id]));
     await tx.insert(journalLines).values(
       originalLines.map((l) => ({
-        tenantId, journalEntryId: journalId, accountId: l.accountId, brandId: l.brandId, locationId: l.locationId, partyId: l.partyId && (now.get(l.partyId) ?? l.partyId),
+        tenantId, journalEntryId: journalId, accountId: l.accountId, brandId: l.brandId, locationId: l.locationId, departmentId: l.departmentId, partyId: l.partyId && (now.get(l.partyId) ?? l.partyId),
         side: l.side === 'debit' ? 'credit' : 'debit', amount: l.amount, memo: l.memo ? `Reverse: ${l.memo}`.slice(0, 500) : 'Reversal line',
       })),
     );

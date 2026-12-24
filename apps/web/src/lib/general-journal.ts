@@ -1,8 +1,10 @@
 /** General journal (roadmap item 18, S4): the checks a journal entry must pass before it reaches the books. No database here. */
 
-export type JournalEntryLine = { accountId: string; debit: string; credit: string; note?: string };
+import { departmentFromForm } from '@/lib/department-words';
+
+export type JournalEntryLine = { accountId: string; debit: string; credit: string; note?: string; /** An id, 'none' or empty (lib/department-words.ts). */ department?: string };
 export type JournalEntryInput = { date: string; reason: string; reference?: string; brandId?: string | null; lines: JournalEntryLine[] };
-export type JournalPostingLine = { accountId: string; side: 'debit' | 'credit'; amount: string; memo?: string };
+export type JournalPostingLine = { accountId: string; side: 'debit' | 'credit'; amount: string; memo?: string; departmentId?: string };
 
 export const MAX_JOURNAL_LINES = 50;
 
@@ -34,7 +36,8 @@ export function journalPostingLines(lines: JournalEntryLine[]): { ok: true; line
     if (!line.accountId) return { ok: false, error: `${at}: choose an account.` };
     if (debit && credit) return { ok: false, error: `${at}: enter a debit or a credit, not both.` };
     if (!debit && !credit) return { ok: false, error: `${at}: enter an amount.` };
-    out.push({ accountId: line.accountId, side: debit ? 'debit' : 'credit', amount: centsText(debit || credit), memo: line.note?.trim().slice(0, 500) || undefined });
+    const { departmentId } = departmentFromForm(line.department);
+    out.push({ accountId: line.accountId, side: debit ? 'debit' : 'credit', amount: centsText(debit || credit), memo: line.note?.trim().slice(0, 500) || undefined, ...(departmentId ? { departmentId } : {}) });
   }
   if (out.length < 2) return { ok: false, error: 'A journal entry needs at least two lines.' };
   if (out.length > MAX_JOURNAL_LINES) return { ok: false, error: `A journal entry can have up to ${MAX_JOURNAL_LINES} lines.` };

@@ -21,6 +21,8 @@ import { Badge, Button } from '@/components/ui/bookone-ui';
 import { useOperationKey } from '@/lib/use-operation-key';
 import { withFormPending } from '@/components/ui/form-busy';
 import { SelectField } from '@/components/ui/select-field';
+import { DepartmentField } from '@/components/module/department-field';
+import { departmentFromForm } from '@/lib/department-words';
 import { DateField } from '@/components/ui/date-field';
 import { recordEntry, type RecordEntryResult } from '@/app/actions/record-entry';
 import {
@@ -108,11 +110,15 @@ export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) 
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [brandId, setBrandId] = useState('');
   const [locationId, setLocationId] = useState('');
+  const [department, setDepartment] = useState('');
+
 
   const [accountList, setAccountList] = useState<AccountOption[]>([]);
   const [brandList, setBrandList] = useState<DimensionOption[]>([]);
   const [locationList, setLocationList] = useState<DimensionOption[]>([]);
   const [tenant, setTenant] = useState<TenantInfo | undefined>();
+  // This screen draws the shell itself, so it reads the setting from its own company data.
+  const tracksDepartments = Boolean(tenant?.departments);
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [categoryPreview, setCategoryPreview] = useState<CategoryPreview | null>(null);
   const [receipt, setReceipt] = useState<UploadedReceipt | null>(null);
@@ -355,6 +361,7 @@ export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) 
       paymentAccount: { kind: 'code' as const, value: paymentAccountCode },
       ...(brandId ? { brandId } : {}),
       ...(locationId ? { locationId } : {}),
+      ...(tracksDepartments ? { departmentId: departmentFromForm(department).departmentId ?? undefined, departmentRule: departmentFromForm(department).departmentRule } : {}),
       date,
       receiptRef: receipt?.key,
     };
@@ -603,7 +610,7 @@ export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) 
                 </div>
               ) : null}
 
-              {brandList.length > 0 || locationList.length > 0 ? (
+              {brandList.length > 0 || locationList.length > 0 || tracksDepartments ? (
                 <div className="entry-dimensions">
                   {brandList.length > 0 ? (
                     <SelectField
@@ -635,6 +642,7 @@ export function SimpleEntryScreen({ canWrite = false }: { canWrite?: boolean }) 
                       searchable={locationList.length >= 8}
                     />
                   ) : null}
+                  {direction !== 'move_money' ? <DepartmentField id="entry-department" value={department} onChange={setDepartment} locationId={locationId} /> : null}
                 </div>
               ) : null}
 

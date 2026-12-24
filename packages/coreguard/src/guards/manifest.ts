@@ -155,6 +155,13 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g26_reseller_items', 'platform_subscription_items', '114'),
   t('cg_g27_partner_invites', 'tenant_invites', '114'),
   t('cg_g27_reseller_client_events', 'reseller_client_events', '114'),
+  t('cg_g32_departments', 'departments', '115'),
+  t('cg_g32_lines', 'journal_lines', '115'),
+  t('cg_g32_lines_fixed', 'journal_lines', '115'),
+  t('cg_g32_documents', 'business_documents', '115'),
+  t('cg_g32_document_lines', 'business_document_lines', '115'),
+  t('cg_g32_locations', 'locations', '115'),
+  t('cg_g32_memberships', 'tenant_memberships', '115'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -300,6 +307,9 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g26_reseller_items', '114'),
   f('trg_g27_partner_invites', '114'),
   f('trg_g27_reseller_client_events', '114'),
+  f('trg_g32_departments', '115'),
+  f('trg_g32_lines', '115'),
+  f('trg_g32_refs', '115'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });
@@ -328,4 +338,6 @@ export const MANIFEST_INDEXES: readonly ManifestIndex[] = [
   i('cg_allocation_once', 'settlement_allocations', '066'),
   i('cg_tax_invoice_number_uidx', 'business_documents', '110'),
   i('cg_original_number_uidx', 'business_documents', '112'),
+  i('departments_name_uidx', 'departments', '115'),
+  i('departments_code_uidx', 'departments', '115'),
 ];

@@ -1,6 +1,7 @@
 import { pgTable, uuid, varchar, timestamp, text } from 'drizzle-orm/pg-core';
 import { tenants } from './tenants';
 import { users } from './users';
+import { departments } from './departments';
 
 export const tenantMemberships = pgTable('tenant_memberships', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -12,6 +13,8 @@ export const tenantMemberships = pgTable('tenant_memberships', {
   /** 'member' (the company's own people) or 'external' (a partner's person through an access grant, migration 106). */
   kind: varchar('kind', { length: 10 }).notNull().default('member'),
   grantId: uuid('grant_id'),
+  /** For what this person posts, when nothing else names a department. */
+  defaultDepartmentId: uuid('default_department_id').references(() => departments.id),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   voidedAt: timestamp('voided_at', { withTimezone: true }),
@@ -91,6 +94,7 @@ export const locations = pgTable('locations', {
   locationType: varchar('location_type', { length: 50 }).notNull().default('branch'),
   /** A 'quarantine' place holds damaged stock of this place (null: of the stock with no location). Migration 076. */
   quarantineForLocationId: uuid('quarantine_for_location_id'),
+  defaultDepartmentId: uuid('default_department_id').references(() => departments.id),
   address: varchar('address', { length: 500 }),
   status: varchar('status', { length: 20 }).notNull().default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

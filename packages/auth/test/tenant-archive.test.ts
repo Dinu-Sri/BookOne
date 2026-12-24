@@ -875,6 +875,20 @@ describe('backup covers cheques, withholding, stocktakes and fixed assets (v2.58
     before('asset_depreciation_runs', 'asset_depreciation_lines');
   });
 
+  it('saves every table it restores, so nothing is restored empty', async () => {
+    const { ARCHIVE_DUMP_TABLES } = await import('../../db/src/archive/snapshot');
+    const { ARCHIVE_SQL_TABLES } = await import('../../db/src/archive/format');
+    const { getTableName } = await import('drizzle-orm');
+    const saved = new Set<string>([...ARCHIVE_DUMP_TABLES.map((e) => getTableName(e.table)), ...ARCHIVE_SQL_TABLES]);
+    expect((ARCHIVE_RESTORE_INSERT_ORDER as readonly string[]).filter((t) => !saved.has(t))).toEqual([]);
+    expect((ARCHIVE_DATA_TABLE_NAMES as readonly string[]).filter((t) => !saved.has(t))).toEqual([]);
+  });
+
+  it('restores departments before the places, people, documents and lines that name one', () => {
+    const order = ARCHIVE_RESTORE_INSERT_ORDER as readonly string[];
+    for (const t of ['locations', 'business_documents', 'business_document_lines', 'journal_lines']) expect(order.indexOf('departments'), t).toBeLessThan(order.indexOf(t));
+  });
+
   it('turns SQL column names into file keys and back', async () => {
     const { camelKey, camelRow, snakeKey } = await import('../../db/src/archive/format');
     expect(camelKey('custodian_party_id')).toBe('custodianPartyId');

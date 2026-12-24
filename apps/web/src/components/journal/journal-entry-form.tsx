@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { postJournalEntry } from '@/app/actions/general-journal';
+import { DepartmentField, useDepartments } from '@/components/module/department-field';
 import { Button } from '@/components/ui/bookone-ui';
 import { DateField } from '@/components/ui/date-field';
 import { withFormPending } from '@/components/ui/form-busy';
@@ -12,7 +13,7 @@ import { AmountField, TextField } from '@/components/ui/text-field';
 import { centsText, journalPostingLines, journalTotals, MAX_JOURNAL_LINES } from '@/lib/general-journal';
 import { useOperationKey } from '@/lib/use-operation-key';
 
-type Line = { id: number; accountId: string; debit: string; credit: string };
+type Line = { id: number; accountId: string; debit: string; credit: string; department: string };
 
 const money = (cents: bigint) => Number(centsText(cents)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -21,7 +22,7 @@ export function JournalEntryForm({
   brands,
   today,
 }: {
-  accounts: { id: string; code: string; name: string }[];
+  accounts: { id: string; code: string; name: string; hasDepartment: boolean }[];
   brands: { id: string; name: string }[];
   today: string;
 }) {
@@ -32,8 +33,8 @@ export function JournalEntryForm({
   const [reference, setReference] = useState('');
   const [brandId, setBrandId] = useState('');
   const [lines, setLines] = useState<Line[]>([
-    { id: 1, accountId: '', debit: '', credit: '' },
-    { id: 2, accountId: '', debit: '', credit: '' },
+    { id: 1, accountId: '', debit: '', credit: '', department: '' },
+    { id: 2, accountId: '', debit: '', credit: '', department: '' },
   ]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,8 @@ export function JournalEntryForm({
   const change = (id: number, patch: Partial<Line>) => setLines((all) => all.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const totals = journalTotals(lines);
   const gap = totals.debit - totals.credit;
+  const tracksDepartments = useDepartments() !== null;
+  const hasDepartment = new Set(accounts.filter((a) => a.hasDepartment).map((a) => a.id));
   const options = accounts.map((a) => ({ value: a.id, label: `${a.code} · ${a.name}` }));
 
   async function submit(e: React.FormEvent) {
@@ -57,7 +60,7 @@ export function JournalEntryForm({
         reason,
         reference,
         brandId: brandId || null,
-        lines: lines.map(({ accountId, debit, credit }) => ({ accountId, debit, credit })),
+        lines: lines.map(({ accountId, debit, credit, department }) => ({ accountId, debit, credit, department: hasDepartment.has(accountId) ? department : '' })),
       });
       if (!result.ok) {
         setBusy(false);
@@ -109,9 +112,10 @@ export function JournalEntryForm({
             />
           ) : null}
         </div>
-        <div className="opening-editor">
+        <div className={`opening-editor${tracksDepartments ? ' has-department' : ''}`}>
           <div className="opening-line-head" aria-hidden>
             <span>Account</span>
+            {tracksDepartments ? <span>Department</span> : null}
             <span className="num">Debit</span>
             <span className="num">Credit</span>
             <span />
@@ -127,6 +131,13 @@ export function JournalEntryForm({
                 options={options}
                 searchable
               />
+              {tracksDepartments ? (
+                hasDepartment.has(line.accountId) ? (
+                  <DepartmentField id={`journal-department-${line.id}`} label={`Department, line ${index + 1}`} value={line.department} onChange={(department) => change(line.id, { department })} />
+                ) : (
+                  <span className="journal-no-department">{line.accountId ? 'Not for this account' : ''}</span>
+                )
+              ) : null}
               <AmountField id={`journal-dr-${line.id}`} label={`Debit, line ${index + 1}`} value={line.debit} onChange={(e) => change(line.id, { debit: e.target.value })} />
               <AmountField id={`journal-cr-${line.id}`} label={`Credit, line ${index + 1}`} value={line.credit} onChange={(e) => change(line.id, { credit: e.target.value })} />
               <div className="opening-action">
@@ -144,6 +155,7 @@ export function JournalEntryForm({
           ))}
           <div className="opening-review" role="status">
             <span>{gap === 0n ? 'Total' : `Total, ${money(gap < 0n ? -gap : gap)} more ${gap > 0n ? 'debit' : 'credit'}`}</span>
+            {tracksDepartments ? <span /> : null}
             <span className="num">{money(totals.debit)}</span>
             <span className="num">{money(totals.credit)}</span>
             <span />
@@ -152,7 +164,7 @@ export function JournalEntryForm({
             <Button
               type="button"
               disabled={lines.length >= MAX_JOURNAL_LINES}
-              onClick={() => setLines((all) => [...all, { id: Math.max(...all.map((l) => l.id)) + 1, accountId: '', debit: '', credit: '' }])}
+              onClick={() => setLines((all) => [...all, { id: Math.max(...all.map((l) => l.id)) + 1, accountId: '', debit: '', credit: '', department: '' }])}
             >
               Add line
             </Button>

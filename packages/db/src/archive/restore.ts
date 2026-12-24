@@ -40,6 +40,7 @@ const DEFERRED_FK: Record<string, string[]> = {
   transactions: ['reversesTransactionId', 'reversedByTransactionId'],
   business_documents: ['sourceDocumentId', 'sourcePosSaleId'],
   inventory_product_categories: ['parentId'],
+  departments: ['parentId'],
   bank_statement_profiles: ['currentVersionId'],
 };
 

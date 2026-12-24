@@ -22,6 +22,8 @@ import {
 import { EmergencyBanner } from '@/components/support/emergency-banner';
 import { WorkspaceSwitcher } from '@/components/layout/workspace-switcher';
 import { ListSuiteNav, NavIconHint } from '@/components/layout/sidebar-nav';
+import { DepartmentsProvider } from '@/components/module/department-field';
+import type { DepartmentChoices } from '@/lib/department-words';
 import { COMPANY_TAB_LABELS, CompanyTabs } from '@/components/layout/company-tabs';
 import { CASHBOOK_NAV_ITEM, NAV_SUITES, type NavItem } from '@/lib/nav-suites';
 import { filterVisibleSuites, suiteIdForActiveLabel } from '@/lib/nav-visibility';
@@ -166,6 +168,8 @@ export interface TenantLite {
   /** BookOne subscription (P0b): its status and, for a trial, when it ends. */
   subscriptionStatus?: string | null;
   trialEndsAt?: string | null;
+  /** The Department field of the forms, while the company tracks departments. */
+  departments?: DepartmentChoices | null;
 }
 
 /** A note as a sentence: operators may leave off the full stop. */
@@ -475,7 +479,7 @@ export function BookOneShell({
         {tenant ? <AccessBanner tenant={tenant} /> : null}
         {tenant ? <TrialNotice tenant={tenant} /> : null}
         {COMPANY_TAB_LABELS.has(active) ? <CompanyTabs active={active} accessByLabel={tenant?.accessByLabel} /> : null}
-        {children}
+        <DepartmentsProvider value={tenant?.departments ?? null}>{children}</DepartmentsProvider>
       </main>
     </div>
   );

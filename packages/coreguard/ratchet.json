@@ -1,5 +1,5 @@
 {
-  "checks": 81,
+  "checks": 83,
   "severities": {
     "CG-A01": "critical",
     "CG-A02": "critical",
@@ -16,6 +16,11 @@
     "CG-A13": "high",
     "CG-A16": "high",
     "CG-A17": "high",
+    "CG-C01": "high",
+    "CG-C02": "high",
+    "CG-C03": "high",
+    "CG-D02": "warning",
+    "CG-D03": "high",
     "CG-F01": "critical",
     "CG-F02": "critical",
     "CG-F03": "high",
@@ -54,6 +59,18 @@
     "CG-P03": "high",
     "CG-P04": "warning",
     "CG-P05": "high",
+    "CG-R01": "high",
+    "CG-R02": "high",
+    "CG-R03": "high",
+    "CG-R04": "critical",
+    "CG-R05": "critical",
+    "CG-R06": "high",
+    "CG-R08": "high",
+    "CG-R10": "critical",
+    "CG-R11": "high",
+    "CG-R12": "high",
+    "CG-R13": "high",
+    "CG-R14": "high",
     "CG-S01": "critical",
     "CG-S02": "high",
     "CG-S03": "critical",
@@ -66,22 +83,7 @@
     "CG-T06": "high",
     "CG-X01": "critical",
     "CG-X02": "high",
-    "CG-X03": "warning",
-    "CG-C01": "high",
-    "CG-C02": "high",
-    "CG-C03": "high",
-    "CG-R10": "critical",
-    "CG-R11": "high",
-    "CG-R12": "high",
-    "CG-R05": "critical",
-    "CG-R08": "high",
-    "CG-R13": "high",
-    "CG-R14": "high",
-    "CG-R01": "high",
-    "CG-R02": "high",
-    "CG-R03": "high",
-    "CG-R04": "critical",
-    "CG-R06": "high"
+    "CG-X03": "warning"
   },
   "tolerancesCents": {},
   "guards": [
@@ -112,7 +114,8 @@
     "G27",
     "G29",
     "G30",
-    "G31"
+    "G31",
+    "G32"
   ],
   "ledgerWriterFiles": 0,
   "goldenScenarios": [
@@ -146,5 +149,5 @@
   ],
   "propertyRunsCi": 200,
   "mutationScore": null,
-  "financialSurfaceEntries": 88
+  "financialSurfaceEntries": 90
 }

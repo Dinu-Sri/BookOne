@@ -222,6 +222,7 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
           transferSourceAccountId,
           brandId,
           locationId,
+          departmentId: parsed.departmentId,
           bookDomain: bookDomain ?? undefined,
           receiptRef: transaction.receiptRef ?? undefined,
           categoryCode: transaction.category?.accountCode,
@@ -232,6 +233,7 @@ export async function recordEntry(input: EntryInput): Promise<RecordEntryResult>
           isAlreadySettled: transaction.isAlreadySettled,
           notes: transaction.notes.length > 0 ? transaction.notes.join('\n') : undefined,
         },
+        departmentRule: parsed.departmentRule,
         memo: journal.memo,
         lines: journal.lines.map((line) => ({
           accountId: accountIdMap.get(line.account.code)!,

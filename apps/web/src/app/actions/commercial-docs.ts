@@ -127,6 +127,8 @@ import {
 } from '@/lib/tenant-settings';
 import { getInventorySettings } from '@/app/actions/inventory-settings';
 import { resolveDimensions } from '@/lib/dimensions';
+import { departmentStillInUse } from '@/lib/departments';
+import { departmentFromForm } from '@/lib/department-words';
 import { payersOfInvoice } from '@/lib/third-party';
 import { assertDimensionScope, columnInScope, currentDimensionScope, dimensionScopeForUser } from '@/lib/dimension-scope';
 import {
@@ -235,6 +237,10 @@ const createSchema = z.object({
   locationId: z.string().uuid().optional().nullable(),
   /** Brand dimension for reporting / analysis */
   brandId: z.string().uuid().optional().nullable(),
+  /** For the income and expense lines (docs/DEPARTMENTS_DESIGN.md). */
+  departmentId: z.string().uuid().optional().nullable(),
+  /** Set by a form a person fills in: the company's department setting can then stop the document. */
+  departmentRule: z.enum(['ask', 'left_out']).optional(),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).optional(),
   hireFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).optional(),
   hireTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).optional(),
@@ -804,6 +810,7 @@ export async function loadInvoiceForReturn(invoiceId: string): Promise<{
   partyName: string;
   brandId: string | null;
   locationId: string | null;
+  departmentId: string | null;
   documentNumber: string;
   headerDiscount: number;
   sourceTotal: number;
@@ -868,6 +875,7 @@ export async function loadInvoiceForReturn(invoiceId: string): Promise<{
       partyName: party?.name ?? '',
       brandId: doc.brandId,
       locationId: doc.locationId,
+      departmentId: doc.departmentId,
       documentNumber: doc.documentNumber,
       headerDiscount: Number(doc.discountTotal) || 0,
       sourceTotal: Number(doc.total) || 0,
@@ -895,6 +903,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
   partyName: string;
   brandId: string | null;
   locationId: string | null;
+  departmentId: string | null;
   lines: {
     productId: string;
     description: string;
@@ -906,7 +915,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
   error?: string;
 } | null> {
   const ids = [...new Set(orderIds.filter(Boolean))];
-  if (ids.length === 0) return { partyName: '', brandId: null, locationId: null, lines: [] };
+  if (ids.length === 0) return { partyName: '', brandId: null, locationId: null, departmentId: null, lines: [] };
   const user = await requireTenantContext();
   return withTenantContext(user.tenantId, async () => {
     const orders = await db()
@@ -915,6 +924,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
         partyId: businessDocuments.partyId,
         brandId: businessDocuments.brandId,
         locationId: businessDocuments.locationId,
+        departmentId: businessDocuments.departmentId,
         status: businessDocuments.status,
         partyName: parties.name,
       })
@@ -928,13 +938,14 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
           isNull(businessDocuments.voidedAt),
         ),
       );
-    if (orders.length === 0) return { partyName: '', brandId: null, locationId: null, lines: [], error: 'No sales orders found.' };
+    if (orders.length === 0) return { partyName: '', brandId: null, locationId: null, departmentId: null, lines: [], error: 'No sales orders found.' };
     const partyId = orders[0]!.partyId;
     if (orders.some((o) => o.partyId !== partyId)) {
       return {
         partyName: orders[0]!.partyName,
         brandId: orders[0]!.brandId,
         locationId: orders[0]!.locationId,
+        departmentId: orders[0]!.departmentId,
         lines: [],
         error: 'Pick orders for the same customer only.',
       };
@@ -967,6 +978,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
       partyName: orders[0]!.partyName,
       brandId: orders[0]!.brandId,
       locationId: orders[0]!.locationId,
+      departmentId: orders[0]!.departmentId,
       lines,
     };
   });
@@ -2578,7 +2590,9 @@ export async function createCommercialDocumentWithUser(
               notes: parsed.notes,
               brandId: dimensions.brandId ?? undefined,
               locationId: dimensions.locationId ?? undefined,
+              departmentId: parsed.departmentId ?? undefined,
             },
+            departmentRule: isPosDoc ? undefined : parsed.departmentRule,
             memo: `${documentNumber} ${party.name}`,
             lines: postingLines.map((pl) => ({
               accountId: accountMap.get(pl.accountCode)!.id,
@@ -2607,6 +2621,7 @@ export async function createCommercialDocumentWithUser(
         discountTotal: headerDiscount.toFixed(2),
         brandId: dimensions.brandId,
         locationId: dimensions.locationId,
+        departmentId: parsed.departmentId ?? null,
         subtotal: supplyExVat.toFixed(2),
         taxTotal: docTaxTotal.toFixed(2),
         total: docTotal.toFixed(2),
@@ -3244,6 +3259,7 @@ export async function createCommercialDocumentFromForm(
     purchaserAddress: String(formData.get('purchaserAddress') ?? ''),
     brandId: String(formData.get('brandId') ?? '') || null,
     locationId: String(formData.get('locationId') ?? '') || null,
+    ...departmentFromForm(formData.get('departmentId')),
     eventDate: String(formData.get('eventDate') ?? ''),
     hireFrom: String(formData.get('hireFrom') ?? ''),
     hireTo: String(formData.get('hireTo') ?? ''),
@@ -3648,6 +3664,7 @@ export async function convertDocument(
         deliveryDate: source.deliveryDate ?? undefined,
         brandId: source.brandId ?? null,
         locationId: source.locationId ?? null,
+        departmentId: await departmentStillInUse(user.tenantId, source.departmentId),
         saleChannel: taxProfile.saleChannel,
         invoiceKind: taxProfile.invoiceKind,
         eventDate: rentalFrom?.eventDate || undefined,
@@ -3865,6 +3882,7 @@ export async function createReturnFromBillAction(formData: FormData): Promise<vo
     paymentAccountCode: detail.documentType === 'cash_purchase' ? '1000' : undefined,
     brandId: detail.brandId ?? null,
     locationId: detail.locationId ?? null,
+    departmentId: detail.departmentId,
     idempotencyKey: String(formData.get('idempotencyKey') ?? ''),
     lines,
   });
@@ -3946,6 +3964,9 @@ export async function convertMultipleOrdersToInvoice(formData: FormData): Promis
       issueDate: new Date().toISOString().slice(0, 10),
       sourceOrderIds: orders.map((o) => o.id),
       sourceDocumentId: orders[0].id,
+      brandId: orders[0].brandId,
+      locationId: orders[0].locationId,
+      departmentId: await departmentStillInUse(user.tenantId, orders[0].departmentId),
       saleChannel: orders[0].saleChannel === 'export' ? 'export' : 'local',
       invoiceKind: orders[0].invoiceKind === 'tax_invoice' ? 'tax_invoice' : 'commercial',
       purchaserTin: party?.tin ?? undefined,
@@ -4065,6 +4086,7 @@ export interface CommercialDocDetail {
   sourceDocumentType: string | null;
   brandId: string | null;
   locationId: string | null;
+  departmentId: string | null;
   lines: {
     id: string;
     productId: string | null;
@@ -4178,6 +4200,7 @@ export async function getCommercialDocument(id: string): Promise<CommercialDocDe
       sourceDocumentType,
       brandId: doc.brandId ?? null,
       locationId: doc.locationId ?? null,
+      departmentId: await departmentStillInUse(user.tenantId, doc.departmentId),
       lines: lines.map((l) => {
         const product = l.productId ? productsById.get(l.productId) : undefined;
         return {
@@ -4694,6 +4717,9 @@ export async function approvePurchaseDocument(
           invoiceRef: doc.documentNumber,
           isAlreadySettled: false,
           notes: doc.notes ?? undefined,
+          brandId: doc.brandId ?? undefined,
+          locationId: doc.locationId ?? undefined,
+          departmentId: (await departmentStillInUse(user.tenantId, doc.departmentId)) ?? undefined,
         },
         memo: `${doc.documentNumber} ${party.name} (approved)`,
         lines: postingLines.map((pl) => ({

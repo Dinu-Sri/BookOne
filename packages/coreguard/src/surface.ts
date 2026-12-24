@@ -94,4 +94,6 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'apps/web/src/app/actions/ai-reconcile.ts',
   'apps/web/src/app/actions/input-vat.ts',
   'apps/web/src/app/actions/general-journal.ts',
+  'apps/web/src/lib/departments.ts',
+  'apps/web/src/lib/department-admin.ts',
 ];

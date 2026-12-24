@@ -1,3 +1,13 @@
+## 2026-12-24 — Departments, first release (v2.99.0)
+
+- Company → **Departments**: the list with sub-departments, how forms use them (off, optional, ask when empty, always needed), the usual department of a location or person, and accounts that always need one. Off until a company turns it on.
+- A Department field on sales and purchase documents and Simple Entry, and on each line of a journal entry. Income and expense lines only; fixed once posted.
+- Every new income and expense line now carries the brand and location of its entry, with departments off too: reports by brand, location and department (DP2) read them.
+- Fixed: approving a purchase bill dropped its brand and location; an invoice made from several orders did not pass them on; the dashboard of a person limited to some shops filters whole entries.
+- Backups and restores include departments. A new test finds any table that would be restored but not saved.
+- Migration 115, CoreGuard 2.43.0 (G32, CG-D02, CG-D03; 83 checks). Permissions `company.departments.read` and `.write` (Owner and Admin).
+- CHG: `docs/changes/CHG-20261224-departments.md`.
+
 ## 2026-12-24 — The reseller's daily work (v2.98.0)
 
 - Partner Hub → Clients → **New client** creates a company for a client and invites its owner; joining accepts the reseller and starts the trial.

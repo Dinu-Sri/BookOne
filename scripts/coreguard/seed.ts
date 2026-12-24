@@ -395,6 +395,14 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
         await sql`DELETE FROM journal_entries WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM transactions WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM locations WHERE tenant_id = ${tenantId}`;
+        const departments = await sql<{ t: string | null }[]>`SELECT to_regclass('public.departments')::text AS t`;
+        if (departments[0]?.t) {
+          // Migration 115: people name a default department, and a sub-department its department.
+          await sql`UPDATE tenant_memberships SET default_department_id = NULL WHERE tenant_id = ${tenantId} AND default_department_id IS NOT NULL`;
+          await sql`DELETE FROM department_settings WHERE tenant_id = ${tenantId}`;
+          await sql`UPDATE departments SET parent_id = NULL WHERE tenant_id = ${tenantId} AND parent_id IS NOT NULL`;
+          await sql`DELETE FROM departments WHERE tenant_id = ${tenantId}`;
+        }
         await sql`DELETE FROM brands WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM parties WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM audit_log WHERE tenant_id = ${tenantId}`;

@@ -86,6 +86,34 @@ describe.skipIf(!runPg)('postOperation and reverseOperation', () => {
     expect(lines.map((l) => l.party_id)).toEqual([other!.id, party!.id, null]);
   });
 
+  it('gives income and expense lines their brand, location and department, and a reversal the same ones', async () => {
+    const [brand] = await sql`INSERT INTO brands (tenant_id, name) VALUES (${tenantId}, 'Tag brand') RETURNING id`;
+    const [retail] = await sql`INSERT INTO departments (tenant_id, name) VALUES (${tenantId}, 'Tag retail') RETURNING id`;
+    const [transport] = await sql`INSERT INTO departments (tenant_id, name) VALUES (${tenantId}, 'Tag transport') RETURNING id`;
+    const [place] = await sql`INSERT INTO locations (tenant_id, name, brand_id, default_department_id) VALUES (${tenantId}, 'Tag shop', ${brand!.id}, ${retail!.id}) RETURNING id`;
+    const tagged = async (departmentId?: string) => {
+      const done = await post({ transaction: { ...input().transaction, locationId: place!.id, departmentId } });
+      const lines = await sql`SELECT a.type, l.brand_id, l.location_id, l.department_id FROM journal_lines l JOIN accounts a ON a.id = l.account_id WHERE l.journal_entry_id = ${done.journalId}`;
+      return { done, money: lines.filter((l) => l.type === 'asset'), sales: lines.filter((l) => l.type !== 'asset') };
+    };
+    const off = await tagged(transport!.id);
+    expect(off.sales.map((l) => [l.brand_id, l.location_id, l.department_id])).toEqual(Array(2).fill([brand!.id, place!.id, null]));
+    await sql`INSERT INTO department_settings (tenant_id, mode) VALUES (${tenantId}, 'optional')`;
+    expect((await tagged()).sales.map((l) => l.department_id)).toEqual([retail!.id, retail!.id]);
+    const on = await tagged(transport!.id);
+    expect(on.sales.map((l) => l.department_id)).toEqual([transport!.id, transport!.id]);
+    expect(on.money.map((l) => [l.brand_id, l.location_id, l.department_id])).toEqual([[null, null, null]]);
+    await sql`UPDATE departments SET status = 'archived' WHERE id = ${transport!.id}`;
+    await expect(post({ transaction: { ...input().transaction, departmentId: transport!.id } })).rejects.toThrow(/archived/);
+    const back = await run(() => reverseOperation({ tenantId, userId, operationKey: key(), transactionId: on.done.transactionId, date: '2026-05-03', reason: 'Test' }));
+    const mirrored = await sql`SELECT department_id FROM journal_lines WHERE journal_entry_id = ${back.journalId} AND department_id IS NOT NULL`;
+    expect(mirrored.map((l) => l.department_id)).toEqual([transport!.id, transport!.id]);
+    await sql`UPDATE department_settings SET mode = 'required' WHERE tenant_id = ${tenantId}`;
+    await expect(post({ departmentRule: 'ask' })).rejects.toThrow(/Choose a department/);
+    await expect(post({})).resolves.toMatchObject({ replayed: false });
+    await sql`UPDATE department_settings SET mode = 'off' WHERE tenant_id = ${tenantId}`;
+  });
+
   it('writes the transaction, the entry, every line and the audit row', async () => {
     const before = await counts();
     const result = await post({ source: { kind: 'test_doc', id: randomUUID() } });

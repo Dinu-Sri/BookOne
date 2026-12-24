@@ -7,6 +7,7 @@ import { requireTenantContext } from '@bookone/auth';
 import { accounts, and, asc, brands, db, eq, inArray, isNull, sql, transactions, withTenantContext } from '@bookone/db';
 import { postOperation, reverseOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
+import { NO_DEPARTMENT } from '@/lib/department-words';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { assertDimensionScope } from '@/lib/dimension-scope';
 import { JOURNAL_REFUSALS, MAX_JOURNAL_LINES, journalPostingLines, type JournalEntryInput } from '@/lib/general-journal';
@@ -29,7 +30,7 @@ const entrySchema = z.object({
   reason: z.string().trim().min(3, 'Say what the entry is for.').max(500, 'Keep the reason under 500 characters.'),
   reference: z.string().trim().max(100, 'Keep the reference under 100 characters.').optional(),
   brandId: uuid.nullish(),
-  lines: z.array(z.object({ accountId: uuid.or(z.literal('')), debit: z.string().max(30), credit: z.string().max(30), note: z.string().max(500).optional() })).max(MAX_JOURNAL_LINES),
+  lines: z.array(z.object({ accountId: uuid.or(z.literal('')), debit: z.string().max(30), credit: z.string().max(30), note: z.string().max(500).optional(), department: uuid.or(z.enum(['', NO_DEPARTMENT])).optional() })).max(MAX_JOURNAL_LINES),
 });
 
 const problem = (error: unknown, fallback: string) =>
@@ -38,12 +39,12 @@ const problem = (error: unknown, fallback: string) =>
 const refusal = (tenantId: string) => sql<string | null>`coreguard.general_journal_refusal(${tenantId}::uuid, ${accounts.id})`;
 
 /** Accounts a journal entry may use, and the company's brands. */
-export async function journalFormData(): Promise<{ accounts: { id: string; code: string; name: string }[]; brands: { id: string; name: string }[] }> {
+export async function journalFormData(): Promise<{ accounts: { id: string; code: string; name: string; hasDepartment: boolean }[]; brands: { id: string; name: string }[] }> {
   const user = await requireTenantContext();
   await assertPermission('accounting.journal.write', 'write');
   return withTenantContext(user.tenantId, async () => {
     const rows = await db()
-      .select({ id: accounts.id, code: accounts.code, name: accounts.name, refused: refusal(user.tenantId) })
+      .select({ id: accounts.id, code: accounts.code, name: accounts.name, type: accounts.type, refused: refusal(user.tenantId) })
       .from(accounts)
       .where(and(eq(accounts.tenantId, user.tenantId), isNull(accounts.voidedAt)))
       .orderBy(asc(accounts.code));
@@ -52,7 +53,7 @@ export async function journalFormData(): Promise<{ accounts: { id: string; code:
       .from(brands)
       .where(and(eq(brands.tenantId, user.tenantId), isNull(brands.voidedAt)))
       .orderBy(asc(brands.name));
-    return { accounts: rows.filter((r) => !r.refused).map(({ id, code, name }) => ({ id, code, name })), brands: brandRows };
+    return { accounts: rows.filter((r) => !r.refused).map(({ id, code, name, type }) => ({ id, code, name, hasDepartment: ['revenue', 'income', 'expense'].includes(type) })), brands: brandRows };
   });
 }
 
@@ -100,6 +101,8 @@ export async function postJournalEntry(input: JournalEntryInput & { operationKey
           invoiceRef: d.reference || undefined,
           categorySource: 'journal',
         },
+        // "No department" on a line answers for the lines that have none.
+        departmentRule: d.lines.some((l) => l.department === NO_DEPARTMENT) ? 'left_out' : 'ask',
         memo: d.reason,
         lines: checked.lines.map((l) => ({ ...l, brandId })),
         audit: { action: 'CREATE', tableName: 'journal_entries', newValues: { date: d.date, reference: d.reference || null, brandId: brandId ?? null, lines: checked.lines }, notes: d.reason },

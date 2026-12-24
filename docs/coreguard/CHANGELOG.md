@@ -2,6 +2,13 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.43.0
+
+- Guard **G32**: departments (migration `115_departments.sql`, docs/DEPARTMENTS_DESIGN.md, roadmap item 14, release DP1). A department goes on income and expense lines only, belongs to the same company, is in use when posted and stays afterwards. One level of sub-departments; archived, never deleted.
+- New check **CG-D02** (warning): an income or expense line without a department where one is needed.
+- New check **CG-D03** (high): a department of another company, or on a balance sheet line.
+- Every posting path: `packages/ledger-core/src/tags.ts` gives each new income and expense line its brand, location and department.
+
 ## 2.42.0
 
 - Guards **G26 part 6** and **G27** for a reseller's daily work (migration `114_reseller_daily_work.sql`, docs/PARTNER_PROGRAMME_DESIGN.md 11.10, partner programme P3b):

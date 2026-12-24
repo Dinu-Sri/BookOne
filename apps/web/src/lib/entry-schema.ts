@@ -17,6 +17,9 @@ export const baseEntrySchema = z.object({
   paymentAccount: accountRefSchema,
   brandId: z.string().uuid().optional(),
   locationId: z.string().uuid().optional(),
+  departmentId: z.string().uuid().optional(),
+  /** Set by the Simple Entry form: the company's department setting can then stop the entry. */
+  departmentRule: z.enum(['ask', 'left_out']).optional(),
   /** personal | business — sole prop / personal workspaces */
   bookDomain: z.enum(['personal', 'business']).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format'),

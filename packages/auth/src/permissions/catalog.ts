@@ -107,6 +107,9 @@ export const PERMISSION_KEYS = [
   'company.brands.write',
   'company.locations.read',
   'company.locations.write',
+  // Departments (v2.99.0): the list, the setting and the defaults. Choosing one on a form needs no permission of its own.
+  'company.departments.read',
+  'company.departments.write',
   'company.domains.read',
   'company.domains.write',
   'company.backup.read',
@@ -192,6 +195,7 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'company.ai_settings', label: 'AI Settings', href: '/company/ai', module: 'company', writeable: true },
   { keyPrefix: 'company.brands', label: 'Brands', href: '/company/brands', module: 'company', writeable: true },
   { keyPrefix: 'company.locations', label: 'Locations', href: '/company/locations', module: 'company', writeable: true },
+  { keyPrefix: 'company.departments', label: 'Departments', href: '/company/departments', module: 'company', writeable: true },
   { keyPrefix: 'company.domains', label: 'Domain Verification', href: '/company/domains', module: 'company', writeable: true },
   { keyPrefix: 'company.backup', label: 'Backup', href: '/company/backup', module: 'company', writeable: true },
   { keyPrefix: 'team.people', label: 'Team', href: '/company/team', module: 'team', writeable: true },

@@ -25,5 +25,7 @@ export const accounts = pgTable('accounts', {
   lastDigits: varchar('last_digits', { length: 8 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  /** Since when a line on this account always needs a department; null: it does not. */
+  requiresDepartmentSince: timestamp('requires_department_since', { withTimezone: true }),
   voidedAt: timestamp('voided_at', { withTimezone: true }),
 });

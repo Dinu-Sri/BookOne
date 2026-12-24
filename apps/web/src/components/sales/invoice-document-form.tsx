@@ -50,6 +50,7 @@ type DraftInvoice = {
   additionalInfo?: string | null;
   brandId: string | null;
   locationId: string | null;
+  departmentId?: string | null;
   headerDiscount: number;
   lines: {
     id: string;
@@ -114,6 +115,7 @@ export function InvoiceDocumentForm({
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [loadedBrandId, setLoadedBrandId] = useState(draft?.brandId ?? next?.brandId ?? '');
   const [loadedLocationId, setLoadedLocationId] = useState(draft?.locationId ?? next?.locationId ?? '');
+  const [loadedDepartmentId, setLoadedDepartmentId] = useState(draft?.departmentId ?? '');
   const [combineOpen, setCombineOpen] = useState(false);
   const [combineCustomer, setCombineCustomer] = useState('');
   const [combinePicked, setCombinePicked] = useState<string[]>([]);
@@ -198,6 +200,7 @@ export function InvoiceDocumentForm({
       if (loaded.partyName) setPartyName(loaded.partyName);
       setLoadedBrandId(loaded.brandId ?? '');
       setLoadedLocationId(loaded.locationId ?? '');
+      setLoadedDepartmentId(loaded.departmentId ?? '');
       setSelectedOrderIds([...new Set([...selectedOrderIds, ...combinePicked])]);
       setLines((prev) => [
         ...prev,
@@ -390,11 +393,12 @@ export function InvoiceDocumentForm({
             />
           ) : null}
           <BrandLocationFields
-            key={`${loadedBrandId}-${loadedLocationId}`}
+            key={`${loadedBrandId}-${loadedLocationId}-${loadedDepartmentId}`}
             brands={brands}
             locations={locations}
             defaultBrandId={loadedBrandId || draft?.brandId || ''}
             defaultLocationId={loadedLocationId || draft?.locationId || ''}
+            defaultDepartmentId={loadedDepartmentId}
           />
           <EventHireFields visible={showHireFields} />
           <div className="field">

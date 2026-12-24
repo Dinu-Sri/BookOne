@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sriLankaToday } from '../../../apps/web/src/lib/opening-stock-date';
 
 /**
  * What every ledger writer posts, kept as a snapshot (guide Step 7: no behaviour change while the writers move to ledger-core).
@@ -69,13 +70,14 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     return String(row!.id);
   };
   const tidy = (value: unknown) => {
-    const today = new Date().toISOString().slice(0, 10);
-    return JSON.stringify(value)
+    let text = JSON.stringify(value)
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')
-      .replace(/Pilot Beta [0-9a-f]{8}/g, 'Pilot Beta')
-      .replaceAll(today, '<today>')
-      .replaceAll(today.replaceAll('-', ''), '<yyyymmdd>')
-      .replaceAll(today.slice(0, 7).replace('-', ''), '<yyyymm>');
+      .replace(/Pilot Beta [0-9a-f]{8}/g, 'Pilot Beta');
+    // From 00:00 to 05:30 in Sri Lanka the UTC day is still the day before, and some writers default to it (roadmap item 22).
+    const days = [sriLankaToday(), new Date().toISOString().slice(0, 10)];
+    for (const day of days) text = text.replaceAll(day, '<today>').replaceAll(day.replaceAll('-', ''), '<yyyymmdd>');
+    for (const day of days) text = text.replaceAll(day.slice(0, 7).replace('-', ''), '<yyyymm>');
+    return text;
   };
   /** Rows written since the last call, without ids and timestamps, as sorted text. */
   const written = async () => {
@@ -243,7 +245,7 @@ describe.skipIf(!runPg)('every ledger writer posts the same rows as before', () 
     const inventory = await actions('inventory');
     const a = await product('SKU-A', '10');
     const stockDoc = (values: Record<string, string>) =>
-      submit(inventory.createStockDocFromForm!, { docDate: new Date().toISOString().slice(0, 10), lineCount: '1', line_0_productId: a, ...values });
+      submit(inventory.createStockDocFromForm!, { docDate: sriLankaToday(), lineCount: '1', line_0_productId: a, ...values });
     await stockDoc({ docType: 'adjustment', fromLocationId: shop, line_0_quantity: '-3', reason: 'Broken' });
     await stockDoc({ docType: 'adjustment', fromLocationId: shop, line_0_quantity: '2.5' });
     await stockDoc({ docType: 'transfer', fromLocationId: shop, toLocationId: store, line_0_quantity: '4' });

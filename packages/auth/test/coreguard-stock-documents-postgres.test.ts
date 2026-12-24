@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sriLankaToday } from '../../../apps/web/src/lib/opening-stock-date';
 
 /**
  * Runs the real server actions against the pilot database, then the Sentinel over the company they wrote.
@@ -129,7 +130,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     const product = await addProduct('LED-9W', '100', shop);
     const adjust = (quantity: string) =>
       submit(createStockDocFromForm, {
-        docType: 'adjustment', docDate: new Date().toISOString().slice(0, 10), fromLocationId: shop, lineCount: '1',
+        docType: 'adjustment', docDate: sriLankaToday(), fromLocationId: shop, lineCount: '1',
         line_0_productId: product, line_0_quantity: quantity,
       });
     await adjust('-5');
@@ -147,13 +148,13 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     const { createStockDocFromForm } = await import('../../../apps/web/src/app/actions/inventory');
     const sell = (documentType: string, productId: string) =>
       createCommercialDocument({
-        documentType, partyName: 'Customer Cost', issueDate: new Date().toISOString().slice(0, 10), locationId: shop, paymentAccountCode: documentType === 'pos_sale' ? '1000' : undefined,
+        documentType, partyName: 'Customer Cost', issueDate: sriLankaToday(), locationId: shop, paymentAccountCode: documentType === 'pos_sale' ? '1000' : undefined,
         idempotencyKey: randomUUID(), lines: [{ productId, description: 'NO-COST', quantity: 1, unitPrice: 400 }],
       } as Parameters<typeof createCommercialDocument>[0]);
     const product = await addProduct('NO-COST', '0', shop);
     await sql`UPDATE inventory_products SET unit_cost = 0 WHERE id = ${product}`;
     await submit(createStockDocFromForm, {
-      docType: 'adjustment', docDate: new Date().toISOString().slice(0, 10), fromLocationId: shop, lineCount: '1', line_0_productId: product, line_0_quantity: '5',
+      docType: 'adjustment', docDate: sriLankaToday(), fromLocationId: shop, lineCount: '1', line_0_productId: product, line_0_quantity: '5',
     });
     const count = async () => (await sql`SELECT (SELECT count(*) FROM transactions WHERE tenant_id = ${who.tenantId}) || '/' || (SELECT count(*) FROM business_documents WHERE tenant_id = ${who.tenantId}) || '/' || (SELECT count(*) FROM inventory_movements WHERE tenant_id = ${who.tenantId}) AS n`)[0]!.n;
     const before = await count();
@@ -180,7 +181,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     const sku = `MIXED-${documentType}`;
     const product = await addProduct(sku, '0', shop);
     const made = await createCommercialDocument({
-      documentType, partyName: 'Supplier Mixed', issueDate: new Date().toISOString().slice(0, 10), locationId: shop, paymentAccountCode, idempotencyKey: randomUUID(),
+      documentType, partyName: 'Supplier Mixed', issueDate: sriLankaToday(), locationId: shop, paymentAccountCode, idempotencyKey: randomUUID(),
       lines: [{ productId: product, description: sku, quantity: 2, unitPrice: 300 }, { description: 'Repair', quantity: 1, unitPrice: 100, accountCode: '6800' }],
     } as Parameters<typeof createCommercialDocument>[0]);
     expect(made).toMatchObject({ ok: true });
@@ -218,7 +219,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
     const adjust = async (product: string, quantity: string) => {
       const { createStockDocFromForm } = await import('../../../apps/web/src/app/actions/inventory');
       await submit(createStockDocFromForm, {
-        docType: 'adjustment', docDate: new Date().toISOString().slice(0, 10), fromLocationId: shop, lineCount: '1',
+        docType: 'adjustment', docDate: sriLankaToday(), fromLocationId: shop, lineCount: '1',
         line_0_productId: product, line_0_quantity: quantity,
       });
     };
@@ -278,7 +279,7 @@ describe.skipIf(!runPg)('stock and document writers leave books the Sentinel acc
       const before = await drift();
       const product = await twoLots('FIFO-SALE');
       const sold = await createCommercialDocument({
-        documentType: 'sales_invoice', partyName: 'Customer FIFO', issueDate: new Date().toISOString().slice(0, 10), locationId: shop,
+        documentType: 'sales_invoice', partyName: 'Customer FIFO', issueDate: sriLankaToday(), locationId: shop,
         idempotencyKey: randomUUID(), lines: [{ productId: product, description: 'FIFO-SALE', quantity: 3, unitPrice: 400 }],
       } as Parameters<typeof createCommercialDocument>[0]);
       expect(sold).toMatchObject({ ok: true });

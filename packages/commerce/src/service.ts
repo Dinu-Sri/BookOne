@@ -965,7 +965,19 @@ export class CommerceService {
     this.need(actor, 'order');
     // Same 422 as POST /orders: wrong JSON types are refused before anything is checked or stored (Areloo issue 1).
     assertShape(ORDER_SHAPE, input);
+    await this.assertDepartments(actor, input);
     return this.previewOrder(actor, input);
+  }
+
+  /** A department a line names must be one in use: 422 with one issue per line, and nothing is stored. */
+  private async assertDepartments(actor: CommerceActor, input: OrderInput): Promise<void> {
+    const named = (input.lines ?? []).map((line, index) => ({ index, department: line.department?.trim() })).filter((x) => x.department);
+    if (!named.length) return;
+    const known = (await this.store.departmentsByCode?.(actor.tenantId)) ?? new Map<string, string>();
+    const issues = named
+      .filter((x) => !known.has(x.department!.toLowerCase()))
+      .map((x) => ({ code: 'unknown_department', field: `lines[${x.index}].department`, message: `"${x.department!.slice(0, 60)}" is not a department in use in this company.`, received: x.department!.slice(0, 60) }));
+    if (issues.length) fail('VALIDATION', `${issues[0]!.field}: ${issues[0]!.message}`, { issues });
   }
 
   /** The checks of an order already taken in (also a stored one from before v2.80.5, whose wrong types become plain reasons). */
@@ -1061,6 +1073,7 @@ export class CommerceService {
 
   /** Take in a new order, or a corrected one that replaces `replacing` (held, not posted). */
   private async intakeOrder(actor: CommerceActor, input: OrderInput, idempotencyKey: string, payloadHash: string, replacing: OrderRow | null) {
+    await this.assertDepartments(actor, input);
     if (replacing) {
       // Give back the stock the old version held; the corrected one holds its own.
       await this.releaseHold(actor, replacing);
@@ -3581,13 +3594,17 @@ export class CommerceService {
       const input = order.snapshot;
       const connection = await this.store.getConnection(actor.tenantId, actor.connectionId);
       const payment = resolvePaymentAccount(connection?.paymentSettings, input);
+      const departments = input.lines.some((l) => l.department) ? await this.store.departmentsByCode?.(actor.tenantId) : undefined;
       const posted = await this.posting.postSalesInvoice({
         actor,
         order: input,
         lines: preview.mapped
-          .filter((m) => m.productId)
-          .map((m) => {
-            const line = input.lines.find((row) => row.sku === m.sku);
+          // One entry per order line, in order: the same product can be on two lines with its own discount and department.
+          .map((m, i) => ({ m, line: input.lines[i]?.sku === m.sku ? input.lines[i] : input.lines.find((row) => row.sku === m.sku) }))
+          .filter(({ m }) => m.productId)
+          .map(({ m, line }) => {
+            // One archived since the order came in: the location's usual department applies.
+            const departmentId = line?.department ? departments?.get(line.department.trim().toLowerCase()) : undefined;
             return {
               productId: m.productId as string,
               sku: m.sku,
@@ -3595,6 +3612,7 @@ export class CommerceService {
               quantity: m.quantity,
               unitPrice: m.unitPrice,
               discountAmount: Number(line?.discountAmount ?? 0),
+              ...(departmentId ? { departmentId } : {}),
             };
           }),
         headerDiscount: Number(input.discountAmount ?? 0),

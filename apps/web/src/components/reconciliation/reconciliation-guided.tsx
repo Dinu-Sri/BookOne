@@ -25,6 +25,7 @@ import {
   type ReconPostingAccount,
   type ReconSessionListItem,
 } from '@/app/actions/bank-reconciliation';
+import { DepartmentField, useDepartments } from '@/components/module/department-field';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
@@ -83,6 +84,8 @@ export function ReconciliationGuided({
   >([]);
   const [pickedBookId, setPickedBookId] = useState<string | null>(null);
   const [cat, setCat] = useState('');
+  const departments = useDepartments();
+  const [department, setDepartment] = useState('');
   const [expenses, setExpenses] = useState<ReconPostingAccount[]>([]);
   const [income, setIncome] = useState<ReconPostingAccount[]>([]);
 
@@ -362,6 +365,7 @@ export function ReconciliationGuided({
                     searchable={postingList.length >= 8}
                     emptyReason="No eligible posting account on this company chart."
                   />
+                  <DepartmentField id="brg-create-department" value={department} onChange={setDepartment} />
                   <button
                     type="button"
                     className="bis-btn secondary bis-btn-block"
@@ -461,6 +465,7 @@ export function ReconciliationGuided({
                 caseId: id,
                 expenseCode: isIn ? undefined : cat,
                 incomeCode: isIn ? cat : undefined,
+                department: departments ? department : undefined,
               }).then((r) => (r.ok ? { ok: true as const } : r)),
             'Added to BookOne.',
           );

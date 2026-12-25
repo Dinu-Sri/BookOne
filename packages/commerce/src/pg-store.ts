@@ -21,6 +21,8 @@ import {
   commerceApiCalls,
   businessDocuments,
   businessDocumentLines,
+  departments,
+  departmentSettings,
   lte,
   priceLists,
   priceListItems,
@@ -504,6 +506,18 @@ export class PostgresCommerceStore implements CommerceStore {
       .where(and(eq(inventoryProducts.tenantId, tenantId), eq(inventoryProducts.sku, sku)))
       .limit(1);
     return row ? productFrom(row) : null;
+  }
+
+  async departmentsByCode(tenantId: string): Promise<Map<string, string>> {
+    const [settings] = await db().select({ mode: departmentSettings.mode }).from(departmentSettings).where(eq(departmentSettings.tenantId, tenantId));
+    if (!settings || settings.mode === 'off') return new Map();
+    const rows = await db()
+      .select({ id: departments.id, code: departments.code, name: departments.name })
+      .from(departments)
+      .where(and(eq(departments.tenantId, tenantId), eq(departments.status, 'active')));
+    // A code wins over the same word used as another department's name.
+    const byName = rows.filter((r) => !r.code?.trim()).map((r) => [r.name.trim().toLowerCase(), r.id] as const);
+    return new Map([...byName, ...rows.filter((r) => r.code?.trim()).map((r) => [r.code!.trim().toLowerCase(), r.id] as const)]);
   }
 
   async listSellableProducts(tenantId: string): Promise<ProductRecord[]> {

@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.100.0** (reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Product version 2.101.0** (move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.101.0 | Departments DP3: move between departments, a department on bank lines, inbox bills, AI tools and Commerce API lines; G33, CG-D05, CG-D02 revision 2 | 118 | `CHG-20261225-department-moves.md` |
 | 2.100.0 | Profit side by side by location, brand or department, the same filter on profit or loss and the ledger list, a department per document line (DP2); 39 database rules that never reached real installations; CG-D01, CG-P01 revision 2 | 117 | `CHG-20261225-reports-by-part.md`, `CHG-20261225-missing-database-rules.md` |
 | 2.99.1 | "Today" is the day in Sri Lanka everywhere (`lib/sri-lanka-day.ts`), never the UTC day; the date range picker's "This month"; database functions use `colombo_today()` | 116 | `CHG-20261225-sri-lankan-day.md` |
 | 2.99.0 | Departments DP1: list, setting, usual departments, a field on documents, Simple Entry and journal lines; every new income and expense line carries brand, location and department; G32, CG-D02, CG-D03. Next: DP2, reports by department, brand and location | 115 | `CHG-20261224-departments.md` |
@@ -49,9 +50,9 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 Older history: `docs/TASK_LOG.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP_REMAINING.md`.
 
-## 2. Next: department reclassification (DP3), SLFRS 18, the marketplace, online shops
+## 2. Next: SLFRS 18, the marketplace, online shops
 
-Owner order (2026-12-25): the report bundle (DP2 built in v2.100.0; then DP3 and SLFRS 18, which applies from 1 January 2027), then the partner marketplace (P4), then online shops (items 17, 8 and the rest of 11).
+Owner order (2026-12-25): the report bundle (DP2 built in v2.100.0, DP3 in v2.101.0; then SLFRS 18, which applies from 1 January 2027), then the partner marketplace (P4), then online shops (items 17, 8 and the rest of 11).
 
 Owner order (2026-12-24): production launch and P3b, then departments (roadmap item 14, `DEPARTMENTS_DESIGN.md`) with item 19, then the marketplace P4 (item design: `PARTNER_PROGRAMME_DESIGN.md` section 12). P3b is built (v2.98.0). The launch waits for the owner: `PRODUCTION_LAUNCH_PLAN.md` section 8. SLFRS 18 (item 20, `SLFRS18_PRESENTATION_DESIGN.md`) must be ready before years that begin on 1 January 2027 are reported.
 

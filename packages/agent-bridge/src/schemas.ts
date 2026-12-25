@@ -95,6 +95,7 @@ export const SUBMIT_FACTS_SCHEMA: JsonSchema = {
     expenseAccountCode: { type: 'string', maxLength: 20 },
     categoryLabel: { type: 'string', maxLength: 120 },
     lineDescription: { type: 'string', maxLength: 240 },
+    department: { type: 'string', maxLength: 120, description: 'Optional. Code or name of a department of the company, for the expense line.' },
     invoiceKind: { type: 'string', enum: ['commercial', 'tax_invoice'] },
   },
 };
@@ -118,6 +119,7 @@ export const UPDATE_DRAFT_SCHEMA: JsonSchema = {
     expenseAccountCode: { type: 'string', maxLength: 20 },
     categoryLabel: { type: 'string', maxLength: 120 },
     lineDescription: { type: 'string', maxLength: 240 },
+    department: { type: 'string', maxLength: 120, description: 'Optional. Code or name of a department of the company, for the expense line.' },
   },
 };
 

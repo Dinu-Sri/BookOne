@@ -982,7 +982,7 @@ export async function listJournalEntries(period?: string, only?: PartFilter): Pr
       amount: parseFloat(e.amount),
       currency: e.currency,
       invoiceRef: e.invoiceRef,
-      canReverse: e.sourceKind === 'general_journal' && !e.reversedBy && !e.reverses,
+      canReverse: (e.sourceKind === 'general_journal' || e.sourceKind === 'department_move') && !e.reversedBy && !e.reverses,
       lines: linesByEntry.get(e.id) ?? [],
     }));
   });

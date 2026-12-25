@@ -84,6 +84,8 @@ export type CompanyPolicy = {
   inputVatAccount: string;
   approvedSuppliers: { name: string; partyId?: string }[];
   approvedCategories: { label: string; accountCode: string }[];
+  /** Departments in use; left out while the company does not track them. */
+  departments?: { id: string; code: string | null; name: string }[];
   policyVersion: string;
   effectiveDate: string;
 };
@@ -102,6 +104,8 @@ export type ProposalFacts = {
   tax: Money;
   gross: Money;
   lineDescription: string;
+  /** Code of a department in use, or its name when it has no code. Left out: the usual one of the person. */
+  department?: string;
 };
 
 export type IssueCode =
@@ -118,6 +122,7 @@ export type IssueCode =
   | 'UNSUPPORTED_MIXED'
   | 'MISSING_CATEGORY'
   | 'AMBIGUOUS_CATEGORY'
+  | 'UNKNOWN_DEPARTMENT'
   | 'MISSING_TAX_POLICY'
   | 'DUPLICATE_SCAN'
   | 'DUPLICATE_BUSINESS'

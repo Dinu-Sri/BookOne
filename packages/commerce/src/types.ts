@@ -89,6 +89,8 @@ export type OrderLineInput = {
   description?: string;
   listPrice?: string;
   bundleParentLineId?: string | null;
+  /** Code of a department in use (or its name when it has no code). Empty: the location's usual one. */
+  department?: string | null;
 };
 
 export type OrderInput = {
@@ -265,6 +267,7 @@ export type InvoicePostLine = {
   discountAmount?: number;
   /** Income account of a line without a product (4050 Delivery charges). */
   accountCode?: string;
+  departmentId?: string;
 };
 
 export type ReturnPostLine = {

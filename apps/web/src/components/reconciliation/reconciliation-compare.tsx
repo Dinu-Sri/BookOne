@@ -19,6 +19,7 @@ import {
   type CompareSideRow,
 } from '@/app/actions/bank-reconciliation';
 import { pushStatusToast } from '@/components/layout/status-toast';
+import { DepartmentField, useDepartments } from '@/components/module/department-field';
 import { Button } from '@/components/ui/bookone-ui';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SelectField } from '@/components/ui/select-field';
@@ -92,6 +93,8 @@ export function ReconciliationCompare({
   const [bookSel, setBookSel] = useState<string[]>([]);
   const [createCaseId, setCreateCaseId] = useState<string | null>(null);
   const [cat, setCat] = useState('');
+  const departments = useDepartments();
+  const [department, setDepartment] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const [searchHits, setSearchHits] = useState<{ id: string; date: string; description: string; amountSigned: number }[]>([]);
@@ -253,6 +256,7 @@ export function ReconciliationCompare({
           caseId: createRow.caseId,
           expenseCode: isIn ? undefined : cat,
           incomeCode: isIn ? cat : undefined,
+          department: departments ? department : undefined,
         }),
       'Added to BookOne',
     );
@@ -503,7 +507,7 @@ export function ReconciliationCompare({
           </div>
         </footer>
       ) : (
-        <footer className="brc-dock" aria-live="polite">
+        <footer className={`brc-dock${departments && createRow ? ' has-department' : ''}`} aria-live="polite">
           <div className="brc-dock-text">
             {canMatch ? (
               <>
@@ -580,6 +584,11 @@ export function ReconciliationCompare({
                     emptyReason="No eligible posting account on this company chart."
                   />
                 </div>
+                {departments ? (
+                  <div className="brc-dock-cat">
+                    <DepartmentField id="brc-create-department" value={department} onChange={setDepartment} />
+                  </div>
+                ) : null}
                 <Button variant="primary" type="button" disabled={pending || !cat} onClick={() => setCreateOpen(true)}>
                   Create in BookOne
                 </Button>

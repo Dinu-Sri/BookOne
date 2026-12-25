@@ -300,7 +300,7 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
         .limit(1);
       if (!original) throw new Error('Original transaction not found.');
       // Journal entries have their own permission and reversal date.
-      if (original.sourceKind === 'general_journal') throw new Error('This is a journal entry. Reverse it in Accounting → Journal.');
+      if (original.sourceKind === 'general_journal' || original.sourceKind === 'department_move') throw new Error('This is a journal entry. Reverse it in Accounting → Journal.');
       await assertDimensionScope(original);
       const { withholdingReversalProblem } = await import('@/lib/withholding-db');
       const { assetReversalProblem } = await import('@/lib/assets-db');

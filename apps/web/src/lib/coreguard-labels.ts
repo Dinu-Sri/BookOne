@@ -83,6 +83,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G30: 'Goods exempt from VAT on a tax invoice',
   G31: 'Journal entry on an account that BookOne keeps',
   G32: 'Department on a ledger line',
+  G33: 'Move between departments',
   G25: "Website or channel off its brand, an address changed, or an order's price quote changed",
   G18: "Fixed asset place, history, label code or signature changed, or another company's place",
   G11: 'Payments for someone else without payer, reason and reference',

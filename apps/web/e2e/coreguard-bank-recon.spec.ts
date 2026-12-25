@@ -4,6 +4,7 @@ import postgres from 'postgres';
 import { amountToCents, independentBankReconOracle, loadBankReconFixture } from '../../../scripts/coreguard/fixture';
 import { accountBalances, journalCount, openLedger, seedBankReconLedger } from '../../../scripts/coreguard/ledger';
 import { login } from './login';
+import { checkLayout } from './partner-e2e';
 
 const fixture = loadBankReconFixture();
 const oracle = independentBankReconOracle(fixture);
@@ -111,6 +112,15 @@ test('ISO import matches existing entries without journals, then finishes after 
   await expect(page.getByRole('button', { name: 'Search BookOne' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Add to BookOne' })).toHaveCount(0);
   await expect(page.getByText('Search BookOne first')).toBeVisible();
+  // Departments on: an entry made from a bank line takes the one chosen (docs/DEPARTMENTS_DESIGN.md DP3).
+  const department = `Bank costs ${sessionMatch![1]!.slice(0, 6)}`;
+  const setup = openLedger(databaseUrl);
+  try {
+    await setup`INSERT INTO departments (tenant_id, name) VALUES (${tenantId}, ${department})`;
+    await setup`INSERT INTO department_settings (tenant_id, mode) VALUES (${tenantId}, 'required') ON CONFLICT (tenant_id) DO UPDATE SET mode = 'required'`;
+  } finally {
+    await setup.end({ timeout: 5 });
+  }
   await page.goto(`/reconciliation/session/${sessionMatch![1]}`);
   await expect(page.getByTestId('brc-bank-pane')).toBeVisible({ timeout: 30_000 });
 
@@ -128,7 +138,23 @@ test('ISO import matches existing entries without journals, then finishes after 
   await expect(page.getByRole('combobox', { name: 'Category' })).not.toContainText('Bank fees');
   await page.getByRole('button', { name: 'Create in BookOne' }).click();
   await page.getByRole('button', { name: 'Create entry' }).click();
+  await expect(page.locator('.status-toast').last()).toContainText('Choose a department', { timeout: 20_000 });
+  await page.locator('#brc-create-department').click();
+  await page.getByRole('option', { name: department }).click();
+  await checkLayout(page, 'bank-line-department');
+  await page.getByRole('button', { name: 'Create in BookOne' }).click();
+  await page.getByRole('button', { name: 'Create entry' }).click();
   await expect(page.getByText('Added to BookOne')).toBeVisible({ timeout: 20_000 });
+
+  const tagged = openLedger(databaseUrl);
+  try {
+    const rows = await tagged<{ code: string }[]>`
+      SELECT a.code FROM journal_lines l JOIN accounts a ON a.id = l.account_id JOIN departments d ON d.id = l.department_id WHERE d.tenant_id = ${tenantId} AND d.name = ${department}`;
+    expect(rows.map((r) => r.code)).toEqual([fixture.expense.code]);
+    await tagged`UPDATE department_settings SET mode = 'off' WHERE tenant_id = ${tenantId}`;
+  } finally {
+    await tagged.end({ timeout: 5 });
+  }
 
   await page.getByText('BookOne only').first().click();
   await page.getByRole('button', { name: 'Waiting to clear' }).click();

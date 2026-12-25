@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
+import { DepartmentField } from '@/components/module/department-field';
 import { Button } from '@/components/ui/bookone-ui';
 import { getAgentBridgeService, loadAgentBridgeFlags } from '@/lib/agent-bridge-runtime';
 import {
@@ -13,7 +14,7 @@ import {
   submitInboxFacts,
 } from '@/app/actions/agent-bridge';
 import { jobCanWrite } from '@/lib/access';
-import { minorToMajor } from '@bookone/agent-bridge';
+import { departmentOf, minorToMajor } from '@bookone/agent-bridge';
 import { db, eq, users, withTenantContext } from '@bookone/db';
 
 export default async function InboxDocumentPage({
@@ -232,6 +233,9 @@ export default async function InboxDocumentPage({
                         ))}
                       </select>
                     </div>
+                    {policy.departments?.length ? (
+                      <DepartmentField id="facts-department" name="department" defaultValue={(proposal?.facts.department && departmentOf(policy, proposal.facts.department)?.id) || ''} />
+                    ) : null}
                     <div className="field">
                       <label htmlFor="facts-paid">Paid status</label>
                       <select id="facts-paid" className="input" name="paidStatus" defaultValue={proposal?.facts.paidStatus ?? 'unpaid'}>
@@ -300,6 +304,12 @@ export default async function InboxDocumentPage({
                   <label>Category</label>
                   <div>{proposal.facts.categoryLabel} ({proposal.facts.expenseAccountCode})</div>
                 </div>
+                {proposal.facts.department ? (
+                  <div className="field">
+                    <label>Department</label>
+                    <div>{proposal.facts.department}</div>
+                  </div>
+                ) : null}
                 <div className="field">
                   <label>Paid status</label>
                   <div>{proposal.facts.paidStatus}</div>
@@ -359,7 +369,7 @@ export default async function InboxDocumentPage({
                 <p style={{ fontSize: 12, color: 'var(--ink-soft)' }}>
                   Policy {preview.policyVersion} · preview {preview.previewVersion}
                 </p>
-                <ul>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {preview.journal.map((line, i) => (
                     <li key={`${line.accountCode}-${i}`}>
                       {line.side} {line.accountCode} {(line.minor / 100).toFixed(2)}

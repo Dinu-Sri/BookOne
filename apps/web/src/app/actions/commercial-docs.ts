@@ -1618,6 +1618,21 @@ export async function createCommercialDocumentWithUser(
         user.tenantId,
         sourceLines.map((line) => line.productId),
       );
+      // A refund a website or another connected app sends goes back to the departments of its sale; a person's form has them already.
+      if (opts?.alreadyAuthorized && parsed.sourceDocumentId && parsed.documentType === 'sales_return' && !parsed.departmentId && !sourceLines.some((l) => l.departmentId)) {
+        const [sale] = await db()
+          .select({ departmentId: businessDocuments.departmentId })
+          .from(businessDocuments)
+          .where(and(eq(businessDocuments.tenantId, user.tenantId), eq(businessDocuments.id, parsed.sourceDocumentId)));
+        const sold = await db()
+          .select({ productId: businessDocumentLines.productId, description: businessDocumentLines.description, departmentId: businessDocumentLines.departmentId })
+          .from(businessDocumentLines)
+          .where(and(eq(businessDocumentLines.tenantId, user.tenantId), eq(businessDocumentLines.documentId, parsed.sourceDocumentId), isNull(businessDocumentLines.voidedAt)));
+        sourceLines = sourceLines.map((line) => {
+          const from = sold.find((l) => (line.productId ? l.productId === line.productId : l.description === line.description));
+          return { ...line, departmentId: from?.departmentId ?? sale?.departmentId ?? undefined };
+        });
+      }
       // A line copied from an older document may name a department archived since: the document's own applies then.
       const inUse = await departmentsInUse(user.tenantId, sourceLines.map((line) => line.departmentId));
       sourceLines = sourceLines.map((line) => ({ ...line, departmentId: line.departmentId && inUse.has(line.departmentId) ? line.departmentId : undefined }));

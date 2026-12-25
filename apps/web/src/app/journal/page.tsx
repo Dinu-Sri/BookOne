@@ -60,6 +60,11 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
             <Link href="/journal/audit" className="button secondary">
               Activity
             </Link>
+            {canWrite && tenant.departments ? (
+              <Link href="/journal/move" className="button secondary">
+                Move between departments
+              </Link>
+            ) : null}
             {canWrite ? (
               <Link href="/journal/new" className="button primary">
                 New entry

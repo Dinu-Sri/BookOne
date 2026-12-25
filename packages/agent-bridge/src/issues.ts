@@ -195,6 +195,13 @@ export function issuesFromExtraction(
   return out;
 }
 
+/** By code first, then by name; never a guess. */
+export function departmentOf(policy: CompanyPolicy, asked: string): { id: string; code: string | null; name: string } | undefined {
+  const text = asked.trim().toLowerCase();
+  const all = policy.departments ?? [];
+  return all.find((d) => d.code?.trim().toLowerCase() === text) ?? all.find((d) => d.name.trim().toLowerCase() === text);
+}
+
 export function issuesFromProposal(facts: ProposalFacts, policy: CompanyPolicy): Issue[] {
   const synthetic: ExtractedFacts = {
     supplierName: { value: facts.supplierName, origin: 'user' },
@@ -217,6 +224,18 @@ export function issuesFromProposal(facts: ProposalFacts, policy: CompanyPolicy):
         'The expense category is not an approved mapping.',
         'Which approved expense category applies?',
         policy.approvedCategories.map((c) => c.label),
+      ),
+    );
+  }
+  if (facts.department && !departmentOf(policy, facts.department)) {
+    issues.push(
+      issue(
+        'department',
+        'UNKNOWN_DEPARTMENT',
+        'department',
+        policy.departments ? `"${facts.department.slice(0, 60)}" is not a department in use.` : 'This company does not track departments.',
+        policy.departments?.length ? 'Which department is this cost for?' : 'Leave the department out?',
+        [...(policy.departments ?? []).map((d) => d.code || d.name), 'no_department'],
       ),
     );
   }

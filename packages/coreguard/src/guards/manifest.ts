@@ -163,6 +163,7 @@ export const MANIFEST_TRIGGERS: readonly ManifestTrigger[] = [
   t('cg_g32_document_lines', 'business_document_lines', '115'),
   t('cg_g32_locations', 'locations', '115'),
   t('cg_g32_memberships', 'tenant_memberships', '115'),
+  t('cg_g33_department_move', 'transactions', '118'),
 ];
 
 const f = (name: string, migration: string): ManifestFunction => ({ name, migration });
@@ -311,6 +312,7 @@ export const MANIFEST_FUNCTIONS: readonly ManifestFunction[] = [
   f('trg_g32_departments', '115'),
   f('trg_g32_lines', '115'),
   f('trg_g32_refs', '115'),
+  f('trg_g33_department_move', '118'),
 ];
 
 const i = (name: string, table: string, migration: string): ManifestIndex => ({ name, table, migration });

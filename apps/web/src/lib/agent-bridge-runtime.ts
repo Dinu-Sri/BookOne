@@ -62,6 +62,8 @@ import {
   users,
   tenantAccessState,
   withTenantContext,
+  departments,
+  departmentSettings,
 } from '@bookone/db';
 import { getMyAccess } from '@/lib/access';
 import { createCommercialDocumentWithUser } from '@/app/actions/commercial-docs';
@@ -76,6 +78,7 @@ import {
   type StoredProposal,
   type StoredOperation,
   type StoredUploadSession,
+  departmentOf,
 } from '@bookone/agent-bridge';
 import type { ApprovalRecord } from '@bookone/agent-bridge';
 
@@ -171,7 +174,13 @@ export async function policyForTenant(tenantId: string): Promise<CompanyPolicy> 
         ),
       );
     const defaultExpense = purchase?.defaultExpenseAccount || expenses.find((a) => a.code === '6800')?.code || expenses[0]?.code || '';
+    const [departmentMode] = await db().select({ mode: departmentSettings.mode }).from(departmentSettings).where(eq(departmentSettings.tenantId, tenantId));
+    const departmentRows =
+      departmentMode && departmentMode.mode !== 'off'
+        ? await db().select({ id: departments.id, code: departments.code, name: departments.name }).from(departments).where(and(eq(departments.tenantId, tenantId), eq(departments.status, 'active')))
+        : undefined;
     return {
+      ...(departmentRows ? { departments: departmentRows } : {}),
       currency: profile?.baseCurrency || 'LKR',
       vatRegistered: tax?.vatRegistered === '1',
       vatRatePercent: parseVatRatePercent(tax?.vatRatePercent),
@@ -1155,6 +1164,11 @@ function webPostingPort(): PostingPort {
           throw new Error('Actor tenant does not match the posting session.');
         }
         const net = minorToMajor(input.facts.net);
+        let departmentId: string | undefined;
+        if (input.facts.department) {
+          departmentId = departmentOf(await policyForTenant(authorized.tenantId), input.facts.department)?.id;
+          if (!departmentId) throw new Error(`The department "${input.facts.department}" is no longer in use. Correct the bill's facts and approve it again.`);
+        }
         const result = await createCommercialDocumentWithUser(
           user,
           {
@@ -1172,6 +1186,7 @@ function webPostingPort(): PostingPort {
                 quantity: 1,
                 unitPrice: net,
                 accountCode: input.facts.expenseAccountCode,
+                departmentId,
               },
             ],
           },

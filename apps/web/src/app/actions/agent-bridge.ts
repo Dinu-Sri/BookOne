@@ -13,7 +13,9 @@ import {
   getAgentBridgeService,
   loadAgentBridgeFlags,
   saveAgentBridgeFlags,
+  policyForTenant,
 } from '@/lib/agent-bridge-runtime';
+import { departmentFromForm } from '@/lib/department-words';
 import { mintLocalFixtureToken, parseMajorToMinor, parseScopes } from '@bookone/agent-bridge';
 import { agentBridgeTokenSecret } from '@/lib/agent-bridge-runtime';
 
@@ -65,6 +67,8 @@ export async function submitInboxFacts(formData: FormData) {
   const expenseAccountCode = (pipe >= 0 ? rawCategory.slice(0, pipe) : rawCategory) || undefined;
   const categoryLabel =
     (pipe >= 0 ? rawCategory.slice(pipe + 1) : String(formData.get('categoryLabel') ?? '')) || undefined;
+  const departmentId = departmentFromForm(formData.get('department')).departmentId;
+  const chosen = departmentId ? (await policyForTenant(user.tenantId)).departments?.find((d) => d.id === departmentId) : undefined;
   const result = await service.submitExtractedFacts(actor, {
     documentId,
     contentHash: String(formData.get('contentHash') ?? ''),
@@ -85,6 +89,7 @@ export async function submitInboxFacts(formData: FormData) {
     expenseAccountCode,
     categoryLabel,
     lineDescription: String(formData.get('lineDescription') ?? '') || undefined,
+    department: chosen ? chosen.code || chosen.name : undefined,
     origin: 'manual',
   });
   if (result && 'ok' in result && result.ok === false) {

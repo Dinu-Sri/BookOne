@@ -2,7 +2,7 @@ export const COMMERCE_OPENAPI = {
   openapi: '3.1.0',
   info: {
     title: 'BookOne Commerce API',
-    version: '1.5.0',
+    version: '1.6.0',
     description:
       'Rate limit: 600 requests per minute per key; every response has X-RateLimit-Limit, X-RateLimit-Remaining and (when known) X-Request-Id. GET responses carry a weak ETag; send If-None-Match to get 304. Money is a 2-dp decimal string and quantities are whole-number strings ("1", "1500.00"); a JSON number, boolean or object where the schema says string is refused with 422 VALIDATION and details.issues (code invalid_field, field such as lines[0].quantity), before anything is stored, on POST /orders, /orders/validate, /orders/{externalId}/events and /returns (1.5.0). A body that is not JSON is 422 too. Timestamps are ISO 8601. List endpoints take cursor and limit (default 50, max 250). Full guide: /docs/developers/custom-website. v1 single-store, single-location, single-currency commerce contract. HTTP 2xx means the request was accepted for processing. Accounting and stock effects are confirmed by reading the order, inventory, and journals. Every POST, PUT and PATCH accepts Idempotency-Key; a replay returns the first response with replayed: true. Scopes: catalog, inventory, order, lifecycle; the names catalog:read, pricing:read, webhooks:manage, inventory:read, reservations:write, orders:write, orders:read, customers:read, customers:write are accepted as aliases. Keep the bearer token on the server. Never put it in a theme file or shopper HTML. GET /products stays mapped-only. BookOne-first publish uses /catalog/candidates plus /catalog/acknowledge.',
   },
@@ -399,6 +399,11 @@ export const COMMERCE_OPENAPI = {
                 description: { type: 'string' },
                 listPrice: { type: 'string', example: '1250.00' },
                 bundleParentLineId: { type: ['string', 'null'] },
+                department: {
+                  type: ['string', 'null'],
+                  example: 'WORKSHOP',
+                  description: "Optional. The code of a department of the company, or its name when it has no code. One that is unknown or archived is refused with 422 and nothing is stored. Without it, the line takes the location's usual department.",
+                },
               },
             },
           },

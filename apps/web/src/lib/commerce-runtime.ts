@@ -55,6 +55,7 @@ async function postingPort(): Promise<PostingPort> {
             unitPrice: line.unitPrice,
             discountAmount: line.discountAmount ?? 0,
             sku: line.sku || undefined,
+            departmentId: line.departmentId,
             // A line without a product (a website's taxable delivery fee) names its income account.
             ...(line.productId ? {} : { accountCode: line.accountCode }),
           })),
@@ -89,6 +90,9 @@ async function postingPort(): Promise<PostingPort> {
           partyName: source.partyName,
           partyId: source.partyId,
           issueDate: input.issueDate,
+          // Back to the shop and brand of the sale: without them a company with several shops could not take the refund.
+          locationId: source.locationId,
+          brandId: source.brandId,
           sourceDocumentId: input.sourceDocumentId,
           notes: input.restock ? 'Commerce restock refund' : 'Commerce money-only refund',
           intent: 'post',
@@ -238,11 +242,11 @@ async function postingPort(): Promise<PostingPort> {
 async function sourceInvoiceParty(
   tenantId: string,
   documentId: string,
-): Promise<{ partyId: string; partyName: string } | null> {
+): Promise<{ partyId: string; partyName: string; locationId: string | null; brandId: string | null } | null> {
   const { and, businessDocuments, db, eq, parties } = await import('@bookone/db');
   return withTenantContext(tenantId, async () => {
     const [row] = await db()
-      .select({ partyId: parties.id, partyName: parties.name })
+      .select({ partyId: parties.id, partyName: parties.name, locationId: businessDocuments.locationId, brandId: businessDocuments.brandId })
       .from(businessDocuments)
       .innerJoin(parties, eq(parties.id, businessDocuments.partyId))
       .where(and(eq(businessDocuments.tenantId, tenantId), eq(businessDocuments.id, documentId)))

@@ -164,4 +164,23 @@ describe.skipIf(!runPg)('reports by part', () => {
     const { runs } = await runSentinel({ db: databaseUrl, tenant: who.tenantId, json: false });
     expect(runs.flatMap((run) => run.results.flatMap((r) => (r.outcome === 'error' ? [`${r.checkId}: error`] : r.findings.map((f) => `${r.checkId}: ${f.message}`))))).toEqual([]);
   });
+
+  it('a website sale posts to the departments of its lines, and its refund goes back to them and to the shop', async () => {
+    // The real port of the Commerce API, in a company with two shops.
+    const { makeCommerceService } = (await import('../../../apps/web/src/lib/commerce-runtime')) as any;
+    const { posting } = await makeCommerceService();
+    const actor = { tenantId: who.tenantId, userId: who.id, connectionId: key(), locationId: galle, brandId: null, scopes: [], postingMode: 'posting' };
+    const order = { externalId: 'W-1', currency: 'LKR', placedAt: `${today}T06:00:00.000Z`, customer: { name: 'ZZ-TEST Buyer' }, lines: [], total: '790.00' };
+    const line = (description: string, unitPrice: number, departmentId?: string) => ({ description, quantity: 1, unitPrice, sku: '', accountCode: '4000', ...(departmentId ? { departmentId } : {}) });
+    const sale = await posting.postSalesInvoice({
+      actor, order, lines: [line('ZZ-TEST web goods', 700, sales), line('ZZ-TEST web repair', 90, repairs)], invoiceKind: 'commercial', idempotencyKey: key(), locationId: galle, issueDate: today,
+    });
+    expect(await departmentsOf(sale.documentId)).toEqual(['revenue credit 90.00 Repairs', 'revenue credit 700.00 Sales', 'asset debit 790.00 -']);
+    const back = await posting.postSalesReturn({
+      actor, sourceDocumentId: sale.documentId, idempotencyKey: key(), issueDate: today, restock: false, amount: 790,
+      lines: [line('ZZ-TEST web goods', 700), line('ZZ-TEST web repair', 90)],
+    });
+    expect(await departmentsOf(back.documentId)).toEqual(['revenue debit 90.00 Repairs', 'revenue debit 700.00 Sales', 'asset credit 790.00 -']);
+    expect((await sql`SELECT location_id FROM business_documents WHERE id = ${back.documentId}`)[0]!.location_id).toBe(galle);
+  });
 });

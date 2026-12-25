@@ -9,6 +9,7 @@
 import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { bankLineKey } from '@/lib/bank-line-key';
 import { bankLedgerNet, signedBankAmount } from '@/lib/bank-ledger-sign';
+import { departmentFromForm } from '@/lib/department-words';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { writeDeniedMessage } from '@/lib/access';
@@ -2297,6 +2298,8 @@ export async function createCaseEntry(input: {
   caseId: string;
   expenseCode?: string;
   incomeCode?: string;
+  /** The Department field: an id, 'none', or empty for the usual one. Left out, the entry is never stopped for it. */
+  department?: string;
 }): Promise<{ ok: true; transactionId: string } | { ok: false; error: string }> {
   const denied = await writeDeniedMessage('accounting.reconciliation.write', ['accounting.simple_entry.write', 'accounting.cashbook.write']);
   if (denied) return { ok: false, error: denied };
@@ -2403,6 +2406,8 @@ export async function createCaseEntry(input: {
 
     const { recordEntry } = await import('@/app/actions/record-entry');
     const operationKey = await bankLineKey(user.tenantId, prepared.bankJoin.bankLineId, 'entry');
+    const chosen = departmentFromForm(input.department);
+    const forDepartment = input.department === undefined ? {} : { departmentId: chosen.departmentId ?? undefined, departmentRule: chosen.departmentRule };
     const entryResult = isIn
       ? await recordEntry({
           operationKey,
@@ -2417,6 +2422,7 @@ export async function createCaseEntry(input: {
           date: prepared.bankJoin.date,
           bookDomain,
           categoryOverride: catCode,
+          ...forDepartment,
           forceDuplicate: true,
           receiptRef: `recon:${prepared.bankJoin.fingerprint?.slice(0, 16) ?? prepared.bankJoin.bankLineId.slice(0, 8)}`,
         })
@@ -2432,6 +2438,7 @@ export async function createCaseEntry(input: {
           date: prepared.bankJoin.date,
           bookDomain,
           categoryOverride: catCode,
+          ...forDepartment,
           forceDuplicate: true,
           receiptRef: `recon:${prepared.bankJoin.fingerprint?.slice(0, 16) ?? prepared.bankJoin.bankLineId.slice(0, 8)}`,
         });

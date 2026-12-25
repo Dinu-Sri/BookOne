@@ -156,6 +156,11 @@ export class MemoryCommerceStore implements CommerceStore {
     void tenantId;
     return this.products.find((p) => p.sku === sku) ?? null;
   }
+  departments = new Map<string, string>();
+  async departmentsByCode(tenantId: string) {
+    void tenantId;
+    return this.departments;
+  }
   async listSellableProducts(tenantId: string) {
     void tenantId;
     return this.products;

@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.45.0
+
+- Guard **G33**: moves between departments (migration `118_department_moves.sql`, docs/DEPARTMENTS_DESIGN.md, roadmap item 14, release DP3). Per account, location and brand the entry adds up to nothing; income and expense accounts only; no stock.
+- New check **CG-D05** (high): a move that changed an account, written past the guard.
+- **CG-D02 revision 2**: does not list the moves themselves, and is quiet for an account and month once nothing is left without a department.
+- Posting: `departmentRule: 'as_given'` keeps exactly the departments a move names, so no usual department fills the empty side.
+- Tests: `department-moves-g33.postgres.test.ts`, detector tests of CG-D05 and CG-D02. 85 checks.
+
 ## 2.44.0
 
 - Migration `117_coreguard_missing_rules.sql` (roadmap item 21): 20 `CHECK` rules and 19 unique rules that were written inside `CREATE TABLE IF NOT EXISTS` and never reached a real installation, because the schema push makes the table first. Cheques, stocktakes, advances, opening balance runs, rental kits, online orders, connected AI tools and bank reconciliation. Old rows never stop a start.

@@ -1,3 +1,12 @@
+## 2026-12-25 — Move amounts between departments, and departments from outside (v2.101.0)
+
+- Accounting → Journal → **Move between departments**: income or a cost goes to other departments, with the month before and after. The account and the profit stay as they are.
+- A department on entries made from bank lines, on bills in the Document Inbox and from AI tools, and on order lines of the Commerce API (spec 1.6.0). An unknown one is refused.
+- A refund from a website goes back to the departments of its sale.
+- Fixed: two order lines with the same SKU both took the first line's description and discount on the invoice.
+- Migration 118, CoreGuard 2.45.0: G33, CG-D05 (new), CG-D02 revision 2; 85 checks. Roadmap item 14 done, except golden events for departments.
+- CHG: `docs/changes/CHG-20261225-department-moves.md`.
+
 ## 2026-12-25 — Reports by location, brand and department, and missing database rules (v2.100.0)
 
 - Reports → **Profit side by side**: a column for each location, brand or department, what has none, and the total. A line opens to its accounts. Print (landscape) and Excel.

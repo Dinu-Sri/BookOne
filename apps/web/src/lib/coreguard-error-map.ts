@@ -36,6 +36,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G29: "A tax invoice keeps the number and the date it was issued with. To correct it, credit it and post a new one.",
   G30: "A tax invoice can list only goods and services that carry VAT. Take the exempt items off and sell them on a separate commercial invoice.",
   G32: 'A department goes on income and expense lines only. It must be one of this company\'s departments in use, and it stays on the entry once posted.',
+  G33: 'Moving between departments keeps the same account, location and brand. Take out and put back the same amount on one income or expense account.',
   G31: 'A journal entry cannot use this account, because BookOne keeps it from your documents, stock or registers. Choose another account.',
   G25: "A website stays on its brand, its channel and its addresses, and an order keeps the price quote it was placed at. A channel of a brand sells from that brand's locations; choose its brand before its first order.",
   G18: "An asset's history, label codes and signatures are kept as recorded, and an asset at a location of a brand belongs to that brand. Move it to change where it is.",

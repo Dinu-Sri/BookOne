@@ -58,6 +58,7 @@ export const ORDER_SHAPE: Spec = {
       description: 'string',
       listPrice: 'money',
       bundleParentLineId: 'string',
+      department: 'string',
     },
   },
   shippingAmount: 'money',

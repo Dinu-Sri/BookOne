@@ -253,7 +253,9 @@ is answered `422`, nothing is stored, and `POST /orders/validate` gives the same
 
 ### More order details (all optional)
 
-`displayNumber`, `channelCustomerId`, `customerId`, `customerGroup`, `shippingAddress` and `billingAddress` (`name`, `phone`, `line1`, `line2`, `city`, `district`, `province`, `postalCode`, `country`), `delivery` (`method`, `carrier`, `fee`, `weightGrams`, `notes`), `reservationId`, `discounts[]` (`code`, `type`, `amount`), `fees[]` (`kind`, `amount`), `attachments[]`, `customerNote`, `marketing`, line `listPrice` and `description`, and `payment.gatewayFee`.
+`displayNumber`, `channelCustomerId`, `customerId`, `customerGroup`, `shippingAddress` and `billingAddress` (`name`, `phone`, `line1`, `line2`, `city`, `district`, `province`, `postalCode`, `country`), `delivery` (`method`, `carrier`, `fee`, `weightGrams`, `notes`), `reservationId`, `discounts[]` (`code`, `type`, `amount`), `fees[]` (`kind`, `amount`), `attachments[]`, `customerNote`, `marketing`, line `listPrice`, `description` and `department`, and `payment.gatewayFee`.
+
+- Line `department`: the code of a department of the company, or its name when it has no code (capitals do not matter). An unknown or archived one is `422 VALIDATION` with `details.issues` (`unknown_department`), and nothing is stored. Without it, the line takes the location's usual department.
 
 - When you do not send `shippingAmount`, BookOne posts the sum of `fees` (or `delivery.fee`) as shipping. When you do not send `discountAmount`, it posts the sum of `discounts`. The total must still add up.
 - Staff see the address, delivery, coupons, fees, note and bank slips on the web order, print a **Packing slip**, and the invoice prints the ship-to, delivery, coupons and note.
@@ -445,6 +447,8 @@ do {
 A longer sample lives at `docs/commerce/quickstart-node.mjs` in the BookOne repository.
 
 ## Changelog
+
+- **2026-12-25 (BookOne 2.101.0, spec 1.6.0)**: Order lines take an optional `department`. Refunds go back to the departments of their sale. Two lines with the same SKU keep their own description and discount on the invoice; before, both took the first line's. No breaking change.
 
 - **2026-12-20 (BookOne 2.81.0, spec 1.5.0)**: From an end-to-end test by a custom website.
   - Wrong JSON types (a number where the spec says string, for example `"quantity": 1`) are refused with `422 VALIDATION` and `details.issues` (`invalid_field`, `field`, `expected`, `received`) before anything is stored, on `/orders`, `/orders/validate`, events and returns. Before, such an order was taken in and held with an internal error as its reason. A body that is not JSON is `422` (it was read as an empty body).

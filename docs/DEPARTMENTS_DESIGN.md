@@ -1,6 +1,6 @@
 # Departments (cost centres): design
 
-> Status: DP1 built (v2.99.0, 2026-12-24); DP2 is next; section 12 says what differs from this design. Written 2026-12-21 (v2.82.0) from owner decision D2 in `docs/ONBOARDING_DESIGN.md`:
+> Status: DP1 (v2.99.0), DP2 (v2.100.0) and DP3 (v2.101.0) built; sections 12 to 14 say what differs from this design. Written 2026-12-21 (v2.82.0) from owner decision D2 in `docs/ONBOARDING_DESIGN.md`:
 > "yes we need to build department. lets follow similar approach if possible like in sage or quickbooks. this may be a big feature which require lots of tests."
 > Rule Zero: this changes what journal lines carry and what reports add up, so the CoreGuard rules in section 8 and their tests come before code.
 
@@ -125,3 +125,13 @@ The owner expects this to need many tests. Per release: unit tests for defaultin
 3. **Only profit or loss is split.** Balance sheet and cash flow stay the whole company's, because balance sheet lines have no department.
 4. **Freight, delivery and price differences** of a document take the document's department, not a line's.
 5. **An archived department on a copied line** falls back to the document's.
+
+## 14. Decisions while building DP3 (2026-12-25)
+
+1. **A move is its own entry**, kind `department_move`, on one account. Guard G33 makes sure that the account, the location and the brand keep their totals. Posted lines never change.
+2. **The screen shows the month before and after.** More than a department has is a warning, not a stop: a correction can come before the entry it corrects.
+3. **A person limited to some locations** moves amounts of one of those locations only.
+4. **From outside, a department is a code** (or a name when it has none). An unknown or archived one is refused, never guessed: 422 on the Commerce API, a question on a bill from an AI tool.
+5. **A refund from a website takes the departments of its sale**, so the sale and its refund meet in one place.
+6. **Bank lines:** the department is on the reconciliation screen, where a bank line becomes an entry, and a person is asked as on any form (changes section 12.10 for this screen). The older import wizards are not opened from any page, so they have no field.
+7. **Not done:** golden company events for departments (proposed GC-006). They need amounts an accountant has certified.

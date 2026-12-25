@@ -67,7 +67,7 @@ export function calculatePreview(facts: ProposalFacts, policy: CompanyPolicy): P
     payableAccount: policy.payableAccount,
     inputVatAccount: totals.postsInputVat ? policy.inputVatAccount : null,
     journal,
-    plainLanguage: `BookOne will record an unpaid purchase bill for ${facts.supplierName}: expense ${totals.net.toFixed(2)} ${facts.currency} on ${facts.expenseAccountCode}. ${vatLine} Amount payable ${totals.payableGross.toFixed(2)} ${facts.currency} on ${policy.payableAccount}. Nothing is posted until a person with approval permission confirms this exact revision.`,
+    plainLanguage: `BookOne will record an unpaid purchase bill for ${facts.supplierName}: expense ${totals.net.toFixed(2)} ${facts.currency} on ${facts.expenseAccountCode}${facts.department ? `, department ${facts.department}` : ''}. ${vatLine} Amount payable ${totals.payableGross.toFixed(2)} ${facts.currency} on ${policy.payableAccount}. Nothing is posted until a person with approval permission confirms this exact revision.`,
     sourceRefs: [facts.supplierInvoiceNumber, facts.issueDate],
   };
 }

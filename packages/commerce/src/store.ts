@@ -52,6 +52,8 @@ export type CommerceStore = {
   getProduct(tenantId: string, id: string): Promise<ProductRecord | null>;
   findProductBySku(tenantId: string, sku: string): Promise<ProductRecord | null>;
   listSellableProducts(tenantId: string): Promise<ProductRecord[]>;
+  /** Departments in use by lower-case code, and by name for those without a code. Empty while the company does not track them. */
+  departmentsByCode?(tenantId: string): Promise<Map<string, string>>;
   getStock(tenantId: string, productId: string, locationId: string | null): Promise<StockRecord | null>;
   listStock(tenantId: string, locationId: string | null): Promise<StockRecord[]>;
 

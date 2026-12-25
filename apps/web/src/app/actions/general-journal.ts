@@ -8,6 +8,7 @@ import { requireTenantContext } from '@bookone/auth';
 import { accounts, and, asc, brands, db, eq, inArray, isNull, sql, transactions, withTenantContext } from '@bookone/db';
 import { postOperation, reverseOperation } from '@bookone/ledger-core';
 import { assertPermission } from '@/lib/access';
+import { DEPARTMENT_MOVE } from '@/lib/department-moves';
 import { NO_DEPARTMENT } from '@/lib/department-words';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { assertDimensionScope } from '@/lib/dimension-scope';
@@ -130,7 +131,7 @@ export async function reverseJournalEntry(input: z.input<typeof reversalSchema>)
         .from(transactions)
         .where(and(eq(transactions.tenantId, user.tenantId), eq(transactions.id, d.transactionId), isNull(transactions.voidedAt)))
         .limit(1);
-      if (!original || original.sourceKind !== 'general_journal') throw new Error('Only a journal entry can be reversed here.');
+      if (!original || !['general_journal', DEPARTMENT_MOVE].includes(original.sourceKind ?? '')) throw new Error('Only a journal entry can be reversed here.');
       if (d.date < original.date) throw new Error(`The entry is dated ${original.date}. Reverse it on that day or later.`);
       await assertDimensionScope(original);
       return reverseOperation({ tenantId: user.tenantId, userId: user.id, operationKey: d.operationKey, transactionId: d.transactionId, date: d.date, reason: d.reason });

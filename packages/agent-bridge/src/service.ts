@@ -10,7 +10,7 @@ import type {
 } from './contracts';
 import { SCHEMA_VERSION } from './contracts';
 import { money } from './money';
-import { blockingIssues, issuesFromExtraction, issuesFromProposal } from './issues';
+import { blockingIssues, departmentOf, issuesFromExtraction, issuesFromProposal } from './issues';
 import { assertTransition } from './state';
 import { calculatePreview, proposalHash } from './preview';
 import {
@@ -741,6 +741,7 @@ export class AgentBridgeService {
       expenseAccountCode?: string;
       categoryLabel?: string;
       lineDescription?: string;
+      department?: string;
       invoiceKind?: ProposalFacts['invoiceKind'];
       origin?: 'agent-facts' | 'manual';
     },
@@ -766,6 +767,8 @@ export class AgentBridgeService {
         categoryLabel: input.categoryLabel ?? '',
         lineDescription: input.lineDescription ?? '',
         invoiceKind: input.invoiceKind ?? '',
+        // Left out when not sent, so a retry of a request from before this field still matches.
+        department: input.department?.trim() || undefined,
       }),
     );
     if (input.idempotencyKey && this.deps.store.claimFactsKey) {
@@ -830,6 +833,7 @@ export class AgentBridgeService {
     facts.expenseAccountCode = mapped.accountCode;
     facts.categoryLabel = mapped.label;
     if (input.invoiceKind) facts.invoiceKind = input.invoiceKind;
+    if (input.department?.trim()) facts.department = input.department.trim().slice(0, 120);
     const issues = issuesFromProposal(facts, policy);
     const next = blockingIssues(issues).length ? 'needs_clarification' : 'draft';
     if (doc.status !== next) assertTransition(doc.status, next);
@@ -1640,6 +1644,10 @@ function applyAnswer(facts: ProposalFacts, code: string, value: string, policy: 
       facts.categoryLabel = hit.label;
       facts.expenseAccountCode = hit.accountCode;
     }
+  }
+  if (code === 'UNKNOWN_DEPARTMENT') {
+    if (value === 'no_department') delete facts.department;
+    else if (departmentOf(policy, value)) facts.department = value.trim();
   }
   if (code === 'CONFLICTING_TOTALS' && value === 'use_net_plus_tax') {
     facts.gross = money(facts.net.minor + facts.tax.minor, facts.currency);

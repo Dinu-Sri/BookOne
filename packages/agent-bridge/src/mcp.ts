@@ -125,6 +125,7 @@ function factsPatch(args: Record<string, unknown>): Partial<ProposalFacts> {
   if (typeof args.expenseAccountCode === 'string') patch.expenseAccountCode = args.expenseAccountCode;
   if (typeof args.categoryLabel === 'string') patch.categoryLabel = args.categoryLabel;
   if (typeof args.lineDescription === 'string') patch.lineDescription = args.lineDescription;
+  if (typeof args.department === 'string') patch.department = args.department.trim() || undefined;
   const currency = typeof args.currency === 'string' ? args.currency : undefined;
   if (typeof args.netMinor === 'number') patch.net = money(args.netMinor, currency);
   if (typeof args.taxMinor === 'number') patch.tax = money(args.taxMinor, currency);
@@ -192,6 +193,7 @@ export async function dispatchTool(
         expenseAccountCode: args.expenseAccountCode ? String(args.expenseAccountCode) : undefined,
         categoryLabel: args.categoryLabel ? String(args.categoryLabel) : undefined,
         lineDescription: args.lineDescription ? String(args.lineDescription) : undefined,
+        department: args.department ? String(args.department) : undefined,
         origin: 'agent-facts',
       });
     case 'create_upload_session':

@@ -4,8 +4,8 @@ import { and, db, departments, departmentSettings, eq, inArray, isNull, location
 
 type Tx = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
 type Tags = { brandId?: string; locationId?: string; departmentId?: string };
-/** ask: a person is entering this, so an empty department can stop it. left_out: they chose "No department". */
-export type DepartmentRule = 'ask' | 'left_out';
+/** ask: a person is entering this, so an empty department can stop it. left_out: they chose "No department". as_given: a move between departments, where an empty one means "No department" and no default may fill it. */
+export type DepartmentRule = 'ask' | 'left_out' | 'as_given';
 export type UsedAccount = { code: string; name: string; type: string; needsDepartment: boolean };
 type Place = { brandId: string | null; departmentId: string | null };
 
@@ -31,7 +31,7 @@ export function resolveTags(
 
 /** What to tell the person whose entry leaves an income or expense line without a department, or null when it may be saved. */
 export function departmentProblem(mode: string, rule: DepartmentRule | undefined, left: UsedAccount[]): string | null {
-  if (!rule || mode === 'off' || left.length === 0) return null;
+  if (!rule || rule === 'as_given' || mode === 'off' || left.length === 0) return null;
   const always = left.find((a) => a.needsDepartment);
   if (always) return `Choose a department. ${always.code} ${always.name} always needs one.`;
   if (mode === 'required') return 'Choose a department. Your company needs one on every income and expense.';
@@ -41,6 +41,7 @@ export function departmentProblem(mode: string, rule: DepartmentRule | undefined
 export async function lineTags(
   tx: Tx, who: { tenantId: string; userId: string }, entry: Tags, lines: Array<Tags & { accountId: string }>, used: Map<string, UsedAccount>, rule?: DepartmentRule,
 ): Promise<Tags[]> {
+  if (rule === 'as_given') return lines.map(({ brandId, locationId, departmentId }) => ({ brandId, locationId, departmentId }));
   let mode = 'off';
   const known = { places: new Map<string, Place>(), tracked: false, personDepartmentId: null as string | null };
   if (lines.some((l) => isProfitOrLoss(used.get(l.accountId)?.type))) {

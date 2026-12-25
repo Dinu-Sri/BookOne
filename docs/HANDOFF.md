@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.102.1** (the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Product version 2.103.0** (the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
 - **Testing:** https://bookone.clossyan.com ran v2.102.0 (`0f0b8da`), tested there with nothing left open, and production, https://app.bookone.lk, v2.91.2 (`76ac31e`), both read from the sign-in pages on 2026-12-25. Plan: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.103.0 | The services marketplace (P4, and quotes of P5): listings, orders, quotes, payment to the provider's own PayHere or bank account, delivery, disputes, refunds, reviews, books of both sides, BookOne's monthly fee statement; G28, CG-R07 | 120 | `CHG-20261225-marketplace.md` |
 | 2.102.1 | Sign-in says "Confirm your email first"; read rights for the checks after the last migration | none | `CHG-20261225-sign-in-message-and-check-rights.md` |
 | 2.102.0 | Accounting standard as a company setting, account categories, SLFRS 18 statements with last year restated; CG-S05, CG-S06 | 119 | `CHG-20261225-slfrs18-statements.md` |
 | 2.101.0 | Departments DP3: move between departments, a department on bank lines, inbox bills, AI tools and Commerce API lines; G33, CG-D05, CG-D02 revision 2 | 118 | `CHG-20261225-department-moves.md` |
@@ -75,6 +76,7 @@ Slice 3c of the referral programme (VAT-registered partners, bank layouts, more 
 
 ## 3. Open points found on the way (not in a slice unless chosen)
 
+- **Before the marketplace is opened** (Control Room → Marketplace → Settings): the lawyer reads the provider and marketplace terms (placeholder text now); the accountant confirms design section 20; the billing company is chosen; one provider pays and refunds an order with a PayHere test account. The legal category stays closed until its flat fee is agreed.
 - **Website orders with exempt goods** (roadmap item 17): the shop charges VAT on exempt goods for a VAT-registered company, and the order is then held. Fix before shops open. Once v2.92.0 or later is live, set `taxInvoiceNumberReady` to true in the website's `site.config.mjs`.
 - **Legal pages are published but not checked by a lawyer** (`website/src/pages/legal.mjs`). What to confirm is listed in `CHG-20261224-exempt-goods-and-legal-pages.md`. Change a page when the product changes: cookies, providers, trial and overdue days, backup ages. The partner, support and reseller agreements in Control Room are still placeholder text.
 

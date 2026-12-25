@@ -9,7 +9,7 @@ export function rememberAuthenticator(email: string, secret: string) {
   keys.set(email, { secret, lastStep: 0 });
 }
 
-async function freshCode(email: string): Promise<string> {
+export async function freshCode(email: string): Promise<string> {
   const key = keys.get(email)!;
   // A code is never accepted twice: wait for the next 30-second step after the last one used.
   while (totpStep(Date.now()) <= key.lastStep) await new Promise((r) => setTimeout(r, 1000));

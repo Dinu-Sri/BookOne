@@ -79,6 +79,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G24: 'AI record changed, an AI role given an unapproved model, or an AI suggestion confirmed without a person',
   G26: 'Posting in a read-only or suspended company, its access or subscription history changed, or a BookOne invoice or payment changed',
   G27: "A partner in a company's books without live access, or an access grant, support link, ticket or emergency access changed outside its rules",
+  G28: 'A marketplace listing, order, payment, refund, review or fee changed outside its rules',
   G29: 'Tax invoice number not in the required form, or changed after it was issued',
   G30: 'Goods exempt from VAT on a tax invoice',
   G31: 'Journal entry on an account that BookOne keeps',

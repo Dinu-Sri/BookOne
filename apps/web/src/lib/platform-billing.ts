@@ -72,6 +72,10 @@ export async function runBillingHousekeepingOnce(): Promise<number> {
     const { runInvoicingOnce } = await import('@/lib/platform-invoices');
     const invoicing = await runInvoicingOnce();
     if (invoicing.failures.length > 0) console.error('[billing] renewals not invoiced:', invoicing.failures.join('; '));
+    // P4: orders of the services marketplace and BookOne's fees on them (lib/service-fees.ts, migration 120).
+    const { runMarketplaceOnce } = await import('@/lib/service-fees');
+    const market = await runMarketplaceOnce().catch((error) => ({ failures: [error instanceof Error ? error.message : String(error)] }));
+    if (market.failures.length > 0) console.error('[marketplace] not done:', market.failures.join('; '));
     // P1: referral attribution and commission (lib/referrals.ts, migration 103).
     const { runReferralsOnce } = await import('@/lib/referrals');
     await runReferralsOnce().catch((error) => console.error('[referrals] job failed:', error instanceof Error ? error.message : error));

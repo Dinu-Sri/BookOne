@@ -240,6 +240,9 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     accessByLabel.Access = access?.allows('team.people.write', 'write') ? 'write' : access?.allows('team.people.read', 'read') ? 'read' : 'none';
     // Company → Support partner (migration 107): the same people.
     accessByLabel['Support partner'] = accessByLabel.Access;
+    // Services (partner marketplace, migration 120): everyone of the company, once BookOne opened it and until an owner hides it.
+    const { servicesShown } = await import('@/lib/marketplace');
+    accessByLabel.Services = !user.externalGrantId && (await servicesShown(user.tenantId)) ? 'read' : 'none';
     if (user.externalGrantId) {
       accessByLabel['Support partner'] = 'none';
       accessByLabel.Subscription = 'none';

@@ -33,6 +33,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/accept/')) return true;
   // A partner's referral link (design 9.3): records the visit, keeps the code for sign-up and opens sign-up.
   if (pathname.startsWith('/r/')) return true;
+  // PayHere's server tells of a payment to a provider (design 12.5): the notice carries the provider's own signature, not a session.
+  if (pathname === '/api/services/payhere/notify') return true;
   // Sample files linked from the public docs (e.g. the practice bank statement).
   if (pathname.startsWith('/samples/')) return true;
   if (pathname === '/api/search') return true;

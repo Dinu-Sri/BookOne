@@ -14419,3 +14419,144 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 .ux-next-row > .product-import-actions { display: flex; gap: 8px; flex: none; }
 .ux-guide > .ux-statement ~ p { margin-top: 12px; }
 @media (min-width: 1100px) { .product-import-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Services marketplace (docs/PARTNER_PROGRAMME_DESIGN.md section 12): orders, listings and fees, on the support screens' kit. */
+.service-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 180px);
+  gap: 12px;
+  align-items: end;
+}
+.service-line-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.service-charge {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.service-charge + .service-charge {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.service-charge > p {
+  margin: 0;
+}
+.service-charge-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+}
+.service-charge-total {
+  margin-left: auto;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.service-charge > .support-actions {
+  width: 100%;
+}
+.service-moves {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.service-moves,
+.service-answers dd,
+.service-bank dd {
+  font-size: 13.5px;
+}
+.service-moves li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.service-moves li > span:last-child {
+  white-space: nowrap;
+}
+.service-bank {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+.service-bank dt {
+  color: var(--ink-muted);
+  font-size: 13.5px;
+}
+.service-bank dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.service-answers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.service-answers dt {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.service-answers dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.service-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+.service-lines,
+.table td.service-lines {
+  white-space: pre-wrap;
+}
+.hub-terms > summary {
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.service-notice {
+  margin: 0;
+  padding: 0 16px 14px;
+}
+.service-pad {
+  padding: 14px 16px;
+}
+.service-price {
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.service-buttons {
+  flex-wrap: wrap;
+}
+.service-sub {
+  margin: 0;
+  font-size: 14px;
+}
+.service-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.service-changed td {
+  background: var(--warning-soft);
+}
+@media (max-width: 560px) {
+  .service-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

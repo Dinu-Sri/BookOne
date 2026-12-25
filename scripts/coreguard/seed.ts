@@ -265,6 +265,20 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           await sql`DELETE FROM ai_credit_usage WHERE tenant_id = ${tenantId}`;
           await sql`DELETE FROM ai_credit_lots WHERE id IN (${lots})`;
         }
+        // Marketplace orders (migration 120) of the company as customer or provider, and BookOne's fee statements to or from it.
+        const market = await sql<{ t: string | null }[]>`SELECT to_regclass('public.service_orders')::text AS t`;
+        if (market[0]?.t) {
+          const orders = (await sql<{ id: string }[]>`SELECT id FROM service_orders WHERE tenant_id = ${tenantId} OR provider_tenant_id = ${tenantId}`).map((r) => r.id);
+          const charges = (await sql<{ id: string }[]>`SELECT id FROM service_charges WHERE order_id = ANY (${orders}::uuid[])`).map((r) => r.id);
+          const fees = (await sql<{ id: string }[]>`SELECT id FROM platform_fee_statements WHERE billing_tenant_id = ${tenantId} OR id IN (SELECT statement_id FROM platform_fee_lines WHERE charge_id = ANY (${charges}::uuid[]))`).map((r) => r.id);
+          for (const table of ['platform_fee_events', 'platform_fee_payments', 'platform_fee_lines']) await sql.unsafe(`DELETE FROM ${table} WHERE statement_id = ANY ($1::uuid[])`, [fees]);
+          await sql`DELETE FROM platform_fee_statements WHERE id = ANY (${fees}::uuid[])`;
+          for (const table of ['service_refunds', 'service_payments']) await sql.unsafe(`DELETE FROM ${table} WHERE charge_id = ANY ($1::uuid[])`, [charges]);
+          for (const table of ['service_files', 'service_messages', 'service_reviews', 'service_disputes', 'service_order_events', 'service_charges', 'service_quotes']) await sql.unsafe(`DELETE FROM ${table} WHERE order_id = ANY ($1::uuid[])`, [orders]);
+          await sql`DELETE FROM service_orders WHERE id = ANY (${orders}::uuid[])`;
+          await sql`DELETE FROM service_company_settings WHERE tenant_id = ${tenantId}`;
+          await sql`UPDATE partner_orgs SET own_tenant_id = NULL WHERE own_tenant_id = ${tenantId}`;
+        }
         // Partner payouts (migration 104) paid from the company as billing company name its parties, bills and payments.
         const payouts = await sql<{ t: string | null }[]>`SELECT to_regclass('public.partner_payout_runs')::text AS t`;
         if (payouts[0]?.t) {

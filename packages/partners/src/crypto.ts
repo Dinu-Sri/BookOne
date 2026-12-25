@@ -6,7 +6,8 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
  * duplicate and self-referral matching. The keys come from the environment, never the database: PARTNER_DATA_KEY
  * (32 bytes, base64 or 64 hex characters) when set, otherwise derived from the sign-in secret with HKDF.
  */
-export type PartnerDataKeys = { encryption: Buffer; hashing: Buffer };
+/** `services`: messages and files of confidential marketplace orders (legal), apart from the partner's own details. */
+export type PartnerDataKeys = { encryption: Buffer; hashing: Buffer; services: Buffer };
 
 export function partnerDataKeys(env: Record<string, string | undefined> = process.env): PartnerDataKeys {
   const raw = env.PARTNER_DATA_KEY?.trim();
@@ -22,10 +23,11 @@ export function partnerDataKeys(env: Record<string, string | undefined> = proces
   return {
     encryption: Buffer.from(hkdfSync('sha256', root, 'bookone', 'partner-field-encryption-v1', 32)),
     hashing: Buffer.from(hkdfSync('sha256', root, 'bookone', 'partner-field-hash-v1', 32)),
+    services: Buffer.from(hkdfSync('sha256', root, 'bookone', 'service-order-content-v1', 32)),
   };
 }
 
-export type PartnerField = 'nic' | 'reg_no' | 'account_no' | 'phone';
+export type PartnerField = 'nic' | 'reg_no' | 'account_no' | 'phone' | 'gateway_secret' | 'service_message';
 
 const aad = (field: PartnerField, scope: string) => Buffer.from(`bookone-partner:${field}:${scope}`);
 

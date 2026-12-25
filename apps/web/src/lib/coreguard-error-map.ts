@@ -33,6 +33,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G24: "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions.",
   G26: "This company is read-only or suspended, so nothing can be posted in it. Pay BookOne's open invoice or contact BookOne support to make it active again.",
   G27: "This is not allowed for a partner or a support ticket now. If your access to this company has ended, ask the company to give it again.",
+  G28: "This order, listing or fee of the marketplace cannot change like this now. Reload the page to see where it stands.",
   G29: "A tax invoice keeps the number and the date it was issued with. To correct it, credit it and post a new one.",
   G30: "A tax invoice can list only goods and services that carry VAT. Take the exempt items off and sell them on a separate commercial invoice.",
   G32: 'A department goes on income and expense lines only. It must be one of this company\'s departments in use, and it stays on the entry once posted.',

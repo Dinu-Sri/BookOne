@@ -1150,6 +1150,26 @@ Control Room → Marketplace:
 - **A company orders the same subscription service twice.** Warned; allowed if confirmed (two branches, for example).
 - **The order needs a module the company doesn't have on** (a reseller switched it off, 6.8, or the order is for an extra website the company has no slot for). Shown before ordering, with the way to get it: ask the reseller, or add the add-on.
 
+### 12.13 As built (v2.103.0, migration 120)
+
+**Where it is.** ERP: Purchase → Services (`/services`), a service (`/services/[id]`) and an order (`/services/orders/[id]`). Hub: Services (orders, listings, reviews, set-up) and Payouts → Marketplace fees. Control Room → Marketplace (listings, orders, disputes, providers and gateways, fee statements, reviews, categories, settings). Code: `lib/marketplace.ts`, `lib/service-orders.ts`, `lib/service-books.ts`, `lib/service-fees.ts`, `lib/service-tell.ts`; the rules are in the database (G28) and checked again by CG-R07.
+
+**It starts closed.** Companies see nothing, not even the menu item, until an operator opens it in Control Room → Marketplace → Settings. Providers can apply, set themselves up and write listings before that.
+
+**Differences from the design:**
+
+- An order has **charges**: the price, each month of a monthly service, each extra quote. Payment, invoice, refund and fee belong to a charge, not to the order.
+- `accepted_quote`, `disputed` and `partly_refunded` are not order statuses. Accepting a quote makes the charge at once. An open dispute and part refunds show beside the status, and a dispute stops automatic acceptance.
+- The review state belongs to the listing version, so a live listing stays live while a change is reviewed.
+- "Paid" and "refunded" follow from payments and refunds; nobody can set them. A payment that arrives after an order was cancelled is kept and has to be paid back.
+- The fee credit of a refund is a line on the next statement. A statement with nothing to pay waits for the next month.
+- The customer's bill goes to its Document Inbox (`Add the bill to our books`). When the inbox is off, the order says which invoice to enter in Purchases.
+- Access to the books is an access grant with purpose `order` (section 8), only for the job the listing named. It ends at once on a cancelled or refunded order, else 7 days after acceptance.
+- Money paid above an invoice is not posted by the receipt; the provider gives it back. The payout of a credit note in the provider's books is its own step.
+- The credit note works its VAT out from its own subtotal, so on a part refund it may differ from the refund by up to LKR 0.02.
+
+**Not built:** payment on account (M3); gateways other than PayHere; a purchase credit draft for the customer; the fee statement as a bill draft in the provider's company; ranking, public directory, academy and partner API (rest of P5).
+
 ## 13. Money and postings
 
 ### 13.1 In BookOne's own company (platform billing company)

@@ -42,6 +42,12 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/lib/new-company.ts` | 2 | A new company before anyone is in it: its settings, accounts and a free short name. |
 | `apps/web/src/lib/support-links.ts` | 1 | Support partners (migration 107, guard G27): the directory, invitations and links between a company and a partner, which neither owns alone; Company → Support partner, the Partner Hub and the housekeeping. |
 | `apps/web/src/lib/support-tickets.ts` | 1 | Support tickets (migration 107, guard G27): read and written by the company, its support partner and BookOne; each read is limited to what that side may see. |
+| `apps/web/src/app/actions/documents.ts` | 2 | The receipt for a payment of a marketplace order (migration 120): the payment, which joins a customer's order and the provider's invoice, is read before the provider's company is entered; the posting itself runs in that company. Not used by any other document action. |
+| `apps/web/src/lib/marketplace.ts` | 1 | The services marketplace (migration 120, guard G28): listings, categories, provider set-up, gateways and settings, which no company owns; `/services`, the Partner Hub and Control Room → Marketplace, each limited to what that side may see. |
+| `apps/web/src/lib/service-orders.ts` | 1 | Marketplace orders (migration 120, guard G28): an order joins a customer company and a provider, so neither owns it alone; each read and write starts from the viewer's side. |
+| `apps/web/src/lib/service-books.ts` | 1 | The books of a marketplace order (migration 120): reads the order and links the documents posted by the ordinary actions in the provider's or the customer's own company. |
+| `apps/web/src/lib/service-fees.ts` | 1 | BookOne's marketplace fee statements (migration 120, guard G28): they belong to BookOne and a provider; Control Room, Hub → Payouts and the daily job. |
+| `apps/web/src/lib/service-tell.ts` | 1 | Who is told about a marketplace order (migration 120): the owners and admins of the customer, the provider's members and BookOne's operators. |
 | `packages/auth/src/auth.ts` | 1 | Better Auth's own tables (sign-in, sessions). |
 | `packages/auth/src/create-login.ts` | 8 | Makes a login or sets its password in the sign-in tables. |
 | `packages/auth/src/legacy-login.ts` | 7 | Moves an old login to the new sign-in; the company is not known yet. |

@@ -104,6 +104,8 @@ export const NAV_HINTS: Record<string, string> = {
   AI: 'AI providers, models, defaults and budgets for every company.',
   Billing: 'Prices, subscriptions and trials for every company.',
   Partners: 'Partner applications, documents, payout accounts and terms.',
+  Marketplace: 'Listings, orders, disputes, providers and fees of the services marketplace.',
+  Services: 'Order from accountants, agents and other providers BookOne checked.',
   Support: 'Tickets, service levels, emergency access and support hours.',
   'Support partner': 'The BookOne partner that answers your questions first.',
 };

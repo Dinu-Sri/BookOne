@@ -19,6 +19,8 @@ export function PayoutsScreen({
   twoFactor,
   hasAccount,
   wholesale,
+  fees,
+  tab,
 }: {
   partnerId: string;
   data: HubPayouts;
@@ -26,6 +28,10 @@ export function PayoutsScreen({
   hasAccount: boolean;
   /** What a reseller owes BookOne: how many invoices are unpaid, and the list. */
   wholesale?: { unpaid: number; panel: ReactNode } | null;
+  /** What a marketplace provider owes BookOne. */
+  fees?: { unpaid: number; panel: ReactNode } | null;
+  /** The tab a link opened (`?tab=fees`). */
+  tab?: string;
 }) {
   const [month, setMonth] = useState(data.months[0] ?? '');
   if (!data.canSeeMoney) {
@@ -128,6 +134,7 @@ export function PayoutsScreen({
   return (
     <ScreenTabs
       label="Payouts"
+      initial={tab}
       head={
         <div className="screen-head hub-screen-head">
           <strong>Payouts</strong>
@@ -139,8 +146,9 @@ export function PayoutsScreen({
         { id: 'payouts', label: 'Payouts' },
         { id: 'statements', label: 'Statements' },
         ...(wholesale ? [{ id: 'wholesale', label: 'Wholesale invoices', count: wholesale.unpaid || undefined, tone: wholesale.unpaid ? ('warning' as const) : undefined }] : []),
+        ...(fees ? [{ id: 'fees', label: 'Marketplace fees', count: fees.unpaid || undefined, tone: fees.unpaid ? ('warning' as const) : undefined }] : []),
       ]}
-      panels={{ payouts: overview, statements, wholesale: wholesale?.panel }}
+      panels={{ payouts: overview, statements, wholesale: wholesale?.panel, fees: fees?.panel }}
     />
   );
 }

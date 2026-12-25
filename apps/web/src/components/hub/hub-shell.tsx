@@ -18,6 +18,7 @@ const NAV = [
   { href: '/hub/referrals', label: 'Referrals' },
   { href: '/hub/clients', label: 'Clients' },
   { href: '/hub/tickets', label: 'Tickets' },
+  { href: '/hub/services', label: 'Services' },
   { href: '/hub/payouts', label: 'Payouts' },
   { href: '/hub/profile', label: 'Profile' },
   { href: '/hub/team', label: 'Team' },

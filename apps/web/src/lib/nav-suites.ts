@@ -127,6 +127,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Pay Vendors', icon: Landmark, href: '/purchase/payments' },
       { label: 'AP Aging', icon: CalendarDays, href: '/purchase/aging' },
       { label: 'Suppliers', icon: Building2, href: '/purchase/suppliers' },
+      { label: 'Services', icon: Handshake, href: '/services' },
     ],
   },
   {
@@ -222,6 +223,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'AI', icon: Sparkles, href: '/control-room/ai' },
       { label: 'Billing', icon: CreditCard, href: '/control-room/billing' },
       { label: 'Partners', icon: Handshake, href: '/control-room/partners' },
+      { label: 'Marketplace', icon: ShoppingCart, href: '/control-room/marketplace' },
       { label: 'Support', icon: LifeBuoy, href: '/control-room/support' },
       { label: 'ERP Health Check', icon: CheckCircle2, href: '/control-room/health-check' },
     ],

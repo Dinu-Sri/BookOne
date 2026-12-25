@@ -1,3 +1,11 @@
+## 2026-12-25 — The services marketplace (v2.103.0)
+
+- **Purchase → Services**: a company finds an accountant, a customs agent, a marketing, IT or hardware firm that BookOne checked, orders at a price or by quote, and pays the provider directly on the provider's own PayHere page or by bank transfer. BookOne never holds the money.
+- **Partner Hub → Services**: apply, set up, listings, orders, quotes, delivery, refunds, disputes, reviews; the invoice, receipt and credit note post in the provider's own company. **Payouts → Marketplace fees**: one statement a month.
+- **Control Room → Marketplace**: listing review with what changed, gateways, disputes, providers, fees, categories, settings. It starts closed: companies see nothing until it is opened.
+- Migration 120, CoreGuard 2.47.0: guard G28, check CG-R07; 88 checks. Help: "Order services" and "Sell services on BookOne".
+- CHG: `docs/changes/CHG-20261225-marketplace.md`.
+
 ## 2026-12-25 — Sign-in says "Confirm your email first"; checks can read every table (v2.102.1)
 
 - Sign-in: with an unconfirmed email and the right password, the page says so instead of "Invalid email or password".

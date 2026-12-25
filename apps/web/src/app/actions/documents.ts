@@ -33,6 +33,7 @@ import {
   sql,
   transactions,
   pgClient,
+  platformSql,
   withholdingDeductions,
   withTenantContext,
 } from '@bookone/db';
@@ -602,6 +603,44 @@ export async function receivePaymentForPlatformInvoice(
       }),
     ),
   ).then((result) => result.transactionId);
+}
+
+/**
+ * A provider's receipt for a payment of a marketplace order (docs/PARTNER_PROGRAMME_DESIGN.md 12.6), allocated to the invoice of
+ * that order in its own company. Everything comes from the recorded payment and it posts once, so a call from a browser with a
+ * payment's id does only what lib/service-books.ts does. Returns the receipt, or null while there is no invoice or nothing left on it.
+ */
+export async function receiveServicePayment(paymentId: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return null;
+  const [p] = await platformSql()`
+    SELECT p.amount::text AS amount, p.paid_on::text AS paid_on, p.receipt_transaction_id, d.id AS document_id, d.tenant_id, d.balance_due::text AS balance,
+           CASE p.method WHEN 'gateway' THEN coalesce(s.gateway_account, '1200') ELSE coalesce(s.bank_account, '1100') END AS account,
+           (SELECT m.user_id FROM tenant_memberships m WHERE m.tenant_id = d.tenant_id AND m.role = 'owner' AND m.kind = 'member' AND m.status = 'active' AND m.voided_at IS NULL ORDER BY m.created_at LIMIT 1) AS owner
+      FROM service_payments p JOIN service_charges c ON c.id = p.charge_id JOIN service_orders o ON o.id = c.order_id
+      JOIN business_documents d ON d.id = c.invoice_document_id AND d.voided_at IS NULL LEFT JOIN service_provider_settings s ON s.partner_id = o.partner_id
+     WHERE p.id = ${paymentId}`;
+  if (!p) return null;
+  if (p.receipt_transaction_id) return String(p.receipt_transaction_id);
+  if (!p.owner) throw new Error('The provider’s company has no owner to post as.');
+  const tenantId = String(p.tenant_id);
+  const operationKey = `svc-pay-${paymentId}`;
+  const result = await withTenantContext(tenantId, () =>
+    oncePerForm({ tenantId, operationKey, kind: 'payment', request: { paymentId } }, async () => {
+      // What is above the invoice is not a sale: it goes back to the customer, outside this receipt.
+      const amount = Math.min(Number(p.amount), Number(p.balance));
+      if (amount <= 0) return { ok: true as const, transactionId: null };
+      return {
+        ok: true as const,
+        transactionId: await allocateDocumentPaymentBody(
+          { id: String(p.owner), tenantId },
+          { documentId: String(p.document_id), paymentDate: String(p.paid_on), paymentAccountCode: String(p.account), amount, operationKey: childKey(operationKey, 'entry') },
+          { alreadyAuthorized: true },
+        ),
+      };
+    }),
+  );
+  if (result.transactionId) await platformSql()`UPDATE service_payments SET receipt_transaction_id = ${result.transactionId} WHERE id = ${paymentId} AND receipt_transaction_id IS NULL`;
+  return result.transactionId;
 }
 
 export async function allocateDocumentPaymentFromForm(formData: FormData): Promise<void> {

@@ -832,6 +832,7 @@ export async function receiveInBillingCompany(
        AND s.voided_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM platform_payments p WHERE p.transaction_id = s.payment_transaction_id)
        AND NOT EXISTS (SELECT 1 FROM reseller_payments p WHERE p.transaction_id = s.payment_transaction_id)
+       AND NOT EXISTS (SELECT 1 FROM platform_fee_payments p WHERE p.transaction_id = s.payment_transaction_id)
        AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = s.payment_transaction_id)
      ORDER BY s.created_at LIMIT 1`;
   let transactionId: string;

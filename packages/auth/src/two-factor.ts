@@ -214,6 +214,12 @@ export async function confirmSignInCode(authUserId: string, sessionId: string, c
   return { method, recoveryCodesLeft: overview.recoveryCodesLeft };
 }
 
+/** Asks for a code again before something about money, in a session that is signed in already. Throws when it is wrong. */
+export async function confirmSecondFactor(authUserId: string, code: string): Promise<void> {
+  if (!code.trim()) throw new Error('Enter the code from your authenticator app.');
+  await checkCode(authUserId, code.trim());
+}
+
 /** New recovery codes (with a code from the authenticator): the old unused ones stop working. */
 export async function replaceRecoveryCodes(authUserId: string, code: string): Promise<string[]> {
   const { mfaId } = await checkCode(authUserId, code);

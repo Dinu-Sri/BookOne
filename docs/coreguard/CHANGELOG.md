@@ -2,6 +2,17 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.47.0
+
+- Guard **G28**, new (migration `120_marketplace.sql`, docs/PARTNER_PROGRAMME_DESIGN.md section 12, partner programme P4): the services marketplace.
+  - Approved listing versions and category fee terms never change; a new version instead.
+  - An order names the live version of a listing, from a provider that may sell, in an open marketplace. It moves only along its states: paid and refunded follow from payments and refunds.
+  - A charge equals the version's price or the accepted quote. A payment goes to the provider's own verified bank account or gateway, once per gateway payment. A refund gives its exact share of VAT and fee back.
+  - Fee statements add up to their invoice and hold each fee and credit once. One review per accepted order, by the ordering company.
+  - The access grant of an order exists only for a paid order whose listing named the job, and ends with it.
+- New check **CG-R07** (high): works the same out again from the rows, and compares the provider's invoices and credit notes with the order.
+- Tests: `market-g28.postgres.test.ts`, detector tests of CG-R07. 88 checks.
+
 ## 2.46.0
 
 - New check **CG-S05** (high): an amount on a heading account, or on an account of a type the statements do not know, which is on no line of any layout.

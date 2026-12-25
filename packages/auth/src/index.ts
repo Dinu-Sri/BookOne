@@ -28,6 +28,7 @@ export {
   confirmTwoFactorSetup,
   confirmSignInCode,
   replaceRecoveryCodes,
+  confirmSecondFactor,
   turnOffTwoFactor,
   resetTwoFactorByOperator,
   twoFactorOnForEmails,

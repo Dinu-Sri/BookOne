@@ -340,6 +340,8 @@ export function BookOneShell({
   useEffect(() => {
     if (!tenant?.accessByLabel || !active || isSuperAdmin) return;
     if (active === 'Documentation' || active === 'Control Room') return;
+    // An owner can take Services out of the menu; its orders stay open, and its pages check who may see them.
+    if (active === 'Services') return;
     if (tenant.accessByLabel[active] === 'none') {
       const dest = tenant.landingHref || '/';
       if (dest === '/' && active === 'Simple Entry') return;

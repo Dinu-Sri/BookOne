@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode } from 'react';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { signInMessage } from '@/lib/sign-in-message';
 import { signUpMessage } from '@/lib/sign-up-message';
 import { createAuthClient } from 'better-auth/react';
 import { Eye, Gift, LockKeyhole, Mail, UserRound } from 'lucide-react';
@@ -97,7 +98,7 @@ function LoginContent() {
           if (result.error) {
             const migrated = await migrateLegacyLogin(email, password);
             if (!migrated.ok) {
-              setError(migrated.error ?? result.error.message ?? 'Could not sign in.');
+              setError(signInMessage(result.error, migrated.error));
               return;
             }
             const retry = await authClient.signIn.email({
@@ -107,7 +108,7 @@ function LoginContent() {
               callbackURL,
             });
             if (retry.error) {
-              setError(retry.error.message ?? 'Could not sign in.');
+              setError(signInMessage(retry.error));
               return;
             }
           }

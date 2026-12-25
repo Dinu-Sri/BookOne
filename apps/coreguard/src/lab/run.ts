@@ -47,6 +47,15 @@ async function golden(baseUrl: string): Promise<[Suite, Suite]> {
   return goldenSuites(suite, existsSync(report) ? (JSON.parse(readFileSync(report, 'utf8')) as GoldenReport) : null);
 }
 
+/** Tables the login of the checks may not read. */
+async function unreadableTables(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql`
+    SELECT n.nspname || '.' || c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'v') AND n.nspname IN ('public', 'coreguard') AND NOT has_table_privilege('coreguard_reader', c.oid, 'SELECT')
+    ORDER BY 1`;
+  return rows.map((r) => String(r.name));
+}
+
 /**
  * Fresh database: push-additive and every migration as the first start does them, then the Step 12 logins, then everything again
  * on the owner login as later starts do. The platform checks must find nothing.
@@ -64,6 +73,12 @@ async function migrate(baseUrl: string): Promise<Suite> {
       run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], env) &&
       run('npx', ['tsx', 'scripts/init-db.ts'], env);
     if (!ok) return { name: 'migrate', outcome: 'failed', detail: 'A migration step failed.' };
+    // After the very first start, before any login exists: a check that cannot read its table says nothing about the books.
+    const first = postgres(url.toString(), { max: 1, onnotice: () => {} });
+    const unreadable = await unreadableTables(first).finally(() => first.end({ timeout: 5 }));
+    if (unreadable.length) {
+      return { name: 'migrate', outcome: 'failed', detail: `The checks cannot read ${unreadable.length} tables after the first start: ${unreadable.slice(0, 5).join(', ')}.` };
+    }
     const logins = await createAppLogins(url.toString());
     const later = { DATABASE_URL: logins.appUrl, MIGRATION_DATABASE_URL: logins.ownerUrl };
     const again = run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], later) && run('npx', ['tsx', 'scripts/init-db.ts'], later);

@@ -4,14 +4,15 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.102.0** (financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
-- **Testing:** https://bookone.clossyan.com ran v2.100.0 (`9adb574`), and production, https://app.bookone.lk, v2.91.2 (`76ac31e`), both read from the sign-in pages on 2026-12-25. Plan: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
+- **Product version 2.102.1** (the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Testing:** https://bookone.clossyan.com ran v2.102.0 (`0f0b8da`), tested there with nothing left open, and production, https://app.bookone.lk, v2.91.2 (`76ac31e`), both read from the sign-in pages on 2026-12-25. Plan: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
 ### Shipped, newest first
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.102.1 | Sign-in says "Confirm your email first"; read rights for the checks after the last migration | none | `CHG-20261225-sign-in-message-and-check-rights.md` |
 | 2.102.0 | Accounting standard as a company setting, account categories, SLFRS 18 statements with last year restated; CG-S05, CG-S06 | 119 | `CHG-20261225-slfrs18-statements.md` |
 | 2.101.0 | Departments DP3: move between departments, a department on bank lines, inbox bills, AI tools and Commerce API lines; G33, CG-D05, CG-D02 revision 2 | 118 | `CHG-20261225-department-moves.md` |
 | 2.100.0 | Profit side by side by location, brand or department, the same filter on profit or loss and the ledger list, a department per document line (DP2); 39 database rules that never reached real installations; CG-D01, CG-P01 revision 2 | 117 | `CHG-20261225-reports-by-part.md`, `CHG-20261225-missing-database-rules.md` |

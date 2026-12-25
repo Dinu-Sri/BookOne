@@ -69,6 +69,14 @@ async function init() {
       }
     }
   }
+  // The checks must read every table. 060 grants the right on the tables of its moment only, so a table a later file adds
+  // was unreadable until the next start, and the checks that read it failed for every company.
+  try {
+    await sql`GRANT SELECT ON ALL TABLES IN SCHEMA public TO coreguard_reader`;
+    await sql`GRANT SELECT ON ALL TABLES IN SCHEMA coreguard TO coreguard_reader, coreguard_writer`;
+  } catch (e) {
+    console.warn('Could not let the CoreGuard checks read every table:', e instanceof Error ? e.message : 'unknown error');
+  }
   // CG-P03 judges the login the web app uses. Only its name is stored.
   try {
     const login = decodeURIComponent(new URL(process.env.DATABASE_URL || DATABASE_URL!).username);

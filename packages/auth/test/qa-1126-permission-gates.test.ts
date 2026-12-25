@@ -5,6 +5,7 @@ import { templateByKey } from '../src/permissions/templates';
 import { allows, type ResolveInput } from '../src/permissions/resolve';
 import { pickPartyByName, AMBIGUOUS_PARTY_MESSAGE } from '../../../apps/web/src/lib/party-match';
 import { commitOutcomeMessage, refusalMessage } from '../../../apps/web/src/lib/agent-bridge-commit-outcome';
+import { CONFIRM_EMAIL_FIRST, signInMessage } from '../../../apps/web/src/lib/sign-in-message';
 import { signUpMessage } from '../../../apps/web/src/lib/sign-up-message';
 
 const WEB = path.resolve(__dirname, '../../../apps/web/src');
@@ -195,5 +196,22 @@ describe('QA-1126-08/10/15 messages', () => {
   it('sign-up notice matches whether verification is enforced', () => {
     expect(signUpMessage(true)).toBe('Account created. You can sign in now.');
     expect(signUpMessage(false)).toMatch(/verify/);
+  });
+});
+
+describe('sign-in says why it was refused', () => {
+  it('an unconfirmed email is not reported as a wrong password', () => {
+    const refusal = { code: 'EMAIL_NOT_VERIFIED', message: 'Email not verified' };
+    expect(signInMessage(refusal, 'Invalid email or password.')).toBe(CONFIRM_EMAIL_FIRST);
+    expect(signInMessage(refusal)).toBe(CONFIRM_EMAIL_FIRST);
+  });
+  it('a wrong password keeps its message, which does not say whether the account exists', () => {
+    const refusal = { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' };
+    expect(signInMessage(refusal, 'Invalid email or password.')).toBe('Invalid email or password.');
+    expect(signInMessage(refusal)).toBe('Invalid email or password');
+    expect(signInMessage({})).toBe('Could not sign in.');
+  });
+  it('the sign-in form uses it for both attempts', () => {
+    expect(src('app/login/page.tsx').match(/setError\(signInMessage\(/g)).toHaveLength(2);
   });
 });

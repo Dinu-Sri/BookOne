@@ -1,3 +1,10 @@
+## 2026-12-25 — Sign-in says "Confirm your email first"; checks can read every table (v2.102.1)
+
+- Sign-in: with an unconfirmed email and the right password, the page says so instead of "Invalid email or password".
+- CoreGuard checks may read the tables a release adds from its first start on. Before, "Check failed" stayed on every company until the next restart. The lab fails if it comes back.
+- Staging test of v2.102.0: 90 pages open, SLFRS 18, print, Excel, departments, a move and reversals are right in the ZZ-TEST company.
+- CHG: `docs/changes/CHG-20261225-sign-in-message-and-check-rights.md`.
+
 ## 2026-12-25 — Financial statements under SLFRS 18 (v2.102.0)
 
 - **Company → Accounting**: the accounting standard is a company setting. SLFRS for SMEs stays the default, and those reports do not change. Full SLFRS has LKAS 1 for years that begin before 1 January 2027 and SLFRS 18 from then, or earlier if chosen.

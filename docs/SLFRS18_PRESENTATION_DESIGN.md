@@ -6,7 +6,7 @@
 ## 1. What changes, and when
 
 - IFRS 18 replaces IAS 1 for annual periods beginning on or after **1 January 2027**, with restated comparatives and earlier application permitted (ifrs.org). CA Sri Lanka lists **SLFRS 18 Presentation and Disclosure in Financial Statements** under its new standards (casrilanka.com, Accounting Standards page).
-- **To confirm with the expert:** the Sri Lankan effective date and gazette. CA Sri Lanka's page gives no date, and the gazette could not be read on 2026-12-24.
+- **Effective date: 1 January 2027 (stated by the owner, 2026-12-25).** To confirm with the expert: the gazette. CA Sri Lanka's page gives no date, and the gazette could not be read on 2026-12-24.
 - With a 31 March year end, the first year is **1 April 2027 to 31 March 2028**, with 2026/27 restated beside it. With a 31 December year end, it is 2027, with 2026 restated.
 - **SLFRS for SMEs is a separate standard.** BookOne's statements say "in the format of SLFRS for SMEs", which many BookOne customers use. A new edition of the IFRS for SMEs applies from 1 January 2027 too. Whether it takes over IFRS 18's layout, and Sri Lanka's date for it, are **to confirm**. So the layout is a company setting, not one replacement for everyone.
 
@@ -52,7 +52,7 @@ Revenue; cost of sales; **gross profit**; other operating income; distribution c
 
 ## 7. Questions for the expert
 
-1. The gazette and effective date of SLFRS 18 in Sri Lanka, and the changed LKAS 7 and LKAS 8.
+1. The gazette of SLFRS 18 in Sri Lanka (the owner gave the date, 1 January 2027), and the changed LKAS 7 and LKAS 8.
 2. SLFRS for SMEs: the date of the new edition in Sri Lanka, and whether its layout follows SLFRS 18.
 3. Bank charges, card fees and overdraft interest: operating or financing?
 4. Does the Inland Revenue Department expect a changed layout with the return?

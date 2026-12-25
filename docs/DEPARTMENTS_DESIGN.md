@@ -112,8 +112,16 @@ The owner expects this to need many tests. Per release: unit tests for defaultin
 5. **Rules that need a screen come with it:** CG-D01 with the report by department (DP2); G-D3 and CG-D05 with reclassification (DP3).
 6. **Fixed assets keep their own department list** (`asset_departments`, migration 079): it says who looks after an item. Turning departments on offers those names as a first list.
 7. Migration 115, not 105.
-8. **One department per document in DP1.** Every income and expense line of a sale or a bill takes the document's department, and its cost of sales with it. A department per document line is left for DP2: the posting adds lines of one account together, so it must first split them. The column `business_document_lines.department_id` is ready. Journal entries have one per line now.
+8. **Since DP2 (v2.100.0) a document line can name its own department;** an empty one means the document's. The till has none per line. In DP1: **One department per document.** Every income and expense line of a sale or a bill takes the document's department, and its cost of sales with it. A department per document line is left for DP2: the posting adds lines of one account together, so it must first split them. The column `business_document_lines.department_id` is ready. Journal entries have one per line now.
 9. **An empty field takes the usual department** (location, then person), and the field says which: "Sales (usual)". With "ask when empty" a person answers "No department" once.
 10. **What a person is asked about:** forms (documents, Simple Entry, journal entries). Not asked: the till, cashbook, bank reconciliation, statement import, approving a bill, and making one document from another; they take the document's or the usual department, and CG-D02 lists what has none.
 11. **A copied department that was archived since is left out** of the new document, so the document can still be saved.
 12. **Found on the way:** approving a purchase bill posted it without its brand and location (fixed); an invoice made from several orders did not pass them on (fixed); the dashboard of a person limited to some shops filtered single lines, and now filters whole entries.
+
+## 13. Decisions while building DP2 (2026-12-25)
+
+1. **One text says where an amount belongs:** `packages/coreguard/src/sql/profit-lines.ts`, read by the reports and by CG-D01.
+2. **What has none is a column**, "No location", so the columns always add up to the company.
+3. **Only profit or loss is split.** Balance sheet and cash flow stay the whole company's, because balance sheet lines have no department.
+4. **Freight, delivery and price differences** of a document take the document's department, not a line's.
+5. **An archived department on a copied line** falls back to the document's.

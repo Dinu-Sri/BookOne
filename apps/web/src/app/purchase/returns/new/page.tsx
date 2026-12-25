@@ -95,6 +95,7 @@ export default async function NewPurchaseReturnPage({
                 sourceDiscountAmount: l.sourceDiscountAmount,
                 sku: l.sku,
                 productClass: l.productClass,
+                departmentId: source.lines[i]?.departmentId ?? undefined,
                 isManual: !l.productId,
               }))
             : undefined

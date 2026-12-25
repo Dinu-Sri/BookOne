@@ -7,6 +7,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { createQuickProduct } from '@/app/actions/inventory';
+import { DepartmentField, useDepartments } from '@/components/module/department-field';
 import { ProductAddSearch, type ProductPick } from '@/components/module/product-add-search';
 import { QtyStepper } from '@/components/module/qty-stepper';
 import { pushStatusToast } from '@/components/layout/status-toast';
@@ -37,6 +38,8 @@ export type DocLineState = {
   sku?: string;
   isManual?: boolean;
   productClass?: string;
+  /** Set when the line belongs to another department than the document. */
+  departmentId?: string;
   /** Pending save-as-product type before linking */
   saveAsType?: 'physical' | 'digital' | 'service' | 'rental';
 };
@@ -222,6 +225,7 @@ export function DocumentLinesEditor({
   /** Linked return source rows — added catalog matches lock source price/discount. */
   sourcePricedLines?: ProrateSourceLine[];
 }) {
+  const tracksDepartments = useDepartments() !== null;
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const amounts = computeLineAmounts(lines);
 
@@ -381,6 +385,7 @@ export function DocumentLinesEditor({
               <th className="col-price">{linePriceMode === 'cost' ? 'Lot cost' : 'Unit price'}</th>
               {linePriceMode === 'sell' ? <th className="col-disc">Discount</th> : null}
               <th className="col-amt">Amount</th>
+              {tracksDepartments ? <th className="col-department">Department</th> : null}
               <th style={{ minWidth: 150 }}>Save as product</th>
               <th style={{ width: 40 }} />
             </tr>
@@ -471,6 +476,18 @@ export function DocumentLinesEditor({
                   </td>
                 ) : null}
                 <td className="num">{money(amounts[i] ?? 0)}</td>
+                {tracksDepartments ? (
+                  <td>
+                    <DepartmentField
+                      id={`line-department-${i}`}
+                      name={`line_${i}_departmentId`}
+                      label={`Department, line ${i + 1}`}
+                      value={line.departmentId ?? ''}
+                      inherits="As the document"
+                      onChange={(departmentId) => updateLine(line.key, { departmentId })}
+                    />
+                  </td>
+                ) : null}
                 <td>
                   {line.isManual && !line.productId ? (
                     <div className="doc-save-as-product">
@@ -520,7 +537,7 @@ export function DocumentLinesEditor({
             ))}
             {lines.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ color: 'var(--ink-soft)', fontSize: 13, padding: '10px 8px' }}>
+                <td colSpan={tracksDepartments ? 9 : 8} style={{ color: 'var(--ink-soft)', fontSize: 13, padding: '10px 8px' }}>
                   No lines yet — search a product or type free text and press Enter.
                 </td>
               </tr>

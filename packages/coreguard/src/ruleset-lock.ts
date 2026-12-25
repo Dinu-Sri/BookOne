@@ -50,6 +50,7 @@ export function buildRulesetLock(root: string, checks: readonly CheckDefinition[
     'guards/manifest.ts',
     'money.ts',
     'sql/live.ts',
+    'sql/profit-lines.ts',
   ]
     .filter((name) => name.endsWith('.ts'))
     .sort();

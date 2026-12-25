@@ -1,7 +1,7 @@
 {
-  "coreguardVersion": "2.43.1",
-  "rulesetHash": "c50bf38e0ac180be7754810e81687e11c0cb136a924dca0391a4c6b4cfa87e95",
-  "sourceHash": "847d0dc699b1116c56d5b6fa5c88dd8d12a346f6a2dbac1fb3a6ec53b698973e",
+  "coreguardVersion": "2.44.0",
+  "rulesetHash": "367e1bade69c6ab614fe30b72220fb52ced9b1e9e9b7d79ff4288b4d038cd260",
+  "sourceHash": "8760c25e9de6b8b9b78874c23f2981720ad3ce224bd37267355218f0ef8db450",
   "checks": {
     "CG-A01": {
       "revision": 2,
@@ -92,6 +92,11 @@
       "revision": 1,
       "severity": "high",
       "hash": "9e663c68af5461f225058a64320182c6dda4d4273a22ce64a7958b758c521229"
+    },
+    "CG-D01": {
+      "revision": 1,
+      "severity": "high",
+      "hash": "f6896ecc9443b5d5d8a8c07511bc744ad4c592534e716b3f969516ad552c884d"
     },
     "CG-D02": {
       "revision": 1,
@@ -269,9 +274,9 @@
       "hash": "5193559ef295dc8ac2cc16731df34089cc1b85e1e0c4afbf0ab9fa23ebc5c943"
     },
     "CG-P01": {
-      "revision": 1,
+      "revision": 2,
       "severity": "critical",
-      "hash": "36506ee06e56d1d2debb2e664a7ed2f9d985091aa5f91e29be6cb050b3e5358e"
+      "hash": "ec930468107730de1f123c32d62f7c51b0e2eeee17ff698b4c358806680e5439"
     },
     "CG-P02": {
       "revision": 1,
@@ -429,6 +434,7 @@
     "066_coreguard_allocations.sql": "be8038fdb81bbf64841909404e86d119828567559de4f0b8a261f9eceb913e85",
     "067_coreguard_hash_chain.sql": "6ab05ffdd778df3618d50d61abde061b80dce9cf6f52cde9406b1ca94c763819",
     "068_coreguard_housekeeping.sql": "a4cfa4f7663400ad8c4365ce8ce8c9f27b946b975dcde40d9de19d9b7ff1f5a1",
-    "070_coreguard_platform_checks.sql": "34053f927f98a3c8e5dccf12872f36b2a9ff2c5acd8f54a412c6eae5f30d6b04"
+    "070_coreguard_platform_checks.sql": "34053f927f98a3c8e5dccf12872f36b2a9ff2c5acd8f54a412c6eae5f30d6b04",
+    "117_coreguard_missing_rules.sql": "a14d9b0c6b97d9d0608c5201d45b855c6aad9cc216d27d0f872ca27165499ff6"
   }
 }

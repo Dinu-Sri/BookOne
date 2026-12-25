@@ -29,7 +29,10 @@ import {
   withTenantContext,
 } from '@bookone/db';
 import { assertPermission } from '@/lib/access';
+import { currentDimensionScope } from '@/lib/dimension-scope';
 import { normalizePeriodToken, resolvePeriodBounds } from '@/lib/period-range';
+import { companyParts, profitRows } from '@/lib/profit-parts';
+import { filterWords, isFiltered, type PartFilter } from '@/lib/report-parts';
 
 export type FinancialStatementsPack = {
   company: { name: string; address: string; registration: string; tin: string };
@@ -38,6 +41,8 @@ export type FinancialStatementsPack = {
   currency: 'LKR';
   generatedAt: string;
   profitOrLoss: Statement;
+  /** What the profit or loss is limited to ("Kandy shop"); empty for the whole company. The other statements are always the whole company's. */
+  onlyFor: string;
   financialPosition: Statement;
   cashFlows: Statement;
   changesInEquity: Statement;
@@ -148,8 +153,9 @@ function cashBalance(accs: StatementAccount[]) {
 /**
  * The four primary statements for a period, with the comparative period, in the
  * SLFRS for SMEs / LKAS 1 presentation. Read-only; needs Reports read access.
+ * `only` limits the profit or loss to a location, brand or department.
  */
-export async function getFinancialStatements(periodInput?: string | null): Promise<FinancialStatementsPack> {
+export async function getFinancialStatements(periodInput?: string | null, only?: PartFilter): Promise<FinancialStatementsPack> {
   await assertPermission('accounting.reports.read', 'read');
   const user = await requireTenantContext();
   const token = normalizePeriodToken(periodInput || 'this_fy');
@@ -171,7 +177,16 @@ export async function getFinancialStatements(periodInput?: string | null): Promi
         db().select().from(taxProfiles).where(eq(taxProfiles.tenantId, user.tenantId)).limit(1),
       ]);
 
-    const profitOrLoss = statementOfProfitOrLoss(periodAcc, cmpPeriodAcc);
+    const company = statementOfProfitOrLoss(periodAcc, cmpPeriodAcc);
+    let profitOrLoss = company;
+    let onlyFor = '';
+    if (only && isFiltered(only)) {
+      const scope = await currentDimensionScope();
+      const parts = await companyParts(user.tenantId, scope);
+      const rows = (from: string | null, to: string | null) => profitRows({ tenantId: user.tenantId, from, to, by: null, filter: only, scope, parts });
+      profitOrLoss = statementOfProfitOrLoss(await rows(bounds.from, bounds.to), cmp ? await rows(cmp.from, cmp.to) : null);
+      onlyFor = filterWords(only, parts.options);
+    }
     const financialPosition = statementOfFinancialPosition(closingAcc, cmpClosingAcc);
     const cashFlows = statementOfCashFlows({
       lines,
@@ -189,12 +204,12 @@ export async function getFinancialStatements(periodInput?: string | null): Promi
     });
 
     const pick = (s: Statement, key: string) => s.lines.find((l) => l.key === key);
-    const company = companyRows[0];
+    const profile = companyRows[0];
     return {
       company: {
-        name: company?.legalName || company?.tradingName || 'Company',
-        address: [company?.addressLine1, company?.addressLine2, company?.city].filter(Boolean).join(', '),
-        registration: company?.registrationNumber ?? '',
+        name: profile?.legalName || profile?.tradingName || 'Company',
+        address: [profile?.addressLine1, profile?.addressLine2, profile?.city].filter(Boolean).join(', '),
+        registration: profile?.registrationNumber ?? '',
         tin: taxRows[0]?.tin ?? '',
       },
       period: { token, label: bounds.label, from: bounds.from, to: bounds.to },
@@ -202,19 +217,20 @@ export async function getFinancialStatements(periodInput?: string | null): Promi
       currency: 'LKR',
       generatedAt: new Date().toISOString(),
       profitOrLoss,
+      onlyFor,
       financialPosition,
       cashFlows,
       changesInEquity,
       headline: {
-        revenue: pick(profitOrLoss, 'revenue')?.amount ?? 0,
-        grossProfit: pick(profitOrLoss, 'gross_profit')?.amount ?? 0,
-        profit: pick(profitOrLoss, 'profit_for_period')?.amount ?? 0,
+        revenue: pick(company, 'revenue')?.amount ?? 0,
+        grossProfit: pick(company, 'gross_profit')?.amount ?? 0,
+        profit: pick(company, 'profit_for_period')?.amount ?? 0,
         totalAssets: pick(financialPosition, 'total_assets')?.amount ?? 0,
         totalLiabilities: pick(financialPosition, 'total_liabilities')?.amount ?? 0,
         equity: pick(financialPosition, 'total_equity')?.amount ?? 0,
         cash: cashBalance(closingAcc),
-        revenueCompare: pick(profitOrLoss, 'revenue')?.compare ?? null,
-        profitCompare: pick(profitOrLoss, 'profit_for_period')?.compare ?? null,
+        revenueCompare: pick(company, 'revenue')?.compare ?? null,
+        profitCompare: pick(company, 'profit_for_period')?.compare ?? null,
       },
     };
   });

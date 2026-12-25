@@ -52,6 +52,7 @@ import type {
   ReservationRow,
   WebhookRow,
 } from './store';
+import { isUniqueViolation } from './unique-violation';
 import type { CatalogBundle } from './catalog';
 import { EMPTY_PAYMENT_SETTINGS, normalizePaymentSettings } from './payments';
 import { EMPTY_FULFILMENT, normalizeFulfilment } from './fulfilment';
@@ -1729,11 +1730,6 @@ function productFrom(row: typeof inventoryProducts.$inferSelect): ProductRecord 
     revision: Math.floor(row.updatedAt.getTime() / 1000),
     parentProductId: row.parentProductId ?? null,
   };
-}
-
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  const msg = error instanceof Error ? error.message : String(error);
-  return msg.includes(constraint) || msg.toLowerCase().includes('duplicate');
 }
 
 function eventFrom(row: typeof commerceOrderEvents.$inferSelect): CommerceEventRow {

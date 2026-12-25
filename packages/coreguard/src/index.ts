@@ -17,7 +17,7 @@ export {
   type TenantContext,
   type TenantRunResult,
 } from './sentinel/run-tenant';
-export { MANIFEST_FUNCTIONS, MANIFEST_INDEXES, MANIFEST_TRIGGERS } from './guards/manifest';
+export { MANIFEST_CONSTRAINTS, MANIFEST_FUNCTIONS, MANIFEST_INDEXES, MANIFEST_TRIGGERS } from './guards/manifest';
 export {
   REQUIRED_APPROVALS,
   INVITE_VALIDITY,
@@ -42,3 +42,4 @@ export {
   type QualificationInput,
   type CitationInput,
 } from './golden/review';
+export { profitLinesSql } from './sql/profit-lines';

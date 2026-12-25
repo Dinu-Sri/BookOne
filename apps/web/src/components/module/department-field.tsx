@@ -17,6 +17,7 @@ export function DepartmentField({
   value,
   defaultValue = '',
   locationId,
+  inherits,
   onChange,
 }: {
   id?: string;
@@ -26,6 +27,8 @@ export function DepartmentField({
   value?: string;
   defaultValue?: string;
   locationId?: string;
+  /** A line of a document: what an empty field means, in place of the usual department. */
+  inherits?: string;
   onChange?: (value: string) => void;
 }) {
   const choices = useDepartments();
@@ -35,7 +38,7 @@ export function DepartmentField({
   // One archived since the document was written is not offered, so it is not kept without anyone seeing it.
   const current = wanted === NO_DEPARTMENT || choices.options.some((o) => o.id === wanted) ? wanted : '';
   const fallback = choices.options.find((o) => o.id === ((locationId && choices.places[locationId]) || choices.personDefaultId));
-  const empty = fallback ? [{ value: '', label: `${fallback.label} (usual)` }] : choices.mode === 'optional' ? [{ value: '', label: 'No department' }] : [];
+  const empty = inherits ? [{ value: '', label: inherits }] : fallback ? [{ value: '', label: `${fallback.label} (usual)` }] : choices.mode === 'optional' ? [{ value: '', label: 'No department' }] : [];
   return (
     <SelectField
       id={id}
@@ -50,7 +53,7 @@ export function DepartmentField({
       options={[
         ...empty,
         ...choices.options.map((o) => ({ value: o.id, label: o.label })),
-        ...(choices.mode === 'warn' && !fallback ? [{ value: NO_DEPARTMENT, label: 'No department' }] : []),
+        ...(choices.mode === 'warn' && !fallback && !inherits ? [{ value: NO_DEPARTMENT, label: 'No department' }] : []),
       ]}
     />
   );

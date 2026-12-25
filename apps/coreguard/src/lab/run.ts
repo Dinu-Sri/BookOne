@@ -15,6 +15,7 @@ import { assertDisposableDatabaseUrl } from '../../../../scripts/coreguard/allow
 import { createAppLogins, testEnv } from '../../../../scripts/coreguard/app-logins';
 import { runSentinel } from '../../../../scripts/coreguard/sentinel-cli';
 import { loadIdentity } from '../config';
+import { missingRules, presentRules, readMigrations, writtenRules } from './written-rules';
 import { certificateProblems, goldenSuites, suiteFromVitest, type Certificate, type GateReport, type GoldenReport, type Suite } from './certificate';
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -67,10 +68,17 @@ async function migrate(baseUrl: string): Promise<Suite> {
     const later = { DATABASE_URL: logins.appUrl, MIGRATION_DATABASE_URL: logins.ownerUrl };
     const again = run('pnpm', ['--dir', 'packages/db', 'exec', 'tsx', 'scripts/push-additive.ts'], later) && run('npx', ['tsx', 'scripts/init-db.ts'], later);
     if (!again) return { name: 'migrate', outcome: 'failed', detail: 'A migration step failed.' };
+    // Every rule written in a migration must be in the database a first start makes (roadmap item 21).
+    const fresh = postgres(url.toString(), { max: 1, onnotice: () => {} });
+    const missing = missingRules(writtenRules(readMigrations(ROOT)), await presentRules(fresh).finally(() => fresh.end({ timeout: 5 })));
+    if (missing.length) {
+      console.error(missing.join('\n'));
+      return { name: 'migrate', outcome: 'failed', detail: `${missing.length} rules written in a migration are not in the database.` };
+    }
     const { findings, errors } = await runSentinel({ db: url.toString(), tenant: null, json: false });
     return findings || errors
       ? { name: 'migrate', outcome: 'failed', detail: `${findings} findings and ${errors} errors after the migrations.` }
-      : { name: 'migrate', outcome: 'passed', detail: 'Fresh schema, migrations twice (the second time on the owner login), platform checks clean.' };
+      : { name: 'migrate', outcome: 'passed', detail: 'Fresh schema, migrations twice (the second time on the owner login), every written rule present, platform checks clean.' };
   } catch (error) {
     return { name: 'migrate', outcome: 'failed', detail: error instanceof Error ? error.message : String(error) };
   } finally {

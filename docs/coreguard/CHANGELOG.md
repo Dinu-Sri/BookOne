@@ -2,6 +2,14 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.44.0
+
+- Migration `117_coreguard_missing_rules.sql` (roadmap item 21): 20 `CHECK` rules and 19 unique rules that were written inside `CREATE TABLE IF NOT EXISTS` and never reached a real installation, because the schema push makes the table first. Cheques, stocktakes, advances, opening balance runs, rental kits, online orders, connected AI tools and bank reconciliation. Old rows never stop a start.
+- **CG-P01 revision 2** also watches these rules and the four of departments: missing, or broken by old rows. The guard manifest has a new list, `MANIFEST_CONSTRAINTS`.
+- The lab compares every rule written in a migration with the database a first start makes, and fails when one is not there (`apps/coreguard/src/lab/written-rules.ts`).
+- New check **CG-D01** (high, roadmap items 14 and 19): month by month, the profit of all locations, brands and departments together is the company's profit. The reports and the check read the same text, `src/sql/profit-lines.ts`.
+- Tests: `missing-rules.postgres.test.ts` (6), `written-rules.test.ts` (4), detector tests of CG-D01 and CG-P01. 84 checks.
+
 ## 2.43.1
 
 - Database functions take "today" from Sri Lanka instead of the UTC clock (migration `116_sri_lankan_day.sql`, roadmap item 22): the price guard `trg_g26_prices`, trials, extra companies, renewals, overdue days, reminders, partner roles and payout accounts. From 00:00 to 05:30 in Sri Lanka the UTC day is the day before.

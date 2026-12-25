@@ -12,7 +12,8 @@ CREATE TABLE inventory_settings (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), 
 CREATE TABLE party_advances (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, party_id uuid NOT NULL, kind varchar(20) NOT NULL,
   issued_amount numeric(18,2) NOT NULL, applied_amount numeric(18,2) NOT NULL DEFAULT 0, refunded_amount numeric(18,2) NOT NULL DEFAULT 0,
   expense_settled_amount numeric(18,2) NOT NULL DEFAULT 0, returned_cash_amount numeric(18,2) NOT NULL DEFAULT 0,
-  vat_amount numeric(18,2) NOT NULL DEFAULT 0, source_transaction_id uuid, voided_at timestamptz);
+  vat_amount numeric(18,2) NOT NULL DEFAULT 0, source_transaction_id uuid, voided_at timestamptz,
+  status varchar(20) NOT NULL DEFAULT 'open', idempotency_key varchar(80));
 CREATE TABLE party_advance_allocations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, advance_id uuid NOT NULL,
   transaction_id uuid, voided_at timestamptz);
 ALTER TABLE business_documents ADD COLUMN source_document_id uuid;

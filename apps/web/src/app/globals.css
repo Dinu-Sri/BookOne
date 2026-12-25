@@ -3284,7 +3284,33 @@ textarea.input {
 }
 
 .doc-lines-table .col-desc {
-  min-width: 180px;
+  min-width: 168px;
+}
+
+.doc-lines-table .col-department {
+  width: 124px;
+}
+
+/* The same width whatever is chosen: a long name must not push the last columns out of view. */
+.doc-lines-table .field {
+  width: 124px;
+}
+
+.doc-lines-table .col-price {
+  min-width: 84px;
+}
+/* The column head names the field; the label stays for screen readers. */
+.doc-lines-table .field {
+  margin: 0;
+  position: relative;
+}
+.doc-lines-table .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .doc-form-bottom {
@@ -12099,7 +12125,10 @@ a.bih-card:hover {
 .rp-nav-figures { margin-top: auto; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .rp-nav-figures h2 { padding: 0; }
 .rp-nav-figures dd.is-neg { color: var(--danger); }
-.rp-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.rp-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.rp-main > .rp-body { grid-row: 3; }
+.rp-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 240px)); gap: 12px; align-items: end; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.rp-filters > .button { justify-self: start; }
 .rp-main-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
 .rp-main-head h2 { margin: 0; font-size: 17px; font-weight: 750; }
 .rp-main-head p { margin: 3px 0 0; font-size: 13px; color: var(--ink-muted); }
@@ -12120,6 +12149,31 @@ a.bih-card:hover {
 .rp-vat { display: grid; gap: 10px; }
 .rp-vat-sum { max-width: 30rem; }
 
+/* Side by side: a column for each location, brand or department. The line names and the total stay while the columns scroll. */
+.sp-table { width: auto; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+.sp-table th:first-child { position: sticky; left: 0; z-index: 1; min-width: 15rem; background: var(--surface, #fff); }
+.sp-table thead th:first-child { z-index: 2; }
+.sp-table .fs-num { width: auto; min-width: 7.5rem; }
+.sp-table thead .fs-num em { display: block; margin-left: auto; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+/* The table reaches both edges of its scroller, so nothing shows beside the columns that stay. */
+.rp-body-single:has(.sp-table) { padding-left: 0; padding-right: 0; }
+.rp-body-single:has(.sp-table) .rp-foot { padding: 0 18px; }
+.rp-body-single .sp-table th:first-child { padding-left: 18px; }
+.rp-body-single .sp-table .sp-total { padding-right: 18px; }
+.rp-body-single .sp-table .sp-account th { padding-left: 30px !important; }
+/* On a small screen the total would cover the columns: it scrolls with them. */
+@media (max-width: 1100px) {
+  .rp-body .sp-table .sp-total { position: static; }
+  .rp-body .sp-table th:first-child { min-width: 11rem; }
+}
+.sp-table .sp-total { position: sticky; right: 0; background: var(--surface-muted, #f8fafc); font-weight: 700; }
+.sp-table thead .sp-total { z-index: 2; }
+.sp-toggle { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sp-toggle::after { content: ' ▸'; color: var(--ink-soft, #9ca3af); font-size: 11px; }
+.sp-toggle[aria-expanded='true']::after { content: ' ▾'; }
+.sp-account th { padding-left: 18px !important; font-size: 12px; color: var(--ink-muted, #5b6b7f); }
+.sp-account td { font-size: 12px; font-weight: 500 !important; color: var(--ink-muted, #5b6b7f); }
+
 /* Statement table (screen and print) */
 .fs-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .fs-table thead th { position: sticky; top: 0; background: var(--surface, #fff); z-index: 1; text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-muted, #5b6b7f); padding: 8px 6px; border-bottom: 1px solid var(--line, #dde5ef); }
@@ -12127,6 +12181,7 @@ a.bih-card:hover {
 .fs-table th, .fs-table td { padding: 6px; }
 .fs-table tbody th { text-align: left; font-weight: 500; }
 .fs-num { text-align: right !important; white-space: nowrap; width: 9.5rem; }
+.fs-table thead .fs-num { white-space: normal; }
 .fs-note { width: 3rem; text-align: center !important; color: var(--ink-muted, #6b7280); font-size: 12px; }
 .fs-cmp { color: var(--ink-muted, #4b5563); }
 .fs-heading th { padding-top: 14px; font-weight: 800 !important; font-size: 13px; color: var(--ink, #111827); }

@@ -106,6 +106,7 @@ const GUIDE: Record<string, string> = {
   'CG-R08': 'high',
   'CG-R13': 'high',
   'CG-R14': 'high',
+  'CG-D01': 'high',
   'CG-D02': 'warning',
   'CG-D03': 'high',
 };

@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
 import type { Statement } from '@bookone/accounting';
 import { getFinancialStatements } from '@/app/actions/financial-statements';
+import { getProfitSplit, getReportParts, type ProfitSplit } from '@/app/actions/profit-parts';
+import { PART_WORDS, filterWords, isFiltered, partFilter, splitBy } from '@/lib/report-parts';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,12 +31,31 @@ function sheetFor(s: Statement, company: string, sub: string, cur: string, cmp: 
   return ws;
 }
 
+function splitSheet(s: ProfitSplit, company: string, title: string, sub: string) {
+  const rows: (string | number)[][] = [[company], [title], [sub], [], ['', ...s.columns.map((c) => c.label), 'Total']];
+  for (const l of s.lines) {
+    rows.push([l.label, ...l.amounts, l.total]);
+    if (l.kind === 'line') for (const a of l.accounts ?? []) rows.push([`   ${/^\d/.test(a.code) ? `${a.code} ` : ''}${a.name}`, ...a.amounts, a.total]);
+  }
+  for (const c of s.checks.filter((x) => !x.ok)) rows.push([], [`Check: ${c.label}`, c.difference]);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 48 }, ...s.columns.map(() => ({ wch: 18 })), { wch: 18 }];
+  for (const [address, cell] of Object.entries(ws)) if (!address.startsWith('!') && typeof cell.v === 'number') cell.z = NUM;
+  return ws;
+}
+
 /** Excel workbook of the four statements (and the accounts behind each line) for a period. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  const q = Object.fromEntries(url.searchParams);
+  const filter = partFilter(q);
   let pack;
+  let parts;
   try {
-    pack = await getFinancialStatements(url.searchParams.get('period') ?? 'this_fy');
+    [pack, parts] = await Promise.all([
+      getFinancialStatements(q.period ?? 'this_fy', !q.by && isFiltered(filter) ? filter : undefined),
+      q.by ? getReportParts() : Promise.resolve(null),
+    ]);
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Not allowed';
     return new Response(msg, { status: /permission/i.test(msg) ? 403 : 401 });
@@ -44,7 +65,15 @@ export async function GET(req: Request) {
   const cur = pack.period.label || 'This period';
   const cmp = pack.compare ? `${longDate(pack.compare.from)} – ${longDate(pack.compare.to)}` : null;
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, sheetFor(pack.profitOrLoss, pack.company.name, forPeriod, cur, cmp), 'Profit or loss');
+  if (parts) {
+    // The side-by-side report comes first; the company's statements follow.
+    const by = splitBy(q.by, parts.options);
+    const only = { ...filter, [by]: null };
+    const split = await getProfitSplit({ period: q.period ?? 'this_fy', by, filter: only, rolledUp: q.subs !== 'own' });
+    const words = filterWords(only, parts.options);
+    XLSX.utils.book_append_sheet(wb, splitSheet(split, pack.company.name, `Profit or loss ${PART_WORDS[by].tab.toLowerCase()}`, words ? `Only ${words}. ${forPeriod}` : forPeriod), PART_WORDS[by].tab);
+  }
+  XLSX.utils.book_append_sheet(wb, sheetFor(pack.profitOrLoss, pack.company.name, pack.onlyFor ? `Only ${pack.onlyFor}. ${forPeriod}` : forPeriod, cur, cmp), 'Profit or loss');
   XLSX.utils.book_append_sheet(
     wb,
     sheetFor(pack.financialPosition, pack.company.name, `As at ${longDate(to) || 'today'}`, to ? longDate(to) : 'Today', pack.compare ? longDate(pack.compare.to) : null),

@@ -187,7 +187,7 @@ details in `docs/PRODUCTION_SETUP.md`. Nothing here is a password to send to any
 | 1 | Two-factor sign-in on Cloudflare, GitHub, Contabo, the domain registrar, Resend and Google; production secrets kept in a password manager | Owner | Every account asks for a code; the secrets can be read back from the manager |
 | 2 | Cloudflare: DNSSEC on, Always Use HTTPS, a rate limit on the sign-in address | Owner, with Claude's settings | The three show as on |
 | 3 | Resend: `mail.bookone.lk` verified; Google sign-in accepts `app.bookone.lk` | Owner | A welcome email arrives, not in spam; Google sign-in works |
-| 4 | Deploy v2.98.0 to production (`BOOKONE_TAG`), after it ran on testing | Owner | The sign-in page shows the version |
+| 4 | Deploy the newest version (v2.99.1 or later) to production (`BOOKONE_TAG`), after it ran on testing | Owner | The sign-in page shows the version |
 | 5 | Walk through: sign up, two-factor, an invoice, a POS sale, a file, a print, AI, company backup and restore | Owner and Claude | No open problem that stops work |
 | 6 | Control Room → Health check, all green, `CG-P03` included | Claude reads, owner signs in | 0 critical and high findings |
 | 7 | Restore last night's backup into an empty database (`scripts/production/restore-test.ps1`); go back one version and forward again | Owner runs, Claude checks | Time written here |

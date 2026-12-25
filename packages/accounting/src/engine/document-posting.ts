@@ -12,7 +12,17 @@ export interface PostingLine {
   side: JournalSide;
   amount: number;
   memo: string;
+  /** Named on the document line; without it the entry's department applies (docs/DEPARTMENTS_DESIGN.md DP2). */
+  departmentId?: string;
 }
+
+/** Amounts add up per account and, where a document line names one, per department. */
+const accountKey = (code: string, departmentId?: string | null) => (departmentId ? `${code}|${departmentId}` : code);
+const fromKey = (key: string): Pick<PostingLine, 'accountCode' | 'departmentId'> => {
+  const [accountCode, departmentId] = key.split('|') as [string, string?];
+  return departmentId ? { accountCode, departmentId } : { accountCode };
+};
+const ofDepartment = (departmentId?: string | null) => (departmentId ? { departmentId } : {});
 
 /** Physical goods track qty + COGS. Legacy 'stocked' is treated as physical. */
 export function isPhysicalProduct(type?: string | null): boolean {
@@ -44,6 +54,7 @@ export interface SaleLineInput {
   returnAccountCode?: string;
   cogsAccountCode?: string;
   inventoryAccountCode?: string;
+  departmentId?: string | null;
 }
 
 export interface BuiltSalePosting {
@@ -64,6 +75,7 @@ export interface PurchaseLineBucket {
   /** true → inventory 5100; false → expense account */
   isInventory: boolean;
   expenseAccountCode?: string;
+  departmentId?: string | null;
 }
 
 function round2(n: number): number {
@@ -142,6 +154,7 @@ export function buildSalesInvoicePosting(input: {
             side: 'debit',
             amount: cogs,
             memo: `COGS ${line.description}`,
+            ...ofDepartment(line.departmentId),
           },
           {
             accountCode: line.inventoryAccountCode ?? '5100',
@@ -175,7 +188,7 @@ export function buildSalesInvoicePosting(input: {
     const share = lineNets[i]! / lineNetSum;
     const lineRev = round2(lineNets[i]! - headerDiscount * share);
     if (lineRev <= 0) continue;
-    const code = line.revenueAccountCode || '4000';
+    const code = accountKey(line.revenueAccountCode || '4000', line.departmentId);
     revByAccount.set(code, round2((revByAccount.get(code) ?? 0) + lineRev));
   }
   // Fix rounding so revenue credits equal netTotal
@@ -212,7 +225,7 @@ export function buildSalesInvoicePosting(input: {
   }
   for (const [code, amt] of revByAccount) {
     if (amt > 0) {
-      lines.push({ accountCode: code, side: 'credit', amount: amt, memo });
+      lines.push({ ...fromKey(code), side: 'credit', amount: amt, memo });
     }
   }
   if (vatPosted > 0) {
@@ -312,6 +325,7 @@ export function buildSalesReturnPosting(input: {
             side: 'credit',
             amount: cogs,
             memo: `COGS reverse ${line.description}`,
+            ...ofDepartment(line.departmentId),
           },
         );
       }
@@ -329,7 +343,7 @@ export function buildSalesReturnPosting(input: {
   for (const line of input.lines) {
     const lineNet = round2(line.quantity * line.unitPrice - (line.discountAmount ?? 0));
     const share = lineNetSum > 0 ? round2(lineNet - (headerDiscount * lineNet) / lineNetSum) : 0;
-    const code = line.returnAccountCode || '4100';
+    const code = accountKey(line.returnAccountCode || '4100', line.departmentId);
     byAccount.set(code, round2((byAccount.get(code) ?? 0) + share));
   }
   const spread = round2([...byAccount.values()].reduce((t, n) => t + n, 0));
@@ -348,7 +362,7 @@ export function buildSalesReturnPosting(input: {
   }
   const lines: PostingLine[] = [...byAccount]
     .filter(([, amount]) => amount > 0)
-    .map(([accountCode, amount]) => ({ accountCode, side: 'debit' as const, amount, memo }));
+    .map(([key, amount]) => ({ ...fromKey(key), side: 'debit' as const, amount, memo }));
   if (lines.length === 0) lines.push({ accountCode: '4100', side: 'debit', amount: round2(netTotal + vatToReturns), memo });
   if (vatReversed > 0) {
     // Reverse original Cr Output VAT
@@ -447,7 +461,7 @@ function buildPurchaseDebits(input: {
       if (amt <= 0) continue;
       if (b.isInventory) inv = round2(inv + amt);
       else {
-        const code = b.expenseAccountCode || input.expenseAccountCode || '6800';
+        const code = accountKey(b.expenseAccountCode || input.expenseAccountCode || '6800', b.departmentId);
         expMap.set(code, round2((expMap.get(code) ?? 0) + amt));
       }
     }
@@ -461,7 +475,7 @@ function buildPurchaseDebits(input: {
     }
     const debits: PostingLine[] = inv > 0 ? splitInventoryDebits(inv, clear, toCogs, memo) : [];
     for (const [code, amt] of expMap) {
-      if (amt > 0) debits.push({ accountCode: code, side: 'debit', amount: amt, memo });
+      if (amt > 0) debits.push({ ...fromKey(code), side: 'debit', amount: amt, memo });
     }
     if (debits.length === 0) {
       debits.push({
@@ -660,7 +674,7 @@ export function buildPurchaseReturnPosting(input: {
       if (amt <= 0) continue;
       if (b.isInventory) inv = round2(inv + amt);
       else {
-        const code = b.expenseAccountCode || input.expenseAccountCode || '6800';
+        const code = accountKey(b.expenseAccountCode || input.expenseAccountCode || '6800', b.departmentId);
         expMap.set(code, round2((expMap.get(code) ?? 0) + amt));
       }
     }
@@ -673,7 +687,7 @@ export function buildPurchaseReturnPosting(input: {
       }
     }
     for (const [code, amt] of expMap) {
-      if (amt > 0) creditLines.push({ accountCode: code, side: 'credit', amount: amt, memo });
+      if (amt > 0) creditLines.push({ ...fromKey(code), side: 'credit', amount: amt, memo });
     }
   }
   if (creditLines.length === 0) {

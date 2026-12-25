@@ -1,4 +1,4 @@
-import { and, db, departments, departmentSettings, eq, isNull, locations, tenantMemberships } from '@bookone/db';
+import { and, db, departments, departmentSettings, eq, inArray, isNull, locations, tenantMemberships } from '@bookone/db';
 import { departmentLabel, departmentTree, type DepartmentChoices, type DepartmentMode } from '@/lib/department-words';
 
 /** For the forms, inside the company's context. Null while the company does not track departments. */
@@ -29,4 +29,12 @@ export async function departmentStillInUse(tenantId: string, id: string | null |
   if (!id) return null;
   const [row] = await db().select({ id: departments.id }).from(departments).where(and(eq(departments.tenantId, tenantId), eq(departments.id, id), eq(departments.status, 'active')));
   return row?.id ?? null;
+}
+
+/** Which of these are departments of the company that are still used. */
+export async function departmentsInUse(tenantId: string, ids: readonly (string | null | undefined)[]): Promise<Set<string>> {
+  const asked = [...new Set(ids.filter((x): x is string => !!x))];
+  if (asked.length === 0) return new Set();
+  const rows = await db().select({ id: departments.id }).from(departments).where(and(eq(departments.tenantId, tenantId), inArray(departments.id, asked), eq(departments.status, 'active')));
+  return new Set(rows.map((r) => r.id));
 }

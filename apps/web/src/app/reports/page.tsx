@@ -3,16 +3,26 @@ import Link from 'next/link';
 import { CheckCircle2, Download, FileSpreadsheet, Printer, TriangleAlert } from 'lucide-react';
 import { CURRENT_EARNINGS_CODE, vatReportCsv, type Statement, type VatReportSummary } from '@bookone/accounting';
 import { getFinancialStatements, type FinancialStatementsPack } from '@/app/actions/financial-statements';
-import { getPeriodOptions, getReports, getTenantInfo, type ReportRow } from '@/app/actions/workspace';
+import { getProfitSplit, getReportParts, type ProfitSplit } from '@/app/actions/profit-parts';
+import { getPeriodOptions, getReports, getTenantInfo, listJournalEntries, type ReportRow } from '@/app/actions/workspace';
 import { BalanceColumns, Waterfall, compactMoney } from '@/components/charts/simple-charts';
 import { BookOneShell } from '@/components/layout/bookone-shell';
+import { ReportFilters } from '@/components/reports/report-filters';
+import { SplitTable } from '@/components/reports/split-table';
 import { StatementTable, fmt } from '@/components/reports/statement-table';
+import { PagedTable } from '@/components/ui/paged-table';
+import { PART_WORDS, filterParams, filterWords, isFiltered, partFilter, splitBy } from '@/lib/report-parts';
 
-type ReportView = 'pnl' | 'balance' | 'cashflow' | 'equity' | 'trial' | 'ledger' | 'vat';
+type ReportView = 'pnl' | 'split' | 'balance' | 'cashflow' | 'equity' | 'trial' | 'ledger' | 'vat';
 
 interface SearchParams {
   period?: string;
   report?: ReportView;
+  by?: string;
+  subs?: string;
+  location?: string;
+  brand?: string;
+  department?: string;
 }
 
 const GROUPS: Array<{ title: string; items: Array<{ id: ReportView; label: string; hint: string }> }> = [
@@ -20,6 +30,7 @@ const GROUPS: Array<{ title: string; items: Array<{ id: ReportView; label: strin
     title: 'Financial statements',
     items: [
       { id: 'pnl', label: 'Profit or loss', hint: 'Did we make money?' },
+      { id: 'split', label: 'Profit side by side', hint: 'Each location, brand or department' },
       { id: 'balance', label: 'Financial position', hint: 'What we own and owe' },
       { id: 'cashflow', label: 'Cash flows', hint: 'Where the cash went' },
       { id: 'equity', label: 'Changes in equity', hint: "The owners' share" },
@@ -76,6 +87,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const all = GROUPS.flatMap((g) => g.items);
   const active: ReportView = all.some((i) => i.id === params?.report) ? params.report! : 'pnl';
   const activeItem = all.find((i) => i.id === active)!;
+  const filter = partFilter(params);
+  const canFilter = active === 'pnl' || active === 'split' || active === 'ledger';
+  const filtered = canFilter && isFiltered(filter);
+  const parts = canFilter ? await getReportParts() : null;
+  const by = parts ? splitBy(params.by, parts.options) : 'location';
+  const rolledUp = params.subs !== 'own';
+  let split: ProfitSplit | null = null;
+  if (active === 'split') split = await getProfitSplit({ period: params?.period ?? 'this_month', by, filter: { ...filter, [by]: null }, rolledUp });
+  if (active === 'pnl' && filtered) pack = await getFinancialStatements(params?.period ?? 'this_month', filter);
+  const ledger = active === 'ledger' && filtered ? await listJournalEntries(params?.period, filter) : data.generalLedger;
+  const onlyFor = parts && filtered ? filterWords(active === 'split' ? { ...filter, [by]: null } : filter, parts.options) : '';
   const periodLabel = periodOptions.label || 'All time';
   const from = pack.period.from;
   const to = pack.period.to;
@@ -98,8 +120,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             ? pack.changesInEquity
             : null;
   const subtitle = active === 'balance' ? asAt : forPeriod;
-  const exportQuery = new URLSearchParams({ period: pack.period.token }).toString();
-  const printHref = `/reports/print?${new URLSearchParams({ period: pack.period.token, report: statement ? active : 'all' }).toString()}`;
+  const keep = filtered ? filterParams(filter) : {};
+  const splitParams = split ? { by, ...(rolledUp ? {} : { subs: 'own' }) } : null;
+  const exportQuery = new URLSearchParams({ period: pack.period.token, ...keep, ...(splitParams ?? {}) }).toString();
+  const printHref = `/reports/print?${new URLSearchParams({ period: pack.period.token, report: statement || split ? active : 'all', ...keep, ...(splitParams ?? {}) }).toString()}`;
 
   return (
     <BookOneShell active="Reports" tenant={tenant} period={periodOptions}>
@@ -156,26 +180,45 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <section className="rp-main" aria-labelledby="rp-title">
             <header className="rp-main-head">
               <div>
-                <h2 id="rp-title">{statement ? statement.title : activeItem.label}</h2>
+                <h2 id="rp-title">{statement ? statement.title : split ? `Profit or loss ${PART_WORDS[by].tab.toLowerCase()}` : activeItem.label}</h2>
                 <p>
-                  {pack.company.name} · {statement ? subtitle : periodLabel}
-                  {statement ? ' · Amounts in LKR' : ''}
+                  {pack.company.name}
+                  {onlyFor ? ` · Only ${onlyFor}` : ''} · {statement || split ? subtitle : periodLabel}
+                  {statement || split ? ' · Amounts in LKR' : ''}
                 </p>
               </div>
-              {statement ? (
-                statement.checks.every((c) => c.ok) ? (
-                  <span className="rp-check is-ok">
-                    <CheckCircle2 size={15} aria-hidden /> {statement.checks[0]?.label}
-                  </span>
-                ) : (
-                  <span className="rp-check is-bad">
-                    <TriangleAlert size={15} aria-hidden /> {statement.checks.find((c) => !c.ok)?.label}: off by {fmt(statement.checks.find((c) => !c.ok)?.difference)}
-                  </span>
-                )
+              {split ? (
+                <ReportCheck checks={split.checks} />
+              ) : statement ? (
+                <ReportCheck checks={statement.checks} />
               ) : null}
             </header>
 
-            {statement ? (
+            {parts ? (
+              <ReportFilters
+                filter={filter}
+                options={parts.options}
+                split={split ? { by, rolledUp, hasSubs: parts.hasSubDepartments } : undefined}
+              />
+            ) : null}
+
+            {split ? (
+              <div className="rp-body rp-body-single">
+                {split.columns.length === 0 ? (
+                  <div className="ux-empty">
+                    <h2>No income or expenses in {periodLabel}</h2>
+                    <p>Choose another period at the top of the screen, or clear the filters.</p>
+                  </div>
+                ) : (
+                  <>
+                    <SplitTable statement={split} partLabel={PART_WORDS[by].tab.toLowerCase()} />
+                    <p className="rp-foot">
+                      Open a line to see its accounts. &quot;{PART_WORDS[by].none}&quot; is what was posted without one. Figures in brackets are negative.
+                    </p>
+                  </>
+                )}
+              </div>
+            ) : statement ? (
               <div className="rp-body">
                 <div className="rp-statement">
                   <StatementTable statement={statement} currentLabel={currentCol} compareLabel={compareCol} />
@@ -192,9 +235,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <div className="rp-body rp-body-single">
                 {active === 'trial' ? <TrialBalanceTable rows={data.trialBalance} /> : null}
                 {active === 'ledger' ? (
-                  <div className="table-wrap">
-                    <table className="table rp-table">
-                      <thead>
+                  ledger.length === 0 ? (
+                    <p className="rp-muted">{onlyFor ? `No entries for ${onlyFor} in this period.` : 'No journal entries in this period.'}</p>
+                  ) : (
+                    <PagedTable
+                      key={`${pack.period.token}-${onlyFor}`}
+                      className="table rp-table"
+                      head={
                         <tr>
                           <th>Date</th>
                           <th>Party</th>
@@ -202,28 +249,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                           <th>Lines</th>
                           <th className="rp-num">Amount</th>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {data.generalLedger.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="rp-muted">
-                              No journal entries in this period.
-                            </td>
-                          </tr>
-                        ) : (
-                          data.generalLedger.map((entry) => (
-                            <tr key={entry.id}>
-                              <td>{entry.entryDate}</td>
-                              <td>{entry.party}</td>
-                              <td>{entry.memo}</td>
-                              <td>{entry.lines.length}</td>
-                              <td className="rp-num">{formatLKR(entry.amount)}</td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                      }
+                      rows={ledger.map((entry) => (
+                        <tr key={entry.id}>
+                          <td className="rp-nowrap">{entry.entryDate}</td>
+                          <td>{entry.party}</td>
+                          <td>{entry.memo}</td>
+                          <td>{entry.lines.length}</td>
+                          <td className="rp-num">{formatLKR(entry.amount)}</td>
+                        </tr>
+                      ))}
+                    />
+                  )
                 ) : null}
                 {active === 'vat' ? <VatSummaryPanel summary={data.vat} periodLabel={periodLabel} /> : null}
               </div>
@@ -232,6 +269,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
     </BookOneShell>
+  );
+}
+
+function ReportCheck({ checks }: { checks: Statement['checks'] }) {
+  const bad = checks.find((c) => !c.ok);
+  return bad ? (
+    <span className="rp-check is-bad">
+      <TriangleAlert size={15} aria-hidden /> {bad.label}: off by {fmt(bad.difference)}
+    </span>
+  ) : (
+    <span className="rp-check is-ok">
+      <CheckCircle2 size={15} aria-hidden /> {checks[checks.length - 1]?.label}
+    </span>
   );
 }
 
@@ -250,7 +300,7 @@ function StatementPicture({ active, pack }: { active: ReportView; pack: Financia
     const rev = v(s, 'revenue');
     const gm = rev ? (v(s, 'gross_profit') / rev) * 100 : null;
     const nm = rev ? (v(s, 'profit_for_period') / rev) * 100 : null;
-    const prev = pack.headline.profitCompare;
+    const prev = s.lines.find((l) => l.key === 'profit_for_period')?.compare ?? null;
     return (
       <>
         <h3>From sales to profit</h3>

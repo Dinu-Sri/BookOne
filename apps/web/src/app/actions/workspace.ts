@@ -34,6 +34,8 @@ import {
 } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import { columnInScope, currentDimensionScope } from '@/lib/dimension-scope';
+import { companyParts, filterConditions, profitLines } from '@/lib/profit-parts';
+import { isFiltered, type PartFilter } from '@/lib/report-parts';
 import {
   normalizePeriodToken,
   resolvePeriodBounds,
@@ -887,7 +889,8 @@ export interface JournalEntryRow {
   }[];
 }
 
-export async function listJournalEntries(period?: string): Promise<JournalEntryRow[]> {
+/** `only`: entries with income or expense of that location, brand or department (docs/DEPARTMENTS_DESIGN.md DP2). */
+export async function listJournalEntries(period?: string, only?: PartFilter): Promise<JournalEntryRow[]> {
   const user = await requireTenantContext();
   const selectedPeriod = selectedPeriodFromInput(period);
   const bounds = resolvePeriodBounds(selectedPeriod);
@@ -896,6 +899,11 @@ export async function listJournalEntries(period?: string): Promise<JournalEntryR
     if (bounds.from && bounds.to) {
       conditions.push(gte(journalEntries.entryDate, bounds.from));
       conditions.push(lte(journalEntries.entryDate, bounds.to));
+    }
+    if (only && isFiltered(only)) {
+      const parts = await companyParts(user.tenantId, await currentDimensionScope());
+      const match = sql.join(filterConditions(only, parts.parentOf), sql` AND `);
+      conditions.push(sql`${journalEntries.id} IN (SELECT p.journal_entry_id FROM (${profitLines(user.tenantId)}) p WHERE ${match})`);
     }
     const entries = await db()
       .select({

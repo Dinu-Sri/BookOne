@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireTenantContext } from '@bookone/auth';
-import { and, asc, db, eq, isNull, locations, posRegisters, withTenantContext } from '@bookone/db';
+import { and, asc, db, eq, isNull, locations, posRegisters, sql, withTenantContext } from '@bookone/db';
 import { currentDimensionScope } from '@/lib/dimension-scope';
 import { inDimensionScope } from '@bookone/auth';
 import { requireWriteOrRedirect } from '@/lib/access';
@@ -105,6 +105,20 @@ export async function savePosRegisterFromForm(formData: FormData): Promise<void>
         .limit(1);
       if (!loc) throw new Error('Selected location was not found.');
     }
+
+    const [same] = await db()
+      .select({ id: posRegisters.id, name: posRegisters.name })
+      .from(posRegisters)
+      .where(
+        and(
+          eq(posRegisters.tenantId, user.tenantId),
+          eq(posRegisters.code, parsed.code),
+          isNull(posRegisters.voidedAt),
+          parsed.id ? sql`${posRegisters.id} <> ${parsed.id}` : undefined,
+        ),
+      )
+      .limit(1);
+    if (same) throw new Error(`The code ${parsed.code} is already used by the register "${same.name}". Choose another code.`);
 
     const values = {
       tenantId: user.tenantId,

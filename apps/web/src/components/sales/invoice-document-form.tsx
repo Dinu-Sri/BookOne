@@ -62,6 +62,7 @@ type DraftInvoice = {
     discountPercent?: number;
     sku?: string | null;
     productClass?: string | null;
+    departmentId?: string | null;
   }[];
 };
 
@@ -93,7 +94,7 @@ export function InvoiceDocumentForm({
   next?: { date: string; brandId: string; locationId: string; invoiceKind: string; paymentMode: string; posted: string };
 }) {
   const [lines, setLines] = useState<DocLineState[]>(() =>
-    draft ? draft.lines.map((l) => hydrateDraftLineState(l)) : [],
+    draft ? draft.lines.map((l) => ({ ...hydrateDraftLineState(l), departmentId: l.departmentId ?? undefined })) : [],
   );
   const [catalog, setCatalog] = useState(initialProducts);
   const [detailsCollapsed, setDetailsCollapsed] = useState(false);
@@ -214,6 +215,7 @@ export function InvoiceDocumentForm({
           isManual: !l.productId,
           discountType: l.discountAmount ? ('fixed' as const) : ('percent' as const),
           discountValue: l.discountAmount ?? '',
+          departmentId: l.departmentId,
         })),
       ]);
       setCombineOpen(false);

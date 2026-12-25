@@ -1157,7 +1157,14 @@ export class CommerceService {
       });
       await this.emitOrder(actor.tenantId, actor.connectionId, order, 'replaced');
     } else {
-      await this.store.insertOrder(order);
+      try {
+        await this.store.insertOrder(order);
+      } catch (error) {
+        // The shop sent the same order twice at the same moment, and the other request took it in.
+        const first = await this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, order.externalId);
+        if (first && first.payloadHash === payloadHash) return { ...this.orderReceipt(first, 'accepted_for_processing'), replayed: true };
+        throw error;
+      }
     }
     let reservationStatus: string | null = null;
     if (input.reservationId) {

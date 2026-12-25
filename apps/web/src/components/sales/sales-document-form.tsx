@@ -257,6 +257,7 @@ export function SalesDocumentForm({
         discountValue: l.discountAmount ?? '',
         sourceQuantity: String(l.quantity),
         sourceDiscountAmount: l.discountAmount ?? '0',
+        departmentId: l.departmentId,
       })),
     );
   }

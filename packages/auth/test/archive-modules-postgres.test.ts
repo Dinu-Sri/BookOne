@@ -62,7 +62,7 @@ describe.skipIf(!runPg)('backup and restore of cheques, withholding, stocktakes 
                values (${ids.campaign}, ${tenantId}, 'CMP-20261210-01', 'ZZ-TEST Year end', ${ids.schedule}, '2026-12-10', ${ownerId})`;
       await tx`insert into stocktake_sessions (id, tenant_id, reference, count_type, costing_method, accounting_date, state, started_by, closed_by, campaign_id)
                values (${ids.session}, ${tenantId}, 'ZZ-TEST ST-1', 'full', 'fifo', '2026-12-10', 'closed', ${ownerId}, ${ownerId}, ${ids.campaign})`;
-      await tx`insert into stocktake_lines (id, tenant_id, session_id) values (${ids.line}, ${tenantId}, ${ids.session})`;
+      await tx`insert into stocktake_lines (id, tenant_id, session_id, found_description) values (${ids.line}, ${tenantId}, ${ids.session}, 'ZZ-TEST found box')`;
       await tx`insert into stocktake_events (tenant_id, session_id, line_id, action, actor) values (${tenantId}, ${ids.session}, ${ids.line}, 'counted', ${ownerId})`;
       await tx`insert into asset_settings (tenant_id) values (${tenantId})`;
       await tx`insert into asset_categories (id, tenant_id, name, kind, method, cost_account_id, disposal_account_id)

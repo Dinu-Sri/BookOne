@@ -1,3 +1,13 @@
+## 2026-12-25 — Reports by location, brand and department, and missing database rules (v2.100.0)
+
+- Reports → **Profit side by side**: a column for each location, brand or department, what has none, and the total. A line opens to its accounts. Print (landscape) and Excel.
+- Profit or loss and the general ledger list can be limited to one location, brand or department.
+- A document line can name its own department; its income, cost of sales or expense goes there. Empty means the document's.
+- 39 database rules written inside `CREATE TABLE` never reached real installations, because the schema push makes the tables first. Migration 117 adds them; Control Room → Health names any that old rows break.
+- The same online order sent twice at once is answered with the first one's receipt.
+- CoreGuard 2.44.0: CG-D01 (new), CG-P01 revision 2; 84 checks. Roadmap items 19 and 21 done, 14 has DP3 left.
+- CHG: `docs/changes/CHG-20261225-reports-by-part.md`, `docs/changes/CHG-20261225-missing-database-rules.md`.
+
 ## 2026-12-25 — "Today" is the day in Sri Lanka (v2.99.1)
 
 - From 00:00 to 05:30 in Sri Lanka, about 50 forms and actions dated entries by the UTC day, which is the day before: POS sales, reversals, cheques, rental money, stock documents, report periods. They now use one shared helper, `apps/web/src/lib/sri-lanka-day.ts`. A test refuses the UTC day anywhere in the app.

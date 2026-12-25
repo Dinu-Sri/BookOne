@@ -52,6 +52,12 @@ export async function createCompanyDomain(formData: FormData): Promise<void> {
   const token = randomBytes(24).toString('hex');
 
   await withTenantContext(user.tenantId, async () => {
+    const [same] = await db()
+      .select({ id: companyDomains.id })
+      .from(companyDomains)
+      .where(and(eq(companyDomains.tenantId, user.tenantId), eq(companyDomains.domain, parsed.domain), isNull(companyDomains.voidedAt)))
+      .limit(1);
+    if (same) throw new Error(`${parsed.domain} is already on your list.`);
     const [row] = await db()
       .insert(companyDomains)
       .values({

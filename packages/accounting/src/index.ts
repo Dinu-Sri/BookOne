@@ -379,6 +379,7 @@ export {
 } from './focus-trap';
 
 export * from './professional-statements';
+export * from './split-statement';
 export * from './money';
 export {
   LOYALTY_DEFAULTS,

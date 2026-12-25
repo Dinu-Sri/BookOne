@@ -137,4 +137,17 @@ test('departments: the list, the setting, and the forms that ask', async ({ page
   await open(page, '/sales/invoices/new');
   await page.locator('#department').click();
   await expect(page.getByRole('option', { name: `${workshop} › ${repairs}` })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // 7. A line of the invoice can belong to another department.
+  const search = page.getByPlaceholder('Type SKU, name, or free-text description…');
+  await search.fill(`Repair work ${tag}`);
+  await search.press('Enter');
+  await expect(page.locator('#line-department-0')).toContainText('As the document', TOAST);
+  await choose(page, 'line-department-0', new RegExp(repairs));
+  await expect(page.locator('input[name=line_0_departmentId]')).not.toHaveValue('');
+  await checkLayout(page, 'invoice-line-department');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.getByRole('button', { name: 'Remove line' })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1440, height: 900 });
 });

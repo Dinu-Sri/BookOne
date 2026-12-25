@@ -79,6 +79,27 @@ function make(stockQty = '1') {
 }
 
 describe('commerce order intake', () => {
+  it('the same order sent twice at the same moment is taken in once', async () => {
+    const { service, store } = make('5');
+    const operator = { tenantId, userId, canWrite: true };
+    const connection = await service.createConnection(operator, { name: 'HTTP', kind: 'custom_website', environment: 'sandbox', locationId });
+    await service.applyMappings(operator, connection.id, [{ bookoneProductId: productId, sku: 'SKU-1', externalProductId: 'woo-1' }]);
+    const issued = await service.issueCredential(operator, connection.id);
+    const actor = await service.authenticate(`Bearer ${issued.token}`);
+    const insert = store.insertOrder.bind(store);
+    // The database takes an order number once per shop; the second request gets its refusal.
+    store.insertOrder = async (row) => {
+      if (store.orders.some((o) => o.externalId === row.externalId)) throw new Error('refused by commerce_orders_external_uq');
+      await insert(row);
+    };
+    const [a, b] = await Promise.all([
+      service.submitOrder(actor, paidOrder('twice'), 'key-a'),
+      service.submitOrder(actor, paidOrder('twice'), 'key-b'),
+    ]);
+    expect(store.orders.filter((o) => o.externalId === 'twice')).toHaveLength(1);
+    expect([a, b].filter((r) => 'replayed' in r && r.replayed)).toHaveLength(1);
+  });
+
   it('issues a secret once, then redacts it, and rejects a revoked key', async () => {
     const { service } = make();
     const operator = { tenantId, userId, canWrite: true };

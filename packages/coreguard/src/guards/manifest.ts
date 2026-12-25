@@ -5,6 +5,7 @@
 export type ManifestTrigger = { name: string; table: string; migration: string };
 export type ManifestFunction = { name: string; migration: string };
 export type ManifestIndex = { name: string; table: string; migration: string };
+export type ManifestConstraint = { name: string; table: string; migration: string };
 
 const t = (name: string, table: string, migration = '062'): ManifestTrigger => ({ name, table, migration });
 
@@ -340,4 +341,53 @@ export const MANIFEST_INDEXES: readonly ManifestIndex[] = [
   i('cg_original_number_uidx', 'business_documents', '112'),
   i('departments_name_uidx', 'departments', '115'),
   i('departments_code_uidx', 'departments', '115'),
+  i('agent_bridge_operations_idem_uq', 'agent_bridge_operations', '117'),
+  i('party_advances_idem_uq', 'party_advances', '117'),
+  i('commerce_credentials_prefix_uq', 'commerce_credentials', '117'),
+  i('commerce_product_mappings_product_uq', 'commerce_product_mappings', '117'),
+  i('commerce_product_mappings_external_uq', 'commerce_product_mappings', '117'),
+  i('commerce_publish_claims_key_uq', 'commerce_publish_claims', '117'),
+  i('commerce_publish_claims_product_uq', 'commerce_publish_claims', '117'),
+  i('commerce_orders_external_uq', 'commerce_orders', '117'),
+  i('commerce_order_lines_order_uq', 'commerce_order_lines', '117'),
+  i('commerce_order_events_external_uq', 'commerce_order_events', '117'),
+  i('commerce_refunds_external_uq', 'commerce_refunds', '117'),
+  i('commerce_outbox_revision_uq', 'commerce_outbox', '117'),
+  i('commerce_checkpoints_kind_uq', 'commerce_checkpoints', '117'),
+  i('company_domains_live_uq', 'company_domains', '117'),
+  i('pos_registers_code_live_uq', 'pos_registers', '117'),
+  i('bank_statement_profile_versions_uq', 'bank_statement_profile_versions', '117'),
+  i('bank_recon_session_imports_uq', 'bank_reconciliation_session_imports', '117'),
+  i('bank_recon_case_bank_lines_live_uq', 'bank_reconciliation_case_bank_lines', '117'),
+  i('bank_recon_case_book_tx_live_uq', 'bank_reconciliation_case_book_transactions', '117'),
+];
+
+const k = (name: string, table: string, migration: string): ManifestConstraint => ({ name, table, migration });
+
+/** CHECK rules. Migration 117 says why they are listed: a rule inside CREATE TABLE never reached a real installation. */
+export const MANIFEST_CONSTRAINTS: readonly ManifestConstraint[] = [
+  k('departments_code_check', 'departments', '115'),
+  k('departments_name_check', 'departments', '115'),
+  k('departments_status_check', 'departments', '115'),
+  k('department_settings_mode_check', 'department_settings', '115'),
+  k('rental_kit_components_not_self', 'rental_kit_components', '117'),
+  k('party_advances_kind_chk', 'party_advances', '117'),
+  k('party_advances_status_chk', 'party_advances', '117'),
+  k('party_advance_allocations_kind_chk', 'party_advance_allocations', '117'),
+  k('opening_balance_runs_status_chk', 'opening_balance_runs', '117'),
+  k('cheques_direction_ck', 'cheques', '117'),
+  k('cheques_status_ck', 'cheques', '117'),
+  k('cheques_amount_ck', 'cheques', '117'),
+  k('cheques_dates_ck', 'cheques', '117'),
+  k('stocktake_sessions_type_ck', 'stocktake_sessions', '117'),
+  k('stocktake_sessions_date_ck', 'stocktake_sessions', '117'),
+  k('stocktake_lines_source_ck', 'stocktake_lines', '117'),
+  k('stocktake_lines_resolution_ck', 'stocktake_lines', '117'),
+  k('stocktake_lines_item_ck', 'stocktake_lines', '117'),
+  k('stocktake_lines_exclude_ck', 'stocktake_lines', '117'),
+  k('stocktake_baselines_basis_ck', 'stocktake_baselines', '117'),
+  k('stocktake_attempts_qty_ck', 'stocktake_count_attempts', '117'),
+  k('stocktake_write_downs_qty_ck', 'stocktake_write_downs', '117'),
+  k('stocktake_write_downs_value_ck', 'stocktake_write_downs', '117'),
+  k('stocktake_write_downs_amount_ck', 'stocktake_write_downs', '117'),
 ];

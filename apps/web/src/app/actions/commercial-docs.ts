@@ -128,7 +128,7 @@ import {
 } from '@/lib/tenant-settings';
 import { getInventorySettings } from '@/app/actions/inventory-settings';
 import { resolveDimensions } from '@/lib/dimensions';
-import { departmentStillInUse } from '@/lib/departments';
+import { departmentStillInUse, departmentsInUse } from '@/lib/departments';
 import { departmentFromForm } from '@/lib/department-words';
 import { payersOfInvoice } from '@/lib/third-party';
 import { assertDimensionScope, columnInScope, currentDimensionScope, dimensionScopeForUser } from '@/lib/dimension-scope';
@@ -175,6 +175,8 @@ const lineSchema = z.object({
   discountValue: z.number().min(0).optional(),
   sku: z.string().max(80).optional(),
   accountCode: z.string().max(20).optional(),
+  /** When this line belongs to another department than the document. */
+  departmentId: z.string().uuid().optional().nullable(),
 });
 
 const createSchema = z.object({
@@ -830,6 +832,7 @@ export async function loadInvoiceForReturn(invoiceId: string): Promise<{
     unitPrice: string;
     sku?: string;
     discountAmount?: string;
+    departmentId?: string;
   }[];
 } | null> {
   const user = await requireTenantContext();
@@ -895,6 +898,7 @@ export async function loadInvoiceForReturn(invoiceId: string): Promise<{
         unitPrice: String(l.unitPrice),
         sku: l.lineRef || (l.productId ? returnSkuById.get(l.productId) : undefined) || undefined,
         discountAmount: Number(l.discountAmount ?? 0) > 0 ? String(l.discountAmount) : undefined,
+        departmentId: l.departmentId ?? undefined,
       })),
     };
   });
@@ -912,6 +916,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
     unitPrice: string;
     sku?: string;
     discountAmount?: string;
+    departmentId?: string;
   }[];
   error?: string;
 } | null> {
@@ -958,6 +963,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
       unitPrice: string;
       sku?: string;
       discountAmount?: string;
+      departmentId?: string;
     }[] = [];
     for (const order of orders) {
       const orderLines = await db()
@@ -972,6 +978,7 @@ export async function loadOrdersForInvoice(orderIds: string[]): Promise<{
           unitPrice: String(l.unitPrice),
           sku: l.lineRef ?? undefined,
           discountAmount: Number(l.discountAmount ?? 0) > 0 ? String(l.discountAmount) : undefined,
+          departmentId: l.departmentId ?? undefined,
         });
       }
     }
@@ -1600,6 +1607,7 @@ export async function createCommercialDocumentWithUser(
               unitPrice: Number(c.sellPrice),
               unitCost: Number(c.unitCost),
               discountAmount: 0,
+              departmentId: line.departmentId,
             });
           }
         }
@@ -1610,6 +1618,9 @@ export async function createCommercialDocumentWithUser(
         user.tenantId,
         sourceLines.map((line) => line.productId),
       );
+      // A line copied from an older document may name a department archived since: the document's own applies then.
+      const inUse = await departmentsInUse(user.tenantId, sourceLines.map((line) => line.departmentId));
+      sourceLines = sourceLines.map((line) => ({ ...line, departmentId: line.departmentId && inUse.has(line.departmentId) ? line.departmentId : undefined }));
 
       const enriched: Array<{
         productId?: string | null;
@@ -1634,6 +1645,7 @@ export async function createCommercialDocumentWithUser(
         revenueAccountCode: string;
         cogsAccountCode: string;
         inventoryAccountCode: string;
+        departmentId?: string | null;
         /** From the practice catalog of a test web shop. */
         practice: boolean;
       }> = [];
@@ -2248,6 +2260,7 @@ export async function createCommercialDocumentWithUser(
           returnAccountCode: parsed.documentType === 'sales_return' && !l.productId ? l.accountCode : undefined,
           cogsAccountCode: l.cogsAccountCode,
           inventoryAccountCode: l.inventoryAccountCode,
+          departmentId: l.departmentId,
         }));
         for (const l of saleLines) {
           if (!l.returnAccountCode) continue;
@@ -2277,6 +2290,7 @@ export async function createCommercialDocumentWithUser(
           amount: Math.max(0, l.lineTotal),
           isInventory: isPhysicalProduct(l.productType),
           expenseAccountCode: l.accountCode || '6800',
+          departmentId: l.departmentId,
         }));
         // Scale buckets so they sum to supplyExVat (header discounts)
         const bucketSum = purchaseBuckets.reduce((s, b) => s + b.amount, 0) || 1;
@@ -2600,6 +2614,7 @@ export async function createCommercialDocumentWithUser(
               side: pl.side,
               amount: pl.amount.toFixed(2),
               memo: pl.memo,
+              departmentId: pl.departmentId,
             })),
             audit: documentAudit(),
           });
@@ -2745,6 +2760,7 @@ export async function createCommercialDocumentWithUser(
             documentId: document.id,
             productId: line.productId ?? null,
             accountId,
+            departmentId: line.departmentId ?? null,
             description: line.description,
             quantity: line.quantity.toFixed(4),
             unitPrice: line.unitPrice.toFixed(2),
@@ -3146,6 +3162,7 @@ export async function createCommercialDocumentFromForm(
       discountValue,
       sku: String(formData.get(`line_${i}_sku`) ?? '').trim() || undefined,
       accountCode: String(formData.get(`line_${i}_accountCode`) ?? '') || undefined,
+      departmentId: String(formData.get(`line_${i}_departmentId`) ?? '') || null,
     });
   }
 
@@ -3594,7 +3611,10 @@ export async function convertDocument(
         }
       }
 
-      convertLines = convertLines.filter((l) => l.quantity > 0);
+      const departmentOf = new Map(sourceLines.map((l) => [lineKey(l.productId, l.description), l.departmentId]));
+      convertLines = convertLines
+        .filter((l) => l.quantity > 0)
+        .map((l) => ({ ...l, departmentId: departmentOf.get(lineKey(l.productId ?? null, l.description)) }));
       if (convertLines.length === 0) throw new Error('No remaining quantity to convert.');
 
       if (source.documentType === 'purchase_order') {
@@ -3833,6 +3853,7 @@ export async function createReturnFromBillAction(formData: FormData): Promise<vo
     unitPrice: l.unitPrice,
     unitCost: 0,
     discountAmount: 0,
+    departmentId: l.departmentId,
   }));
 
   // Prefer product ids from DB lines
@@ -3851,6 +3872,7 @@ export async function createReturnFromBillAction(formData: FormData): Promise<vo
     unitPrice: Number(l.unitPrice),
     unitCost: Number(l.unitCost),
     discountAmount: Number(l.discountAmount),
+    departmentId: l.departmentId,
   }));
 
   if (lineCount > 0) {
@@ -3867,6 +3889,7 @@ export async function createReturnFromBillAction(formData: FormData): Promise<vo
         unitPrice: Number(src.unitPrice),
         unitCost: Number(src.unitCost),
         discountAmount: 0,
+        departmentId: src.departmentId,
       });
     }
     if (partial.length) lines = partial;
@@ -3954,6 +3977,7 @@ export async function convertMultipleOrdersToInvoice(formData: FormData): Promis
           unitPrice: Number(l.unitPrice),
           unitCost: Number(l.unitCost),
           discountAmount: Number(l.discountAmount),
+          departmentId: l.departmentId,
         });
       }
     }
@@ -4099,6 +4123,7 @@ export interface CommercialDocDetail {
     lineTotal: number;
     sku: string | null;
     productClass: string | null;
+    departmentId: string | null;
   }[];
 }
 
@@ -4215,6 +4240,7 @@ export async function getCommercialDocument(id: string): Promise<CommercialDocDe
           lineTotal: Number(l.lineTotal),
           sku: l.lineRef || product?.sku || null,
           productClass: product?.productType ?? null,
+          departmentId: l.departmentId,
         };
       }),
     };
@@ -4561,6 +4587,7 @@ export async function approvePurchaseDocument(
         lines.map((line) => line.productId),
       );
 
+      const inUse = await departmentsInUse(user.tenantId, lines.map((line) => line.departmentId));
       const enriched = [];
       for (const line of lines) {
         let productType = 'service';
@@ -4596,6 +4623,7 @@ export async function approvePurchaseDocument(
           lineTotal: Number(line.lineTotal),
           accountCode: account?.code,
           inventoryAccountCode,
+          departmentId: line.departmentId && inUse.has(line.departmentId) ? line.departmentId : undefined,
         });
       }
 
@@ -4621,6 +4649,7 @@ export async function approvePurchaseDocument(
         amount: Math.max(0, l.lineTotal),
         isInventory: isPhysicalProduct(l.productType),
         expenseAccountCode: l.accountCode || '6800',
+        departmentId: l.departmentId,
       }));
       const bucketSum = lineBuckets.reduce((s, b) => s + b.amount, 0) || 1;
       const scaledBuckets = lineBuckets.map((b) => ({
@@ -4728,6 +4757,7 @@ export async function approvePurchaseDocument(
           side: pl.side,
           amount: pl.amount.toFixed(2),
           memo: pl.memo,
+          departmentId: pl.departmentId,
         })),
         audit: {
           action: 'APPROVE',

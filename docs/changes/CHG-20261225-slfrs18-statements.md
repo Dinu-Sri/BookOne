@@ -61,6 +61,8 @@ Screens: Company → Accounting (new), Reports, print. Shared consumers: `Compan
 
 New tests: `slfrs18.test.ts`, `slfrs18-statements-postgres.test.ts`, `CG-S05.test.ts`, `CG-S06.test.ts`, `coreguard-accounting-standard.spec.ts`; one each in `issues.test.ts` and `qa-1126-permission-gates.test.ts`. The inbox browser test now saves a bill as "Unknown" and answers the question.
 
+After the push, CI failed on the custom-bank browser test: the new accounting-standard test left 88,500 on the bank account whose balance that test checks. Only the test changed: it has its own money account now. Before that push the browser tests had run in groups, not all in CI's order.
+
 ## Not done
 
 - The questions for the expert in section 7 of the design are open: the gazette, the new edition of SLFRS for SMEs, bank charges, and the Inland Revenue Department.

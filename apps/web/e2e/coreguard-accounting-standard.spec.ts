@@ -14,6 +14,7 @@ test.skip(!databaseUrl || !tenantId, 'BLOCKED: browser seed env is missing.');
 
 let sql: postgres.Sql;
 const code = `69${String(Math.floor(Math.random() * 90) + 10)}`;
+const moneyCode = `18${code.slice(2)}`;
 const name = `Bank Charges ${randomUUID().slice(0, 6)}`;
 
 /** The other specs share this company: back to its first layout. */
@@ -21,11 +22,11 @@ const reset = async () => {
   await sql`DELETE FROM statement_settings WHERE tenant_id = ${tenantId}`;
   await sql`UPDATE accounts SET statement_category = NULL WHERE tenant_id = ${tenantId}`;
 };
-/** Last year: sales 90,000 and bank charges 1,500, so there is something to restate. */
+/** Last year: sales 90,000 and bank charges 1,500, so there is something to restate. The money is on an account of this test: other specs of the company check the balance of its bank. */
 async function lastYear() {
   const owner = process.env.COREGUARD_BROWSER_OWNER_EMAIL!;
   const id = async (c: string) => (await sql`SELECT id FROM accounts WHERE tenant_id = ${tenantId} AND code = ${c} AND voided_at IS NULL`)[0]!.id as string;
-  const [bank, sales, charges, [user]] = [await id('1100'), await id('4000'), await id(code), await sql`SELECT id FROM users WHERE email = ${owner}`];
+  const [bank, sales, charges, [user]] = [await id(moneyCode), await id('4000'), await id(code), await sql`SELECT id FROM users WHERE email = ${owner}`];
   const [tx, entry, day] = [randomUUID(), randomUUID(), '2025-09-10'];
   await sql.begin(async (t) => {
     await t`INSERT INTO transactions (id, tenant_id, user_id, accounting_type, direction, party, payment_method, amount, payment_account_id, date, description) VALUES (${tx}, ${tenantId}, ${user!.id}, 'adjustment', 'in', 'Last year', 'bank', 88500, ${bank}, ${day}, 'Last year')`;
@@ -38,11 +39,11 @@ async function lastYear() {
 test.beforeAll(async () => {
   sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
   await reset();
-  await sql`INSERT INTO accounts (tenant_id, code, name, type, normal_side) VALUES (${tenantId}, ${code}, ${name}, 'expense', 'debit')`;
+  await sql`INSERT INTO accounts (tenant_id, code, name, type, normal_side) VALUES (${tenantId}, ${code}, ${name}, 'expense', 'debit'), (${tenantId}, ${moneyCode}, ${`Last year's money ${code}`}, 'asset', 'debit')`;
   await lastYear();
 });
 test.afterAll(async () => {
-  // The account stays: it holds last year's amount, and reports leave deleted accounts out.
+  // Both accounts stay: they hold last year's amounts, and reports leave deleted accounts out.
   await reset();
   await sql.end({ timeout: 5 });
 });

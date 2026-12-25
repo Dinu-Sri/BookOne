@@ -1,8 +1,4 @@
-/** Today in Sri Lanka, as YYYY-MM-DD. */
-export function sriLankaToday(now: Date = new Date()): string {
-  return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
-}
-
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 /** The date of the opening stock of a new product: the journal, the stock movement and the cost lot all take it. Empty means today. */
 export function openingStockDate(input: string | null | undefined, now: Date = new Date()): string {
   const today = sriLankaToday(now);

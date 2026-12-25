@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
@@ -9,7 +10,6 @@ import { submitRetainingFields } from '@/components/module/document-lines-editor
 import { createProductCategory, type ProductCategoryRow } from '@/app/actions/product-categories';
 import { Button } from '@/components/ui/bookone-ui';
 import { DateField } from '@/components/ui/date-field';
-import { sriLankaToday } from '@/lib/opening-stock-date';
 import { RichTextEditor, RichTextPopup } from '@/components/ui/rich-text-editor';
 import { categoryOptionLabel } from '@/lib/product-category-display';
 import { normalizeProductUnit, productUnitOptions } from '@/lib/product-units';

@@ -1,3 +1,11 @@
+## 2026-12-25 — "Today" is the day in Sri Lanka (v2.99.1)
+
+- From 00:00 to 05:30 in Sri Lanka, about 50 forms and actions dated entries by the UTC day, which is the day before: POS sales, reversals, cheques, rental money, stock documents, report periods. They now use one shared helper, `apps/web/src/lib/sri-lanka-day.ts`. A test refuses the UTC day anywhere in the app.
+- "This month" in the date range picker of the lists began on the last day of the month before, at any hour. Fixed.
+- Nine database functions for BookOne's own billing and partners use `colombo_today()`: migration 116, CoreGuard 2.43.1 (83 checks, no rule changed).
+- Entries already posted keep their date. Roadmap item 22 done.
+- CHG: `docs/changes/CHG-20261225-sri-lankan-day.md`.
+
 ## 2026-12-24 — Departments, first release (v2.99.0)
 
 - Company → **Departments**: the list with sub-departments, how forms use them (off, optional, ask when empty, always needed), the usual department of a location or person, and accounts that always need one. Off until a company turns it on.

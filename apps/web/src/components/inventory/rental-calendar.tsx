@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Card } from '@/components/ui/bookone-ui';
@@ -122,7 +123,7 @@ function assignLanes(items: { id: string; hireFrom: string; hireTo: string }[]) 
 }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return sriLankaToday();
 }
 
 export function RentalCalendar({

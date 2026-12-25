@@ -401,7 +401,7 @@ describe.skipIf(!runPostgres)('G26 part 1: BookOne invoices, payments and dunnin
       const sub = await subscribe(t);
       const first = await issue(sub, t);
       const second = await issue(sub, t, 7500, { start: '2026-11-01', end: '2026-12-01', issue: '2026-11-01', due: '2026-11-08' });
-      await must(h, 'admin', `SELECT public.platform_run_dunning(current_date + 400)`);
+      await must(h, 'admin', `SELECT public.platform_run_dunning(public.colombo_today() + 400)`);
       await pay(second, t, 8850);
       expect(await subStatus(sub)).toBe('suspended:billing');
       await pay(first, t, 8850);

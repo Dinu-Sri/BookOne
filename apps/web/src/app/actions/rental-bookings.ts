@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { childKey, postOperation, recordMovements } from '@bookone/ledger-core';
 import { oncePerForm } from '@/lib/operation';
 import { userMessageForError } from '@/lib/coreguard-errors';
@@ -927,7 +928,7 @@ export async function listRentalJobs(filter?: {
   status?: string;
 }): Promise<RentalJobLine[]> {
   const user = await requireTenantContext();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = sriLankaToday();
   const settings = await getRentalSettings();
   const latePerDay = Number(settings.defaultLateFeePerDay) || 0;
   return withTenantContext(user.tenantId, async () => {
@@ -1227,7 +1228,7 @@ export async function returnRentalLine(input: {
         }
         const onRentId = await fleetLocationId(user.tenantId, 'on_rent');
         const { createStockTransfer } = await import('@/app/actions/inventory');
-        const today = new Date().toISOString().slice(0, 10);
+        const today = sriLankaToday();
         const goodDestination =
           input.goodDestination === 'wash' || input.goodDestination === 'warehouse'
             ? input.goodDestination

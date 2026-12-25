@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -30,7 +31,7 @@ import {
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = sriLankaToday;
 const money = (v: number) => v.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 

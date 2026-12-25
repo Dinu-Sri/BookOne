@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAssetSetup, listAssets } from '@/app/actions/assets';
@@ -43,7 +44,7 @@ export default async function NewAssetPage({ searchParams }: { searchParams: Pro
           </Link>
         </section>
         {setup.categories.length ? (
-          <OpeningAssetForm categories={setup.categories} today={new Date().toISOString().slice(0, 10)} categoryId={category} />
+          <OpeningAssetForm categories={setup.categories} today={sriLankaToday()} categoryId={category} />
         ) : (
           <section className="ux-card">
             <p className="ux-empty">

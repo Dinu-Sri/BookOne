@@ -1,3 +1,4 @@
+import { sriLankaToday } from '../../../apps/web/src/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -55,7 +56,7 @@ vi.mock('next/navigation', () => ({
 
 const actions = (name: string) => import(`../../../apps/web/src/app/actions/${name}.ts`) as Promise<Record<string, (...args: never[]) => Promise<any>>>;
 const key = () => randomUUID();
-const today = new Date().toISOString().slice(0, 10);
+const today = sriLankaToday();
 const NIMAL = 'ZZ-TEST Nimal';
 const KUMARI = 'ZZ-TEST Kumari';
 

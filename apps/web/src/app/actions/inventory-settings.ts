@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireTenantContext } from '@bookone/auth';
@@ -60,7 +61,7 @@ export async function saveInventorySettingsFromForm(formData: FormData): Promise
       }
       if (parsed.costingMethod === 'fifo') {
         const { seedAllProductLots } = await import('@/lib/inventory-costing');
-        await seedAllProductLots(user.tenantId, new Date().toISOString().slice(0, 10));
+        await seedAllProductLots(user.tenantId, sriLankaToday());
       }
     });
   });

@@ -1,3 +1,4 @@
+import { addDays, sriLankaToday } from '@/lib/sri-lanka-day';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { accounts, and, db, eq, isNull, sql, withTenantContext } from '@bookone/db';
@@ -581,7 +582,7 @@ export function webLoyaltyPort() {
         const s = await loyaltySettings(tenantId);
         const words = filter.customer?.trim().toLowerCase();
         const until =
-          filter.expiringWithinDays === undefined ? null : new Date(Date.now() + filter.expiringWithinDays * 86_400_000).toISOString().slice(0, 10);
+          filter.expiringWithinDays === undefined ? null : addDays(sriLankaToday(), filter.expiringWithinDays);
         const items = (await customersWithPoints(tenantId))
           .filter((c) => c.points !== 0)
           .filter((c) => !words || c.name.toLowerCase().includes(words))

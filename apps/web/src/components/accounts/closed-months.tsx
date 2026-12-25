@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { closeMonth, reopenMonth, type MonthLockRow } from '@/app/actions/period-close';
@@ -15,10 +16,11 @@ function monthLabel(period: string): string {
 }
 
 /** The current month and the 23 before it, newest first. */
-function recentMonths(today = new Date()): string[] {
+function recentMonths(): string[] {
+  const [year, month] = sriLankaMonth().split('-').map(Number) as [number, number];
   const out: string[] = [];
   for (let i = 0; i < 24; i += 1) {
-    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+    const d = new Date(Date.UTC(year, month - 1 - i, 1));
     out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
   }
   return out;

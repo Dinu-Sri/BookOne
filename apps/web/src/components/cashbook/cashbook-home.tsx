@@ -9,6 +9,7 @@
  * P3 (not built): inline spreadsheet row entry — prototype later
  */
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import {
   ArrowDownLeft,
@@ -106,7 +107,7 @@ function formatRs(n: number) {
 }
 
 function todayString(): string {
-  return new Date().toISOString().slice(0, 10);
+  return sriLankaToday();
 }
 
 function shiftPeriod(period: string, delta: number): string {

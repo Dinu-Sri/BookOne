@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
@@ -3230,7 +3231,7 @@ export async function createCommercialDocumentFromForm(
     documentType,
     partyName,
     partyId: selectedPartyId,
-    issueDate: String(formData.get('issueDate') ?? new Date().toISOString().slice(0, 10)),
+    issueDate: String(formData.get('issueDate') ?? sriLankaToday()),
     dueDate: String(formData.get('dueDate') ?? ''),
     deliveryDate: String(formData.get('deliveryDate') ?? ''),
     notes: String(formData.get('notes') ?? ''),
@@ -3651,7 +3652,7 @@ export async function convertDocument(
       const result = await createCommercialDocument({
         documentType: targetType,
         partyName: party?.name ?? 'Unknown',
-        issueDate: new Date().toISOString().slice(0, 10),
+        issueDate: sriLankaToday(),
         dueDate: source.dueDate ?? '',
         notes: source.notes ?? undefined,
         sourceDocumentId: source.id,
@@ -3874,7 +3875,7 @@ export async function createReturnFromBillAction(formData: FormData): Promise<vo
   const result = await createCommercialDocument({
     documentType: 'purchase_return',
     partyName: detail.partyName,
-    issueDate: new Date().toISOString().slice(0, 10),
+    issueDate: sriLankaToday(),
     notes: `Return from ${detail.documentNumber}`,
     sourceDocumentId: sourceId,
     headerDiscount: detail.discountTotal,
@@ -3961,7 +3962,7 @@ export async function convertMultipleOrdersToInvoice(formData: FormData): Promis
     const result = await createCommercialDocument({
       documentType: 'sales_invoice',
       partyName: party?.name ?? 'Customer',
-      issueDate: new Date().toISOString().slice(0, 10),
+      issueDate: sriLankaToday(),
       sourceOrderIds: orders.map((o) => o.id),
       sourceDocumentId: orders[0].id,
       brandId: orders[0].brandId,
@@ -4475,7 +4476,7 @@ async function listPostedObligationsAsOf(
 export async function getApAgingSummary(asOfDate?: string): Promise<ApAgingSummary> {
   const asOf = asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(asOfDate)
     ? asOfDate
-    : new Date().toISOString().slice(0, 10);
+    : sriLankaToday();
   const bills = await listPostedObligationsAsOf(AP_BILL_TYPES, asOf);
   return buildAgingSummary(bills, asOf);
 }
@@ -4484,7 +4485,7 @@ export async function getApAgingSummary(asOfDate?: string): Promise<ApAgingSumma
 export async function getArAgingSummary(asOfDate?: string): Promise<ArAgingSummary> {
   const asOf = asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(asOfDate)
     ? asOfDate
-    : new Date().toISOString().slice(0, 10);
+    : sriLankaToday();
   const invoices = await listPostedObligationsAsOf(AR_INVOICE_TYPES, asOf);
   return buildAgingSummary(invoices, asOf);
 }
@@ -5024,7 +5025,7 @@ export async function getSupplierPerformance(): Promise<SupplierPerformanceRow[]
         // Fully paid — approximate on-time using updatedAt vs dueDate
         const due = b.dueDate || b.issueDate;
         const paidDay = b.updatedAt
-          ? b.updatedAt.toISOString().slice(0, 10)
+          ? sriLankaToday(b.updatedAt)
           : b.issueDate;
         if (due && paidDay <= due) a.paidOnTime += 1;
         else a.paidLate += 1;

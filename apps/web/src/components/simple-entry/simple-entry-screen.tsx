@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   ArrowDownLeft,
@@ -81,7 +82,7 @@ function paymentHintFor(code: string): PaymentMethod | undefined {
 }
 
 function todayString(): string {
-  return new Date().toISOString().slice(0, 10);
+  return sriLankaToday();
 }
 
 interface UploadedReceipt {

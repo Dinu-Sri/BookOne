@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sriLankaToday } from '../../../apps/web/src/lib/opening-stock-date';
+import { sriLankaToday } from '../../../apps/web/src/lib/sri-lanka-day';
 
 /**
  * Runs the real server actions against the pilot database, then the Sentinel over the company they wrote.

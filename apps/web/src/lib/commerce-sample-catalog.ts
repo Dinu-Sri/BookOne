@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { recordMovements } from '@bookone/ledger-core';
 import { createHash } from 'crypto';
 import sharp from 'sharp';
@@ -110,7 +111,7 @@ export async function seedSampleCatalog(opts: {
 }): Promise<{ products: number; published: number; images: number }> {
   const { tenantId } = opts;
   const { saveProductThumbWebp, storeSampleGalleryWebp } = await import('@/lib/product-image');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = sriLankaToday();
 
   // Brands
   const brandIds: string[] = [];

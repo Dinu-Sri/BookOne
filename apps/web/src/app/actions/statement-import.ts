@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { childKey } from '@bookone/ledger-core';
 import { bankLineKey } from '@/lib/bank-line-key';
 import { bankLedgerNet, signedBankAmount } from '@/lib/bank-ledger-sign';
@@ -1027,7 +1028,7 @@ async function commitOneFileBuffer(opts: {
     const multiMonth = Boolean(
       periodFrom && periodTo && periodFrom.slice(0, 7) !== periodTo.slice(0, 7),
     );
-    const period = (periodTo ?? periodFrom ?? new Date().toISOString().slice(0, 10)).slice(0, 7);
+    const period = (periodTo ?? periodFrom ?? sriLankaToday()).slice(0, 7);
 
     const warnings = [...parsed.warnings];
     if (opts.profile) {

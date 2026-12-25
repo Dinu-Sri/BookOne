@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAssetSetup, listAssets, listDisposals } from '@/app/actions/assets';
@@ -24,7 +25,7 @@ export default async function AssetPrintPage({ searchParams }: { searchParams: P
     redirect('/login?from=/assets');
   }
   await assertScreenAccess('/assets', 'read');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = sriLankaToday();
   const period = p.from || p.to ? `Bought ${p.from || 'from the start'} to ${p.to || today}` : null;
   const back = `/assets${disposalsList ? '/disposals' : ''}?${new URLSearchParams(Object.entries(p).filter(([k, v]) => k !== 'list' && v) as [string, string][])}`;
 

@@ -212,13 +212,13 @@ describe.skipIf(!runPostgres)('partner registry (102)', () => {
     await must(h, 'admin', `UPDATE partner_documents SET status = 'verified', reviewed_by = 'op' WHERE id = '${a.proof}'`);
     expect(await h.exec('admin', `UPDATE partner_payout_accounts SET status = 'verified', reviewed_by = '${o}' WHERE id = '${a.id}'`)).toMatch(/does not verify its own/);
     await must(h, 'admin', `UPDATE partner_payout_accounts SET status = 'verified', reviewed_by = 'op' WHERE id = '${a.id}'`);
-    expect(await h.scalar('admin', `SELECT (usable_from = current_date)::text FROM partner_payout_accounts WHERE id = '${a.id}'`)).toBe('true');
+    expect(await h.scalar('admin', `SELECT (usable_from = public.colombo_today())::text FROM partner_payout_accounts WHERE id = '${a.id}'`)).toBe('true');
     expect(await h.exec('admin', `UPDATE partner_payout_accounts SET account_last4 = '9999' WHERE id = '${a.id}'`)).toMatch(/never change/);
     const b = await account();
     await must(h, 'admin', `UPDATE partner_documents SET status = 'verified', reviewed_by = 'op' WHERE id = '${b.proof}'`);
     await must(h, 'admin', `UPDATE partner_payout_accounts SET status = 'verified', reviewed_by = 'op' WHERE id = '${b.id}'`);
     expect(await h.scalar('admin', `SELECT status FROM partner_payout_accounts WHERE id = '${a.id}'`)).toBe('replaced');
-    expect(await h.scalar('admin', `SELECT (usable_from - current_date)::text FROM partner_payout_accounts WHERE id = '${b.id}'`)).toBe('7');
+    expect(await h.scalar('admin', `SELECT (usable_from - public.colombo_today())::text FROM partner_payout_accounts WHERE id = '${b.id}'`)).toBe('7');
     expect(await h.exec('admin', `UPDATE partner_payout_accounts SET status = 'verified' WHERE id = '${a.id}'`)).toMatch(/cannot go from replaced/);
   });
 

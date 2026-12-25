@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import 'server-only';
 import { db, sql, withTenantContext } from '@bookone/db';
 import { DEFAULT_PLACE, NO_LOCATION, lineOutcome, summarise, type StocktakeLineInput } from '@/lib/stocktake';
@@ -18,7 +19,7 @@ async function rows<T = Row>(query: ReturnType<typeof sql>): Promise<T[]> {
   return (await db().execute(query)) as unknown as T[];
 }
 
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+const today = sriLankaToday;
 
 async function linesOf(tenantId: string, sessionId: string): Promise<(StocktakeLineInput & { excludeReason: string | null })[]> {
   const lines = await rows<Row>(sql`

@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { requireTenantContext } from '@bookone/auth';
 import { db, sql, withTenantContext } from '@bookone/db';
@@ -761,7 +762,7 @@ export async function undoStocktake(input: {
     const cfg = await getInventorySettings();
     const { oncePerForm } = await import('@/lib/operation');
     const { undoPostedStocktake } = await import('@/lib/stocktake-posting');
-    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+    const date = sriLankaToday();
     const request = { sessionId: input.sessionId, expectedVersion: input.expectedVersion, reason };
     const out = await withTenantContext(user.tenantId, () =>
       oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'stocktake_undo', request }, async () => {

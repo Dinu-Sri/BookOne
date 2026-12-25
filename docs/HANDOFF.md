@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.99.0** (departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Product version 2.99.1** ("today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
 - **Live:** https://bookone.clossyan.com runs v2.88.0 (`f19558e`), read from its sign-in page on 2026-12-23. It becomes the testing system once `app.bookone.lk` is up: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.99.1 | "Today" is the day in Sri Lanka everywhere (`lib/sri-lanka-day.ts`), never the UTC day; the date range picker's "This month"; database functions use `colombo_today()` | 116 | `CHG-20261225-sri-lankan-day.md` |
 | 2.99.0 | Departments DP1: list, setting, usual departments, a field on documents, Simple Entry and journal lines; every new income and expense line carries brand, location and department; G32, CG-D02, CG-D03. Next: DP2, reports by department, brand and location | 115 | `CHG-20261224-departments.md` |
 | 2.98.0 | P3b the reseller's daily work: New client from the Hub, packages, add-ons, people the company approves, client health and first-line tickets for resellers; VAT named with prices only while BookOne charges it; G26 part 6, G27, CG-R14 | 114 | `CHG-20261224-reseller-daily-work.md` |
 | 2.97.0 | General journal: post and reverse adjustments, never on accounts BookOne keeps itself (guard G31); help guide for companies moving in; roadmap item 18 S4 | 113 | `CHG-20261224-general-journal.md` |

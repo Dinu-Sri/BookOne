@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
@@ -360,7 +361,6 @@ export function BillingSettingsForm({ settings }: { settings: BillingSettings })
 
 // ---------- BookOne invoices and payments (P0c) ----------
 
-const todayInColombo = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 /** Every BookOne invoice: record a payment, void an unpaid one, see what dunning did. */
@@ -376,13 +376,13 @@ export function BillingInvoices({ invoices, payments, billingReady, wholesale }:
   const [payFor, setPayFor] = useState('');
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('bank_transfer');
-  const [receivedOn, setReceivedOn] = useState(todayInColombo());
+  const [receivedOn, setReceivedOn] = useState(sriLankaToday());
   const [reference, setReference] = useState('');
   const [operationKey, setOperationKey] = useState(newKey);
   const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [clearing, setClearing] = useState<PlatformPaymentRow | null>(null);
-  const [clearedOn, setClearedOn] = useState(todayInColombo());
+  const [clearedOn, setClearedOn] = useState(sriLankaToday());
 
   const open = invoices.filter((i) => i.status === 'open');
   const shown = useMemo(() => {

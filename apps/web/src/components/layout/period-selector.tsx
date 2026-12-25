@@ -8,7 +8,7 @@ import {
   NAMED_PERIOD_TOKENS,
   PERIOD_PRESETS,
   encodeCustomRange,
-  isoDate,
+  calendarDateInZone,
   isCustomToken,
   isValidMonth,
   normalizePeriodToken,
@@ -44,15 +44,15 @@ export function PeriodSelector({
   const token = normalizePeriodToken(selected ?? 'all');
   const bounds = useMemo(() => resolvePeriodBounds(token, { timeZone }), [token, timeZone]);
 
-  const [draftFrom, setDraftFrom] = useState(bounds.from ?? isoDate(new Date()));
-  const [draftTo, setDraftTo] = useState(bounds.to ?? isoDate(new Date()));
+  const [draftFrom, setDraftFrom] = useState(bounds.from ?? calendarDateInZone(new Date(), timeZone));
+  const [draftTo, setDraftTo] = useState(bounds.to ?? calendarDateInZone(new Date(), timeZone));
   const [draftPreset, setDraftPreset] = useState(token);
 
   useEffect(() => {
     if (!open) return;
     const b = resolvePeriodBounds(token, { timeZone });
-    setDraftFrom(b.from ?? isoDate(new Date()));
-    setDraftTo(b.to ?? isoDate(new Date()));
+    setDraftFrom(b.from ?? calendarDateInZone(new Date(), timeZone));
+    setDraftTo(b.to ?? calendarDateInZone(new Date(), timeZone));
     setDraftPreset(token);
   }, [open, token, timeZone]);
 

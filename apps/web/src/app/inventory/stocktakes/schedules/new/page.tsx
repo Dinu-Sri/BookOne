@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { redirect } from 'next/navigation';
 import { getStocktakeFormData } from '@/app/actions/stocktakes';
 import { getTenantInfo } from '@/app/actions/workspace';
@@ -8,7 +9,6 @@ import { assertScreenAccess } from '@/lib/access';
 
 export const metadata = { title: 'Schedule counts' };
 
-const colomboToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
 
 export default async function NewStocktakeSchedulePage() {
   let tenant;
@@ -32,7 +32,7 @@ export default async function NewStocktakeSchedulePage() {
           </div>
         </header>
         <div className="ux-split">
-          <ScheduleForm places={data.locations} categories={data.categories} today={colomboToday()} />
+          <ScheduleForm places={data.locations} categories={data.categories} today={sriLankaToday()} />
           <ScheduleGuide />
         </div>
       </div>

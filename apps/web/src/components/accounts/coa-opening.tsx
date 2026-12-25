@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/bookone-ui';
@@ -34,7 +35,7 @@ export function CoaOpening({
   const router = useRouter();
   const posting = accounts.filter((row) => row.isGroup !== '1');
   const needsParty = new Set(posting.filter((row) => row.needsParty).map((row) => row.code));
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => sriLankaToday());
   const [lines, setLines] = useState<Line[]>([{ id: newId(), accountCode: posting[0]?.code ?? '', partyId: '', debit: '', credit: '' }]);
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);

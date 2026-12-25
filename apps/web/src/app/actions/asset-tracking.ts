@@ -5,6 +5,7 @@
  * brands posts the zero-net brand transfer entry through ledger-core; owner decision 2026-12-10), assign and return with the
  * custodian's signature on their phone, and the asset's history. Guard G18 and checks CG-F08 / CG-F09 keep these right.
  */
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -28,7 +29,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date.');
 const key = z.string().min(16).max(80);
 const uuid = z.string().uuid();
 const SIGNING_DAYS = 7;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = sriLankaToday;
 
 async function writer() {
   await assertPermission('assets.register.write', 'write');

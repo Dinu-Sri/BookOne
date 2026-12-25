@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getVerificationRound } from '@/app/actions/asset-verification';
@@ -22,7 +23,7 @@ export default async function VerificationReportPage({ params }: { params: Promi
   if (!view) notFound();
   const s = view.summary;
   const differences = view.items.filter(isDifference);
-  const printed = new Date().toISOString().slice(0, 10);
+  const printed = sriLankaToday();
 
   return (
     <div className="tax-invoice-print-root">

@@ -69,8 +69,8 @@ export function isoDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export function calendarDateInZone(now: Date, timeZone?: string): string {
-  if (!timeZone) return isoDate(now);
+/** The day of a moment, in Sri Lanka unless the company has another time zone. */
+export function calendarDateInZone(now: Date, timeZone = 'Asia/Colombo'): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sriLankaToday } from '../../../apps/web/src/lib/opening-stock-date';
+import { sriLankaToday } from '../../../apps/web/src/lib/sri-lanka-day';
 
 /**
  * What every ledger writer posts, kept as a snapshot (guide Step 7: no behaviour change while the writers move to ledger-core).

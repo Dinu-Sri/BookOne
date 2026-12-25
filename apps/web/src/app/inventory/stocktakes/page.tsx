@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { listStocktakeSchedules } from '@/app/actions/stocktake-schedules';
@@ -21,7 +22,6 @@ const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: 'scheduled', label: 'Scheduled', empty: 'No count is scheduled. Schedule counts to be reminded when one is due.' },
 ];
 
-const colomboToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
 
 export default async function StocktakesPage({ searchParams }: { searchParams: Promise<{ tab?: string; campaign?: string }> }) {
   const { tab: raw, campaign: campaignId } = await searchParams;
@@ -34,7 +34,7 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
   } catch {
     redirect('/login?from=/inventory/stocktakes');
   }
-  const today = colomboToday();
+  const today = sriLankaToday();
   const overdue = schedules.filter((s) => s.due === 'overdue').length;
   const dueNow = schedules.filter((s) => s.due === 'overdue' || s.due === 'due' || s.due === 'soon').length;
   // A campaign (several places counted together) shows its counts in every state, in one list.

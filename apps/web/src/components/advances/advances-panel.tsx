@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Card } from '@/components/ui/bookone-ui';
@@ -59,14 +60,14 @@ export function AdvancesPanel({
   const [kind, setKind] = useState<AdvanceKind>('customer');
   const [partyId, setPartyId] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => sriLankaToday());
   const [cashCode, setCashCode] = useState(cashAccounts[0]?.code ?? '');
   const [withVat, setWithVat] = useState(vatRate > 0 ? 'yes' : 'no');
   const vatApplies = kind === 'customer' && vatRate > 0;
   const [applyId, setApplyId] = useState('');
   const [applyAmount, setApplyAmount] = useState('');
   const [applyKind, setApplyKind] = useState<'apply' | 'refund' | 'expense_settle' | 'return_cash'>('apply');
-  const [applyDate, setApplyDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [applyDate, setApplyDate] = useState(() => sriLankaToday());
   const [expenseCode, setExpenseCode] = useState(expenseAccounts.some((a) => a.code === '6800') ? '6800' : (expenseAccounts[0]?.code ?? ''));
   const [applyCash, setApplyCash] = useState(cashAccounts[0]?.code ?? '');
   const [documentId, setDocumentId] = useState('');

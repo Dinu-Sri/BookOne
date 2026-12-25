@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { assertPermission } from '@/lib/access';
@@ -171,7 +172,7 @@ export async function withdrawLinkAction(fd: FormData): Promise<Result> {
 export async function leaveLinkAction(fd: FormData): Promise<Result> {
   return run(async () => {
     const day = await leaveLink({ ...(await linkSide(fd)), linkId: field(fd, 'linkId'), reason: field(fd, 'reason') });
-    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    const today = sriLankaToday();
     return { message: day > today ? `It ends on ${day}, with the billing period.` : 'Ended.' };
   });
 }

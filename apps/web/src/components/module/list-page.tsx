@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Badge, Button, Card, type Tone } from '@/components/ui/bookone-ui';
@@ -119,7 +120,7 @@ export function formatLKR2(value: number) {
 }
 
 export function todayString() {
-  return new Date().toISOString().slice(0, 10);
+  return sriLankaToday();
 }
 
 export function FormPageShell({

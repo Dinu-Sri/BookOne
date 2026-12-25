@@ -5,6 +5,7 @@
  * (a random code behind /a/<code>, sign-in required), a new label when the old one is damaged (the old code is retired but
  * still opens the asset), finding an asset from a scan, and the data printed on labels. Nothing here posts to the books.
  */
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireTenantContext } from '@bookone/auth';
@@ -24,7 +25,7 @@ const fail = (error: unknown): { ok: false; error: string } => ({
 });
 const key = z.string().min(16).max(80);
 const uuid = z.string().uuid();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = sriLankaToday;
 const MAX_FILES = 10;
 
 async function writer() {

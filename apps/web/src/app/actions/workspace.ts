@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import {
   db,
   accounts,
@@ -486,7 +487,7 @@ function formatLKR(value: number, compact = false): string {
 }
 
 function currentPeriod(): string {
-  return new Date().toISOString().slice(0, 7);
+  return sriLankaMonth();
 }
 
 /** @deprecated prefer resolvePeriodBounds — kept for month-only callers */

@@ -31,7 +31,7 @@ export async function Shell({ shop, ctx, children }: { shop: Shop; ctx: CallCont
   const categories = facets(await listProducts(ctx))
     .categories.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, NAV_CATEGORIES);
-  const year = new Date().getFullYear();
+  const year = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' }).slice(0, 4));
 
   const navLinks = (
     <>

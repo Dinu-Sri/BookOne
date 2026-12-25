@@ -1,3 +1,4 @@
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { listAssets, previewDepreciation } from '@/app/actions/assets';
@@ -17,7 +18,7 @@ export default async function RunDepreciationPage({ searchParams }: { searchPara
   let month = raw ?? '';
   try {
     // Without a month in the link, open the next month that is due (or this month when nothing is).
-    if (!/^\d{4}-\d{2}$/.test(month)) month = (await listAssets()).nextMonth ?? new Date().toISOString().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) month = (await listAssets()).nextMonth ?? sriLankaMonth();
     [tenant, preview] = await Promise.all([getTenantInfo(), previewDepreciation(month)]);
   } catch {
     redirect('/login?from=/assets/depreciation');

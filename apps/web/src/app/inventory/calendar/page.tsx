@@ -1,3 +1,4 @@
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import { redirect } from 'next/navigation';
 import { listRentalCalendar } from '@/app/actions/rental-bookings';
 import { listProducts } from '@/app/actions/inventory';
@@ -19,10 +20,9 @@ export default async function InventoryCalendarPage({
   searchParams?: Promise<{ month?: string; productId?: string; view?: string }> | { month?: string; productId?: string; view?: string };
 }) {
   const sp = (await searchParams) ?? {};
-  const now = new Date();
   const month = sp.month && /^\d{4}-\d{2}$/.test(sp.month)
     ? sp.month
-    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    : sriLankaMonth();
   const { from, to } = monthBounds(month);
   const productId = sp.productId || null;
   const view = sp.view === 'month' || sp.view === 'list' ? sp.view : 'timeline';

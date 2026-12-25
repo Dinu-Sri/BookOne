@@ -1,3 +1,4 @@
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import { listCashbookRows } from '@/app/actions/cashbook';
 import { CashbookHomeClient } from '@/components/cashbook/cashbook-home';
 import type { BookDomain } from '@/lib/entity-kind';
@@ -16,7 +17,7 @@ export default async function CashbookPage({
   const domainParam = searchParams?.domain;
   const bookDomain: BookDomain | null =
     domainParam === 'personal' || domainParam === 'business' ? domainParam : null;
-  const period = searchParams?.period ?? new Date().toISOString().slice(0, 7);
+  const period = searchParams?.period ?? sriLankaMonth();
 
   const data = await listCashbookRows({ bookDomain, period });
 

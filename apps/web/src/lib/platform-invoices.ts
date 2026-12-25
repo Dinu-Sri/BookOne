@@ -213,7 +213,7 @@ function invoiceRow(r: Record<string, unknown>): PlatformInvoiceRow {
 
 const INVOICE_COLUMNS = (sql: ReturnType<typeof sqlp>) => sql`
   i.*, t.name AS tenant_name, bt.name AS billing_name,
-  CASE WHEN i.status = 'open' THEN current_date - i.due_date END AS days_overdue,
+  CASE WHEN i.status = 'open' THEN public.colombo_today() - i.due_date END AS days_overdue,
   (SELECT e.step FROM platform_dunning_events e WHERE e.invoice_id = i.id ORDER BY e.created_at DESC, e.days_overdue DESC LIMIT 1) AS last_step`;
 
 export async function listPlatformInvoices(filter: { tenantId?: string } = {}): Promise<PlatformInvoiceRow[]> {
@@ -346,8 +346,8 @@ export async function issueSubscriptionInvoice(input: {
   if (!billing) throw new Error('Choose the billing company first (Control Room → Billing → Settings).');
   const sql = sqlp();
   const [sub] = await sql`
-    SELECT s.id, s.tenant_id, s.status, s.billing_period, s.billing_owner, t.name AS tenant_name, current_date::text AS today,
-           GREATEST(current_date, (SELECT max(i.period_end) FROM platform_invoices i
+    SELECT s.id, s.tenant_id, s.status, s.billing_period, s.billing_owner, t.name AS tenant_name, public.colombo_today()::text AS today,
+           GREATEST(public.colombo_today(), (SELECT max(i.period_end) FROM platform_invoices i
                                     WHERE i.subscription_id = s.id AND i.kind = 'subscription' AND i.status <> 'void'))::text AS next_start
       FROM platform_subscriptions s JOIN tenants t ON t.id = s.tenant_id
      WHERE s.id = ${input.subscriptionId}::uuid`;
@@ -429,7 +429,7 @@ export async function issueSubscriptionInvoice(input: {
   if (orphan) {
     documentId = String(orphan.id);
   } else {
-    const [due] = await sql`SELECT (current_date + ${settings.paymentTermsDays}::int)::text AS d`;
+    const [due] = await sql`SELECT (public.colombo_today() + ${settings.paymentTermsDays}::int)::text AS d`;
     const actor = await billingActor(billing, input.actorUserId);
     const { createCommercialDocumentWithUser } = await import('@/app/actions/commercial-docs');
     const posted = await withTenantContext(billing, () =>
@@ -516,7 +516,7 @@ export async function choosePlan(input: { tenantId: string; period: 'month' | 'y
   const sql = sqlp();
   const [sub] = await sql`
     SELECT s.id, s.status, s.status_reason, s.billing_owner, s.trial_ends_at, (s.trial_ends_at AT TIME ZONE 'Asia/Colombo')::date::text AS trial_end_day,
-           current_date::text AS today
+           public.colombo_today()::text AS today
       FROM platform_subscriptions s WHERE s.id = public.tenant_subscription_id(${input.tenantId}::uuid)`;
   if (!sub) throw new Error('This company has no subscription.');
   const status = String(sub.status);
@@ -547,7 +547,7 @@ export async function aiPackOptions(): Promise<AiPackOption[]> {
       FROM platform_products p
       JOIN LATERAL (
         SELECT id, amount FROM platform_prices
-         WHERE product_code = p.code AND audience = 'public' AND period = 'once' AND effective_from <= current_date
+         WHERE product_code = p.code AND audience = 'public' AND period = 'once' AND effective_from <= public.colombo_today()
          ORDER BY effective_from DESC LIMIT 1
       ) pr ON true
      WHERE p.kind = 'ai_pack' AND coalesce(p.credits, 0) > 0
@@ -575,7 +575,7 @@ export async function issueAiCreditInvoice(input: {
   if (input.tenantId === billing) throw new Error('The billing company does not invoice itself.');
   const sql = sqlp();
   const [sub] = await sql`
-    SELECT s.id, s.status, t.name AS tenant_name, current_date::text AS today
+    SELECT s.id, s.status, t.name AS tenant_name, public.colombo_today()::text AS today
       FROM platform_subscriptions s, tenants t
      WHERE s.id = public.tenant_subscription_id(${input.tenantId}::uuid) AND t.id = ${input.tenantId}::uuid`;
   if (!sub) throw new Error('This company has no BookOne subscription. Contact BookOne.');
@@ -612,7 +612,7 @@ export async function issueAiCreditInvoice(input: {
     documentId = String(orphan.id);
   } else {
     const [vat] = await sql`SELECT vat_registered FROM sales_settings WHERE tenant_id = ${billing}::uuid LIMIT 1`;
-    const [due] = await sql`SELECT (current_date + ${settings.paymentTermsDays}::int)::text AS d`;
+    const [due] = await sql`SELECT (public.colombo_today() + ${settings.paymentTermsDays}::int)::text AS d`;
     const actor = await billingActor(billing, input.asOperator ? input.actorUserId : null);
     const { createCommercialDocumentWithUser } = await import('@/app/actions/commercial-docs');
     const posted = await withTenantContext(billing, () =>
@@ -719,7 +719,7 @@ export async function voidPlatformInvoice(input: { invoiceId: string; reason: st
   if (inv.status !== 'open') throw new Error('Only an unpaid invoice can be voided.');
   if (toCents(inv.paidAmount) !== 0n) throw new Error('This invoice has payments: refund them first.');
   const { createCommercialDocumentWithUser } = await import('@/app/actions/commercial-docs');
-  const [today] = await sqlp()`SELECT current_date::text AS d`;
+  const [today] = await sqlp()`SELECT public.colombo_today()::text AS d`;
   const credited = await withTenantContext(inv.billingTenantId, () =>
     createCommercialDocumentWithUser(
       {
@@ -894,7 +894,7 @@ export async function runInvoicingOnce(): Promise<{ renewals: number; dunning: n
   try {
     const settings = await invoiceSettings();
     if (settings.billingTenantId) {
-      const due = await sqlp()`SELECT subscription_id, period_start::text AS period_start FROM public.platform_due_renewals(current_date, 0)`;
+      const due = await sqlp()`SELECT subscription_id, period_start::text AS period_start FROM public.platform_due_renewals(public.colombo_today(), 0)`;
       for (const row of due) {
         try {
           await issueSubscriptionInvoice({ subscriptionId: String(row.subscription_id), periodStart: String(row.period_start), actorUserId: null });
@@ -904,7 +904,7 @@ export async function runInvoicingOnce(): Promise<{ renewals: number; dunning: n
         }
       }
     }
-    const [d] = await sqlp()`SELECT public.platform_run_dunning(current_date) AS n`;
+    const [d] = await sqlp()`SELECT public.platform_run_dunning(public.colombo_today()) AS n`;
     return { renewals, dunning: Number(d?.n ?? 0), failures };
   } catch (error) {
     if (missingTable(error)) return { renewals, dunning: 0, failures };

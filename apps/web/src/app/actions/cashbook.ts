@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaMonth, sriLankaToday } from '@/lib/sri-lanka-day';
 import { requireTenantContext } from '@bookone/auth';
 import {
   accounts,
@@ -168,7 +169,7 @@ export async function listCashbookRows(opts?: {
   });
   const entityKind = parseEntityKind(t?.entityKind);
   const domain = resolveBookDomain(entityKind, opts?.bookDomain ?? null);
-  const period = opts?.period ?? new Date().toISOString().slice(0, 7);
+  const period = opts?.period ?? sriLankaMonth();
   const limit = opts?.limit ?? 100;
 
   return queryDomain(
@@ -201,7 +202,7 @@ export async function listYearDomainTotals(opts?: {
     return row;
   });
   const entityKind = parseEntityKind(t?.entityKind);
-  const year = opts?.year ?? new Date().getFullYear();
+  const year = opts?.year ?? Number(sriLankaToday().slice(0, 4));
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
 

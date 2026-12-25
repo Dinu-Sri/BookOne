@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { writeDeniedMessage } from '@/lib/access';
 import { z } from 'zod';
@@ -141,7 +142,7 @@ export async function createStudioDraft(formData: FormData): Promise<
     }
 
     const best = inspection.sheets[0];
-    const period = (best?.dateTo ?? best?.dateFrom ?? new Date().toISOString().slice(0, 10)).slice(
+    const period = (best?.dateTo ?? best?.dateFrom ?? sriLankaToday()).slice(
       0,
       7,
     );
@@ -633,7 +634,7 @@ export async function commitStudioImport(formData: FormData): Promise<
     const period = (
       transform.totals.periodTo ??
       transform.totals.periodFrom ??
-      new Date().toISOString().slice(0, 10)
+      sriLankaToday()
     ).slice(0, 7);
 
     const lineCount = await withTenantContext(user.tenantId, async () => {

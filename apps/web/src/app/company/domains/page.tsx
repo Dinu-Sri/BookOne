@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { redirect } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { createCompanyDomain, listCompanyDomains, verifyCompanyDomain } from '@/app/actions/company-domains';
@@ -55,7 +56,7 @@ export default async function CompanyDomainsPage() {
                         <strong>{domain.domain}</strong>
                         <span>
                           {verified && domain.verifiedAt
-                            ? `Verified ${domain.verifiedAt.toISOString().slice(0, 10)}`
+                            ? `Verified ${sriLankaToday(domain.verifiedAt)}`
                             : 'Add the record below at your domain provider, then check.'}
                         </span>
                       </div>

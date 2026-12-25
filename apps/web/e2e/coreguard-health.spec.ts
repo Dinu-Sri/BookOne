@@ -1,4 +1,5 @@
 /** Control Room → Health check on the real app (guide Step 5). The worker is played by its own database functions. */
+import { addDays, sriLankaToday } from '../src/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -105,7 +106,7 @@ test('a super admin follows a finding: red, acknowledged and still red, rechecke
   await expect(page.getByRole('heading', { name: 'What was found' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Link waiver' })).toHaveCount(0);
 
-  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const day = (offset: number) => addDays(sriLankaToday(), offset);
   writeFileSync(waiverFile, `- **Applies to:** CG-A02
 - **Reason:** browser test
 - **Approved by:** Test Owner, ${day(-1)}

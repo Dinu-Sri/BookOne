@@ -1,3 +1,4 @@
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import { listCashbookRows, listYearDomainTotals } from '@/app/actions/cashbook';
 import { CashbookSummaryClient } from '@/components/cashbook/cashbook-summary-client';
 import { requireEntityTenant } from '@/lib/require-entity-shell';
@@ -8,8 +9,8 @@ export default async function CashbookSummaryPage() {
     loginFrom: '/cashbook/summary',
   });
 
-  const period = new Date().toISOString().slice(0, 7);
-  const year = new Date().getFullYear();
+  const period = sriLankaMonth();
+  const year = Number(period.slice(0, 4));
   const personalMonth = await listCashbookRows({ bookDomain: 'personal', period });
   const businessMonth =
     tenant.entityKind === 'sole_prop'

@@ -1,5 +1,6 @@
 'use client';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { FileSpreadsheet, Loader2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -10,7 +11,6 @@ import { withFormPending } from '@/components/ui/form-busy';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { PagedTable } from '@/components/ui/paged-table';
 import { SelectField } from '@/components/ui/select-field';
-import { sriLankaToday } from '@/lib/opening-stock-date';
 import { IMPORT_FIELDS, isKnownUnit, type ImportColumns, type ImportField } from '@/lib/product-import';
 import { productUnitLabel } from '@/lib/product-units';
 import { formatDisplayDate } from '@/lib/cashbook-prefs';

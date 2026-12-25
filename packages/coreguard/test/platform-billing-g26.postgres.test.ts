@@ -79,7 +79,7 @@ describe.skipIf(!runPostgres)('G26 parts 1 and 7: the licence, prices and subscr
       expect(
         await h.exec(
           'admin',
-          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','month',8000,current_date + 30)`,
+          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','month',8000,public.colombo_today() + 30)`,
         ),
       ).toBeNull();
     });
@@ -87,7 +87,7 @@ describe.skipIf(!runPostgres)('G26 parts 1 and 7: the licence, prices and subscr
       expect(
         await h.exec(
           'admin',
-          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','month',6000,current_date - 1)`,
+          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','month',6000,public.colombo_today() - 1)`,
         ),
       ).toMatch(G26);
     });
@@ -95,7 +95,7 @@ describe.skipIf(!runPostgres)('G26 parts 1 and 7: the licence, prices and subscr
       expect(
         await h.exec(
           'admin',
-          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('ai_pack_small','wholesale','once',800,current_date + 1)`,
+          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('ai_pack_small','wholesale','once',800,public.colombo_today() + 1)`,
         ),
       ).toMatch(G26);
     });
@@ -103,13 +103,13 @@ describe.skipIf(!runPostgres)('G26 parts 1 and 7: the licence, prices and subscr
       expect(
         await h.exec(
           'admin',
-          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('ai_pack_small','public','month',800,current_date + 1)`,
+          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('ai_pack_small','public','month',800,public.colombo_today() + 1)`,
         ),
       ).toMatch(G26);
       expect(
         await h.exec(
           'admin',
-          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','once',800,current_date + 1)`,
+          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','once',800,public.colombo_today() + 1)`,
         ),
       ).toMatch(G26);
     });
@@ -117,7 +117,7 @@ describe.skipIf(!runPostgres)('G26 parts 1 and 7: the licence, prices and subscr
       expect(
         await h.exec(
           'admin',
-          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','year',-1,current_date + 1)`,
+          `INSERT INTO platform_prices(product_code,audience,period,amount,effective_from) VALUES ('licence','public','year',-1,public.colombo_today() + 1)`,
         ),
       ).not.toBeNull();
     });

@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSalesSettings, saveSalesSettingsFromForm } from '@/app/actions/sales-settings';
@@ -44,7 +45,7 @@ function example(prefix: string, postfix: string, pad: number, reset: string) {
     postfix,
     pad,
     reset: reset === 'yearly' || reset === 'never' ? reset : 'monthly',
-    date: new Date().toISOString().slice(0, 10),
+    date: sriLankaToday(),
     sequence: 1,
   });
 }

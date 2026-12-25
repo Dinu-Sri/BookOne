@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getVerificationOverview } from '@/app/actions/asset-verification';
@@ -19,7 +20,6 @@ const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: 'due', label: 'Due', empty: 'No asset is due for verification.' },
 ];
 
-const colomboToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
 
 export default async function AssetVerificationPage({ searchParams }: { searchParams: Promise<{ tab?: string; all?: string }> }) {
   const { tab: raw, all: showAll } = await searchParams;
@@ -32,7 +32,7 @@ export default async function AssetVerificationPage({ searchParams }: { searchPa
     redirect('/login?from=/assets/verification');
   }
   await assertScreenAccess('/assets', 'read');
-  const today = colomboToday();
+  const today = sriLankaToday();
   const open = data.rounds.filter((r) => r.status === 'counting' || r.status === 'review');
   const due = data.assets.filter((a) => a.due);
   const late = open.filter((r) => r.overdue).length;

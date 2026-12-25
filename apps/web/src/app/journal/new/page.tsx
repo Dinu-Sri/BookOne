@@ -1,10 +1,10 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { redirect } from 'next/navigation';
 import { journalFormData } from '@/app/actions/general-journal';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { JournalEntryForm } from '@/components/journal/journal-entry-form';
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { assertScreenAccess, jobCanWrite } from '@/lib/access';
-import { sriLankaToday } from '@/lib/opening-stock-date';
 
 export default async function NewJournalEntryPage() {
   let tenant;

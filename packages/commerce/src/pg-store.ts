@@ -1633,8 +1633,8 @@ export class PostgresCommerceStore implements CommerceStore {
     const rows = await db()
       .select({
         productId: businessDocumentLines.productId,
-        d30: sql<string>`coalesce(sum(case when ${businessDocuments.issueDate} >= to_char(now() - interval '30 days', 'YYYY-MM-DD') then ${businessDocumentLines.quantity} end), 0)`,
-        d90: sql<string>`coalesce(sum(case when ${businessDocuments.issueDate} >= to_char(now() - interval '90 days', 'YYYY-MM-DD') then ${businessDocumentLines.quantity} end), 0)`,
+        d30: sql<string>`coalesce(sum(case when ${businessDocuments.issueDate} >= to_char(now() AT TIME ZONE 'Asia/Colombo' - interval '30 days', 'YYYY-MM-DD') then ${businessDocumentLines.quantity} end), 0)`,
+        d90: sql<string>`coalesce(sum(case when ${businessDocuments.issueDate} >= to_char(now() AT TIME ZONE 'Asia/Colombo' - interval '90 days', 'YYYY-MM-DD') then ${businessDocumentLines.quantity} end), 0)`,
         all: sql<string>`coalesce(sum(${businessDocumentLines.quantity}), 0)`,
       })
       .from(businessDocumentLines)

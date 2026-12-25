@@ -2,6 +2,11 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.43.1
+
+- Database functions take "today" from Sri Lanka instead of the UTC clock (migration `116_sri_lankan_day.sql`, roadmap item 22): the price guard `trg_g26_prices`, trials, extra companies, renewals, overdue days, reminders, partner roles and payout accounts. From 00:00 to 05:30 in Sri Lanka the UTC day is the day before.
+- No check, severity or tolerance changes. Test: `sri-lanka-day.postgres.test.ts`.
+
 ## 2.43.0
 
 - Guard **G32**: departments (migration `115_departments.sql`, docs/DEPARTMENTS_DESIGN.md, roadmap item 14, release DP1). A department goes on income and expense lines only, belongs to the same company, is in use when posted and stays afterwards. One level of sub-departments; archived, never deleted.

@@ -6,6 +6,7 @@
  * Staging remains bank_statement_*; this module is recon state.
  */
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { bankLineKey } from '@/lib/bank-line-key';
 import { bankLedgerNet, signedBankAmount } from '@/lib/bank-ledger-sign';
 import { userMessageForError } from '@/lib/coreguard-errors';
@@ -245,7 +246,7 @@ function normalizePeriodFromDates(
   allDates?: string[],
 ): { periodFrom: string; periodTo: string } {
   let periodFrom =
-    minD || fallbackFrom || new Date().toISOString().slice(0, 10);
+    minD || fallbackFrom || sriLankaToday();
   let periodTo = maxD || fallbackTo || periodFrom;
   if (periodFrom && periodTo && periodFrom.slice(0, 7) !== periodTo.slice(0, 7)) {
     const months =

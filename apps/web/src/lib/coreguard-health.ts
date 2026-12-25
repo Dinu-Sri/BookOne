@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import 'server-only';
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -227,7 +228,7 @@ function goldenCompanies() {
 /** Waiver files of this build (docs/coreguard/waivers/CGW-NNNN.md) that may be used for this check today. */
 export function usableWaivers(checkId: string): Waiver[] {
   const dir = path.join(REPO_ROOT, 'docs/coreguard/waivers');
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+  const today = sriLankaToday();
   try {
     return readdirSync(dir)
       .filter((f) => /^CGW-\d{4}\.md$/.test(f))

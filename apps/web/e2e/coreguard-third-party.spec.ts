@@ -1,4 +1,5 @@
 /** Someone else pays a customer's invoice, and the credit goes back to who paid (guide Step 8, BR-2), on the real app. */
+import { sriLankaToday } from '../src/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
@@ -15,7 +16,7 @@ test.skip(!owner.email || !databaseUrl || !tenantId, 'BLOCKED: browser seed env 
 
 let sql: postgres.Sql;
 let userId = '';
-const today = new Date().toISOString().slice(0, 10);
+const today = sriLankaToday();
 const customer = { id: randomUUID(), name: 'Spec Daughter Ltd' };
 const parent = { id: randomUUID(), name: 'Spec Parent PLC' };
 const invoice = randomUUID();

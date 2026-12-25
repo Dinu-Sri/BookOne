@@ -140,10 +140,10 @@ export type BillingSettings = { trialDays: number; vatRateBp: number };
 export async function listPrices(): Promise<PriceRow[]> {
   const rows = await sqlp()`
     SELECT p.id, p.product_code, pr.kind, p.audience, p.period, p.amount::text AS amount, p.effective_from, p.note, p.created_at,
-           CASE WHEN p.effective_from > current_date THEN 'upcoming'
+           CASE WHEN p.effective_from > public.colombo_today() THEN 'upcoming'
                 WHEN p.effective_from = (SELECT max(q.effective_from) FROM platform_prices q
                                           WHERE q.product_code = p.product_code AND q.audience = p.audience
-                                            AND q.period = p.period AND q.effective_from <= current_date) THEN 'current'
+                                            AND q.period = p.period AND q.effective_from <= public.colombo_today()) THEN 'current'
                 ELSE 'past' END AS standing
       FROM platform_prices p JOIN platform_products pr ON pr.code = p.product_code
      ORDER BY pr.sort_order, p.audience DESC, p.period, p.effective_from DESC`;
@@ -189,7 +189,7 @@ export async function addPrice(input: {
   } else if (input.period !== 'month' && input.period !== 'year') {
     throw new Error('The licence and add-ons are priced by the month or by the year.');
   }
-  const [today] = await sqlp()`SELECT current_date::text AS d`;
+  const [today] = await sqlp()`SELECT public.colombo_today()::text AS d`;
   if (input.effectiveFrom < String(today?.d ?? '')) throw new Error('A new price starts today or later, never in the past.');
   const [clash] = await sqlp()`
     SELECT 1 FROM platform_prices
@@ -369,7 +369,7 @@ export async function setTrialEnd(input: { subscriptionId: string; endsOn: strin
   const [current] = await sqlp()`SELECT tenant_id, status FROM platform_subscriptions WHERE id = ${input.subscriptionId}::uuid`;
   if (!current) throw new Error('Subscription not found.');
   if (String(current.status) !== 'trial') throw new Error('Only a running trial can be extended.');
-  const [today] = await sqlp()`SELECT current_date::text AS d`;
+  const [today] = await sqlp()`SELECT public.colombo_today()::text AS d`;
   if (input.endsOn < String(today?.d ?? '')) throw new Error('The trial cannot end in the past.');
   // The trial ends at the end of that day in Sri Lanka.
   await sqlp()`

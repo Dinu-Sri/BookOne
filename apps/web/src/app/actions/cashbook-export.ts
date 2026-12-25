@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import { requireTenantContext } from '@bookone/auth';
 import {
   db,
@@ -34,7 +35,7 @@ export async function exportCashbookCsv(opts?: {
     });
     const entityKind = parseEntityKind(t?.entityKind);
     const domain = resolveBookDomain(entityKind, opts?.bookDomain ?? null);
-    const period = opts?.period ?? new Date().toISOString().slice(0, 7);
+    const period = opts?.period ?? sriLankaMonth();
 
     const raw = await withTenantContext(user.tenantId, async () => {
       const conditions = [

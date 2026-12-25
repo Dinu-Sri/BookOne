@@ -76,7 +76,7 @@ describe.skipIf(!runPostgres)('G27: support partners and tickets (107)', () => {
     expect(await linkStatus(second.id)).toBe('withdrawn');
     expect(await h.scalar('admin', `SELECT (ends_on IS NULL)::text FROM support_links WHERE id = '${first.id}'`)).toBe('true');
     const third = await link(h, c, q);
-    await plant(h, `UPDATE support_links SET starts_on = current_date - 1 WHERE id = '${third.id}'; UPDATE support_links SET ends_on = current_date - 1 WHERE id = '${first.id}';`);
+    await plant(h, `UPDATE support_links SET starts_on = public.colombo_today() - 1 WHERE id = '${third.id}'; UPDATE support_links SET ends_on = public.colombo_today() - 1 WHERE id = '${first.id}';`);
     await must(h, 'admin', `SELECT support_sweep()`);
     expect([await linkStatus(first.id), await linkStatus(third.id)]).toEqual(['ended', 'active']);
     expect(await col(t, `partner_id = '${q.id}' AND handler = 'partner'`)).toBe('true');

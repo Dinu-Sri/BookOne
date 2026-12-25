@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { platformSql } from '@bookone/db';
@@ -88,7 +89,7 @@ export async function listTerms(): Promise<TermsRow[]> {
     const rows = await sqlp()`SELECT * FROM programme_terms ORDER BY role, version DESC`;
     const current = new Set<string>();
     const seen = new Set<string>();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sriLankaToday();
     for (const r of rows) {
       const role = String(r.role);
       if (!seen.has(role) && (day(r.effective_from) ?? '') <= today) {

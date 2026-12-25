@@ -49,6 +49,7 @@ import { columnInScope, currentDimensionScope } from '@/lib/dimension-scope';
 import {
   normalizePeriodToken,
   previousPeriodToken,
+  calendarDateInZone,
   resolvePeriodBounds,
   type PeriodBounds,
 } from '@/lib/period-range';
@@ -227,7 +228,7 @@ export async function getBusinessOverview(input?: {
   const currency = tenant.baseCurrency || 'LKR';
   const selected = normalizePeriodToken(input?.period ?? 'mtd');
   const bounds = resolvePeriodBounds(selected, { timeZone: timezone });
-  const todayIso = resolvePeriodBounds('today', { timeZone: timezone }).to ?? new Date().toISOString().slice(0, 10);
+  const todayIso = calendarDateInZone(new Date(), timezone);
   const asOf = asOfDate(bounds, todayIso);
   const compareOn = input?.compare !== '0';
   const previous = compareOn

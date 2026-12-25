@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { centsToString, chartOfAccountsForEntity, classifiedSeedValues, toCents } from '@bookone/accounting';
@@ -428,7 +429,7 @@ export async function incorporateSoleToCompany(input: {
     const slug = await uniqueTenantSlug(companyName);
     const modules = modulesForEntityKind('company', 'full');
     const coa = chartOfAccountsForEntity('company');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sriLankaToday();
 
     // Capture business balances while still on sole tenant context
     const balances = await businessDomainBalances(soleTenantId);

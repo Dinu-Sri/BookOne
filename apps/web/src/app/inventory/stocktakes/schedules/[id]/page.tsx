@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { notFound, redirect } from 'next/navigation';
 import { listStocktakeSchedules } from '@/app/actions/stocktake-schedules';
 import { getStocktakeFormData } from '@/app/actions/stocktakes';
@@ -9,7 +10,6 @@ import { assertScreenAccess } from '@/lib/access';
 
 export const metadata = { title: 'Edit schedule' };
 
-const colomboToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
 
 export default async function EditStocktakeSchedulePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,7 +37,7 @@ export default async function EditStocktakeSchedulePage({ params }: { params: Pr
           </div>
         </header>
         <div className="ux-split">
-          <ScheduleForm schedule={schedule} places={data.locations} categories={data.categories} today={colomboToday()} />
+          <ScheduleForm schedule={schedule} places={data.locations} categories={data.categories} today={sriLankaToday()} />
           <ScheduleGuide />
         </div>
       </div>

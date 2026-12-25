@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { acceptNewTerms, currentTerms, hubPartner } from '@/lib/partners';
@@ -94,7 +95,7 @@ export async function moveToDirectAction(fd: FormData): Promise<Result> {
   return run(async () => {
     const { tenantId, userId } = await company();
     const day = await leaveReseller({ linkId: linkOf(fd), by: userId, reason: field(fd, 'reason'), tenantId });
-    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    const today = sriLankaToday();
     return day > today ? `BookOne bills you directly from ${longDate(day)}.` : 'BookOne bills you directly now.';
   });
 }

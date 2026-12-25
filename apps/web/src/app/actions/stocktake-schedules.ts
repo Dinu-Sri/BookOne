@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { requireTenantContext } from '@bookone/auth';
 import { db, sql, withTenantContext } from '@bookone/db';
@@ -43,7 +44,7 @@ async function reader() {
 
 /** The company's calendar date (Sri Lanka). */
 function today(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+  return sriLankaToday();
 }
 
 export type StocktakeScheduleRow = {

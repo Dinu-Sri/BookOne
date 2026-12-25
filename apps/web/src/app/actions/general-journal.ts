@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -11,7 +12,6 @@ import { NO_DEPARTMENT } from '@/lib/department-words';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { assertDimensionScope } from '@/lib/dimension-scope';
 import { JOURNAL_REFUSALS, MAX_JOURNAL_LINES, journalPostingLines, type JournalEntryInput } from '@/lib/general-journal';
-import { sriLankaToday } from '@/lib/opening-stock-date';
 
 /**
  * General journal (roadmap item 18, S4). For adjustments that are not a sale, a purchase, a payment or stock. The database function

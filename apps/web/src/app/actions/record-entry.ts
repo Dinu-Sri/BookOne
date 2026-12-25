@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
@@ -287,7 +288,7 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
     const user = await requireTenantContext();
     const { assertPermission } = await import('@/lib/access');
     await assertPermission('accounting.simple_entry.write', 'write');
-    const reversalDate = new Date().toISOString().slice(0, 10);
+    const reversalDate = sriLankaToday();
 
     // CoreGuard Step 2: a locked month is refused by guard G05 in the database.
 

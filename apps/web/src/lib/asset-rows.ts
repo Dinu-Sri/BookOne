@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import type { AssetRegisterRow } from '@/components/assets/asset-list';
 import type { AssetRow } from '@/lib/assets-db';
 import { METHOD_WORDS } from '@/lib/assets';
@@ -9,7 +10,7 @@ const SOURCE_WORDS = { purchase: 'From a purchase', opening: 'Owned before BookO
  * Register rows for the list and its print: units, cost, depreciation and book value as they are now. With `verifyEveryMonths`
  * (Asset Settings), an asset in use whose next verification is today or earlier is marked due.
  */
-export function registerRows(assets: AssetRow[], verifyEveryMonths = 0, today = new Date().toISOString().slice(0, 10)): AssetRegisterRow[] {
+export function registerRows(assets: AssetRow[], verifyEveryMonths = 0, today = sriLankaToday()): AssetRegisterRow[] {
   return assets.map((a) => ({
     id: a.id,
     tag: a.tag,

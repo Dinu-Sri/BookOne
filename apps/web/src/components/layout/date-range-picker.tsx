@@ -1,22 +1,20 @@
 'use client';
 
+import { addDays, sriLankaMonth, sriLankaToday } from '@/lib/sri-lanka-day';
 import { CalendarDays, Check, ChevronDown } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return sriLankaToday();
 }
 
 function monthStartISO() {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  return `${sriLankaMonth()}-01`;
 }
 
 function daysAgoISO(days: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+  return addDays(sriLankaToday(), -days);
 }
 
 function formatShort(iso: string) {

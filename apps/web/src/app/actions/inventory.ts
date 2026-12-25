@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { createHash, randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
@@ -765,7 +766,7 @@ async function moveUnassignedStock(tenantId: string, userId: string, productId: 
     referenceType: 'assign_location',
     referenceId: productId,
     memo: 'Unassigned stock given a location',
-    movementDate: new Date().toISOString().slice(0, 10),
+    movementDate: sriLankaToday(),
   }]);
 }
 
@@ -1506,7 +1507,7 @@ export async function deleteProductFromForm(formData: FormData): Promise<void> {
 export async function listStockLevels(filter?: { q?: string }): Promise<StockLevelRow[]> {
   const user = await requireTenantContext();
   const q = filter?.q?.trim().toLowerCase() ?? '';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = sriLankaToday();
   const { costingMethod } = await loadInventorySettings(user.tenantId);
   return withTenantContext(user.tenantId, async () => {
     const scope = await currentDimensionScope();
@@ -1747,7 +1748,7 @@ export async function createStockDocFromForm(formData: FormData): Promise<void> 
     docType === 'transfer' ? 'inventory.transfers.write' : 'inventory.adjustments.write',
     'write',
   );
-  const docDate = String(formData.get('docDate') ?? new Date().toISOString().slice(0, 10));
+  const docDate = String(formData.get('docDate') ?? sriLankaToday());
   const reason = String(formData.get('reason') ?? '');
   const notes = String(formData.get('notes') ?? '');
   const fromLocationId = String(formData.get('fromLocationId') ?? '') || null;
@@ -2029,7 +2030,7 @@ export async function createStockTransfer(input: {
   try {
     const docDate = input.docDate && /^\d{4}-\d{2}-\d{2}$/.test(input.docDate)
       ? input.docDate
-      : new Date().toISOString().slice(0, 10);
+      : sriLankaToday();
     const fromLocationId = input.fromLocationId?.trim();
     const toLocationId = input.toLocationId?.trim();
     if (!fromLocationId || !toLocationId) {

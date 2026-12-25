@@ -1,3 +1,4 @@
+import { sriLankaToday } from '../../../apps/web/src/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -257,7 +258,7 @@ describe.skipIf(!runPg)('someone else pays the invoice (BR-2) and money before a
     expect(await (await actions('documents')).loadPaymentPrintFacts!(paid.paymentIds as never)).toMatchObject({ rows: [], total: 0 });
     // Paid on 20 June and undone today: open on 15 June, paid on 25 June, open again now.
     const openOn = async (asOf: string) => JSON.stringify(await (await actions('commercial-docs')).getArAgingSummary!(asOf as never)).includes(number);
-    expect([await openOn('2026-06-15'), await openOn('2026-06-25'), await openOn(new Date().toISOString().slice(0, 10))]).toEqual([true, false, true]);
+    expect([await openOn('2026-06-15'), await openOn('2026-06-25'), await openOn(sriLankaToday())]).toEqual([true, false, true]);
   });
 
   it('E25e1: money from a customer who owes nothing is an advance in a VAT-registered company', async () => {

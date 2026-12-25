@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getPeriodOptions, getTenantInfo, listJournalEntries } from '@/app/actions/workspace';
@@ -5,7 +6,6 @@ import { BookOneShell } from '@/components/layout/bookone-shell';
 import { ReverseJournalEntry } from '@/components/journal/reverse-journal-entry';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { jobCanWrite } from '@/lib/access';
-import { sriLankaToday } from '@/lib/opening-stock-date';
 
 function formatLKR(value: number) {
   return `LKR ${Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

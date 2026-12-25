@@ -4,6 +4,7 @@
  * Fixed assets, phase A (docs/ASSETS_MODULE_DESIGN.md sections 5, 6 and 11): categories, the register, assets from purchases and
  * opening assets, monthly depreciation and disposal. Every entry goes through ledger-core; guard G17 keeps the history.
  */
+import { sriLankaMonth } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireTenantContext } from '@bookone/auth';
@@ -76,7 +77,7 @@ export async function listAssets(): Promise<{ assets: AssetRow[]; toAdd: Awaited
     const assets = await assetRows(user.tenantId);
     const due = assets
       .filter((a) => a.status === 'active')
-      .flatMap((a) => monthsToRun(a.state, new Set(a.postedMonths), addMonths(new Date().toISOString().slice(0, 7), 0)).slice(0, 1))
+      .flatMap((a) => monthsToRun(a.state, new Set(a.postedMonths), addMonths(sriLankaMonth(), 0)).slice(0, 1))
       .sort();
     return { assets, toAdd: await purchasesToAdd(user.tenantId), nextMonth: due[0] ?? null };
   });

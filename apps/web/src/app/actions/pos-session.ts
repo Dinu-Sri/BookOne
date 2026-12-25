@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -283,7 +284,7 @@ export async function completePosSale(
       documentType: 'pos_sale',
       partyName: parsed.partyName || 'Walk-in',
       ...(parsed.partyId ? { partyId: parsed.partyId } : {}),
-      issueDate: new Date().toISOString().slice(0, 10),
+      issueDate: sriLankaToday(),
       paymentAccountCode: payCode,
       ...(parsed.loyaltyPoints ? { loyaltyPoints: parsed.loyaltyPoints } : {}),
       // Mixed tender: card and bank parts go to their own accounts, the rest is cash.
@@ -675,7 +676,7 @@ export async function completePosReturn(
       idempotencyKey: parsed.operationKey,
       documentType: 'sales_return',
       partyName: parsed.partyName || 'Walk-in',
-      issueDate: new Date().toISOString().slice(0, 10),
+      issueDate: sriLankaToday(),
       paymentAccountCode: payCode,
       paymentMode:
         parsed.refundTender === 'cash'

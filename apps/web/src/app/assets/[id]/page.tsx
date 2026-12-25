@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { isLiquidTenderCode } from '@bookone/accounting';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -64,7 +65,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
 
   const where = [asset.location, asset.area].filter(Boolean).join(' · ');
   const nextDue = asset.status === 'active' ? nextVerificationDue(asset.lastVerifiedOn, asset.acquiredOn, setup.settings.verifyEveryMonths) : null;
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = sriLankaToday();
   const CONDITION_WORDS = { good: 'Good', damaged: 'Damaged, in use', under_repair: 'Under repair' } as const;
   const tabs: AssetTab[] = [
     { id: 'overview', label: 'Overview' },
@@ -216,7 +217,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                 places={places}
                 tenantId={tenant.id}
                 canWrite={canWrite && asset.status === 'active'}
-                today={new Date().toISOString().slice(0, 10)}
+                today={sriLankaToday()}
               />
             ),
             label: <AssetLabelPanel assetId={asset.id} tag={asset.tag} code={asset.code} canWrite={canWrite} replaced={label === 'replaced'} />,
@@ -383,7 +384,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                   acquiredOn: asset.acquiredOn,
                 }}
                 paymentAccounts={paying}
-                today={new Date().toISOString().slice(0, 10)}
+                today={sriLankaToday()}
               />
             ),
             details: <AssetDetailsForm asset={asset} canRemove={!asset.hasHistory && asset.source !== 'opening'} />,

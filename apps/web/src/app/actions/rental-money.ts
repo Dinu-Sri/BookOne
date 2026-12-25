@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { revalidatePath } from 'next/cache';
 import { centsToString, isLiquidTenderCode, toCents } from '@bookone/accounting';
@@ -261,7 +262,7 @@ export async function collectRentalDeposit(input: {
     await assertPermission('rental.dispatch.write', 'write');
     await assertModuleWrite('rental');
     const user = await requireTenantContext();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sriLankaToday();
     await withTenantContext(user.tenantId, async () => {
       await oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_deposit', request: form(input) }, async () => {
         const [doc] = await db()
@@ -344,7 +345,7 @@ export async function refundRentalDeposit(input: {
     await assertPermission('rental.dispatch.write', 'write');
     await assertModuleWrite('rental');
     const user = await requireTenantContext();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sriLankaToday();
     await withTenantContext(user.tenantId, async () => {
       await oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_deposit_refund', request: form(input) }, async () => {
         const [doc] = await db()
@@ -434,7 +435,7 @@ export async function invoiceHireCharges(input: {
     await assertPermission('rental.dispatch.write', 'write');
     await assertModuleWrite('rental');
     const user = await requireTenantContext();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sriLankaToday();
 
     const { createCommercialDocument } = await import('@/app/actions/commercial-docs');
     const ctx = await withTenantContext(user.tenantId, async () => {
@@ -598,7 +599,7 @@ export async function applyRentalDepositToInvoice(input: {
     await assertPermission('rental.dispatch.write', 'write');
     await assertModuleWrite('rental');
     const user = await requireTenantContext();
-    const date = input.date || new Date().toISOString().slice(0, 10);
+    const date = input.date || sriLankaToday();
 
     await withTenantContext(user.tenantId, () =>
       oncePerForm({ tenantId: user.tenantId, operationKey: input.operationKey, kind: 'hire_deposit_apply', request: form(input) }, async () => {

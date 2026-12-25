@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { chequeDishonourPosting, chequeMoveProblem, customerDebitNotePosting, type ChequeStatus } from '@bookone/accounting';
@@ -70,7 +71,7 @@ export type ChequeRow = {
 
 export type ChequeFilter = { status?: ChequeStatus | 'due'; partyId?: string; dueWithinDays?: number; limit?: number };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = sriLankaToday;
 const plusDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 export async function listChequesFor(tenantId: string, filter: ChequeFilter = {}, now = today()): Promise<ChequeRow[]> {

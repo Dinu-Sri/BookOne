@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -57,7 +58,7 @@ function refresh(partyId?: string) {
   revalidatePath('/journal');
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = sriLankaToday;
 
 export async function getLoyaltyOverview() {
   const user = await reader();

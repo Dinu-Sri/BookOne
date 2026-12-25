@@ -208,7 +208,7 @@ describe.skipIf(!runPostgres)('partner slice 3b (105)', () => {
         return `INSERT INTO platform_invoices(id,subscription_id,tenant_id,billing_tenant_id,document_id,document_number,kind,billing_period,period_start,period_end,issue_date,due_date,subtotal,tax_total,total)
                 VALUES ('${inv}','${sub}','${tenant}','${b.tenant}','${doc}','BO-S${inv.slice(0, 5)}','subscription','month','2026-01-01','2026-02-01','2026-01-01','2026-01-08',100,0,100);
                 INSERT INTO platform_payments(invoice_id,tenant_id,billing_tenant_id,kind,method,amount,received_on,cleared_on)
-                VALUES ('${inv}','${tenant}','${b.tenant}','payment','bank_transfer',100,current_date - 120,current_date - 120);`;
+                VALUES ('${inv}','${tenant}','${b.tenant}','payment','bank_transfer',100,public.colombo_today() - 120,public.colombo_today() - 120);`;
       };
       await plant(h, shell(c.tenant, c.sub, (await salesInvoice(100)).doc));
       await scan();
@@ -254,7 +254,7 @@ describe.skipIf(!runPostgres)('partner slice 3b (105)', () => {
       await must(h, 'admin', `INSERT INTO partner_fraud_findings(partner_id,rule,tenant_id,detail,hold_id,created_by) VALUES ('${w.partner}','shared_member','${tenant}','x','${hold}','fraud-scan')`);
       await must(h, 'admin', `UPDATE partner_payout_runs SET status = 'cancelled', cancelled_by = 'o', cancelled_at = now(), cancel_reason = 't' WHERE status IN ('draft', 'checked', 'approved')`);
       const run = randomUUID();
-      await must(h, 'admin', `INSERT INTO partner_payout_runs(id,billing_tenant_id,pay_date,second_approval_above,created_by) VALUES ('${run}','${b.tenant}',current_date,1000000,'operator-1')`);
+      await must(h, 'admin', `INSERT INTO partner_payout_runs(id,billing_tenant_id,pay_date,second_approval_above,created_by) VALUES ('${run}','${b.tenant}',public.colombo_today(),1000000,'operator-1')`);
       expect(
         await h.exec(
           'admin',

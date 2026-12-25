@@ -1,5 +1,6 @@
 'use server';
 
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { purchaseAccountOptions } from '@/lib/purchase-accounts';
 import { randomUUID } from 'node:crypto';
 import { userMessageForError } from '@/lib/coreguard-errors';
@@ -230,7 +231,7 @@ export async function listDocuments(period?: string): Promise<DocumentSummary> {
       .orderBy(desc(businessDocuments.issueDate), desc(businessDocuments.createdAt));
 
     const documents = rows.map(toDocumentRow);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sriLankaToday();
     return {
       documents,
       openReceivables: documents
@@ -345,7 +346,7 @@ export async function createDocumentFromForm(formData: FormData): Promise<void> 
   await createDocument({
     documentType: String(formData.get('documentType') ?? 'customer_invoice') as z.infer<typeof documentTypeSchema>,
     partyName: String(formData.get('partyName') ?? ''),
-    issueDate: String(formData.get('issueDate') ?? new Date().toISOString().slice(0, 10)),
+    issueDate: String(formData.get('issueDate') ?? sriLankaToday()),
     dueDate: String(formData.get('dueDate') ?? ''),
     description: String(formData.get('description') ?? ''),
     quantity: parseMoney(formData.get('quantity')) || 1,
@@ -606,7 +607,7 @@ export async function receivePaymentForPlatformInvoice(
 export async function allocateDocumentPaymentFromForm(formData: FormData): Promise<void> {
   const result = await allocateDocumentPayment({
     documentId: String(formData.get('documentId') ?? ''),
-    paymentDate: String(formData.get('paymentDate') ?? new Date().toISOString().slice(0, 10)),
+    paymentDate: String(formData.get('paymentDate') ?? sriLankaToday()),
     paymentAccountCode: String(formData.get('paymentAccountCode') ?? '1100'),
     amount: parseMoney(formData.get('amount')),
     operationKey: String(formData.get('idempotencyKey') ?? ''),

@@ -6,6 +6,7 @@
  * which posts write-offs and moves through the same code as Disposals and Move (lib/asset-writes.ts) in one transaction.
  * Guard G19 keeps rounds as recorded; CG-F07 watches the register against them.
  */
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireTenantContext } from '@bookone/auth';
@@ -44,7 +45,7 @@ const fail = (error: unknown): { ok: false; error: string } => ({
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date.');
 const key = z.string().min(16).max(80);
 const uuid = z.string().uuid();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = sriLankaToday;
 const str = (v: unknown) => (v == null ? null : String(v));
 const lock = (tenantId: string) => db().execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`asset-run:${tenantId}`}))`);
 const uuidArray = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;

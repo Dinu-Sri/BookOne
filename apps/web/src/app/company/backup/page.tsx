@@ -1,3 +1,4 @@
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 import { redirect } from 'next/navigation';
 import { getTenantInfo } from '@/app/actions/workspace';
 import { BookOneShell } from '@/components/layout/bookone-shell';
@@ -46,7 +47,7 @@ export default async function CompanyBackupPage() {
   });
 
   const lastExportLabel = backupStatus.lastExportAt
-    ? new Date(backupStatus.lastExportAt).toISOString().slice(0, 10)
+    ? sriLankaToday(new Date(backupStatus.lastExportAt))
     : null;
   const filesEnabled = Boolean(backupStatus.lastRestoreExportId) && !backupStatus.filesApplied;
   const filesReason = backupStatus.filesApplied

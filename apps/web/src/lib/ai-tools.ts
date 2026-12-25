@@ -79,6 +79,7 @@ function statementTool(name: string, id: 'profit_or_loss' | 'financial_position'
       return out(
         {
           statement: st?.title ?? what,
+          standard: pack.standard.short,
           period: pack.period.label,
           from: pack.period.from,
           to: pack.period.to,

@@ -11169,6 +11169,48 @@ a.bih-card:hover {
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
 }
+.ast-page {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ast-page > * {
+  margin: 0;
+}
+/* Three short columns: they fit a tablet, so the buttons are never behind the edge. */
+.ast-page .table {
+  min-width: 0;
+}
+.ast-page .table .dep-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ast-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ast-form .field {
+  margin: 0;
+  min-width: 0;
+}
+.rs-details {
+  margin-top: 14px;
+}
+.rs-details > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rs-table {
+  margin-top: 12px;
+}
+.rs-table caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 4px 6px;
+}
 .dep-off {
   margin: 0;
   padding: 10px 16px;

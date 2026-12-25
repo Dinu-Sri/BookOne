@@ -5,6 +5,7 @@ import { getFinancialStatements } from '@/app/actions/financial-statements';
 import { getProfitSplit, getReportParts } from '@/app/actions/profit-parts';
 import { PrintSheetButton } from '@/components/print/print-sheet-button';
 import { SplitTable } from '@/components/reports/split-table';
+import { RestatedYear } from '@/components/reports/restated-year';
 import { StatementTable, fmt } from '@/components/reports/statement-table';
 import { PART_WORDS, filterWords, isFiltered, partFilter, splitBy } from '@/lib/report-parts';
 
@@ -41,6 +42,8 @@ export default async function ReportsPrintPage({
   }
   if (which === 'all' || which === 'equity') list.push({ s: pack.changesInEquity, sub: forPeriod, current: cur, compare: null });
   if (which === 'all' || which === 'cashflow') list.push({ s: pack.cashFlows, sub: forPeriod, current: cur, compare: cmpPeriod });
+  const restated = (which === 'all' || which === 'pnl') && !pack.onlyFor && pack.compare ? pack.restated : null;
+  const pages = list.length + (restated ? 2 : 1);
   const title = which === 'all' ? 'Financial statements' : list[0]?.s.title ?? 'Financial statements';
 
   return (
@@ -74,7 +77,7 @@ export default async function ReportsPrintPage({
           <footer className="fsp-foot">
             <span>The notes form part of these financial statements. Figures in brackets are negative. Amounts in Sri Lankan Rupees.</span>
             <span>
-              Page {i + 1} of {list.length + 1}
+              Page {i + 1} of {pages}
             </span>
           </footer>
         </section>
@@ -88,8 +91,7 @@ export default async function ReportsPrintPage({
         </header>
         <h2 className="fsp-h2">1. Basis of preparation</h2>
         <p className="fsp-p">
-          These financial statements are presented in the format of the Sri Lanka Accounting Standard for Small and
-          Medium-sized Entities (SLFRS for SMEs) issued by CA Sri Lanka, on the accrual basis and the historical cost
+          These financial statements are presented in the format of the {pack.standard.full} issued by CA Sri Lanka, on the accrual basis and the historical cost
           convention, in Sri Lankan Rupees. They are prepared from the books kept in BookOne. Expenses are classified by
           function. Comparative figures are for {cmpPeriod ?? 'no earlier period'}.
         </p>
@@ -97,6 +99,12 @@ export default async function ReportsPrintPage({
           They should be reviewed by a qualified accountant before they are approved by the directors or filed with any
           authority.
         </p>
+        {pack.layout === 'slfrs18' ? (
+          <p className="fsp-p">
+            Income and expenses are classified as operating, investing, financing, income tax or discontinued operations.
+            {restated ? ' This is the first year presented this way. The comparative figures are restated, and the page after these notes shows the change line by line.' : ''}
+          </p>
+        ) : null}
         <h2 className="fsp-h2">2. Composition of the amounts</h2>
         {[pack.profitOrLoss, pack.financialPosition].map((s) => (
           <div key={s.id} className="fsp-notes">
@@ -136,7 +144,7 @@ export default async function ReportsPrintPage({
           </div>
           <div>
             <span />
-            Director
+            Director / Secretary
           </div>
           <div>
             <span />
@@ -146,10 +154,27 @@ export default async function ReportsPrintPage({
         <footer className="fsp-foot">
           <span>Prepared with BookOne on {longDate(pack.generatedAt.slice(0, 10))}.</span>
           <span>
-            Page {list.length + 1} of {list.length + 1}
+            Page {list.length + 1} of {pages}
           </span>
         </footer>
       </section>
+
+      {restated ? (
+        <section className="fsp-page">
+          <header className="fsp-head">
+            <p className="fsp-company">{pack.company.name}</p>
+            <h1>Restated comparative figures</h1>
+            <p className="fsp-sub">Statement of profit or loss, {pack.compare!.label}</p>
+          </header>
+          <RestatedYear restated={restated} year={pack.compare!.label} />
+          <footer className="fsp-foot">
+            <span>The profit for the period is the same in both layouts. Figures in brackets are negative. Amounts in Sri Lankan Rupees.</span>
+            <span>
+              Page {pages} of {pages}
+            </span>
+          </footer>
+        </section>
+      ) : null}
 
       <style>{PRINT_CSS}</style>
     </div>

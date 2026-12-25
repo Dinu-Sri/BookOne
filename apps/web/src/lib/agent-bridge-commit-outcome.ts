@@ -19,3 +19,9 @@ export function commitOutcomeMessage(receipt: unknown): string | null {
       return 'The purchase bill was not posted. Try again.';
   }
 }
+
+/** Why a preview or an approval was refused, or null when it was done. */
+export function refusalMessage(result: unknown): string | null {
+  const r = result as { ok?: boolean; error?: string } | null | undefined;
+  return r?.ok === false ? r.error || 'BookOne refused this step. Reload the page and try again.' : null;
+}

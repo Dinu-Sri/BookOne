@@ -95,3 +95,5 @@ CREATE TABLE tenant_invites (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tena
   expires_at timestamptz NOT NULL, accepted_at timestamptz, accepted_user_id uuid REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
 CREATE TABLE pos_shifts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), status varchar(20) NOT NULL DEFAULT 'open');
+
+CREATE TABLE financial_years (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL REFERENCES tenants(id), label varchar(80) NOT NULL, start_date varchar(10) NOT NULL, end_date varchar(10) NOT NULL, status varchar(20) NOT NULL DEFAULT 'open', voided_at timestamptz);

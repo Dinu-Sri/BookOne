@@ -3,14 +3,15 @@
 import {
   comparativeRange,
   profitFrom,
-  statementOfCashFlows,
+  reconcileLayouts,
+  standardWords,
   statementOfChangesInEquity,
-  statementOfFinancialPosition,
-  statementOfProfitOrLoss,
+  statementsFor,
   isCashAccount,
   type CashJournalLine,
   type Statement,
   type StatementAccount,
+  type StatementLayout,
 } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import {
@@ -32,6 +33,7 @@ import { assertPermission } from '@/lib/access';
 import { currentDimensionScope } from '@/lib/dimension-scope';
 import { normalizePeriodToken, resolvePeriodBounds } from '@/lib/period-range';
 import { companyParts, profitRows } from '@/lib/profit-parts';
+import { layoutOf, readStatementSettings } from '@/lib/statement-settings';
 import { filterWords, isFiltered, type PartFilter } from '@/lib/report-parts';
 
 export type FinancialStatementsPack = {
@@ -40,6 +42,11 @@ export type FinancialStatementsPack = {
   compare: { from: string; to: string; label: string } | null;
   currency: 'LKR';
   generatedAt: string;
+  layout: StatementLayout;
+  /** The standard the statements follow: short for a heading, full for the notes. */
+  standard: { short: string; full: string };
+  /** SLFRS 18's first year only: last year in both layouts, line by line. */
+  restated: ReturnType<typeof reconcileLayouts> | null;
   profitOrLoss: Statement;
   /** What the profit or loss is limited to ("Kandy shop"); empty for the whole company. The other statements are always the whole company's. */
   onlyFor: string;
@@ -85,6 +92,7 @@ async function accountTotals(tenantId: string, from: string | null, to: string |
       controlRole: accounts.controlRole,
       liquidity: accounts.liquidity,
       cashFlowClass: accounts.cashFlowClass,
+      statementCategory: accounts.statementCategory,
       isGroup: accounts.isGroup,
       debit: sql<string>`COALESCE(SUM(CASE WHEN ${journalEntries.id} IS NOT NULL AND ${journalLines.side} = 'debit' THEN ${journalLines.amount}::numeric ELSE 0 END), 0)`,
       credit: sql<string>`COALESCE(SUM(CASE WHEN ${journalEntries.id} IS NOT NULL AND ${journalLines.side} = 'credit' THEN ${journalLines.amount}::numeric ELSE 0 END), 0)`,
@@ -102,6 +110,7 @@ async function accountTotals(tenantId: string, from: string | null, to: string |
     controlRole: r.controlRole,
     liquidity: r.liquidity,
     cashFlowClass: r.cashFlowClass,
+    statementCategory: r.statementCategory,
     isGroup: r.isGroup === '1',
     debit: Number(r.debit) || 0,
     credit: Number(r.credit) || 0,
@@ -125,6 +134,7 @@ async function journalLinesIn(tenantId: string, from: string | null, to: string 
       controlRole: accounts.controlRole,
       liquidity: accounts.liquidity,
       cashFlowClass: accounts.cashFlowClass,
+      statementCategory: accounts.statementCategory,
     })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.journalEntryId))
@@ -142,6 +152,7 @@ async function journalLinesIn(tenantId: string, from: string | null, to: string 
       controlRole: r.controlRole,
       liquidity: r.liquidity,
       cashFlowClass: r.cashFlowClass,
+      statementCategory: r.statementCategory,
     },
   }));
 }
@@ -152,7 +163,7 @@ function cashBalance(accs: StatementAccount[]) {
 
 /**
  * The four primary statements for a period, with the comparative period, in the
- * SLFRS for SMEs / LKAS 1 presentation. Read-only; needs Reports read access.
+ * layout of the company's accounting standard (Company → Accounting standard). Read-only; needs Reports read access.
  * `only` limits the profit or loss to a location, brand or department.
  */
 export async function getFinancialStatements(periodInput?: string | null, only?: PartFilter): Promise<FinancialStatementsPack> {
@@ -163,7 +174,7 @@ export async function getFinancialStatements(periodInput?: string | null, only?:
   const cmp = comparativeRange(bounds.from, bounds.to);
 
   return withTenantContext(user.tenantId, async () => {
-    const [periodAcc, closingAcc, openingAcc, lines, cmpPeriodAcc, cmpClosingAcc, cmpOpeningAcc, cmpLines, companyRows, taxRows] =
+    const [periodAcc, closingAcc, openingAcc, lines, cmpPeriodAcc, cmpClosingAcc, cmpOpeningAcc, cmpLines, companyRows, taxRows, settings] =
       await Promise.all([
         accountTotals(user.tenantId, bounds.from, bounds.to),
         accountTotals(user.tenantId, null, bounds.to),
@@ -175,20 +186,23 @@ export async function getFinancialStatements(periodInput?: string | null, only?:
         cmp ? journalLinesIn(user.tenantId, cmp.from, cmp.to) : Promise.resolve(null),
         db().select().from(companyProfiles).where(eq(companyProfiles.tenantId, user.tenantId)).limit(1),
         db().select().from(taxProfiles).where(eq(taxProfiles.tenantId, user.tenantId)).limit(1),
+        readStatementSettings(user.tenantId),
       ]);
 
-    const company = statementOfProfitOrLoss(periodAcc, cmpPeriodAcc);
+    const layout = layoutOf(settings, bounds.to);
+    const build = statementsFor(layout);
+    const company = build.profitOrLoss(periodAcc, cmpPeriodAcc);
     let profitOrLoss = company;
     let onlyFor = '';
     if (only && isFiltered(only)) {
       const scope = await currentDimensionScope();
       const parts = await companyParts(user.tenantId, scope);
       const rows = (from: string | null, to: string | null) => profitRows({ tenantId: user.tenantId, from, to, by: null, filter: only, scope, parts });
-      profitOrLoss = statementOfProfitOrLoss(await rows(bounds.from, bounds.to), cmp ? await rows(cmp.from, cmp.to) : null);
+      profitOrLoss = build.profitOrLoss(await rows(bounds.from, bounds.to), cmp ? await rows(cmp.from, cmp.to) : null);
       onlyFor = filterWords(only, parts.options);
     }
-    const financialPosition = statementOfFinancialPosition(closingAcc, cmpClosingAcc);
-    const cashFlows = statementOfCashFlows({
+    const financialPosition = build.financialPosition(closingAcc, cmpClosingAcc);
+    const cashFlows = build.cashFlows({
       lines,
       openingCash: cashBalance(openingAcc),
       closingCash: cashBalance(closingAcc),
@@ -216,6 +230,12 @@ export async function getFinancialStatements(periodInput?: string | null, only?:
       compare: cmp ? { ...cmp, label: `${longDate(cmp.from)} – ${longDate(cmp.to)}` } : null,
       currency: 'LKR',
       generatedAt: new Date().toISOString(),
+      layout,
+      standard: standardWords(settings.standard, layout),
+      restated:
+        layout === 'slfrs18' && cmp && layoutOf(settings, cmp.to) === 'classic' && cmpPeriodAcc?.some((a) => ['revenue', 'expense'].includes(a.type) && (a.debit || a.credit))
+          ? reconcileLayouts(cmpPeriodAcc)
+          : null,
       profitOrLoss,
       onlyFor,
       financialPosition,

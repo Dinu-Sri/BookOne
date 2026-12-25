@@ -113,8 +113,16 @@ test('a bill from the Document Inbox reaches the department it names', async ({ 
   await page.locator('#facts-gross').fill('800');
   await page.locator('#facts-desc').fill(`Repair ${tag}`);
   await choose(page, 'facts-department', new RegExp(workshop.name));
+  // Not known yet: BookOne asks, and offers no preview or approval until a person answers.
+  await page.locator('#facts-paid').selectOption('unknown');
+  await page.locator('#facts-kind').selectOption('service_expense');
   await checkLayout(page, 'inbox-facts');
   await page.getByRole('button', { name: 'Save facts and continue' }).click();
+  // The saved facts answer the file reader's other questions; one is left.
+  await expect(page.getByRole('button', { name: 'Answer' })).toHaveCount(1, TOAST);
+  await expect(page.getByText('Is this invoice still unpaid?')).toBeVisible(TOAST);
+  await expect(page.getByRole('button', { name: 'Calculate preview' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Answer' }).click();
   await page.getByRole('button', { name: 'Calculate preview' }).click(TOAST);
   await expect(page.getByRole('button', { name: 'Approve this exact revision' })).toBeVisible(TOAST);
   await expect(page.getByText(`department ${workshop.code}`)).toBeVisible();

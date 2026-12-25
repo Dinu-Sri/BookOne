@@ -9,6 +9,7 @@ import { BalanceColumns, Waterfall, compactMoney } from '@/components/charts/sim
 import { BookOneShell } from '@/components/layout/bookone-shell';
 import { ReportFilters } from '@/components/reports/report-filters';
 import { SplitTable } from '@/components/reports/split-table';
+import { RestatedYear } from '@/components/reports/restated-year';
 import { StatementTable, fmt } from '@/components/reports/statement-table';
 import { PagedTable } from '@/components/ui/paged-table';
 import { PART_WORDS, filterParams, filterWords, isFiltered, partFilter, splitBy } from '@/lib/report-parts';
@@ -223,9 +224,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 <div className="rp-statement">
                   <StatementTable statement={statement} currentLabel={currentCol} compareLabel={compareCol} />
                   <p className="rp-foot">
-                    Presented in the format of SLFRS for SMEs. Figures in brackets are negative. Open a line to see the
+                    Presented in the format of {pack.standard.short}. Figures in brackets are negative. Open a line to see the
                     accounts behind it.
                   </p>
+                  {active === 'pnl' && pack.restated && pack.compare && !onlyFor ? (
+                    <details className="rs-details">
+                      <summary>See how last year changed with SLFRS 18</summary>
+                      <RestatedYear restated={pack.restated} year={pack.compare.label} />
+                    </details>
+                  ) : null}
                 </div>
                 <aside className="rp-visual" aria-label="Picture of this statement">
                   <StatementPicture active={active} pack={pack} />
@@ -293,8 +300,10 @@ function StatementPicture({ active, pack }: { active: ReportView; pack: Financia
       { label: 'Cost of sales', value: -v(s, 'cost_of_sales'), kind: 'step' as const },
       { label: 'Other income', value: v(s, 'other_income'), kind: 'step' as const },
       { label: 'Running costs', value: -(v(s, 'distribution') + v(s, 'administrative')), kind: 'step' as const },
-      { label: 'Finance', value: -v(s, 'finance_costs'), kind: 'step' as const },
+      { label: 'Investments', value: v(s, 'investing_result'), kind: 'step' as const },
+      { label: 'Finance', value: -(v(s, 'finance_costs') + v(s, 'interest_borrowings') + v(s, 'other_financing')), kind: 'step' as const },
       { label: 'Tax', value: -v(s, 'income_tax'), kind: 'step' as const },
+      { label: 'Discontinued', value: v(s, 'discontinued'), kind: 'step' as const },
       { label: 'Profit', value: v(s, 'profit_for_period'), kind: 'end' as const },
     ].filter((x) => x.kind !== 'step' || Math.abs(x.value) >= 0.005);
     const rev = v(s, 'revenue');

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { templateByKey } from '../src/permissions/templates';
 import { allows, type ResolveInput } from '../src/permissions/resolve';
 import { pickPartyByName, AMBIGUOUS_PARTY_MESSAGE } from '../../../apps/web/src/lib/party-match';
-import { commitOutcomeMessage } from '../../../apps/web/src/lib/agent-bridge-commit-outcome';
+import { commitOutcomeMessage, refusalMessage } from '../../../apps/web/src/lib/agent-bridge-commit-outcome';
 import { signUpMessage } from '../../../apps/web/src/lib/sign-up-message';
 
 const WEB = path.resolve(__dirname, '../../../apps/web/src');
@@ -171,6 +171,15 @@ describe('QA-1126-08/10/15 messages', () => {
     );
     expect(commitOutcomeMessage({ status: 'unknown_outcome' })).toMatch(/Check Purchases/);
     expect(commitOutcomeMessage(null)).toBeTruthy();
+  });
+
+  it('a refused preview or approval says why', () => {
+    expect(refusalMessage({ ok: false, code: 'STALE_REVISION', error: 'Cannot approve from status posted.' })).toBe('Cannot approve from status posted.');
+    expect(refusalMessage({ ok: false })).toMatch(/Reload the page/);
+    expect(refusalMessage({ id: 'a', proposalId: 'p' })).toBeNull();
+    const actions = src('app/actions/agent-bridge.ts');
+    expect(actions).toMatch(/refusalMessage\(await service\.grantApproval\(/);
+    expect(actions).toMatch(/refusalMessage\(await service\.getPreview\(/);
   });
 
   it('preview warns about a duplicate supplier invoice before approval', () => {

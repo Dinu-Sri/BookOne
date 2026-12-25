@@ -18,6 +18,8 @@ export type StatementAccount = {
   controlRole?: string | null;
   liquidity?: string | null;
   cashFlowClass?: string | null;
+  /** SLFRS 18 category a person confirmed (slfrs18.ts). */
+  statementCategory?: string | null;
   isGroup?: boolean;
   debit: number;
   credit: number;
@@ -98,7 +100,7 @@ const PL_LABEL: Record<PlGroup, string> = {
   income_tax: 'Income tax expense',
 };
 
-function notes(current: StatementAccount[], compare: StatementAccount[] | null, pick: (a: StatementAccount) => boolean, sign = 1) {
+export function notes(current: StatementAccount[], compare: StatementAccount[] | null, pick: (a: StatementAccount) => boolean, sign = 1) {
   const codes = new Map<string, NoteAccount>();
   for (const a of current.filter(pick)) {
     const amt = r2(amountOf(a) * sign);
@@ -115,7 +117,7 @@ function notes(current: StatementAccount[], compare: StatementAccount[] | null, 
     .sort((x, y) => x.code.localeCompare(y.code, 'en', { numeric: true }));
 }
 
-function lineFrom(key: string, label: string, accounts: NoteAccount[], hasCompare: boolean, level = 1): StatementLine {
+export function lineFrom(key: string, label: string, accounts: NoteAccount[], hasCompare: boolean, level = 1): StatementLine {
   return {
     key,
     label,
@@ -127,7 +129,7 @@ function lineFrom(key: string, label: string, accounts: NoteAccount[], hasCompar
   };
 }
 
-function totalLine(key: string, label: string, parts: StatementLine[], hasCompare: boolean, kind: 'subtotal' | 'total' = 'subtotal', signs?: number[]): StatementLine {
+export function totalLine(key: string, label: string, parts: StatementLine[], hasCompare: boolean, kind: 'subtotal' | 'total' = 'subtotal', signs?: number[]): StatementLine {
   return {
     key,
     label,
@@ -177,6 +179,8 @@ export function statementOfProfitOrLoss(current: StatementAccount[], compare: St
 
 export type FpGroup =
   | 'ppe'
+  /** Only in the SLFRS 18 layout; else inside intangible assets. */
+  | 'goodwill'
   | 'intangibles'
   | 'other_non_current_assets'
   | 'inventories'
@@ -232,6 +236,7 @@ export function fpGroup(a: StatementAccount): FpGroup | null {
 
 const FP_LABEL: Record<FpGroup, string> = {
   ppe: 'Property, plant and equipment',
+  goodwill: 'Goodwill',
   intangibles: 'Intangible assets',
   other_non_current_assets: 'Other non-current assets',
   inventories: 'Inventories',
@@ -261,15 +266,15 @@ function section(key: string, label: string, lines: StatementLine[], total: Stat
  * Closing balances (cumulative to the reporting date). Retained earnings include every
  * unclosed profit to date, so the statement balances without closing entries.
  */
-export function statementOfFinancialPosition(current: StatementAccount[], compare: StatementAccount[] | null = null): Statement {
+export function statementOfFinancialPosition(current: StatementAccount[], compare: StatementAccount[] | null = null, groupOf: (a: StatementAccount) => FpGroup | null = fpGroup): Statement {
   const has = compare !== null;
   const cur = current.filter((a) => !a.isGroup);
   const cmp = compare ? compare.filter((a) => !a.isGroup) : null;
-  const g = (group: FpGroup) => (a: StatementAccount) => fpGroup(a) === group;
+  const g = (group: FpGroup) => (a: StatementAccount) => groupOf(a) === group;
   const L = (group: FpGroup) => lineFrom(group, FP_LABEL[group], notes(cur, cmp, g(group)), has);
   const keep = (lines: StatementLine[]) => lines.filter((l) => Math.abs(l.amount) >= 0.005 || Math.abs(l.compare ?? 0) >= 0.005);
 
-  const nca = keep([L('ppe'), L('intangibles'), L('other_non_current_assets')]);
+  const nca = keep([L('ppe'), L('goodwill'), L('intangibles'), L('other_non_current_assets')]);
   const ncaTotal = totalLine('total_non_current_assets', 'Total non-current assets', nca, has);
   const ca = keep([L('inventories'), L('receivables'), L('cash'), L('other_current_assets')]);
   const caTotal = totalLine('total_current_assets', 'Total current assets', ca, has);
@@ -318,7 +323,7 @@ export function statementOfFinancialPosition(current: StatementAccount[], compar
 /** One journal line, with its account, from an entry in the period. */
 export type CashJournalLine = {
   entryId: string;
-  account: Pick<StatementAccount, 'code' | 'name' | 'type' | 'subtype' | 'controlRole' | 'liquidity' | 'cashFlowClass'>;
+  account: Pick<StatementAccount, 'code' | 'name' | 'type' | 'subtype' | 'controlRole' | 'liquidity' | 'cashFlowClass' | 'statementCategory'>;
   side: 'debit' | 'credit';
   amount: number;
 };
@@ -330,6 +335,9 @@ export type CashFlowGroup =
   | 'other_operating'
   | 'ppe'
   | 'other_investing'
+  /** The next two only in the SLFRS 18 layout (LKAS 7 as amended). */
+  | 'investment_income'
+  | 'interest_paid'
   | 'capital'
   | 'drawings'
   | 'borrowings'
@@ -342,6 +350,8 @@ const CF_LABEL: Record<CashFlowGroup, string> = {
   other_operating: 'Other operating cash flows',
   ppe: 'Purchase or sale of property, plant and equipment',
   other_investing: 'Other investing cash flows',
+  investment_income: 'Interest and dividends received',
+  interest_paid: 'Interest and other financing costs paid',
   capital: 'Capital introduced',
   drawings: 'Drawings and dividends paid',
   borrowings: 'Borrowings received or repaid',
@@ -370,7 +380,7 @@ export function cashFlowGroup(a: CashJournalLine['account']): CashFlowGroup {
   return 'other_operating';
 }
 
-function cashGroupsOf(lines: CashJournalLine[]) {
+function cashGroupsOf(lines: CashJournalLine[], groupOf: (a: CashJournalLine['account']) => CashFlowGroup) {
   const byEntry = new Map<string, CashJournalLine[]>();
   for (const l of lines) byEntry.set(l.entryId, [...(byEntry.get(l.entryId) ?? []), l]);
   const totals = new Map<CashFlowGroup, Map<string, NoteAccount>>();
@@ -384,7 +394,7 @@ function cashGroupsOf(lines: CashJournalLine[]) {
     if (Math.abs(weight) < 0.005) continue;
     for (const l of other) {
       const share = r2(((l.side === 'credit' ? l.amount : -l.amount) / weight) * delta);
-      const grp = cashFlowGroup(l.account);
+      const grp = groupOf(l.account);
       const m = totals.get(grp) ?? new Map<string, NoteAccount>();
       const row = m.get(l.account.code) ?? { code: l.account.code, name: l.account.name, amount: 0, compare: null };
       row.amount = r2(row.amount + share);
@@ -400,10 +410,11 @@ export function statementOfCashFlows(input: {
   openingCash: number;
   closingCash: number;
   compare?: { lines: CashJournalLine[]; openingCash: number; closingCash: number } | null;
+  groupOf?: (a: CashJournalLine['account']) => CashFlowGroup;
 }): Statement {
   const has = !!input.compare;
-  const cur = cashGroupsOf(input.lines);
-  const cmp = input.compare ? cashGroupsOf(input.compare.lines) : null;
+  const cur = cashGroupsOf(input.lines, input.groupOf ?? cashFlowGroup);
+  const cmp = input.compare ? cashGroupsOf(input.compare.lines, input.groupOf ?? cashFlowGroup) : null;
   const L = (grp: CashFlowGroup): StatementLine => {
     const accs = new Map<string, NoteAccount>();
     for (const [code, a] of cur.get(grp) ?? []) accs.set(code, { ...a, compare: has ? 0 : null });
@@ -418,9 +429,9 @@ export function statementOfCashFlows(input: {
   const keep = (lines: StatementLine[]) => lines.filter((l) => Math.abs(l.amount) >= 0.005 || Math.abs(l.compare ?? 0) >= 0.005);
   const op = keep([L('receipts_customers'), L('payments_suppliers_employees'), L('taxes_paid'), L('other_operating')]);
   const opTotal = totalLine('net_operating', 'Net cash from operating activities', op, has);
-  const inv = keep([L('ppe'), L('other_investing')]);
+  const inv = keep([L('ppe'), L('other_investing'), L('investment_income')]);
   const invTotal = totalLine('net_investing', 'Net cash used in investing activities', inv, has);
-  const fin = keep([L('capital'), L('drawings'), L('borrowings'), L('other_financing')]);
+  const fin = keep([L('capital'), L('drawings'), L('borrowings'), L('interest_paid'), L('other_financing')]);
   const finTotal = totalLine('net_financing', 'Net cash from financing activities', fin, has);
   const net = totalLine('net_change', 'Net increase (decrease) in cash and cash equivalents', [opTotal, invTotal, finTotal], has);
   const opening: StatementLine = {

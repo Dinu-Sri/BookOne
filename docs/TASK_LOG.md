@@ -1,3 +1,13 @@
+## 2026-12-25 — Financial statements under SLFRS 18 (v2.102.0)
+
+- **Company → Accounting**: the accounting standard is a company setting. SLFRS for SMEs stays the default, and those reports do not change. Full SLFRS has LKAS 1 for years that begin before 1 January 2027 and SLFRS 18 from then, or earlier if chosen.
+- Each income and expense account has a category. BookOne proposes it; a person confirms it.
+- SLFRS 18 profit or loss, cash flows and goodwill line, on the screen, side by side, in print, in Excel and in the AI tools. The first year shows last year in both layouts.
+- Printed statements: the second signature is "Director / Secretary".
+- Fixed in the Document Inbox: a bill whose paid status or kind was unknown could be previewed but never approved, without a word. BookOne asks first now, and a refused preview or approval says why.
+- Migration 119, CoreGuard 2.46.0: CG-S05, CG-S06; 87 checks. Roadmap item 20 built; the questions for the expert are open.
+- CHG: `docs/changes/CHG-20261225-slfrs18-statements.md`.
+
 ## 2026-12-25 — Move amounts between departments, and departments from outside (v2.101.0)
 
 - Accounting → Journal → **Move between departments**: income or a cost goes to other departments, with the month before and after. The account and the profit stay as they are.

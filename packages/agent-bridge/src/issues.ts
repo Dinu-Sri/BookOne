@@ -73,6 +73,18 @@ export function issuesFromExtraction(
         ['confirm_unpaid', 'stop_unsupported'],
       ),
     );
+  } else if (paid === 'unknown') {
+    // Approval refuses it, so ask now: without the question the person got an Approve button that could never work.
+    out.push(
+      issue(
+        'paid',
+        'UNSUPPORTED_PAID',
+        'paidStatus',
+        'It is not known whether this invoice is already paid.',
+        'Is this invoice still unpaid?',
+        ['confirm_unpaid', 'stop_unsupported'],
+      ),
+    );
   }
   if (kind === 'stock' || kind === 'mixed') {
     out.push(
@@ -81,6 +93,17 @@ export function issuesFromExtraction(
         kind === 'stock' ? 'UNSUPPORTED_STOCK' : 'UNSUPPORTED_MIXED',
         'documentKind',
         'Stock or mixed stock/service invoices are out of this first workflow.',
+        'Is this a service or expense invoice with no goods to receive?',
+        ['confirm_service', 'stop_unsupported'],
+      ),
+    );
+  } else if (kind === 'unknown') {
+    out.push(
+      issue(
+        'stock',
+        'UNSUPPORTED_STOCK',
+        'documentKind',
+        'It is not known whether this invoice is for goods or for a service.',
         'Is this a service or expense invoice with no goods to receive?',
         ['confirm_service', 'stop_unsupported'],
       ),

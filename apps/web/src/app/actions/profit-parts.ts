@@ -1,6 +1,6 @@
 'use server';
 
-import { comparativeRange, splitProfitOrLoss, type SplitStatement } from '@bookone/accounting';
+import { categoryOf, comparativeRange, slfrs18ProfitOrLoss, splitProfitOrLoss, type SplitStatement } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import { db, departmentSettings, eq, withTenantContext } from '@bookone/db';
 import { assertPermission } from '@/lib/access';
@@ -8,6 +8,7 @@ import { currentDimensionScope } from '@/lib/dimension-scope';
 import { normalizePeriodToken, resolvePeriodBounds } from '@/lib/period-range';
 import { periodProfit } from '@/lib/period-profit';
 import { companyParts, profitRows } from '@/lib/profit-parts';
+import { layoutOf, readStatementSettings } from '@/lib/statement-settings';
 import { PART_WORDS, isFiltered, type Part, type PartFilter, type PartOptions } from '@/lib/report-parts';
 
 export type ReportParts = {
@@ -52,7 +53,9 @@ export async function getProfitSplit(input: { period?: string | null; by: Part; 
     // The whole company, read its own way: only when the reader sees all of it.
     const limited = !!scope.locationIds?.length || !!scope.brandIds?.length || isFiltered(input.filter);
     const ledgerProfit = limited ? null : await periodProfit(user.tenantId, bounds.from, bounds.to);
-    const split = splitProfitOrLoss({ rows, known: parts.options[input.by], emptyLabel: PART_WORDS[input.by].none, ledgerProfit });
+    const discontinued = rows.some((r) => categoryOf(r) === 'discontinued');
+    const statement = layoutOf(await readStatementSettings(user.tenantId), bounds.to) === 'slfrs18' ? (a: Parameters<typeof slfrs18ProfitOrLoss>[0]) => slfrs18ProfitOrLoss(a, null, discontinued) : undefined;
+    const split = splitProfitOrLoss({ rows, known: parts.options[input.by], emptyLabel: PART_WORDS[input.by].none, ledgerProfit, statement });
     return { ...split, compareProfit: before ? before.reduce((s, r) => s + r.credit - r.debit, 0) : null };
   });
 }

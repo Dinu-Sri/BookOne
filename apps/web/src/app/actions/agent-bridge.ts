@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireTenantContext } from '@bookone/auth';
 import { withTenantContext } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect, writeDeniedMessage } from '@/lib/access';
-import { commitOutcomeMessage } from '@/lib/agent-bridge-commit-outcome';
+import { commitOutcomeMessage, refusalMessage } from '@/lib/agent-bridge-commit-outcome';
 import { duplicateSupplierBillMessage, findDuplicateSupplierBill } from '@/lib/agent-bridge-duplicate-bill';
 import { getPurchaseSettings } from '@/app/actions/purchase-settings';
 import {
@@ -210,9 +210,10 @@ export async function previewInboxProposal(formData: FormData) {
   const { service, actor } = await withTenantContext(user.tenantId, () => getAgentBridgeService());
   const proposalId = String(formData.get('proposalId') ?? '');
   await service.validateProposal(actor, proposalId);
-  await service.getPreview(actor, proposalId);
+  const refusal = refusalMessage(await service.getPreview(actor, proposalId));
   const documentId = String(formData.get('documentId') ?? '');
   revalidatePath(`/purchase/inbox/${documentId}`);
+  if (refusal) redirect(`/purchase/inbox/${documentId}?err=${encodeURIComponent(refusal)}`);
   const warning = await duplicateBillWarning(service, actor, documentId, user.tenantId);
   if (warning) redirect(`/purchase/inbox/${documentId}?err=${encodeURIComponent(warning)}`);
   redirect(`/purchase/inbox/${documentId}`);
@@ -222,9 +223,10 @@ export async function approveInboxProposal(formData: FormData) {
   await requireWriteOrRedirect('agent_bridge.approve', inboxBack(formData));
   const user = await requireTenantContext();
   const { service, actor } = await withTenantContext(user.tenantId, () => getAgentBridgeService());
-  await service.grantApproval(actor, String(formData.get('proposalId') ?? ''));
+  const refusal = refusalMessage(await service.grantApproval(actor, String(formData.get('proposalId') ?? '')));
   const documentId = String(formData.get('documentId') ?? '');
   revalidatePath(`/purchase/inbox/${documentId}`);
+  if (refusal) redirect(`/purchase/inbox/${documentId}?err=${encodeURIComponent(refusal)}`);
   redirect(`/purchase/inbox/${documentId}`);
 }
 

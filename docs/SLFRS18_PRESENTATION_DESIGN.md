@@ -1,6 +1,6 @@
 # Financial statements under SLFRS 18: design
 
-> Status: design, not built. Written 2026-12-24 from the owner's instruction: the structure of the financial statements changes from LKAS 1 to SLFRS 18.
+> Status: built in v2.102.0 (FS1 to FS3); the questions in section 7 are open. Written 2026-12-24 from the owner's instruction: the structure of the financial statements changes from LKAS 1 to SLFRS 18.
 > Rule Zero: this changes what every report adds up, so the checks in section 6 and their tests come before code.
 
 ## 1. What changes, and when

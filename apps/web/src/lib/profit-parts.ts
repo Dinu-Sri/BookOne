@@ -84,7 +84,7 @@ export async function profitRows(input: {
     ...scopeConditions(input.scope),
   ];
   const rows = (await db().execute(sql`
-    SELECT ${input.by ? COLUMN[input.by] : sql`NULL::uuid`} AS part, a.code, a.name, a.type, a.subtype, a.control_role, a.liquidity, a.cash_flow_class, a.is_group,
+    SELECT ${input.by ? COLUMN[input.by] : sql`NULL::uuid`} AS part, a.code, a.name, a.type, a.subtype, a.control_role, a.liquidity, a.cash_flow_class, a.statement_category, a.is_group,
            COALESCE(SUM(p.amount) FILTER (WHERE p.side = 'debit'), 0)::text AS debit,
            COALESCE(SUM(p.amount) FILTER (WHERE p.side = 'credit'), 0)::text AS credit
       FROM (${profitLines(input.tenantId)}) p JOIN accounts a ON a.id = p.account_id
@@ -99,6 +99,7 @@ export async function profitRows(input: {
     controlRole: r.control_role,
     liquidity: r.liquidity,
     cashFlowClass: r.cash_flow_class,
+    statementCategory: r.statement_category,
     isGroup: r.is_group === '1',
     debit: Number(r.debit) || 0,
     credit: Number(r.credit) || 0,

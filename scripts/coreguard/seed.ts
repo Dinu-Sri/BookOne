@@ -330,6 +330,11 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           await sql`DELETE FROM commerce_activity WHERE tenant_id = ${tenantId}`;
           await sql`DELETE FROM commerce_connections WHERE tenant_id = ${tenantId}`;
         }
+        // The Document Inbox (migrations 044 to 048): its rows name the company and the person who sent the file.
+        for (const table of ['approvals', 'operations', 'jobs', 'facts_keys', 'proposals', 'batches', 'upload_sessions', 'documents', 'blobs', 'oauth_codes', 'connections', 'settings'].map((t) => `agent_bridge_${t}`)) {
+          const exists = await sql<{ t: string | null }[]>`SELECT to_regclass(${`public.${table}`})::text AS t`;
+          if (exists[0]?.t) await sql`DELETE FROM ${sql(table)} WHERE tenant_id = ${tenantId}`;
+        }
         await sql`DELETE FROM ops_idempotency WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM ledger_operations WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM party_advance_allocations WHERE tenant_id = ${tenantId}`;
@@ -403,6 +408,8 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           await sql`UPDATE departments SET parent_id = NULL WHERE tenant_id = ${tenantId} AND parent_id IS NOT NULL`;
           await sql`DELETE FROM departments WHERE tenant_id = ${tenantId}`;
         }
+        const statements = await sql<{ t: string | null }[]>`SELECT to_regclass('public.statement_settings')::text AS t`;
+        if (statements[0]?.t) await sql`DELETE FROM statement_settings WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM brands WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM parties WHERE tenant_id = ${tenantId}`;
         await sql`DELETE FROM audit_log WHERE tenant_id = ${tenantId}`;

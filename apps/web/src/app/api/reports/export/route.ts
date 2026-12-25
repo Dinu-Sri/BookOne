@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { Statement } from '@bookone/accounting';
-import { getFinancialStatements } from '@/app/actions/financial-statements';
+import { getFinancialStatements, type FinancialStatementsPack } from '@/app/actions/financial-statements';
 import { getProfitSplit, getReportParts, type ProfitSplit } from '@/app/actions/profit-parts';
 import { PART_WORDS, filterWords, isFiltered, partFilter, splitBy } from '@/lib/report-parts';
 
@@ -13,13 +13,13 @@ function longDate(iso: string | null) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-function sheetFor(s: Statement, company: string, sub: string, cur: string, cmp: string | null) {
+function sheetFor(s: Statement, company: string, sub: string, cur: string, cmp: string | null, standard: string) {
   const rows: (string | number | null)[][] = [[company], [s.title], [sub], [], ['', cur, ...(cmp ? [cmp] : [])], ['', 'LKR', ...(cmp ? ['LKR'] : [])]];
   for (const l of s.lines) {
     if (l.kind === 'heading') rows.push([l.label]);
     else rows.push([`${l.level ? '   ' : ''}${l.label}`, l.amount, ...(cmp ? [l.compare ?? 0] : [])]);
   }
-  rows.push([], ['Presented in the format of SLFRS for SMEs. Prepared from BookOne. Review by a qualified accountant before approval.']);
+  rows.push([], [`Presented in the format of ${standard}. Prepared from BookOne. Review by a qualified accountant before approval.`]);
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = [{ wch: 58 }, { wch: 18 }, { wch: 18 }];
   for (let r = 6; r < rows.length; r += 1) {
@@ -28,6 +28,20 @@ function sheetFor(s: Statement, company: string, sub: string, cur: string, cmp: 
       if (cell && typeof cell.v === 'number') cell.z = NUM;
     }
   }
+  return ws;
+}
+
+/** SLFRS 18's first year: last year in both layouts, and the accounts that changed line. */
+function restatedSheet(r: NonNullable<FinancialStatementsPack['restated']>, company: string, year: string) {
+  const rows: (string | number)[][] = [[company], ['Restated comparative figures'], [year], [], ['LKAS 1', 'LKR', '', 'SLFRS 18', 'LKR']];
+  for (let i = 0; i < Math.max(r.before.lines.length, r.after.lines.length); i += 1) {
+    const [a, b] = [r.before.lines[i], r.after.lines[i]];
+    rows.push([a?.label ?? '', a?.amount ?? '', '', b?.label ?? '', b?.amount ?? '']);
+  }
+  rows.push([], ['Account', 'Adds to profit', '', 'From', 'To'], ...r.changes.map((c) => [`${c.code} ${c.name}`, c.amount, '', c.from, c.to]));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 44 }, { wch: 18 }, { wch: 3 }, { wch: 44 }, { wch: 32 }];
+  for (const [address, cell] of Object.entries(ws)) if (!address.startsWith('!') && typeof cell.v === 'number') cell.z = NUM;
   return ws;
 }
 
@@ -73,14 +87,15 @@ export async function GET(req: Request) {
     const words = filterWords(only, parts.options);
     XLSX.utils.book_append_sheet(wb, splitSheet(split, pack.company.name, `Profit or loss ${PART_WORDS[by].tab.toLowerCase()}`, words ? `Only ${words}. ${forPeriod}` : forPeriod), PART_WORDS[by].tab);
   }
-  XLSX.utils.book_append_sheet(wb, sheetFor(pack.profitOrLoss, pack.company.name, pack.onlyFor ? `Only ${pack.onlyFor}. ${forPeriod}` : forPeriod, cur, cmp), 'Profit or loss');
+  XLSX.utils.book_append_sheet(wb, sheetFor(pack.profitOrLoss, pack.company.name, pack.onlyFor ? `Only ${pack.onlyFor}. ${forPeriod}` : forPeriod, cur, cmp, pack.standard.short), 'Profit or loss');
   XLSX.utils.book_append_sheet(
     wb,
-    sheetFor(pack.financialPosition, pack.company.name, `As at ${longDate(to) || 'today'}`, to ? longDate(to) : 'Today', pack.compare ? longDate(pack.compare.to) : null),
+    sheetFor(pack.financialPosition, pack.company.name, `As at ${longDate(to) || 'today'}`, to ? longDate(to) : 'Today', pack.compare ? longDate(pack.compare.to) : null, pack.standard.short),
     'Financial position',
   );
-  XLSX.utils.book_append_sheet(wb, sheetFor(pack.changesInEquity, pack.company.name, forPeriod, cur, null), 'Changes in equity');
-  XLSX.utils.book_append_sheet(wb, sheetFor(pack.cashFlows, pack.company.name, forPeriod, cur, cmp), 'Cash flows');
+  XLSX.utils.book_append_sheet(wb, sheetFor(pack.changesInEquity, pack.company.name, forPeriod, cur, null, pack.standard.short), 'Changes in equity');
+  XLSX.utils.book_append_sheet(wb, sheetFor(pack.cashFlows, pack.company.name, forPeriod, cur, cmp, pack.standard.short), 'Cash flows');
+  if (pack.restated && cmp && !pack.onlyFor) XLSX.utils.book_append_sheet(wb, restatedSheet(pack.restated, pack.company.name, cmp), 'Restated last year');
 
   const notes: (string | number | null)[][] = [[pack.company.name], ['Accounts behind each line'], [], ['Statement', 'Line', 'Account', cur, ...(cmp ? [cmp] : [])]];
   for (const s of [pack.profitOrLoss, pack.financialPosition, pack.cashFlows]) {

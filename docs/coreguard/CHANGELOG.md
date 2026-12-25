@@ -2,6 +2,13 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.46.0
+
+- New check **CG-S05** (high): an amount on a heading account, or on an account of a type the statements do not know, which is on no line of any layout.
+- New check **CG-S06** (warning): an account used in a year reported under SLFRS 18 whose category no person confirmed (roadmap item 20, docs/SLFRS18_PRESENTATION_DESIGN.md). It follows the company's own financial year, else the year from 1 April.
+- Migration `119_statement_presentation.sql`: the setting, the category of an account, and three `CHECK` rules in the guard manifest. Presentation only: no posting rule changes.
+- Tests: detector tests of both checks; `slfrs18.test.ts` proves that every account is on one line and that both layouts give the ledger's profit. 87 checks.
+
 ## 2.45.0
 
 - Guard **G33**: moves between departments (migration `118_department_moves.sql`, docs/DEPARTMENTS_DESIGN.md, roadmap item 14, release DP3). Per account, location and brand the entry adds up to nothing; income and expense accounts only; no stock.

@@ -110,6 +110,9 @@ export const PERMISSION_KEYS = [
   // Departments (v2.99.0): the list, the setting and the defaults. Choosing one on a form needs no permission of its own.
   'company.departments.read',
   'company.departments.write',
+  // The accounting standard of the statements and the SLFRS 18 category of each account (v2.102.0).
+  'company.accounting.read',
+  'company.accounting.write',
   'company.domains.read',
   'company.domains.write',
   'company.backup.read',
@@ -196,6 +199,7 @@ export const SCREEN_DEFS: {
   { keyPrefix: 'company.brands', label: 'Brands', href: '/company/brands', module: 'company', writeable: true },
   { keyPrefix: 'company.locations', label: 'Locations', href: '/company/locations', module: 'company', writeable: true },
   { keyPrefix: 'company.departments', label: 'Departments', href: '/company/departments', module: 'company', writeable: true },
+  { keyPrefix: 'company.accounting', label: 'Accounting Standard', href: '/company/accounting', module: 'company', writeable: true },
   { keyPrefix: 'company.domains', label: 'Domain Verification', href: '/company/domains', module: 'company', writeable: true },
   { keyPrefix: 'company.backup', label: 'Backup', href: '/company/backup', module: 'company', writeable: true },
   { keyPrefix: 'team.people', label: 'Team', href: '/company/team', module: 'team', writeable: true },

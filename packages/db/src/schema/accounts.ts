@@ -27,5 +27,7 @@ export const accounts = pgTable('accounts', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   /** Since when a line on this account always needs a department; null: it does not. */
   requiresDepartmentSince: timestamp('requires_department_since', { withTimezone: true }),
+  /** SLFRS 18 category a person confirmed; null: BookOne proposes one (packages/accounting/src/slfrs18.ts). */
+  statementCategory: varchar('statement_category', { length: 20 }),
   voidedAt: timestamp('voided_at', { withTimezone: true }),
 });

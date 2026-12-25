@@ -579,6 +579,8 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-S02 | Cash/bank/card-clearing accounts ≠ opening cash + cash movements recomputed from lines | high | 11 |
 | CG-S03 | Active period lock without a fingerprint, or `coreguard.tb_through_period()` hash ≠ the stored fingerprint (a closed month changed) | critical | 3 |
 | CG-S04 | Opening balance run totals ≠ its journal | high | 11 |
+| CG-S05 | An amount on a heading account, or on an account of a type the statements do not know: it is on no line, in either layout | high | 20 |
+| CG-S06 | An account used in a year reported under SLFRS 18 whose category no person confirmed | warning | 20 |
 | CG-A01 | AR control (`control_role='ar'`) ≠ Σ `balance_due` of posted AR documents. Simple Entry AR without a document is reported separately as a warning | critical | 3 |
 | CG-A02 | AP control ≠ Σ `balance_due` of posted AP documents | critical | 3 |
 | CG-A03 | Document arithmetic: `paid + due ≠ total`; Σ lines ≠ subtotal; total ≠ subtotal − discount + tax (+ freight + duty + other); invoice `balance_due < 0` | high | 3 |

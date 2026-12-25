@@ -60,6 +60,7 @@ export { salesSettings, taxInvoiceSequences, salesInvoiceSources } from './sales
 export { purchaseSettings } from './purchase-settings';
 export { inventorySettings, NEW_COMPANY_INVENTORY_SETTINGS } from './inventory-settings';
 export { departments, departmentSettings } from './departments';
+export { statementSettings } from './statement-settings';
 export { rentalSettings } from './rental-settings';
 export { rentalEvents, rentalBookingLines, rentalReturnPhotos, rentalKitComponents, rentalSerials } from './rental';
 

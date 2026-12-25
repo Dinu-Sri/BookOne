@@ -67,6 +67,7 @@ export const STEP2_MIGRATIONS = [
   '116_sri_lankan_day.sql',
   '117_coreguard_missing_rules.sql',
   '118_department_moves.sql',
+  '119_statement_presentation.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

@@ -16,6 +16,7 @@ import {
   saveCategory,
   saveListing,
   saveMarketSettings,
+  saveProviderLogo,
   saveProviderSetup,
   serviceErrorText,
   setListingStatus,
@@ -296,6 +297,18 @@ export async function saveProviderSetupAction(fd: FormData): Promise<Result> {
       gatewayAccount: field(fd, 'gatewayAccount'),
     });
     return { message: 'Saved' };
+  });
+}
+
+/** The logo on the provider's services; without a file, the logo is taken away. */
+export async function saveProviderLogoAction(fd: FormData): Promise<Result> {
+  return run(async () => {
+    const v = await managing();
+    const file = fd.get('logo');
+    const picked = file instanceof File && file.size > 0 ? file : null;
+    if (picked && picked.size > 5 * 1024 * 1024) throw new Error('The logo must be smaller than 5 MB.');
+    await saveProviderLogo(v.partnerId, v.userId, picked ? Buffer.from(await picked.arrayBuffer()) : null);
+    return { message: picked ? 'Logo saved' : 'Logo removed' };
   });
 }
 

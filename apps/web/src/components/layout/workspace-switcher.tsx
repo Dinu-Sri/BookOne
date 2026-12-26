@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, ChevronDown, Loader2 } from 'lucide-react';
 import {
@@ -8,6 +8,7 @@ import {
   switchWorkspace,
   type WorkspaceOption,
 } from '@/app/actions/workspace-switch';
+import { useDismiss } from '@/components/ui/use-dismiss';
 import { entityKindLabel } from '@/lib/entity-labels';
 
 export function WorkspaceSwitcher({
@@ -23,6 +24,8 @@ export function WorkspaceSwitcher({
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
   const [loaded, setLoaded] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), root);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,7 +66,7 @@ export function WorkspaceSwitcher({
   const multi = rows.length > 1;
 
   return (
-    <div className="workspace-switcher" style={{ position: 'relative' }}>
+    <div ref={root} className="workspace-switcher" style={{ position: 'relative' }}>
       <button
         type="button"
         className="workspace-switcher-trigger"

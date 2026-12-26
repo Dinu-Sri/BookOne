@@ -1,6 +1,9 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { platformSql } from '@bookone/db';
 import { encryptField, maskTail, partnerDataKeys } from '@bookone/partners/crypto';
+import { readPrivateFile, storePrivateFile } from '@/lib/private-files';
+import { processProviderLogo } from '@/lib/product-image';
 import { tellOperators } from '@/lib/service-tell';
 import { tellPartnerSide } from '@/lib/support-links';
 
@@ -163,6 +166,7 @@ export type ProviderSetup = {
   gateway: Gateway | null;
   gatewayWaiting: Gateway | null;
   about: string;
+  logo: string | null;
   membership: string;
   autoInvoice: boolean;
   incomeAccount: string;
@@ -180,7 +184,7 @@ export async function providerSetup(partnerId: string, authUserId: string): Prom
     sqlp()`
       SELECT o.id, coalesce(o.trading_name, o.legal_name) AS name, public.is_service_provider(o.id) AS live, o.own_tenant_id, t.name AS own_name, public.company_vat_bp(o.own_tenant_id) AS vat_bp,
              EXISTS (SELECT 1 FROM partner_payout_accounts a WHERE a.partner_id = o.id AND a.status = 'verified') AS bank,
-             s.about, s.membership, coalesce(s.auto_invoice, false) AS auto_invoice, coalesce(s.income_account, '4000') AS income_account, coalesce(s.bank_account, '1100') AS bank_account,
+             s.about, s.logo_key, s.membership, coalesce(s.auto_invoice, false) AS auto_invoice, coalesce(s.income_account, '4000') AS income_account, coalesce(s.bank_account, '1100') AS bank_account,
              coalesce(s.gateway_account, '1200') AS gateway_account, public.service_fee_debt(o.id)::text AS debt, public.service_over_limit(o.id) AS over_limit
         FROM partner_orgs o LEFT JOIN tenants t ON t.id = o.own_tenant_id LEFT JOIN service_provider_settings s ON s.partner_id = o.id WHERE o.id = ${partnerId}`,
     sqlp()`
@@ -202,6 +206,7 @@ export async function providerSetup(partnerId: string, authUserId: string): Prom
     gateway: gatewayRow(gateways.find((g) => g.status === 'verified')),
     gatewayWaiting: gatewayRow(gateways[0]?.status === 'verified' ? undefined : gateways[0]),
     about: text(p.about),
+    logo: logoUrl(partnerId, p.logo_key),
     membership: text(p.membership),
     autoInvoice: Boolean(p.auto_invoice),
     incomeAccount: text(p.income_account),
@@ -245,6 +250,28 @@ export async function saveProviderSetup(
   });
 }
 
+/** Where a provider's logo is read. A new logo has a new address, so a browser never shows the old one. */
+const logoUrl = (partnerId: string, key: unknown): string | null => (key ? `/api/services/logo/${partnerId}?v=${text(key).slice(-41, -33)}` : null);
+
+/** The logo companies see on the provider's services. BookOne re-makes the picture, so nothing else in the file is kept. */
+export async function saveProviderLogo(partnerId: string, by: string, bytes: Buffer | null): Promise<void> {
+  let key: string | null = null;
+  if (bytes) {
+    const picture = await processProviderLogo(bytes).catch(() => null);
+    if (!picture) throw new Error('That file is not a picture BookOne can read. Use PNG, JPG or WebP.');
+    key = `partners/${partnerId}/logo/${randomUUID()}.webp`;
+    await storePrivateFile(key, picture, 'image/webp');
+  }
+  await sqlp()`
+    INSERT INTO service_provider_settings (partner_id, logo_key, updated_by) VALUES (${partnerId}, ${key}, ${by})
+    ON CONFLICT (partner_id) DO UPDATE SET logo_key = excluded.logo_key, updated_by = excluded.updated_by, updated_at = now()`;
+}
+
+export async function providerLogo(partnerId: string): Promise<Buffer | null> {
+  const [r] = await sqlp()`SELECT logo_key FROM service_provider_settings WHERE partner_id = ${partnerId}`;
+  return r?.logo_key ? readPrivateFile(text(r.logo_key)) : null;
+}
+
 export async function applyAsProvider(partnerId: string): Promise<void> {
   await sqlp()`INSERT INTO partner_roles (partner_id, role) VALUES (${partnerId}, 'provider') ON CONFLICT (partner_id, role) DO NOTHING`;
 }
@@ -276,6 +303,7 @@ export async function reviewGateway(id: string, by: string, ok: boolean, note: s
 export type ProviderRow = {
   partnerId: string;
   name: string;
+  logo: string | null;
   status: string;
   company: string | null;
   live: number;
@@ -295,11 +323,11 @@ export type ProviderRow = {
 export async function providers(): Promise<{ rows: ProviderRow[]; gateways: (Gateway & { partnerName: string })[] }> {
   const [rows, gateways] = await Promise.all([
     sqlp()`
-      SELECT o.id, coalesce(o.trading_name, o.legal_name) AS name, r.status, t.name AS company, f.*, public.service_fee_debt(o.id)::text AS debt, public.service_over_limit(o.id) AS over_limit,
+      SELECT o.id, coalesce(o.trading_name, o.legal_name) AS name, r.status, t.name AS company, s.logo_key, f.*, public.service_fee_debt(o.id)::text AS debt, public.service_over_limit(o.id) AS over_limit,
              (SELECT count(*)::int FROM service_listings l WHERE l.partner_id = o.id AND l.status = 'live') AS live,
              (SELECT count(*)::int FROM service_orders x WHERE x.partner_id = o.id AND x.status NOT IN ('accepted', 'cancelled', 'refunded')) AS open,
              (SELECT round(100.0 * count(*) FILTER (WHERE x.status = 'cancelled') / nullif(count(*), 0))::int FROM service_orders x WHERE x.partner_id = o.id AND x.placed_at > now() - interval '180 days') AS cancelled_pct
-        FROM partner_roles r JOIN partner_orgs o ON o.id = r.partner_id LEFT JOIN tenants t ON t.id = o.own_tenant_id CROSS JOIN LATERAL public.service_provider_figures(o.id) f
+        FROM partner_roles r JOIN partner_orgs o ON o.id = r.partner_id LEFT JOIN tenants t ON t.id = o.own_tenant_id LEFT JOIN service_provider_settings s ON s.partner_id = o.id CROSS JOIN LATERAL public.service_provider_figures(o.id) f
        WHERE r.role = 'provider' ORDER BY name`,
     sqlp()`SELECT g.*, coalesce(o.trading_name, o.legal_name) AS name FROM partner_gateway_accounts g JOIN partner_orgs o ON o.id = g.partner_id WHERE g.status = 'pending' ORDER BY g.created_at`,
   ]);
@@ -307,6 +335,7 @@ export async function providers(): Promise<{ rows: ProviderRow[]; gateways: (Gat
     rows: rows.map((r) => ({
       partnerId: text(r.id),
       name: text(r.name),
+      logo: logoUrl(text(r.id), r.logo_key),
       status: text(r.status),
       company: opt(r.company),
       live: Number(r.live),
@@ -547,6 +576,7 @@ export async function setListingStatus(listingId: string, status: 'live' | 'paus
 
 export type Offer = {
   id: string;
+  providerId: string;
   versionId: string;
   category: string;
   categoryName: string;
@@ -559,6 +589,8 @@ export type Offer = {
   districts: string[];
   languages: string[];
   providerName: string;
+  logo: string | null;
+  liveSince: string | null;
   /** Null while there are too few reviews to show, or in a category without them. */
   rating: number | null;
   reviews: number;
@@ -567,13 +599,14 @@ export type Offer = {
 
 export async function offers(): Promise<Offer[]> {
   const rows = await sqlp()`
-    SELECT l.id, l.category, k.name AS category_name, k.show_ratings, v.id AS version_id, v.title, v.summary, v.kind, v.price, v.vat_rate_bp, v.delivery_days, v.districts, v.languages,
+    SELECT l.id, l.partner_id, l.first_live_at, l.category, k.name AS category_name, p.logo_key, k.show_ratings, v.id AS version_id, v.title, v.summary, v.kind, v.price, v.vat_rate_bp, v.delivery_days, v.districts, v.languages,
            coalesce(o.trading_name, o.legal_name) AS provider_name, f.completed, f.rating, f.reviews, s.reviews_shown_from
       FROM service_listings l JOIN service_listing_versions v ON v.id = l.current_version_id JOIN service_categories k ON k.code = l.category AND k.active
-      JOIN partner_orgs o ON o.id = l.partner_id CROSS JOIN LATERAL public.service_provider_figures(o.id) f CROSS JOIN marketplace_settings s
+      JOIN partner_orgs o ON o.id = l.partner_id LEFT JOIN service_provider_settings p ON p.partner_id = o.id CROSS JOIN LATERAL public.service_provider_figures(o.id) f CROSS JOIN marketplace_settings s
      WHERE l.status = 'live' AND s.is_open ORDER BY k.sort_order, f.rating DESC NULLS LAST, f.completed DESC, v.title LIMIT 1000`;
   return rows.map((r) => ({
     id: text(r.id),
+    providerId: text(r.partner_id),
     versionId: text(r.version_id),
     category: text(r.category),
     categoryName: text(r.category_name),
@@ -586,6 +619,8 @@ export async function offers(): Promise<Offer[]> {
     districts: r.districts as string[],
     languages: r.languages as string[],
     providerName: text(r.provider_name),
+    logo: logoUrl(text(r.partner_id), r.logo_key),
+    liveSince: iso(r.first_live_at),
     rating: r.show_ratings && Number(r.reviews) >= Number(r.reviews_shown_from) ? Number(r.rating) : null,
     reviews: r.show_ratings ? Number(r.reviews) : 0,
     finished: Number(r.completed),
@@ -629,10 +664,13 @@ export type OfferDetail = {
   reviews: { rating: number; body: string; at: string; reply: string | null }[];
   terms: { id: string; title: string; version: number; body: string } | null;
   openOrder: string | null;
+  /** Other services of the same provider. */
+  more: Offer[];
 };
 
 export async function offerDetail(id: string, tenantId: string): Promise<OfferDetail | null> {
-  const offer = (await offers()).find((o) => o.id === id);
+  const all = await offers();
+  const offer = all.find((o) => o.id === id);
   if (!offer) return null;
   const [[r], [terms], [same]] = await Promise.all([
     sqlp()`
@@ -662,6 +700,7 @@ export async function offerDetail(id: string, tenantId: string): Promise<OfferDe
     reviews: words.slice(0, 50).map((w) => ({ rating: w.rating, body: w.body, at: w.at, reply: w.reply })),
     terms: terms ? { id: text(terms.id), title: text(terms.title), version: Number(terms.version), body: text(terms.body) } : null,
     openOrder: same ? text(same.id) : null,
+    more: all.filter((o) => o.providerId === offer.providerId && o.id !== id).slice(0, 3),
   };
 }
 

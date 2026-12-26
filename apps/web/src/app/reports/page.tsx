@@ -1,12 +1,13 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, Download, FileSpreadsheet, Printer, TriangleAlert } from 'lucide-react';
-import { CURRENT_EARNINGS_CODE, vatReportCsv, type Statement, type VatReportSummary } from '@bookone/accounting';
+import { CURRENT_EARNINGS_CODE, standardNote, vatReportCsv, type Statement, type VatReportSummary } from '@bookone/accounting';
 import { getFinancialStatements, type FinancialStatementsPack } from '@/app/actions/financial-statements';
 import { getProfitSplit, getReportParts, type ProfitSplit } from '@/app/actions/profit-parts';
 import { getPeriodOptions, getReports, getTenantInfo, listJournalEntries, type ReportRow } from '@/app/actions/workspace';
 import { BalanceColumns, Waterfall, compactMoney } from '@/components/charts/simple-charts';
 import { BookOneShell } from '@/components/layout/bookone-shell';
+import { StandardChip } from '@/components/layout/standard-chip';
 import { ReportFilters } from '@/components/reports/report-filters';
 import { SplitTable } from '@/components/reports/split-table';
 import { RestatedYear } from '@/components/reports/restated-year';
@@ -120,6 +121,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           : active === 'equity'
             ? pack.changesInEquity
             : null;
+  const follows = standardNote(active === 'vat' ? 'vat' : active === 'cashflow' ? 'cashflow' : 'statements', tenant.accountingStandard ?? 'slfrs_sme', pack.layout);
   const subtitle = active === 'balance' ? asAt : forPeriod;
   const keep = filtered ? filterParams(filter) : {};
   const splitParams = split ? { by, ...(rolledUp ? {} : { subs: 'own' }) } : null;
@@ -188,11 +190,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   {statement || split ? ' · Amounts in LKR' : ''}
                 </p>
               </div>
-              {split ? (
-                <ReportCheck checks={split.checks} />
-              ) : statement ? (
-                <ReportCheck checks={statement.checks} />
-              ) : null}
+              <div className="rp-main-marks">
+                <StandardChip note={follows} more={(tenant.accessByLabel?.['Accounting Standard'] ?? 'none') !== 'none'} />
+                {split ? (
+                  <ReportCheck checks={split.checks} />
+                ) : statement ? (
+                  <ReportCheck checks={statement.checks} />
+                ) : null}
+              </div>
             </header>
 
             {parts ? (

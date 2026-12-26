@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORY_LABEL, STATEMENT_CATEGORIES, type StatementCategory } from '@bookone/accounting';
+import { CATEGORY_LABEL, STANDARD_AREAS, STATEMENT_CATEGORIES, standardNote, type StatementCategory } from '@bookone/accounting';
 import { useState } from 'react';
 import { confirmSureCategoriesAction, saveCategoryAction, saveStatementSettingsAction, type StatementAdmin } from '@/app/actions/statement-settings';
 import { useSupportWrite } from '@/components/support/use-write';
@@ -142,6 +142,38 @@ function CategoriesCard({ data, canWrite }: { data: StatementAdmin; canWrite: bo
   );
 }
 
+/** Everything BookOne follows for this company, as the header of each screen says it. */
+function FollowedCard({ data }: { data: StatementAdmin }) {
+  return (
+    <section className="ux-card" aria-labelledby="ast-followed-title">
+      <header className="ux-card-head">
+        <h2 id="ast-followed-title">What BookOne follows for you</h2>
+        <span>With the standard saved above</span>
+      </header>
+      <PagedTable
+        className="table ast-followed"
+        head={
+          <tr>
+            <th>Area</th>
+            <th>Standard or law</th>
+            <th>What BookOne does</th>
+          </tr>
+        }
+        rows={STANDARD_AREAS.map((area) => {
+          const n = standardNote(area, data.standard, data.now ? 'slfrs18' : 'classic');
+          return (
+            <tr key={area}>
+              <td>{n.area}</td>
+              <td>{n.full}</td>
+              <td>{n.text}</td>
+            </tr>
+          );
+        })}
+      />
+    </section>
+  );
+}
+
 export function AccountingStandardScreen({ data, canWrite }: { data: StatementAdmin; canWrite: boolean }) {
   return (
     <div className="ux-page ast-page">
@@ -154,6 +186,7 @@ export function AccountingStandardScreen({ data, canWrite }: { data: StatementAd
         </div>
       </header>
       <StandardCard data={data} canWrite={canWrite} />
+      <FollowedCard data={data} />
       {data.standard === 'slfrs' && !data.financeBusiness ? <CategoriesCard data={data} canWrite={canWrite} /> : null}
     </div>
   );

@@ -39,7 +39,7 @@ import {
   Sparkles,
   Store,
   Truck,
-  Code2, Handshake, KeyRound, LifeBuoy } from 'lucide-react';
+  Code2, Handshake, Gauge, KeyRound, LifeBuoy, Search } from 'lucide-react';
 
 export type NavItem = {
   label: string;
@@ -127,7 +127,6 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Pay Vendors', icon: Landmark, href: '/purchase/payments' },
       { label: 'AP Aging', icon: CalendarDays, href: '/purchase/aging' },
       { label: 'Suppliers', icon: Building2, href: '/purchase/suppliers' },
-      { label: 'Services', icon: Handshake, href: '/services' },
     ],
   },
   {
@@ -190,6 +189,16 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Developer API', icon: Code2, href: '/ecommerce/developer' },
     ],
   },
+  // The services marketplace (docs/PARTNER_PROGRAMME_DESIGN.md 12.2): its own section, not a kind of purchase document.
+  {
+    id: 'services',
+    label: 'Services',
+    icon: Handshake,
+    items: [
+      { label: 'Find a service', icon: Search, href: '/services' },
+      { label: 'Service orders', icon: ClipboardList, href: '/services/orders' },
+    ],
+  },
   {
     id: 'company',
     label: 'Company',
@@ -226,6 +235,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Marketplace', icon: ShoppingCart, href: '/control-room/marketplace' },
       { label: 'Support', icon: LifeBuoy, href: '/control-room/support' },
       { label: 'ERP Health Check', icon: CheckCircle2, href: '/control-room/health-check' },
+      { label: 'Server', icon: Gauge, href: '/control-room/server' },
     ],
   },
 ];

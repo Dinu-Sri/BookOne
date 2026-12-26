@@ -42,6 +42,21 @@ export async function checkLayout(page: Page, name: string) {
     });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${name} at ${width}×${height} is ${overflow}px wider than the screen: ${wide.join(', ')}`).toBeLessThanOrEqual(0);
+    // A card hides what sticks out of it, so the page is not wider and a button can still be out of reach.
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll('button, a[href], input, textarea, [role="combobox"]')].flatMap((e) => {
+        const r = e.getBoundingClientRect();
+        if (r.width < 8 || r.height < 8 || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+        for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+          const o = getComputedStyle(p).overflowX;
+          if (o === 'auto' || o === 'scroll') return [];
+          const b = p.getBoundingClientRect();
+          if ((o === 'hidden' || o === 'clip') && (r.right > b.right + 1 || r.left < b.left - 1)) return [`"${(e.textContent || e.getAttribute('aria-label') || e.id || e.tagName).trim().slice(0, 40)}" cut off by .${String(p.className).split(' ')[0]}`];
+        }
+        return [];
+      }).slice(0, 8),
+    );
+    expect(cut, `${name} at ${width}×${height} has controls that are cut off`).toEqual([]);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 }

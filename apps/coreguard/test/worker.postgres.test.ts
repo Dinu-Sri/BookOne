@@ -211,6 +211,31 @@ describe.skipIf(!runPostgres)('CoreGuard worker', () => {
     expect(await one(`SELECT status FROM coreguard.findings`)).toBe('resolved');
   });
 
+  it('freshness: a silent web app is mailed at once, once, and resolves itself', async () => {
+    const mail = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}', { status: 200 }));
+    const withMail: Ctx = { ...ctx, config: { ...ctx.config, notifyEmails: ['owner@example.test'], resendKey: 'test-key' } };
+    const look = async () => {
+      await freshness(withMail);
+      for (let i = 0; i < 20 && (await runNextJob(withMail, ME)); i += 1);
+    };
+    try {
+      await admin.unsafe(`UPDATE server_monitor_state SET measuring = true;
+        INSERT INTO server_minutes(minute, boot, started_at, version, measured) VALUES (now() - interval '6 minutes', 'b', now() - interval '1 day', 'v1', '{}')`);
+      await look();
+      expect(await one(`SELECT severity || ':' || status FROM coreguard.findings WHERE check_id = 'CG-P06'`)).toBe('critical:open');
+      await look();
+      expect(mail).toHaveBeenCalledTimes(1);
+      expect(String(mail.mock.calls[0]![1]!.body)).toContain('BookOne has not reported its measurements');
+      await admin.unsafe(`INSERT INTO server_minutes(minute, boot, started_at, version, measured) VALUES (now(), 'b', now() - interval '1 day', 'v1', '{}')`);
+      await look();
+      expect(await one(`SELECT status FROM coreguard.findings WHERE check_id = 'CG-P06'`)).toBe('resolved');
+      expect(mail).toHaveBeenCalledTimes(1);
+    } finally {
+      mail.mockRestore();
+      await admin.unsafe(`DELETE FROM server_minutes; UPDATE server_monitor_state SET measuring = false`);
+    }
+  });
+
   it('five errors in a row for one check become CG-RUNTIME-ERROR', async () => {
     const error = (minutes: number, outcome = 'error') =>
       admin.unsafe(`INSERT INTO coreguard.check_results (run_id, tenant_id, check_id, outcome, recorded_at)

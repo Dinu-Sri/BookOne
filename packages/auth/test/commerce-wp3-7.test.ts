@@ -42,7 +42,8 @@ describe('Commerce WP3-WP7 (web side)', () => {
     expect(bg).toContain('bookone_commerce_background_tenants');
     expect(bg).toContain("redirect: 'manual'");
     expect(bg).toContain('AbortSignal.timeout');
-    expect(existsSync(path.join(ROOT, 'apps/web/src/instrumentation.ts'))).toBe(false);
+    // The start-up file is there for Control Room → Server only (v2.104.0).
+    expect(read('apps/web/src/instrumentation.ts')).not.toMatch(/commerce/);
   });
 
   it('new screens use registry controls and the busy overlay', () => {

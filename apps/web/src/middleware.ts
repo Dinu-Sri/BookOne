@@ -37,6 +37,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/api/services/payhere/notify') return true;
   // Sample files linked from the public docs (e.g. the practice bank statement).
   if (pathname.startsWith('/samples/')) return true;
+  // An outside uptime service: "ok" or "not ok", nothing else.
+  if (pathname === '/healthz') return true;
   if (pathname === '/api/search') return true;
   if (pathname === '/ops/logs' || pathname.startsWith('/ops/logs')) return true;
   if (pathname === '/api/ops' || pathname.startsWith('/api/ops/')) return true;

@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandLockup, Button } from '@/components/ui/bookone-ui';
 import { bookoneAppVersion, bookoneBuildId, bookoneVersionLabel } from '@/lib/build-id';
+import { SCREEN_STANDARD, standardNote, type AccountingStandard } from '@bookone/accounting';
+import { StandardChip } from '@/components/layout/standard-chip';
 import { PeriodSelector } from '@/components/layout/period-selector';
 import { AiButton } from '@/components/ai/ai-button';
 import { AI_EVENT, currentAiOpen, type AiPanelMessage } from '@/components/ai/ai-signal';
@@ -154,6 +156,8 @@ export interface TenantLite {
   aiAssistant?: boolean;
   timezone?: string;
   baseCurrency?: string;
+  /** The accounting standard the company chose; screens that follow one say so in the header. */
+  accountingStandard?: AccountingStandard;
   /** The access gate (PARTNER_PROGRAMME_DESIGN.md 6.10). */
   accessState?: 'full' | 'read_only' | 'suspended';
   accessReason?: string | null;
@@ -341,7 +345,7 @@ export function BookOneShell({
     if (!tenant?.accessByLabel || !active || isSuperAdmin) return;
     if (active === 'Documentation' || active === 'Control Room') return;
     // An owner can take Services out of the menu; its orders stay open, and its pages check who may see them.
-    if (active === 'Services') return;
+    if (active === 'Find a service' || active === 'Service orders') return;
     if (tenant.accessByLabel[active] === 'none') {
       const dest = tenant.landingHref || '/';
       if (dest === '/' && active === 'Simple Entry') return;
@@ -444,6 +448,9 @@ export function BookOneShell({
         <header className="topbar">
           <div className="cluster">
             <WorkspaceSwitcher currentName={tenant?.name} />
+            {tenant && SCREEN_STANDARD[active] ? (
+              <StandardChip note={standardNote(SCREEN_STANDARD[active], tenant.accountingStandard ?? 'slfrs_sme')} more={(tenant.accessByLabel?.['Accounting Standard'] ?? 'none') !== 'none'} />
+            ) : null}
           </div>
           <div className="topbar-actions">
             <Suspense fallback={null}>

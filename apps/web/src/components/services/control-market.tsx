@@ -14,6 +14,7 @@ import { PagedTable } from '@/components/ui/paged-table';
 import { SelectField } from '@/components/ui/select-field';
 import { TextAreaField, TextField } from '@/components/ui/text-field';
 import { formatPriceText, paymentMethodLabel } from '@/lib/billing-words';
+import { ProviderLogo } from '@/components/services/catalogue-screen';
 import type { Category, Gateway, ListingDetail, ListingRow, MarketSettings, ProviderRow, Review, Version } from '@/lib/marketplace';
 import type { FeeStatement } from '@/lib/service-fees';
 import { sriLankaToday } from '@/lib/sri-lanka-day';
@@ -223,7 +224,10 @@ export function MarketProviders({ rows, gateways }: { rows: ProviderRow[]; gatew
               rows={rows.map((p) => (
                 <tr key={p.partnerId}>
                   <td className="asset-wrap">
-                    <Link href={`/control-room/partners/${p.partnerId}`}>{p.name}</Link>
+                    <span className="svc-provider">
+                      <ProviderLogo name={p.name} src={p.logo} />
+                      <Link href={`/control-room/partners/${p.partnerId}`}>{p.name}</Link>
+                    </span>
                     <div className="muted-line">
                       {ROLE_STATUS[p.status]?.label ?? p.status} · {p.company ?? 'no company chosen'}
                       {p.disputes ? ` · ${p.disputes} ${p.disputes === 1 ? 'dispute' : 'disputes'}` : ''}

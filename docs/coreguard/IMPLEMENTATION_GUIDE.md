@@ -627,6 +627,7 @@ Severity: **critical** = the statements are wrong now or the ledger was tampered
 | CG-P03 | Web login is superuser, BYPASSRLS or table owner; a table with `tenant_id` has RLS off | high | 11 |
 | CG-P04 | Any `coreguard.bypass_log` row in the last 24 h (warning) | warning | 11 |
 | CG-P05 | A company without a successful full sweep in 26 h; worker heartbeat older than 2 min; dead jobs | high | 11 |
+| CG-P06 | BookOne wrote no measurement of itself for more than 5 minutes while measuring is on (`SERVER_MONITORING_DESIGN.md`, check 13); mailed at once | critical | 23 |
 | CG-X01 | An entry added from an AI suggestion with no person confirming it; a rule the AI proposed working without a person saving it | critical | AI Release B |
 | CG-X02 | An AI suggestion confirmed with no person, or confirmed while its run was still running with no workbench record of the person | high | AI Release B |
 | CG-X03 | A finished AI run with no steps; a run started with no AI credits left or after the owner's monthly limit; a finished run never charged; credits that do not add up (rev 2) | warning | AI Release B; AI credits |
@@ -877,7 +878,7 @@ writer connection, one transaction:
 | period-fingerprint | Every 15 min: verify new locks; nightly: verify all (CG-S03) |
 | lab (staging only) | First boot of a new SHA, 03:00 nightly |
 | notify | Immediately on a new critical finding (max 1 per company per hour); digest at 08:00 |
-| freshness (CG-P05) | Every 5 min |
+| freshness (CG-P05, CG-P06) | Every 5 min |
 | retention | Weekly: delete resolved findings older than 400 days, done jobs older than 30 days, bypass_log older than 400 days |
 
 ### 6.9 Compose, environment, database logins

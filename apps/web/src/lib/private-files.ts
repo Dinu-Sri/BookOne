@@ -5,11 +5,11 @@ import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { makeS3Client, s3Configured } from '@/lib/product-image';
 
 /**
- * Private files (partner documents, support ticket files, files of marketplace orders): the S3 bucket when one is set up, else a folder of the web
+ * Private files (partner documents and logos, support ticket files, files of marketplace orders): the S3 bucket when one is set up, else a folder of the web
  * process. Never public: each is served by a route that checks who is asking. Keys are built by the server only.
  */
 const ROOT = () => path.join(process.cwd(), '.data', 'partner-files');
-const KEY = /^(partners\/[0-9a-f-]{36}\/documents|(?:support|services)\/[0-9a-f-]{36})\/[0-9a-f-]{36}\.[a-z]{3,4}$/;
+const KEY = /^(partners\/[0-9a-f-]{36}\/(?:documents|logo)|(?:support|services)\/[0-9a-f-]{36})\/[0-9a-f-]{36}\.[a-z]{3,4}$/;
 
 export const PRIVATE_FILE_EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 export const MAX_PRIVATE_FILE_BYTES = 12 * 1024 * 1024;

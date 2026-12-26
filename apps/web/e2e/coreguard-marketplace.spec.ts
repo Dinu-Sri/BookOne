@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { hashPassword } from 'better-auth/crypto';
 import postgres from 'postgres';
+import sharp from 'sharp';
 import { encryptSecret, mfaKeys, newTotpSecret } from '../../../packages/auth/src/totp';
 import { encryptField, hashField, partnerDataKeys } from '../../../packages/partners/src/crypto';
 import { cleanMarket, makeSeller, moveOrdersToLastMonth } from '../../../scripts/coreguard/market-pilot';
@@ -123,6 +124,10 @@ test('a company orders a service, pays the provider directly, and BookOne bills 
   await setup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(toast(hub)).toContainText('Saved', TOAST);
   await expect(setup).toContainText('Registered for VAT', TOAST);
+  // Its logo, made in this test: a blue square. The company sees it on every service.
+  const logo = hub.getByRole('region', { name: 'Logo' });
+  await logo.locator('input[type="file"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await sharp({ create: { width: 300, height: 200, channels: 3, background: '#1677c9' } }).png().toBuffer() });
+  await expect(logo.locator('img')).toBeVisible(TOAST);
   const connect = hub.getByRole('form', { name: 'Connect PayHere' });
   await connect.getByLabel('Merchant ID').fill(MERCHANT.id);
   await connect.getByLabel('Merchant secret').fill(MERCHANT.secret);
@@ -206,7 +211,29 @@ test('a company orders a service, pays the provider directly, and BookOne bills 
   // 5. The company finds the service in its menu and orders it with its answers.
   await open(page, '/services');
   await page.getByLabel('Search', { exact: true }).fill(tag);
+  // Services is a section of its own, with a card for each service: provider, logo and price. Filters and sorting are kept in the address.
+  await expect(page.getByRole('link', { name: 'Find a service', exact: true }).first()).toBeAttached();
+  const cards = page.locator('.svc-card');
+  await expect(cards).toHaveCount(2, TOAST);
+  const card = cards.filter({ hasText: listing });
+  await expect(card).toContainText(provider);
+  await expect(card).toContainText('10,000');
+  await expect(card.locator('img')).toBeVisible();
   await checkLayout(page, 'services-find');
+  await pick(page, 'How it is priced', /By quote/);
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText(quoted);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(cards).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  // A dropdown closes when somebody presses beside it, and so does the list of companies at the top.
+  const sort = page.getByRole('combobox', { name: 'Sort by', exact: true });
+  await sort.click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.mouse.click(700, 890);
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await page.getByLabel('Search', { exact: true }).fill(tag);
   await page.getByRole('link', { name: listing }).click();
   await expect(page.getByRole('heading', { name: listing })).toBeVisible(TOAST);
   await expect(page.locator('body')).not.toContainText(seller.email);
@@ -403,12 +430,14 @@ test('a company orders a service, pays the provider directly, and BookOne bills 
   await expect(line).toContainText('Paid', TOAST);
 
   // 11. The owner takes Services out of the menu; the orders stay reachable.
-  await open(page, '/services?tab=menu');
-  await expect(page.getByRole('link', { name: 'Services', exact: true }).first()).toBeAttached();
+  await open(page, '/services/orders?tab=menu');
+  await expect(page.locator('a[href="/services"]:not(.button)').first()).toBeAttached();
   await page.getByRole('button', { name: 'Hide it' }).click();
   await expect(toast(page)).toContainText(/out of the menu/, TOAST);
-  await open(page, '/services?tab=orders');
+  await open(page, '/services?tab=orders'); // The address before v2.104.0.
+  expect(new URL(page.url()).pathname).toBe('/services/orders');
   await expect(page.getByRole('row', { name: new RegExp(number) })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Services', exact: true })).toHaveCount(0);
+  // Gone from the menu; the page keeps its own button to the services.
+  await expect(page.locator('a[href="/services"]:not(.button)')).toHaveCount(0);
   await checkLayout(page, 'services-orders');
 });

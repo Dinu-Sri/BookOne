@@ -8,79 +8,11 @@ import { hideServicesAction, placeOrderAction } from '@/app/actions/marketplace'
 import { day, useSupportWrite } from '@/components/support/use-write';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { FormBackLink } from '@/components/ui/form-shell';
-import { PagedTable } from '@/components/ui/paged-table';
-import { SelectField } from '@/components/ui/select-field';
-import { TextAreaField, TextField } from '@/components/ui/text-field';
-import type { Offer, OfferDetail } from '@/lib/marketplace';
+import { ProviderLogo, Rating, ServiceCard } from '@/components/services/catalogue-screen';
+import { TextAreaField } from '@/components/ui/text-field';
+import type { OfferDetail } from '@/lib/marketplace';
 
 export const rated = (o: { rating: number | null; reviews: number }) => (o.rating === null ? 'New' : `${o.rating.toFixed(1)} of 5 (${o.reviews})`);
-
-/** Services → Find a service (design 12.2): what approved providers offer, by category. */
-export function BrowseServices({ offers, suggested }: { offers: Offer[]; suggested: Record<string, string> }) {
-  const [category, setCategory] = useState('');
-  const [search, setSearch] = useState('');
-  const names = new Map(offers.map((o) => [o.category, o.categoryName]));
-  const words = search.trim().toLowerCase();
-  const rows = offers.filter((o) => (!category || o.category === category) && (!words || `${o.title} ${o.summary} ${o.providerName} ${o.districts.join(' ')}`.toLowerCase().includes(words)));
-  const hints = Object.entries(suggested).filter(([c]) => names.has(c));
-  return (
-    <section className="ux-card" aria-label="Find a service">
-      <div className="ux-card-body stack" style={{ gap: 12, paddingTop: 16 }}>
-        {hints.map(([c, why]) => (
-          <div key={c} className="hub-notice">
-            {why}{' '}
-            <button type="button" className="service-link" onClick={() => setCategory(c)}>
-              See {names.get(c)}
-            </button>
-          </div>
-        ))}
-        {offers.length === 0 ? (
-          <p className="muted-line">No provider offers a service yet.</p>
-        ) : (
-          <>
-            <div className="hub-grid">
-              <TextField id="service-search" label="Search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={80} placeholder="Service, provider or district" />
-              <SelectField id="service-category" label="Category" value={category} onChange={setCategory} options={[{ value: '', label: 'All categories' }, ...[...names].map(([value, label]) => ({ value, label }))]} />
-            </div>
-            {rows.length === 0 ? (
-              <p className="muted-line">Nothing matches.</p>
-            ) : (
-              <PagedTable
-                key={`${category}|${words}`}
-                head={
-                  <tr>
-                    <th>Service</th>
-                    <th>Provider</th>
-                    <th>Rating</th>
-                    <th className="th-num">Price</th>
-                  </tr>
-                }
-                rows={rows.map((o) => (
-                  <tr key={o.id}>
-                    <td className="asset-wrap">
-                      <Link href={`/services/${o.id}`}>{o.title}</Link>
-                      <div className="muted-line">{o.summary}</div>
-                    </td>
-                    <td className="asset-wrap">
-                      {o.providerName}
-                      <div className="muted-line">
-                        {o.categoryName}
-                        {o.districts.length ? ` · ${o.districts.join(', ')}` : ''}
-                      </div>
-                    </td>
-                    <td className="billing-nowrap">{rated(o)}</td>
-                    <td className="td-num billing-nowrap">{servicePrice(o)}</td>
-                  </tr>
-                ))}
-              />
-            )}
-          </>
-        )}
-        <p className="muted-line">Providers are independent businesses that BookOne checked. You order from them and pay them directly; BookOne keeps the order, the messages and the steps in one place.</p>
-      </div>
-    </section>
-  );
-}
 
 export function HideServices({ hidden }: { hidden: boolean }) {
   const { write, busy } = useSupportWrite();
@@ -172,7 +104,7 @@ export function OfferView({ d, canBuy }: { d: OfferDetail; canBuy: boolean }) {
   return (
     <div className="stack support-ticket" style={{ gap: 16 }}>
       <div className="party-form-top support-top">
-        <FormBackLink href="/services" parent="Services" />
+        <FormBackLink href="/services" parent="Find a service" />
         <div className="support-title">
           <h1>{v.title}</h1>
           <Badge tone="neutral">{d.offer.categoryName}</Badge>
@@ -214,7 +146,10 @@ export function OfferView({ d, canBuy }: { d: OfferDetail; canBuy: boolean }) {
           <dl>
             <dt>Provider</dt>
             <dd>
-              <strong>{d.offer.providerName}</strong>
+              <span className="svc-provider">
+                <ProviderLogo name={d.offer.providerName} src={d.offer.logo} large />
+                <strong>{d.offer.providerName}</strong>
+              </span>
               {d.about ? <span>{d.about}</span> : null}
             </dd>
             {d.membership ? (
@@ -226,7 +161,9 @@ export function OfferView({ d, canBuy }: { d: OfferDetail; canBuy: boolean }) {
             {d.showRatings ? (
               <>
                 <dt>Rating</dt>
-                <dd>{rated(d.offer)}</dd>
+                <dd>
+                  <Rating rating={d.offer.rating} reviews={d.offer.reviews} />
+                </dd>
               </>
             ) : null}
             <dt>Finished orders</dt>
@@ -279,6 +216,19 @@ export function OfferView({ d, canBuy }: { d: OfferDetail; canBuy: boolean }) {
           {d.notice ? <p className="muted-line service-notice">{d.notice}</p> : null}
         </aside>
       </div>
+      {d.more.length ? (
+        <section className="stack" style={{ gap: 12 }} aria-label={`More from ${d.offer.providerName}`}>
+          <div className="svc-more-head">
+            <h2>More from {d.offer.providerName}</h2>
+            <Link href={`/services?provider=${d.offer.providerId}`}>See all</Link>
+          </div>
+          <div className="svc-grid">
+            {d.more.map((o) => (
+              <ServiceCard key={o.id} o={o} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

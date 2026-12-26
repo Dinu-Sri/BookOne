@@ -47,6 +47,8 @@ needs a reason why a company context cannot work. Tests and `scripts/coreguard/`
 | `apps/web/src/lib/service-orders.ts` | 1 | Marketplace orders (migration 120, guard G28): an order joins a customer company and a provider, so neither owns it alone; each read and write starts from the viewer's side. |
 | `apps/web/src/lib/service-books.ts` | 1 | The books of a marketplace order (migration 120): reads the order and links the documents posted by the ordinary actions in the provider's or the customer's own company. |
 | `apps/web/src/lib/service-fees.ts` | 1 | BookOne's marketplace fee statements (migration 120, guard G28): they belong to BookOne and a provider; Control Room, Hub → Payouts and the daily job. |
+| `apps/web/src/lib/server-monitor.ts` | 1 | Measuring BookOne itself once a minute (migration 122): requests and server values of no company. Never an address, a company or an amount. |
+| `apps/web/src/lib/server-status.ts` | 1 | Control Room → Server (migration 122): the measurements, warnings, limits and their emails, which belong to BookOne (super admin only; the warnings are looked for by the measuring itself). |
 | `apps/web/src/lib/service-tell.ts` | 1 | Who is told about a marketplace order (migration 120): the owners and admins of the customer, the provider's members and BookOne's operators. |
 | `packages/auth/src/auth.ts` | 1 | Better Auth's own tables (sign-in, sessions). |
 | `packages/auth/src/create-login.ts` | 8 | Makes a login or sets its password in the sign-in tables. |

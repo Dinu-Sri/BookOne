@@ -69,6 +69,7 @@ export const STEP2_MIGRATIONS = [
   '118_department_moves.sql',
   '119_statement_presentation.sql',
   '120_marketplace.sql',
+  '122_server_measurements.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';

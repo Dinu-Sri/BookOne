@@ -1,3 +1,18 @@
+## 2026-12-26 — Services section, dropdowns, standards shown, and the Server page (v2.104.0)
+
+- **Services** is its own section: cards with the provider's logo, price and rating, search, filters and sorting; orders on their own page.
+- Every dropdown closes on a press outside it (the company switcher and the Chart of accounts menu did not). A test keeps it so.
+- Reports and screens show the accounting standard they follow; Company → Accounting standard lists all of them.
+- **Control Room → Server**: BookOne measures its own requests (p50, p95, p99), pages, processor, memory, disk and database connections. 13 checks say what they likely mean and what to do, and one answer says whether to scale. Warnings by email. Slices S1 to S3 of `docs/SERVER_MONITORING_DESIGN.md`; S4 (load test) needs a date from the owner, S5 (second web copy) is not built.
+- Migrations 121 and 122, CoreGuard 2.48.0: CG-P06 (BookOne is silent); 89 checks. New address `/healthz` for an outside uptime service.
+- CHG: `docs/changes/CHG-20261226-services-section.md`, `CHG-20261226-server-monitoring.md`.
+
+## 2026-12-26 — Design: a Server page in Control Room (not built)
+
+- Requests per second, p50, p95 and p99, slowest pages, processor, memory, disk and database connections. Every check shows what it likely means and what to do, and the page answers "do I need to scale?".
+- Two limits come before the server's size: one web process, and 10 database connections for company work.
+- Roadmap item 23, slices S1 to S5. Design: `docs/SERVER_MONITORING_DESIGN.md`. No product code changed.
+
 ## 2026-12-25 — The services marketplace (v2.103.0)
 
 - **Purchase → Services**: a company finds an accountant, a customs agent, a marketing, IT or hardware firm that BookOne checked, orders at a price or by quote, and pays the provider directly on the provider's own PayHere page or by bank transfer. BookOne never holds the money.

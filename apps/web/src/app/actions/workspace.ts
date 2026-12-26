@@ -31,6 +31,8 @@ import {
   type BalanceMode,
   type StatementRow,
   type VatReportSummary,
+  ACCOUNTING_STANDARDS,
+  type AccountingStandard,
 } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
 import { columnInScope, currentDimensionScope } from '@/lib/dimension-scope';
@@ -97,6 +99,8 @@ export interface TenantInfo {
   aiAssistant?: boolean;
   timezone?: string;
   baseCurrency?: string;
+  /** The accounting standard the company chose (Company → Accounting standard). */
+  accountingStandard?: AccountingStandard;
 }
 
 export interface AccountBalance {
@@ -200,13 +204,15 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     if (!t) throw new Error('Tenant not found.');
     // The database's one decision (company status and subscription), as the context opened with it.
     const accessState = await tenantAccessState(user.tenantId);
-    const { companyProfiles } = await import('@bookone/db');
+    const { companyProfiles, statementSettings } = await import('@bookone/db');
     const [profile] = await db()
       .select({
         timezone: companyProfiles.timezone,
         baseCurrency: companyProfiles.baseCurrency,
+        standard: statementSettings.standard,
       })
       .from(companyProfiles)
+      .leftJoin(statementSettings, eq(statementSettings.tenantId, companyProfiles.tenantId))
       .where(eq(companyProfiles.tenantId, user.tenantId))
       .limit(1);
     const { loadAccessForUser, SCREEN_DEFS, isReadOnlyJob } = await import('@bookone/auth');
@@ -242,7 +248,7 @@ export async function getTenantInfo(): Promise<TenantInfo> {
     accessByLabel['Support partner'] = accessByLabel.Access;
     // Services (partner marketplace, migration 120): everyone of the company, once BookOne opened it and until an owner hides it.
     const { servicesShown } = await import('@/lib/marketplace');
-    accessByLabel.Services = !user.externalGrantId && (await servicesShown(user.tenantId)) ? 'read' : 'none';
+    accessByLabel['Find a service'] = accessByLabel['Service orders'] = !user.externalGrantId && (await servicesShown(user.tenantId)) ? 'read' : 'none';
     if (user.externalGrantId) {
       accessByLabel['Support partner'] = 'none';
       accessByLabel.Subscription = 'none';
@@ -288,6 +294,7 @@ export async function getTenantInfo(): Promise<TenantInfo> {
       departments: await (await import('@/lib/departments')).departmentChoices(user.tenantId, user.id),
       timezone: profile?.timezone || 'Asia/Colombo',
       baseCurrency: profile?.baseCurrency || 'LKR',
+      accountingStandard: ACCOUNTING_STANDARDS.find((s) => s === profile?.standard) ?? 'slfrs_sme',
       externalAccess: user.externalGrantId ? await loadExternalAccess(user.externalGrantId, user.tenantId, user.id) : null,
       emergencyNotices: accessByLabel.Access === 'write' ? await loadEmergencyNotices(user.tenantId, user.id) : [],
       accessEndedName: user.externalGrantId ? null : await loadEndedAccess(user.id, user.accessEndedTenantId ?? null),

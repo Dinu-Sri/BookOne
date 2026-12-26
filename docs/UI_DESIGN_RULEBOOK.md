@@ -194,6 +194,8 @@ Check every changed screen at the three sizes below. Phone sizes are not require
 
 - The next step is one click from where the user is: row Actions open the right tab; a saved item offers "Add another"; a list filters to what was just changed.
 - Toasts wrap to two lines and never cover the date or the bell; dialogs and dropdown panels open above everything and inside the window.
+- **Every dropdown, menu and pop-up card closes when the user presses anywhere outside it, and with Escape** (`useDismiss`, owner rule 2026-12-26).
+- Where BookOne follows an accounting standard, the screen or report says so with the `StandardChip`.
 - Nothing touches a card or screen edge; nothing is cut off; asides and second columns drop below under 1100 px; the tab bar scrolls sideways on a phone instead of wrapping under the Back link.
 
 ## Shared layout kit (globals.css "Calm screen kit")

@@ -11,6 +11,7 @@ import { withFormPending } from '@/components/ui/form-busy';
 import { SearchField } from '@/components/ui/text-field';
 import { SelectField } from '@/components/ui/select-field';
 import { menuPosition, type MenuPosition } from '@/components/ui/menu-position';
+import { useDismiss } from '@/components/ui/use-dismiss';
 import { archiveCompanyAccount, exportChartCsv, reactivateCompanyAccount } from '@/app/actions/chart-of-accounts';
 import { classLabel, statusLabel, subtypeLabel } from '@/lib/coa-labels';
 
@@ -158,18 +159,14 @@ export function CoaManager({
     function onScroll() {
       setOpenMenuId(null);
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpenMenuId(null);
-    }
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onScroll);
-    window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onScroll);
-      window.removeEventListener('keydown', onKey);
     };
   }, [openMenuId]);
+  useDismiss(openMenuId !== null, () => setOpenMenuId(null), { current: openMenuId ? (triggerRefs.current.get(openMenuId) ?? null) : null }, 'account-row-menu');
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -238,6 +235,7 @@ export function CoaManager({
     mounted && openMenuId && menuPos && openRow
       ? createPortal(
           <div
+            id="account-row-menu"
             className={`doc-action-panel doc-action-panel-fixed ${menuPos.openUp ? 'open-up' : ''}`}
             role="menu"
             style={{

@@ -43,7 +43,7 @@ export async function tellCustomer(o: OrderRef, title: string, body: string, ded
     SELECT id, email FROM placer
     UNION SELECT u.id, u.email FROM tenant_memberships m JOIN users u ON u.id = m.user_id
            WHERE NOT EXISTS (SELECT 1 FROM placer) AND m.tenant_id = ${o.tenantId} AND m.kind = 'member' AND public.access_grant_can_decide(m.tenant_id, m.user_id, false)`;
-  for (const r of rows) await queueEmail({ to: String(r.email), template: 'marketplace', subject: title, body: `${body}\n\nOpen it in BookOne: Services → Orders.`, dedupeKey: `${dedupe}:${String(r.id)}` });
+  for (const r of rows) await queueEmail({ to: String(r.email), template: 'marketplace', subject: title, body: `${body}\n\nOpen it in BookOne: Services → Service orders.`, dedupeKey: `${dedupe}:${String(r.id)}` });
 }
 
 /** Who hears of an event, besides nobody: the side that did it knows. */

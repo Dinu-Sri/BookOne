@@ -1152,7 +1152,7 @@ Control Room → Marketplace:
 
 ### 12.13 As built (v2.103.0, migration 120)
 
-**Where it is.** ERP: Purchase → Services (`/services`), a service (`/services/[id]`) and an order (`/services/orders/[id]`). Hub: Services (orders, listings, reviews, set-up) and Payouts → Marketplace fees. Control Room → Marketplace (listings, orders, disputes, providers and gateways, fee statements, reviews, categories, settings). Code: `lib/marketplace.ts`, `lib/service-orders.ts`, `lib/service-books.ts`, `lib/service-fees.ts`, `lib/service-tell.ts`; the rules are in the database (G28) and checked again by CG-R07.
+**Where it is.** ERP: Services → Find a service (`/services`, its own section since v2.104.0: cards with the provider's logo, price and rating; search, filters and sorting), Service orders (`/services/orders`), a service (`/services/[id]`) and an order (`/services/orders/[id]`). Hub: Services (orders, listings, reviews, set-up) and Payouts → Marketplace fees. Control Room → Marketplace (listings, orders, disputes, providers and gateways, fee statements, reviews, categories, settings). Code: `lib/marketplace.ts`, `lib/service-orders.ts`, `lib/service-books.ts`, `lib/service-fees.ts`, `lib/service-tell.ts`; the rules are in the database (G28) and checked again by CG-R07.
 
 **It starts closed.** Companies see nothing, not even the menu item, until an operator opens it in Control Room → Marketplace → Settings. Providers can apply, set themselves up and write listings before that.
 

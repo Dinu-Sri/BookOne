@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.103.0** (the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Product version 2.104.0** (Services as its own section, dropdowns that close, the standards shown, and Control Room → Server; the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
 - **Testing:** https://bookone.clossyan.com ran v2.102.0 (`0f0b8da`), tested there with nothing left open, and production, https://app.bookone.lk, v2.91.2 (`76ac31e`), both read from the sign-in pages on 2026-12-25. Plan: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.104.0 | Services section with cards, logos, filters and sorting; dropdowns close on an outside press; the standard each screen follows; Control Room → Server (S1 to S3): measuring, 13 checks, warnings by email, `/healthz`; CG-P06 | 121, 122 | `CHG-20261226-services-section.md`, `CHG-20261226-server-monitoring.md` |
 | 2.103.0 | The services marketplace (P4, and quotes of P5): listings, orders, quotes, payment to the provider's own PayHere or bank account, delivery, disputes, refunds, reviews, books of both sides, BookOne's monthly fee statement; G28, CG-R07 | 120 | `CHG-20261225-marketplace.md` |
 | 2.102.1 | Sign-in says "Confirm your email first"; read rights for the checks after the last migration | none | `CHG-20261225-sign-in-message-and-check-rights.md` |
 | 2.102.0 | Accounting standard as a company setting, account categories, SLFRS 18 statements with last year restated; CG-S05, CG-S06 | 119 | `CHG-20261225-slfrs18-statements.md` |
@@ -71,6 +72,8 @@ The owner asked for P2 and P3 together (2026-12-21); they ship one after another
 Slice 3c of the referral programme (VAT-registered partners, bank layouts, more fraud matches) still waits for the accountant, the Inland Revenue Department (Q7) and the bank.
 
 **Demo access for prospects** is designed, not built: `docs/DEMO_ACCESS_DESIGN.md` (decisions DM-D1 to DM-D7 confirmed 2026-12-23; runs at `demo.bookone.lk` on the staging VPS).
+
+**Server page** (roadmap item 23, owner 2026-12-26) S1 to S3 are built (v2.104.0): `docs/SERVER_MONITORING_DESIGN.md`. Next: S4, a load test on staging with `docs/SCALING_GUIDE.md` and `DB_POOL_MAX`, on a date the owner chooses; then S5, a second web copy. The owner makes the account of the outside uptime service and points it at `/healthz`.
 
 **Production launch** (`docs/PRODUCTION_LAUNCH_PLAN.md`): L1 is built (v2.89.0). Next is **L2, with the owner**: accounts, server, Cloudflare tunnel, R2 buckets and keys, Resend, by `docs/PRODUCTION_SETUP.md`. The owner looks for the shops' `.com` domain and the second server; production starts empty.
 

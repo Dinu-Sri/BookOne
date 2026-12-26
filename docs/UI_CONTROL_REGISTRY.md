@@ -14,6 +14,9 @@ Layout and wording follow [UI_DESIGN_RULEBOOK](UI_DESIGN_RULEBOOK.md). Use its `
 | `apps/web/src/components/ui/select-field.tsx` | `SelectField` | Real labelled combobox (portal, keyboard, search from 8 options, hidden `name` input) |
 | `apps/web/src/components/ui/screen-tabs.tsx` | `ScreenTabs` | Tabbed screen in the product page shell: optional Back, tabs with counts, actions, head strip, `#tab` links (design system) |
 | `apps/web/src/components/ui/paged-table.tsx` | `PagedTable` | A server-built table shown 10 rows a page with the standard pager; `startAt` opens the page that matters now |
+| `apps/web/src/components/ui/use-dismiss.ts` | `useDismiss` | Every menu, dropdown and pop-up card that is not one of the fields here: a press anywhere outside and Escape close it. `packages/auth/test/ui-dropdowns.test.ts` refuses a new one without it |
+| `apps/web/src/components/layout/standard-chip.tsx` | `StandardChip` | "Follows LKAS 2": the accounting standard a screen or report follows, with its meaning. Texts only in `packages/accounting/src/standards.ts` |
+| `apps/web/src/components/server/line-chart.tsx` | `LineChart` | Lines over time: one axis, crosshair with values (pointer and arrow keys), limits, version marks; gaps stay gaps |
 | `apps/web/src/components/ui/date-field.tsx` | `DateField` | Single calendar date, ISO `YYYY-MM-DD`. Labelled calendar uses `.date-field.date-quick`; compact keeps the calendar in-flow |
 | `apps/web/src/components/ui/form-shell.tsx` | `FormBackLink`, `FormShell`, `FormFooter` | Create/detail/opening/import top Back and footer. `size="form"` (42rem) or `size="wide"` (56rem) |
 

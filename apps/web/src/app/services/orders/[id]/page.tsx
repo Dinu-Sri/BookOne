@@ -21,7 +21,7 @@ export default async function ServiceOrderPage({ params, searchParams }: { param
   if (!order) notFound();
   const { paid } = await searchParams;
   return (
-    <BookOneShell active="Services" tenant={tenant}>
+    <BookOneShell active="Service orders" tenant={tenant}>
       <div className="workspace ux-page">
         {paid && order.status === 'awaiting_payment' ? (
           <div className="hub-notice" role="status">

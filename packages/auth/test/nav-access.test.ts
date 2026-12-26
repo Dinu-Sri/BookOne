@@ -12,7 +12,7 @@ describe('every menu item has an access rule', () => {
   // Support partner (migration 107): the people who manage the team, set in getTenantInfo like Access.
   // Subscription (P0b): BookOne's record, not a company screen; owners and admins see it (getTenantInfo sets it).
   // Services (migration 120): everyone of the company once the marketplace is open, until an owner hides it (getTenantInfo sets it).
-  const special = new Set<string>(['Documentation', 'AgentBridge', 'Subscription', 'Support partner', 'Services', ...CONTROL_ROOM_NAV_LABELS]);
+  const special = new Set<string>(['Documentation', 'AgentBridge', 'Subscription', 'Support partner', 'Find a service', 'Service orders', ...CONTROL_ROOM_NAV_LABELS]);
 
   it('each item is a catalog screen, an alias of one, or a special item', () => {
     const items = NAV_SUITES.filter((s) => !s.superAdminOnly).flatMap((s) => s.items.filter((i) => i.href).map((i) => i.label));

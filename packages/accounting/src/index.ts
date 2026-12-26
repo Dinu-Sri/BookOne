@@ -380,6 +380,7 @@ export {
 
 export * from './professional-statements';
 export * from './slfrs18';
+export * from './standards';
 export * from './split-statement';
 export * from './money';
 export {

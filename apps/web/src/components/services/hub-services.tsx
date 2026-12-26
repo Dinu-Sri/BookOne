@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CANCELLATION, FEE_STATUS, LISTING_STATUS, LISTING_VERSION_STATUS, PROVIDER_LANGUAGES, ROLE_STATUS, SERVICE_KIND, servicePrice } from '@bookone/partners';
-import { applyAsProviderAction, closeGatewayAction, connectGatewayAction, listingStatusAction, replyReviewAction, saveListingAction, saveProviderSetupAction } from '@/app/actions/marketplace';
+import { applyAsProviderAction, closeGatewayAction, connectGatewayAction, listingStatusAction, replyReviewAction, saveListingAction, saveProviderLogoAction, saveProviderSetupAction } from '@/app/actions/marketplace';
 import { day, useSupportWrite } from '@/components/support/use-write';
 import { askConfirm, askText } from '@/components/ui/ask';
+import { ProviderLogo } from '@/components/services/catalogue-screen';
 import { Badge, Button } from '@/components/ui/bookone-ui';
 import { FormBackLink } from '@/components/ui/form-shell';
 import { PagedTable } from '@/components/ui/paged-table';
@@ -341,6 +342,54 @@ export function HubReviews({ rows, canReply }: { rows: Review[]; canReply: boole
   );
 }
 
+/** The logo companies see beside the provider's name in Services. */
+function LogoRow({ s, canEdit }: { s: ProviderSetup; canEdit: boolean }) {
+  const { write, busy } = useSupportWrite();
+  const input = useRef<HTMLInputElement>(null);
+  const send = (file: File | null) => {
+    const fd = new FormData();
+    if (file) fd.set('logo', file);
+    void write(saveProviderLogoAction, fd);
+  };
+  return (
+    <section className="ux-card support-form" aria-label="Logo">
+      <div className="ux-card-body">
+        <div className="ux-row svc-logo-row">
+          <ProviderLogo name={s.name} src={s.logo} large />
+          <div className="ux-row-text">
+            <strong>Your logo</strong>
+            <span>Companies see it on every service. A square PNG, JPG or WebP looks best, up to 5 MB.</span>
+          </div>
+          {canEdit ? (
+            <div className="dep-actions">
+              {s.logo ? (
+                <Button variant="ghost" type="button" disabled={busy} onClick={() => send(null)}>
+                  Remove
+                </Button>
+              ) : null}
+              <Button variant="secondary" type="button" disabled={busy} onClick={() => input.current?.click()}>
+                {s.logo ? 'Change logo' : 'Add logo'}
+              </Button>
+              <input
+                ref={input}
+                type="file"
+                hidden
+                aria-label="Logo file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) send(file);
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Partner Hub → Services → Set-up: the company that issues invoices, how customers pay, and what they read about the provider. */
 export function ProviderSetupPanel({ s, canEdit }: { s: ProviderSetup; canEdit: boolean }) {
   const { write, busy } = useSupportWrite();
@@ -406,6 +455,7 @@ export function ProviderSetupPanel({ s, canEdit }: { s: ProviderSetup; canEdit: 
           )}
         </div>
       </form>
+      <LogoRow s={s} canEdit={canEdit} />
       <section className="ux-card support-form" aria-label="How customers pay you">
         <div className="ux-card-head">
           <h2>How customers pay you</h2>

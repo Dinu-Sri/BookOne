@@ -118,6 +118,8 @@ services:
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - PLATFORM_ADMIN_EMAIL=${PLATFORM_ADMIN_EMAIL:?the owner's address for Control Room}
+      # Control Room → Server measures this app once a minute. `off` stops it and CoreGuard's alarm for a silent app.
+      - SERVER_MONITOR=${SERVER_MONITOR:-on}
       # Keys that encrypt stored data. Keep copies in a password manager: without them that data cannot be read again.
       - MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY:?openssl rand -hex 32}
       - PARTNER_DATA_KEY=${PARTNER_DATA_KEY:?openssl rand -hex 32}

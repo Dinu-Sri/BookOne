@@ -25,9 +25,17 @@ const FLASH_MAP: Record<string, StatusPayload> = {
   merge_not_found: { kind: 'error', message: 'That duplicate is no longer open for merging' },
 };
 
+let listening = 0;
+let waiting: { payload: StatusPayload; until: number } | null = null;
+
 /** Fire from any client component: pushStatusToast({ message: 'Saved', kind: 'success' }) */
 export function pushStatusToast(payload: StatusPayload) {
   if (typeof window === 'undefined') return;
+  // On a slow device a button can work before the message area does; the message then waits for it instead of getting lost.
+  if (!listening) {
+    waiting = { payload, until: Date.now() + 15_000 };
+    return;
+  }
   window.dispatchEvent(new CustomEvent<StatusPayload>('bookone:status', { detail: payload }));
 }
 
@@ -79,7 +87,13 @@ export function StatusToast() {
       if (detail?.message) show(detail);
     }
     window.addEventListener('bookone:status', onStatus as EventListener);
-    return () => window.removeEventListener('bookone:status', onStatus as EventListener);
+    listening += 1;
+    if (waiting && Date.now() < waiting.until) show(waiting.payload);
+    waiting = null;
+    return () => {
+      listening -= 1;
+      window.removeEventListener('bookone:status', onStatus as EventListener);
+    };
   }, []);
 
   if (!toast) return null;

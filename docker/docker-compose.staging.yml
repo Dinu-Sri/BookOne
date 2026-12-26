@@ -84,6 +84,8 @@ services:
       - CRON_SECRET=${CRON_SECRET:-}
       - OPS_LOG_SECRET=${OPS_LOG_SECRET:-}
       - PLATFORM_ADMIN_EMAIL=${PLATFORM_ADMIN_EMAIL:-}
+      # Control Room → Server measures this app once a minute. `off` stops it and CoreGuard's alarm for a silent app.
+      - SERVER_MONITOR=${SERVER_MONITOR:-on}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-}

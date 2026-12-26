@@ -49,6 +49,12 @@ export async function notify(ctx: Ctx, job: Job): Promise<void> {
   if (key) {
     const row = rows.find((r) => String(r.tenant_id ?? 'platform') === key);
     if (!row?.critical) return; // fixed or acknowledged meanwhile
+    if (!row.tenant_id) {
+      // About BookOne itself: the findings hold no company data, so the mail can say what is wrong.
+      const what = await ctx.writer`SELECT message FROM coreguard.findings WHERE tenant_id IS NULL AND severity = 'critical' AND status = 'open' AND acknowledged_at IS NULL ORDER BY id LIMIT 5`;
+      await send(ctx, 'CoreGuard: BookOne needs attention', what.map((w) => String(w.message)).join('\n') + footer, `coreguard-job-${job.id}`);
+      return;
+    }
     await send(ctx, `CoreGuard: books disagree - ${nameOf(row.tenant_id)}`, line(row) + footer, `coreguard-job-${job.id}`);
     return;
   }

@@ -21,7 +21,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const d = isId(id) ? await offerDetail(id, v.tenantId) : null;
   if (!d) notFound();
   return (
-    <BookOneShell active="Services" tenant={tenant}>
+    <BookOneShell active="Find a service" tenant={tenant}>
       <div className="workspace ux-page">
         <OfferView d={d} canBuy={v.buyer} />
       </div>

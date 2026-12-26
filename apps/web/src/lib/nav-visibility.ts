@@ -20,6 +20,7 @@ export const CONTROL_ROOM_NAV_LABELS = [
   'Modules',
   'Access',
   'ERP Health Check',
+  'Server',
   'AI',
   'Billing',
 ] as const;

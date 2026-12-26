@@ -2,3 +2,4 @@
 export * from './identity';
 export * from './words';
 export * from './service-words';
+export * from './service-catalogue';

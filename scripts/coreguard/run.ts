@@ -140,6 +140,7 @@ async function main() {
         'test/coreguard-custom-bank-contract.test.ts',
         'test/coreguard-app-login-postgres.test.ts',
         'test/coreguard-platform-paths-postgres.test.ts',
+        'test/server-monitor-postgres.test.ts',
         'test/coreguard-custom-bank-postgres.test.ts',
         'test/coreguard-bank-recon-postgres.test.ts',
         'test/coreguard-stock-documents-postgres.test.ts',

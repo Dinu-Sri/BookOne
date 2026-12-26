@@ -2,6 +2,13 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.48.0
+
+- New check **CG-P06** (critical, platform): BookOne wrote no measurement of itself for more than 5 minutes (docs/SERVER_MONITORING_DESIGN.md, check 13). The worker asks every 5 minutes and mails it at once, because a dead web app cannot. Quiet while measuring is switched off (`SERVER_MONITOR=off`) or never began.
+- Migration `122_server_measurements.sql`: platform tables only. No posting rule and no result of a company's books changes.
+- The mail about the platform names its critical findings and no longer says "books disagree".
+- Tests: detector tests of CG-P06, `worker.postgres.test.ts`. 89 checks.
+
 ## 2.47.0
 
 - Guard **G28**, new (migration `120_marketplace.sql`, docs/PARTNER_PROGRAMME_DESIGN.md section 12, partner programme P4): the services marketplace.

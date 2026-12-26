@@ -9,6 +9,9 @@ import * as schema from './schema';
 
 export { adaptReservedForDrizzle } from './reserved-client';
 
+/** How many connections one web app holds for company work. */
+export const POOL_MAX = 10;
+
 type ScopedTenantDb = {
   tenantId: string;
   sql: ReservedSql;
@@ -35,7 +38,7 @@ function getConnectionUrl(): string {
 function createDb() {
   const connectionString = getConnectionUrl();
   const client = postgres(connectionString, {
-    max: 10,
+    max: POOL_MAX,
     idle_timeout: 20,
     connect_timeout: 10,
   });
@@ -68,8 +71,31 @@ export function currentTenantAccessState(): 'full' | 'read_only' | 'suspended' |
   return tenantAls.getStore()?.accessState;
 }
 
+/** Control Room → Server counts these; nothing decides by them. One object for every bundle of the web app. */
+const poolUse = ((globalThis as { __bookonePoolUse?: { inUse: number; top: number; waitMs: number } }).__bookonePoolUse ??= { inUse: 0, top: 0, waitMs: 0 });
+
+/** The most connections in use at one time and the longest wait for one, since the last call. */
+export function takePoolUse(): { top: number; waitMs: number; max: number } {
+  const out = { top: poolUse.top, waitMs: Math.round(poolUse.waitMs), max: POOL_MAX };
+  poolUse.top = poolUse.inUse;
+  poolUse.waitMs = 0;
+  return out;
+}
+
 export async function reservePgClient() {
-  return getDb().client.reserve();
+  const asked = performance.now();
+  const client = await getDb().client.reserve();
+  poolUse.waitMs = Math.max(poolUse.waitMs, performance.now() - asked);
+  poolUse.inUse += 1;
+  poolUse.top = Math.max(poolUse.top, poolUse.inUse);
+  const release = client.release;
+  let given = false;
+  client.release = () => {
+    if (!given) poolUse.inUse -= 1;
+    given = true;
+    release();
+  };
+  return client;
 }
 
 export function drizzleOn(client: ScopedTenantDb['sql']) {

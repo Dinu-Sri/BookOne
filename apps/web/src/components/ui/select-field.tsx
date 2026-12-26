@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { menuPosition, type MenuPosition } from '@/components/ui/menu-position';
+import { useDismiss } from '@/components/ui/use-dismiss';
 
 export type SelectOption = {
   value: string;
@@ -48,6 +49,7 @@ export function SelectField({
   const listId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const backdropRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -55,6 +57,9 @@ export function SelectField({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
+  // The backdrop takes the press, so it cannot also close a dialog behind the list. It covers only the part of the page its
+  // place in the page lets it; a press anywhere else closes the list too.
+  useDismiss(open, () => setOpen(false), triggerRef, backdropRef, listId);
 
   const showSearch = searchable ?? options.length >= 8;
   const selected = options.find((row) => row.value === value);
@@ -258,7 +263,7 @@ export function SelectField({
         </p>
       ) : null}
       {open && !locked ? (
-        <button type="button" className="select-field-backdrop" aria-label="Close" onClick={() => setOpen(false)} />
+        <button ref={backdropRef} type="button" className="select-field-backdrop" aria-label="Close" onClick={() => setOpen(false)} />
       ) : null}
       {panel}
     </div>

@@ -378,7 +378,7 @@ export function OrderView({ order: o, side }: { order: OrderDetail; side: Servic
   return (
     <div className="stack support-ticket" style={{ gap: 16 }}>
       <div className="party-form-top support-top">
-        <FormBackLink href={side === 'bookone' ? '/control-room/marketplace#orders' : `${ORDER_BASE[side].replace('/orders', '')}#orders`} parent="Orders" />
+        <FormBackLink href={{ customer: '/services/orders', provider: '/hub/services#orders', bookone: '/control-room/marketplace#orders' }[side]} parent="Orders" />
         <div className="support-title">
           <h1>
             {o.number} {o.title}

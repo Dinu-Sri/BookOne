@@ -127,3 +127,4 @@ export {
   goldenCaAnswers,
   goldenKeySignoffs,
 } from './review';
+export { settlementChannels, settlementBatches, settlementBatchLines } from './settlements';

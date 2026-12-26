@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.104.0** (Services as its own section, dropdowns that close, the standards shown, and Control Room → Server; the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Product version 2.105.0** (online shops: Payouts, card payments through the brand's own PayHere, own web addresses, orders with exempt goods; Services as its own section, dropdowns that close, the standards shown, and Control Room → Server; the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
 - **Testing:** https://bookone.clossyan.com ran v2.102.0 (`0f0b8da`), tested there with nothing left open, and production, https://app.bookone.lk, v2.91.2 (`76ac31e`), both read from the sign-in pages on 2026-12-25. Plan: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.105.0 | Online shops: E-commerce → Payouts (gateways, couriers, chargebacks), card payments through the brand's own PayHere, own web addresses through Cloudflare for SaaS, orders mixing taxed and exempt goods; G23, G25 extended, CG-A18, CG-A19, CG-C04 | 123, 124 | `CHG-20261226-shop-payouts-and-mixed-vat.md`, `CHG-20261226-shop-cards-and-domains.md` |
 | 2.104.0 | Services section with cards, logos, filters and sorting; dropdowns close on an outside press; the standard each screen follows; Control Room → Server (S1 to S3): measuring, 13 checks, warnings by email, `/healthz`; CG-P06 | 121, 122 | `CHG-20261226-services-section.md`, `CHG-20261226-server-monitoring.md` |
 | 2.103.0 | The services marketplace (P4, and quotes of P5): listings, orders, quotes, payment to the provider's own PayHere or bank account, delivery, disputes, refunds, reviews, books of both sides, BookOne's monthly fee statement; G28, CG-R07 | 120 | `CHG-20261225-marketplace.md` |
 | 2.102.1 | Sign-in says "Confirm your email first"; read rights for the checks after the last migration | none | `CHG-20261225-sign-in-message-and-check-rights.md` |
@@ -54,7 +55,9 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 Older history: `docs/TASK_LOG.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP_REMAINING.md`.
 
-## 2. Next: the marketplace, online shops
+## 2. Next: shops open, load test
+
+**Online shops are built (v2.105.0)**: items 8 and 17, and R3 and R4 of item 11. To open them: the owner sets up Cloudflare for SaaS (`PRODUCTION_SETUP.md` section 8), tries one card order with a PayHere test account, and phase L5 adds the shop service to the production stack. Code: `lib/settlements.ts`, `lib/shop-cards.ts`, `lib/shop-domains.ts`; rules in migrations 123 and 124.
 
 Owner order (2026-12-25): the report bundle (DP2 built in v2.100.0, DP3 in v2.101.0, SLFRS 18 in v2.102.0), then the partner marketplace (P4), then online shops (items 17, 8 and the rest of 11).
 

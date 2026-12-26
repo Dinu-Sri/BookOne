@@ -279,6 +279,25 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     return doc('hire order').id;
   };
 
+  const payout = async (e: GoldenEvent, kind: 'gateway' | 'courier', clearing: string, p: { bank: string; net: number; feeAccount: string; feeNet: number; feeVat: number; invoice: string | null }): Promise<DriverResult> => {
+    const screen = await actions('settlements');
+    const lib = await import('../../../apps/web/src/lib/settlements');
+    const { withTenantContext } = await import('@bookone/db');
+    const channelOf = async () => (await withTenantContext(tenantId, () => lib.listChannels(tenantId))).find((c) => c.clearing.code === clearing);
+    if (!(await channelOf())) {
+      const made = await screen.saveSettlementChannel!({ kind, name: `${kind} ${clearing}`, clearingCode: clearing, feeCode: p.feeAccount, bankCode: p.bank, feeRate: null, feeVat: p.feeVat ? 18 : 0, overdueDays: 30, startsOn: '2026-04-01', active: true } as never);
+      if (!made.ok) return refused(made.error);
+    }
+    const channel = (await channelOf())!;
+    const open = await withTenantContext(tenantId, () => lib.openItems(tenantId, channel));
+    const draft = await screen.savePayoutDraft!({
+      channelId: channel.id, reference: e.inputs.document ?? e.id, settledOn: e.date, bankCode: p.bank, feeNet: rupees(p.feeNet), feeVat: rupees(p.feeVat), feeInvoiceNumber: p.invoice, net: rupees(p.net),
+      transactionIds: open.map((i) => i.transactionId), operationKey: randomUUID(),
+    } as never);
+    if (!draft.ok) return refused(draft.error);
+    return result(await screen.postPayout!({ id: draft.id, version: 1, operationKey: randomUUID() } as never));
+  };
+
   const perform: Record<string, (e: GoldenEvent) => Promise<DriverResult>> = {
     opening_balances: async (e) =>
       result(
@@ -457,13 +476,21 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
         } as never),
       );
     },
-    customer_refund: async (e) =>
-      result(
+    customer_refund: async (e) => {
+      // Money back on a sale without a credit note yet (GC-005 E10x): the screen makes the credit note, paid from the account named.
+      if (e.inputs.invoice) {
+        return commercial(e.id, {
+          documentType: 'sales_return', partyName: 'WEB-C1', issueDate: e.date, locationId: [...places.values()][0] ?? null, sourceDocumentId: doc(e.inputs.invoice).id, invoiceKind: 'tax_invoice', paymentAccountCode: e.inputs.via,
+          lines: [{ description: e.summary, quantity: 1, unitPrice: Math.round(e.inputs.amount / 1.18) / 100, accountCode: '4100' }],
+        });
+      }
+      return result(
         await (await actions('third-party-payments')).refundCustomerCredit!({
           creditNoteId: doc(e.inputs.creditNote).id, payeePartyId: people.get(e.inputs.payee), amount: rupees(e.inputs.amount), date: e.date,
           paymentAccountCode: e.inputs.account, operationKey: randomUUID(),
         } as never),
-      ),
+      );
+    },
     customer_advance: (e) => newAdvance(e, 'customer'),
     staff_advance: (e) => newAdvance(e, 'staff'),
     apply_advance: (e) => useAdvance(e, e.inputs.advance, { kind: 'apply', amount: rupees(e.inputs.amount), documentId: doc(e.inputs.invoice).id }),
@@ -529,6 +556,18 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           assetId: asset.id, kind: 'write_off', units: cost / Math.round((asset.now.cost * 100) / asset.now.units), date: e.date, reason: e.summary, operationKey: randomUUID(),
         } as never),
       );
+    },
+    // Web orders (GC-005, rules EC-02 and EC-03): the payout settles everything open on the channel's clearing account that day.
+    gateway_settlement: (e) => {
+      const lines = e.inputs.lines as Inputs[];
+      const bank = lines.find((l) => l.side === 'D' && /^1[01]/.test(l.account))!;
+      const fee = lines.find((l) => l.side === 'D' && l !== bank)!;
+      return payout(e, 'gateway', lines.find((l) => l.side === 'C')!.account, { bank: bank.account, net: bank.amount, feeAccount: fee.account, feeNet: fee.amount, feeVat: 0, invoice: null });
+    },
+    courier_remittance: (e) => {
+      const kept = e.inputs.deductions as Inputs[];
+      const [feeNet, feeVat] = [kept.reduce((s, d) => s + d.net, 0), kept.reduce((s, d) => s + d.vat, 0)];
+      return payout(e, 'courier', '1220', { bank: '1100', net: e.inputs.codCollected - feeNet - feeVat, feeAccount: '6450', feeNet, feeVat, invoice: e.inputs.document });
     },
     depreciation: async (e) => result(await (await actions('assets')).runDepreciation!({ month: e.date.slice(0, 7), operationKey: randomUUID() } as never)),
     close_period: async (e) => result(await (await actions('period-close')).closeMonth!(e.inputs.period as never)),

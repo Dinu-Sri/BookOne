@@ -94,10 +94,10 @@ export function sqlProbe(input: {
       const types = new Map(golden.scenario.company.accounts.map((a) => [a.code, a.type]));
       const net = (pick: (code: string) => boolean, from = '') => gone.filter((l) => l.date >= from && pick(l.account)).reduce((s, l) => s + l.debit - l.credit, 0);
       const isType = (...wanted: string[]) => (code: string) => wanted.includes(types.get(code) ?? '');
-      // The keys count cash and bank (10xx, 11xx). BookOne's report counts Card Clearing (1200) as well, so the key's own 1200 is added.
-      const isCash = (code: string) => /^1[01]/.test(code) || code === '1200';
-      const card = expectedTrialBalance(golden, date, new Set())['1200'] ?? 0;
-      const cardInMonth = golden.expected.events.flatMap((e) => e.journal ?? []).filter((l) => l.account === '1200' && l.date >= month && l.date <= date).reduce((s, l) => s + l.debit - l.credit, 0);
+      // The keys count cash and bank (10xx, 11xx). BookOne's report counts card, gateway and courier clearing (12xx) as well, so the key's own 12xx is added.
+      const isCash = (code: string) => /^1[012]/.test(code);
+      const card = Object.entries(expectedTrialBalance(golden, date, new Set())).reduce((s, [code, cents]) => s + (code.startsWith('12') ? cents : 0), 0);
+      const cardInMonth = golden.expected.events.flatMap((e) => e.journal ?? []).filter((l) => l.account.startsWith('12') && l.date >= month && l.date <= date).reduce((s, l) => s + l.debit - l.credit, 0);
       const expected: ReportFigures = {
         'profit for the month': snap.profitOrLossMonth['Profit for the period']! + net(isType('revenue', 'expense'), month),
         'total assets': snap.financialPosition['Total assets']! - net(isType('asset')),

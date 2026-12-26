@@ -1,5 +1,6 @@
 import { pgClient, tenantAccessState } from '@bookone/db';
 import { withCommerceService } from '@/lib/commerce-runtime';
+import { checkOwnDomainsDue } from '@/lib/shop-domains';
 
 /**
  * WP3/WP4 background work, every few seconds in the web process:
@@ -7,6 +8,7 @@ import { withCommerceService } from '@/lib/commerce-runtime';
  *   records it and emits `reservation` / `inventory` changes);
  * - queue new change-feed items for each webhook and deliver due ones with
  *   retries (exponential backoff for 24 hours).
+ * - look at brands' own web addresses whose turn it is (shop-domains.ts).
  * Only companies with work are visited (SECURITY DEFINER lookup, tenant ids only).
  */
 const INTERVAL_MS = 5_000;
@@ -62,6 +64,7 @@ export function startCommerceBackground() {
   if (process.env.NEXT_PHASE === 'phase-production-build') return;
   g.__bookoneCommerceBackground = setInterval(() => {
     void runCommerceBackgroundOnce().catch(() => undefined);
+    void checkOwnDomainsDue().catch(() => undefined);
   }, INTERVAL_MS);
   g.__bookoneCommerceBackground.unref?.();
 }

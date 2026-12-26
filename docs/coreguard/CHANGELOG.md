@@ -2,6 +2,18 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.49.0
+
+- Guard **G23**, new (migration `123_settlements.sql`, docs/ECOMMERCE_SETTLEMENT_DESIGN.md): payouts of gateways and couriers. A payout is orders less fee and VAT, to the cent; an order is paid out once; a posted payout never changes and is undone once; a clearing account belongs to one channel and stays with it.
+- Guard **G25**, extended (migration `124_shop_domains_and_cards.sql`): a website's card gateway stays with its website and waits in a gateway channel of Payouts; what a gateway signed never changes, is recorded once and names an order of that website.
+- New check **CG-A18** (high): a posted payout matches its entry, and what waits in a clearing account is explained by open orders.
+- New check **CG-A19** (warning): money of a gateway or courier is overdue.
+- New check **CG-C04** (high): a posted card order has a signed, real payment of its amount; a real payment has a posted order within an hour; money that fits no order is dealt with within a day.
+- **CG-A05** revision 4: a customer debit note (a chargeback) is read from its receivable line only.
+- **CG-T02** revision 3: input VAT on a payout's fee counts as input VAT.
+- **CG-T06** revision 3: an order that mixes taxed and exempt goods is a commercial invoice with VAT on the taxed part only.
+- Tests: detector tests of the three checks, `payouts-g23.postgres.test.ts`, `brand-websites-g25.postgres.test.ts`, `settlements-postgres.test.ts`, `shop-cards-postgres.test.ts`; golden company GC-005 has no waiting event left. 92 checks.
+
 ## 2.48.0
 
 - New check **CG-P06** (critical, platform): BookOne wrote no measurement of itself for more than 5 minutes (docs/SERVER_MONITORING_DESIGN.md, check 13). The worker asks every 5 minutes and mails it at once, because a dead web app cannot. Quiet while measuring is switched off (`SERVER_MONITOR=off`) or never began.

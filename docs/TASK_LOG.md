@@ -1,3 +1,13 @@
+## 2026-12-26 — Online shops: payouts, card payments, own web addresses, mixed VAT (v2.105.0)
+
+- **E-commerce → Payouts**: what each payment gateway and courier still owes, the payout matched from their report, fee and VAT posted to the cent, undo, and chargebacks.
+- **Card payments on shop websites** through the brand's own PayHere account. An order posts only when PayHere's signed notice arrives; money that fits no order waits for staff.
+- **Own web addresses** for shops through Cloudflare for SaaS: records to copy, checks by itself, main address. Off until the owner sets two keys.
+- **Orders that mix taxed and VAT-exempt goods** post as a commercial invoice with VAT on the taxed part only.
+- Three older faults fixed: a return of an exempt item from a mixed bill gave back VAT that was never charged; a web order's money-only refund was not posted; a web order's return with restock was refused.
+- Migrations 123 and 124, CoreGuard 2.49.0: G23, G25 extended, CG-A18, CG-A19, CG-C04; 92 checks. Help: Payouts, Card payments, Your own web address.
+- CHG: `docs/changes/CHG-20261226-shop-payouts-and-mixed-vat.md`, `CHG-20261226-shop-cards-and-domains.md`.
+
 ## 2026-12-26 — Services section, dropdowns, standards shown, and the Server page (v2.104.0)
 
 - **Services** is its own section: cards with the provider's logo, price and rating, search, filters and sorting; orders on their own page.

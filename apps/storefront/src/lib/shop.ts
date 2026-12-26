@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { apiGet, type CallContext } from './api';
-import { clientIp, shopHost } from './host';
+import { clientIp, mainAddress, shopHost } from './host';
 import { looksLikeToken, previewCookieName } from './preview';
 import type { Category, Product, Shop, ShopPage } from './types';
 
@@ -37,6 +37,19 @@ export const loadShop = cache(async (): Promise<ShopState> => {
   const shop = r.site;
   return shop.status === 'open' || shop.preview ? { kind: 'open', shop, ctx } : { kind: 'closed', shop, ctx };
 });
+
+/**
+ * Another address of the same shop leads to its main one. The website is read again uncached first: two copies cached just before a
+ * change of the main address could otherwise send a shopper back and forth.
+ */
+export async function leadToMainAddress(state: ShopState): Promise<string | null> {
+  if (state.kind !== 'open' && state.kind !== 'closed') return null;
+  const path = (await headers()).get('x-shop-path');
+  const opts = { production: process.env.NODE_ENV === 'production', preview: Boolean(state.ctx.preview) };
+  if (!mainAddress(state.ctx.host, state.shop.primaryHost, path, opts)) return null;
+  const now = await apiGet<{ site: Shop }>(state.ctx, 'site', { live: true });
+  return now.ok ? mainAddress(state.ctx.host, now.site.primaryHost, path, opts) : null;
+}
 
 const PAGE = 48;
 const MAX_PAGES = 10;

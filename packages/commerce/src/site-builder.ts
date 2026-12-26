@@ -334,6 +334,8 @@ export type SiteDelivery = {
   rules: DeliveryRule[];
   cod: boolean;
   bankTransfer: boolean;
+  /** Card payments are on (R4): read from the website's gateway, never stored with the delivery choices. */
+  card?: boolean;
   /** R2c settings; older websites have none and take the defaults. */
   postOn: SitePostOn;
   holdHours: number;
@@ -350,6 +352,7 @@ export function withDeliveryDefaults(raw: Partial<SiteDelivery> | null | undefin
     rules: Array.isArray(d.rules) ? d.rules : [],
     cod: d.cod !== false,
     bankTransfer: d.bankTransfer === true,
+    ...(d.card === true ? { card: true } : {}),
     postOn: (SITE_POST_ON as readonly string[]).includes(d.postOn as string) ? (d.postOn as SitePostOn) : DEFAULT_SITE_POST_ON,
     holdHours: (SITE_HOLD_HOURS as readonly number[]).includes(Number(d.holdHours)) ? Number(d.holdHours) : DEFAULT_SITE_HOLD_HOURS,
   };
@@ -470,7 +473,7 @@ export function publishChecklist(input: {
     },
     { key: 'contact', label: 'A contact phone number is given', done: Boolean(input.pages.contactPhone), fix: 'Add a phone number in Pages.', tab: 'pages' },
     { key: 'delivery', label: 'At least one way to receive the order', done: input.delivery.rules.length > 0, fix: 'Add a delivery choice.', tab: 'delivery' },
-    { key: 'payment', label: 'At least one way to pay', done: input.delivery.cod || input.delivery.bankTransfer, fix: 'Turn on cash on delivery or bank transfer.', tab: 'delivery' },
+    { key: 'payment', label: 'At least one way to pay', done: input.delivery.cod || input.delivery.bankTransfer || input.delivery.card === true, fix: 'Turn on cash on delivery, bank transfer or card payments.', tab: 'delivery' },
   ];
   if (input.delivery.bankTransfer) {
     items.push({

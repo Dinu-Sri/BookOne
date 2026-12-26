@@ -162,3 +162,16 @@ a day of work since the last backup is lost.
 - Portainer: `bookone-prepare` ended with code 0; `web`, `postgres` and `backup` are healthy.
 - The log of `bookone-backup` says `is stored`, and the file is in R2.
 - Control Room → Health check is green, `CG-P03` included.
+
+## 8. Shops: own web addresses and card payments
+
+**Own addresses** (`www.brand.lk` opens the brand's shop) use Cloudflare for SaaS. They stay off, and the Domains tab says so, until both keys are set.
+
+1. Cloudflare → the zone of the shop addresses → **SSL/TLS → Custom Hostnames**: turn it on. Check the price of extra hostnames there.
+2. DNS: add `origin` as a public hostname of the tunnel, and set `origin.bookone.lk` as the **fallback origin**. Add a proxied CNAME `customers` → `origin.bookone.lk`.
+3. The tunnel must also pass on addresses it does not know: its last rule (catch-all) points to `http://traefik:80`, not to 404.
+4. Make an API token with only **SSL and Certificates: Edit** on this one zone. Put it in `CLOUDFLARE_SAAS_API_TOKEN` and the zone's ID in `CLOUDFLARE_SAAS_ZONE_ID`, in Portainer. Redeploy `web` and `storefront`. `CLOUDFLARE_SAAS_TARGET` is only needed when the CNAME target is not `customers.<shop domain>`.
+
+With the zone ID set, the staging stack's shop router takes every address no other router claims. The production stack gets its shop service in phase L5; until then only the settings are there.
+
+**Card payments** need no server setting. Each brand enters its own PayHere account on its website. PayHere must be able to reach `https://<WEB_HOST>/api/shops/payhere/notify` (POST, no sign-in): do not put Cloudflare Access or a bot challenge on that path.

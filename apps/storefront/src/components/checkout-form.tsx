@@ -6,6 +6,7 @@ import { placeOrder, quoteCart } from '@/app/actions';
 import { apiLines } from '@/lib/cart';
 import { DISTRICTS } from '@/lib/districts';
 import { formatMoney } from '@/lib/money';
+import { goToPayHere, keepPayment } from '@/lib/pay';
 import type { DeliveryChoice, Quote, Receipt, Shop } from '@/lib/types';
 import { strings } from '@/templates/mobile-shop/strings';
 import { cartActions, useCart, useCartReady } from './cart-store';
@@ -57,6 +58,8 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
   const [fields, setFields] = useState<Fields>({});
   const [placing, setPlacing] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const card = payment === 'payhere';
   const formRef = useRef<HTMLFormElement>(null);
   const rule = delivery.find((d) => d.id === ruleId) ?? null;
   const pickup = rule?.kind === 'pickup';
@@ -110,8 +113,14 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
     });
     setPlacing(false);
     if (r.ok) {
-      setReceipt(r);
       cartActions.clear();
+      if (r.pay) {
+        keepPayment({ orderNumber: r.orderNumber, phone: get('phone'), pay: r.pay });
+        setLeaving(true);
+        goToPayHere(r.pay);
+        return;
+      }
+      setReceipt(r);
       window.scrollTo({ top: 0 });
       return;
     }
@@ -129,6 +138,14 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
       setError(r.error);
     }
     if (turnstileSiteKey) window.turnstile?.reset();
+  }
+
+  if (leaving) {
+    return (
+      <div className="sh-empty-box" aria-busy="true" role="status">
+        <p>{t.goingToPay}</p>
+      </div>
+    );
   }
 
   if (receipt) {
@@ -209,9 +226,9 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
           {err('phone')}
         </label>
         <label className="sh-field">
-          <span>{t.email}</span>
-          <input name="email" type="email" autoComplete="email" maxLength={254} {...aria('email')} />
-          <small>{t.emailHelp}</small>
+          <span>{card ? t.emailNeeded : t.email}</span>
+          <input name="email" type="email" autoComplete="email" maxLength={254} required={card} {...aria('email')} />
+          <small>{card ? t.emailCardHelp : t.emailHelp}</small>
           {err('email')}
         </label>
       </fieldset>
@@ -273,6 +290,7 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
               <input type="radio" name="payment" value={p.method} checked={p.method === payment} onChange={() => setPayment(p.method)} />
               <span>
                 <strong>{p.label}</strong>
+                {p.method === 'payhere' ? <small>{t.cardNote}</small> : null}
               </span>
             </label>
           ))}
@@ -331,7 +349,7 @@ export function CheckoutForm({ currency, vat, delivery, payments, turnstileSiteK
           <strong>{quote ? formatMoney(quote.total, quote.currency) : '—'}</strong>
         </div>
         <button type="submit" className="sh-btn" disabled={!quote || quoting || placing} aria-busy={placing || undefined}>
-          {placing ? t.placing : t.placeOrder}
+          {placing ? t.placing : card ? t.payByCard : t.placeOrder}
         </button>
       </div>
       </div>

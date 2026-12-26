@@ -159,6 +159,43 @@ describe.skipIf(!runPg)('tax invoice numbers', () => {
     const [bill] = await sql`SELECT tax_invoice_number AS number, tax_total::text AS vat, total::text AS total FROM business_documents WHERE id = ${sold.id!}`;
     expect(bill).toEqual({ number: null, vat: '180.00', total: '1680.00' });
     expect((await invoice()).number).toBe(`${prefix}_HEADOFFICE01_2`);
+
+    // Goods returned: no VAT comes back on the rice, because none was charged; the last return takes exactly what is left.
+    const { createCommercialDocument } = await actions('commercial-docs');
+    const giveBack = async (line: object) => {
+      const back = (await createCommercialDocument!({
+        documentType: 'sales_return', partyName: 'Walk-in', issueDate: today, paymentAccountCode: '1000', sourceDocumentId: sold.id, idempotencyKey: key(), lines: [line],
+      } as never)) as { ok: boolean; id?: string; error?: string };
+      expect(back.error ?? '').toBe('');
+      const [doc] = await sql`
+        SELECT d.tax_total::text AS vat, d.total::text AS total,
+               (SELECT coalesce(sum(l.amount), 0)::numeric(18,2)::text FROM journal_lines l JOIN journal_entries e ON e.id = l.journal_entry_id JOIN accounts a ON a.id = l.account_id
+                 WHERE e.transaction_id = d.transaction_id AND a.code = '2200' AND l.side = 'debit') AS posted
+          FROM business_documents d WHERE d.id = ${back.id!}`;
+      return { ...doc };
+    };
+    expect(await giveBack({ ...lines[1], quantity: 1 })).toEqual({ vat: '0.00', total: '250.00', posted: '0.00' });
+    expect(await giveBack(lines[0]!)).toEqual({ vat: '180.00', total: '1180.00', posted: '180.00' });
+    expect(await giveBack({ ...lines[1], quantity: 1 })).toEqual({ vat: '0.00', total: '250.00', posted: '0.00' });
+  }, 60_000);
+
+  it('a shop order with both posts VAT on the taxed goods, without a tax invoice number (roadmap 17)', async () => {
+    const [rice] = await sql`SELECT id FROM inventory_products WHERE tenant_id = ${who.tenantId} AND sku = 'ZZ-RICE'`;
+    const { createCommercialDocumentWithUser } = (await actions('commercial-docs')) as unknown as { createCommercialDocumentWithUser: (...a: unknown[]) => Promise<{ ok: boolean; id?: string; error?: string }> };
+    const made = await createCommercialDocumentWithUser(
+      { ...who },
+      {
+        documentType: 'sales_invoice', partyName: 'ZZ-TEST Buyer', issueDate: today, invoiceKind: 'tax_invoice', idempotencyKey: key(), saleChannel: 'local',
+        lines: [{ description: 'ZZ-TEST repair', quantity: 1, unitPrice: 1000 }, { productId: rice!.id, description: 'ZZ-TEST rice', quantity: 2, unitPrice: 250 }],
+      },
+      { alreadyAuthorized: true, mixedVat: true },
+    );
+    expect(made.error ?? '').toBe('');
+    const [doc] = await sql`SELECT tax_invoice_number AS number, tax_total::text AS vat, total::text AS total FROM business_documents WHERE id = ${made.id!}`;
+    expect(doc).toEqual({ number: null, vat: '180.00', total: '1680.00' });
+    // The order it belongs to: CG-T06 accepts a mixed invoice only for one.
+    const [shop] = await sql`INSERT INTO commerce_connections (tenant_id, created_by_user_id, kind, name, environment) VALUES (${who.tenantId}, ${who.id}, 'custom_api', 'ZZ-TEST shop', 'test') RETURNING id`;
+    await sql`INSERT INTO commerce_orders (tenant_id, connection_id, external_id, status, total, payload_hash, snapshot_json, placed_at, document_id) VALUES (${who.tenantId}, ${shop!.id}, 'ZZ-1', 'posted', '1680.00', 'zz', '{}', now(), ${made.id!})`;
   }, 60_000);
 
   it('leaves CoreGuard clean', async () => {

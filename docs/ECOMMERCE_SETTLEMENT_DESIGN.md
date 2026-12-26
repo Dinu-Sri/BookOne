@@ -3,6 +3,8 @@
 > Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
 > Golden: GC-005 Lanka Click & Collect, events E04, E05b, E06, E07, E09b, E13, E14 (`requiresModule: "e-commerce (gateway settlement, courier COD remittance)"`), rules EC-01 to EC-04. Builds on the Commerce API (`packages/commerce`, `docs/commerce/`), the payment-method mapping of migration 054 and `createGatewayClearingAccount` in `apps/web/src/lib/commerce-payment-accounts.ts`.
 
+**Built in v2.105.0** (migration 123, guard G23, CG-A18, CG-A19; screens at `/ecommerce/payouts`). Where the build differs from this text: "in the bank" is worked out from the bank reconciliation and not stored; there is no courier transit location; `docs/changes/CHG-20261226-shop-payouts-and-mixed-vat.md` lists the rest.
+
 ## 1. What it is
 
 A web shop is paid in two slow ways. A **payment gateway** (e.g. PayHere) takes the customer's card today and pays the bank about a week later, less its fee and any refunds. A **courier** (e.g. Domex, Pronto, Koombiyo) collects cash on delivery (COD) and pays it over later, less its delivery invoice. Until then the money sits in a **clearing account**: an asset that says "the gateway (or courier) owes us this". BookOne today posts a paid web order into the method's account (migration 054) but books no fee, and COD orders stay open in receivables. This item adds the second half: a **settlement** that empties the clearing account into the bank, books the fee and its VAT, and is ticked off in bank reconciliation.

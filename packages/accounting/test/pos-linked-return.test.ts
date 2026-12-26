@@ -292,3 +292,23 @@ describe('POS linked-return journals agree with the preview', () => {
     expect(sumSides(result.lines)).toEqual({ debit: 225.2, credit: 225.2 });
   });
 });
+
+describe('a return from a sale with taxed and exempt goods', () => {
+  // Repair 1,000 with VAT 180, rice 2 x 250 exempt.
+  const mixed: NonNullable<Parameters<typeof posLinkedReturnPreview>[0]['source']> = {
+    vatRate: 18, discountTotal: 0, subtotal: 1500, taxTotal: 180, priorReturnLines: [], alreadyReturnedNet: 0,
+    lines: [{ productId: 'repair', description: 'Repair', quantity: 1, unitPrice: 1000 }, { productId: 'rice', description: 'Rice', quantity: 2, unitPrice: 250 }],
+  };
+  const repair = { productId: 'repair', description: 'Repair', quantity: 1, unitPrice: 1000, taxStatus: 'standard' };
+  const rice = (quantity: number) => ({ productId: 'rice', description: 'Rice', quantity, unitPrice: 250, taxStatus: 'exempt' });
+
+  it('gives back no VAT on the exempt goods', () => {
+    expect(posLinkedReturnPreview({ source: mixed, cart: [rice(1)] })).toMatchObject({ kind: 'ok', net: 250, vat: 0, vatRate: 0, total: 250 });
+    expect(posLinkedReturnPreview({ source: mixed, cart: [repair, rice(2)] })).toMatchObject({ kind: 'ok', net: 1500, vat: 180, vatRate: 18, total: 1680 });
+    expect(posLinkedReturnPreview({ source: mixed, cart: [repair] })).toMatchObject({ net: 1000, vat: 180, total: 1180 });
+  });
+
+  it('gives back the VAT of goods that were sold with it and became exempt later', () => {
+    expect(posLinkedReturnPreview({ source: { ...mixed, taxTotal: 270 }, cart: [rice(1)] })).toMatchObject({ net: 250, vat: 45, total: 295 });
+  });
+});

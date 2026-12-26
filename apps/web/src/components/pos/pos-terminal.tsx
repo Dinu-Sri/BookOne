@@ -237,6 +237,7 @@ export function PosTerminal({
               vatRate: sourceTicket.vatRate,
               discountTotal: sourceTicket.discountTotal,
               subtotal: sourceTicket.subtotal,
+              taxTotal: sourceTicket.taxTotal,
               lines: sourceTicket.lines.map((l) => ({
                 productId: l.productId,
                 description: l.description,
@@ -253,10 +254,11 @@ export function PosTerminal({
         description: l.description,
         quantity: l.quantity,
         unitPrice: l.unitPrice,
+        taxStatus: products.find((p) => p.id === l.productId)?.taxStatus,
       })),
       freeReturn,
     });
-  }, [mode, sourceTicket, freeReturn, cart]);
+  }, [mode, sourceTicket, freeReturn, cart, products]);
 
   const returnBlocked = linkedReturnPreview?.kind === 'invalid-quantity';
   const subtotal =

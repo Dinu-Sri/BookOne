@@ -230,3 +230,27 @@ describe('VAT on the delivery fee', () => {
     expect(r).toMatchObject({ ok: true, quote: { vat: centsText(Math.round(vatOn(799.99, 18) * 100)), total: '943.99' } });
   });
 });
+
+/** Goods exempt from VAT (roadmap 17): the shop charges VAT on the other goods only, and shows an exempt price without it. */
+describe('goods exempt from VAT', () => {
+  const rice = { ...product('rice', '250.00', 'Rice'), vatExempt: true };
+  const products = new Map([['phone', product('phone', '1000.00', 'Phone')], ['rice', rice]]);
+  const both = [{ productId: 'phone', quantity: 1 }, { productId: 'rice', quantity: 2 }];
+  const vat = { registered: true, ratePercent: 18, onDelivery: true };
+
+  it('charges VAT on the taxed goods and the delivery, and marks the exempt line', () => {
+    const q = quote({ priceList: null, products, lines: both, vat });
+    // (1,000.00 + 350.00) x 18 % = 243.00; 1,500.00 + 350.00 + 243.00.
+    expect(q).toMatchObject({ subtotal: '1500.00', vat: '243.00', total: '2093.00', vatOnDelivery: true });
+    expect(q.lines.map((l) => l.vatExempt)).toEqual([undefined, true]);
+  });
+
+  it('charges no VAT when everything is exempt, not even on the delivery', () => {
+    expect(quote({ priceList: null, products, lines: [both[1]!], vat })).toMatchObject({ vat: '0.00', total: '850.00', vatOnDelivery: false });
+  });
+
+  it('shows an exempt price without VAT, and marks nothing for a company outside VAT', () => {
+    expect(priceWithVat('250.00', vat, true)).toBe('250.00');
+    expect(quote({ priceList: null, products, lines: both, vat: { registered: false, ratePercent: 18 } }).lines.some((l) => 'vatExempt' in l)).toBe(false);
+  });
+});

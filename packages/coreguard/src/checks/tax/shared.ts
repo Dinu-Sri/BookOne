@@ -8,6 +8,7 @@ import { LIVE_LINES_CTE } from '../../sql/live';
  * received and is taken back in the month the advance is used (revision 2). Allowed besides: opening balances, entries between the two
  * VAT accounts, and entries that pay the tax authority or receive money from it. Input VAT that could not be claimed (an apportioned
  * purchase, migration 083) is part of the cost, so the document side of CG-T02 is its tax less the blocked VAT (CG-T02 revision 2).
+ * VAT on the fee of a gateway or courier payout has its tax invoice number on the payout (migration 123, CG-T02 revision 3).
  */
 export function vatSql(role: 'vat_output' | 'vat_input', plus: readonly string[], minus: readonly string[]): string {
   const advances =
@@ -22,7 +23,13 @@ export function vatSql(role: 'vat_output' | 'vat_input', plus: readonly string[]
     FROM party_advance_allocations aa JOIN party_advances pa ON pa.id = aa.advance_id AND pa.kind = 'customer'
     JOIN journal_entries je ON je.transaction_id = aa.transaction_id AND je.voided_at IS NULL
    WHERE aa.tenant_id = $1 AND aa.voided_at IS NULL AND aa.vat_amount <> 0`
-      : '';
+      : `
+  UNION ALL
+  SELECT je.transaction_id, left(je.entry_date, 7), CASE WHEN je.transaction_id = sb.transaction_id THEN sb.fee_vat ELSE -sb.fee_vat END
+    FROM settlement_batches sb
+    JOIN transactions t ON t.tenant_id = $1 AND t.voided_at IS NULL AND (t.id = sb.transaction_id OR t.reverses_transaction_id = sb.transaction_id)
+    JOIN journal_entries je ON je.transaction_id = t.id AND je.voided_at IS NULL
+   WHERE sb.tenant_id = $1 AND sb.status IN ('posted', 'reversed') AND sb.fee_vat <> 0`;
   const [up, down] = role === 'vat_output' ? ['credit', 'debit'] : ['debit', 'credit'];
   const docTax = role === 'vat_input' ? '(bd.tax_total - COALESCE(iva.blocked, 0))' : 'bd.tax_total';
   const blockedJoin =

@@ -28,7 +28,7 @@ export type Shop = {
   currency: string;
   vat: { registered: boolean; ratePercent: number; onDelivery?: boolean };
   delivery: DeliveryChoice[];
-  payments: { method: 'cod' | 'bank_transfer'; label: string }[];
+  payments: { method: 'cod' | 'bank_transfer' | 'payhere'; label: string }[];
 };
 
 export type Price = { price: string; priceWithVat: string; compareAtPrice?: string | null; compareAtPriceWithVat?: string | null; currency?: string };
@@ -90,7 +90,9 @@ export type Receipt = {
   orderNumber: string;
   placedAt: string;
   status: string;
-  payment: { method: 'cod' | 'bank_transfer'; label: string };
+  payment: { method: 'cod' | 'bank_transfer' | 'payhere'; label: string };
+  /** A card order: the form for PayHere's page, signed by BookOne. */
+  pay?: { url: string; fields: Record<string, string> } | null;
   quote: Quote;
   bankDetails: string | null;
   replayed?: boolean;
@@ -104,6 +106,7 @@ export type TrackedOrder = {
   total: string;
   currency: string;
   payment: string | null;
+  paid?: boolean;
   delivery: string | null;
   shipments: { carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; shippedAt: string | null; deliveredAt: string | null }[];
 };

@@ -18,6 +18,7 @@ export * from './order-view';
 export * from './storefront-quote';
 export * from './site-names';
 export * from './site-builder';
+export * from './site-domains';
 export * from './storefront-checkout';
 export * from './storefront-preview';
 export * from './rich-page';

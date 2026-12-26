@@ -5,6 +5,8 @@
  * Free (unlinked) returns stay net-only in this helper.
  */
 
+import { returnsWithoutVat, taxableNetOf } from './engine/sales-vat';
+import { vatOn } from './money';
 import {
   linkedReturnPreviewDisplay,
   type LinkedReturnPreviewDisplay,
@@ -15,6 +17,8 @@ export type PosLinkedReturnSource = {
   vatRate: number;
   discountTotal: number;
   subtotal: number;
+  /** VAT the sale charged. With exempt goods on it this is less than full VAT. */
+  taxTotal?: number;
   lines: {
     productId: string | null;
     description: string;
@@ -31,6 +35,7 @@ export type PosReturnCartLine = {
   description: string;
   quantity: number;
   unitPrice: number;
+  taxStatus?: string | null;
 };
 
 export type PosLinkedReturnPreview = LinkedReturnPreviewDisplay & { vatRate: number };
@@ -85,6 +90,13 @@ export function posLinkedReturnPreview(args: {
   );
   if (preview.kind === 'invalid-quantity') {
     return { ...preview, vatRate: storedRate };
+  }
+  // Exempt goods of a mixed sale come back without VAT, as the books post it.
+  const sale = { vatRate: storedRate, subtotal: Number(args.source.subtotal) || 0, taxTotal: args.source.taxTotal ?? Infinity };
+  if (args.cart.some((l) => l.taxStatus === 'exempt') && returnsWithoutVat(sale)) {
+    const taxable = taxableNetOf(args.cart.map((l) => ({ lineTotal: round2(l.quantity * l.unitPrice), taxStatus: l.taxStatus })), preview.headerDiscount);
+    const vat = vatOn(taxable, storedRate);
+    return { ...preview, vat, vatRate: vat > 0 ? storedRate : 0, total: round2(preview.net + vat) };
   }
   return { ...preview, vatRate: preview.vat > 0 ? storedRate : 0 };
 }

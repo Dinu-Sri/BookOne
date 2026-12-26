@@ -35,6 +35,8 @@ function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/r/')) return true;
   // PayHere's server tells of a payment to a provider (design 12.5): the notice carries the provider's own signature, not a session.
   if (pathname === '/api/services/payhere/notify') return true;
+  // The same for a shopper's card payment to a brand website, signed with the brand's own secret.
+  if (pathname === '/api/shops/payhere/notify') return true;
   // Sample files linked from the public docs (e.g. the practice bank statement).
   if (pathname.startsWith('/samples/')) return true;
   // An outside uptime service: "ok" or "not ok", nothing else.

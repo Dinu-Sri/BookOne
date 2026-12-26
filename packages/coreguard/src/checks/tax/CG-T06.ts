@@ -14,10 +14,11 @@ const WORDS: Record<string, string> = {
  * supply. Numbers in the old form (26JUL_01/1) issued before the company's first new one are kept: an issued number never changes.
  * Revision 2 (migration 111, guard G30, rule 4.2): no exempt goods on it. A POS bill with exempt goods posts its VAT without a number, so it is
  * not reported for that. A product's status can change later, so goods count as exempt only where the bill also charged less than full VAT.
+ * Revision 3 (roadmap 17): the invoice of a shop order may hold both, like a POS bill; it too posts its VAT without a number.
  */
 export const CG_T06 = defineCheck({
   id: 'CG-T06',
-  revision: 2,
+  revision: 3,
   title: 'Tax invoice without a proper number or date of supply, or with exempt goods',
   explain:
     'A tax invoice needs its own number in the form YYMMM_CODE_SERIAL (gazette 2481/22) and a date of supply, and lists only goods and services that carry VAT. The buyer may not be able to claim the VAT without them.',
@@ -31,13 +32,14 @@ export const CG_T06 = defineCheck({
          coalesce(b.tax_total, 0) < round(coalesce(b.subtotal, 0) * coalesce(b.vat_rate, 0) / 100, 2) - 0.01 AS less_vat,
          EXISTS (SELECT 1 FROM business_document_lines l JOIN inventory_products p ON p.id = l.product_id AND p.tenant_id = l.tenant_id
                   WHERE l.document_id = b.id AND l.voided_at IS NULL AND p.tax_status = 'exempt') AS exempt_line,
-         coalesce(b.tax_invoice_number ~ '^[0-9]{2}[A-Z]{3}_[^/]+/[0-9]+$', false) AS old_form
+         coalesce(b.tax_invoice_number ~ '^[0-9]{2}[A-Z]{3}_[^/]+/[0-9]+$', false) AS old_form,
+         b.document_type = 'pos_sale' OR EXISTS (SELECT 1 FROM commerce_orders o WHERE o.document_id = b.id AND o.tenant_id = b.tenant_id) AS receipt_ok
     FROM business_documents b
    WHERE b.tenant_id = $1 AND b.document_type IN ('sales_invoice', 'pos_sale') AND b.invoice_kind = 'tax_invoice' AND b.transaction_id IS NOT NULL
 ), first_new AS (
   SELECT min(created_at) AS at FROM d WHERE number IS NOT NULL AND NOT old_form
 )
-SELECT document_number, 'no_number' AS problem FROM d WHERE number IS NULL AND NOT (document_type = 'pos_sale' AND (exempt_line OR less_vat))
+SELECT document_number, 'no_number' AS problem FROM d WHERE number IS NULL AND NOT (receipt_ok AND (exempt_line OR less_vat))
 UNION ALL
 SELECT document_number, 'not_the_format' FROM d WHERE number IS NOT NULL AND NOT old_form AND NOT coreguard.tax_invoice_number_ok(number, issue_date)
 UNION ALL

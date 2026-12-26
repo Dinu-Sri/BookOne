@@ -13,6 +13,7 @@ const REASONS: ReadonlyArray<readonly [key: RegExp, bookOne: RegExp]> = [
   [/money received before an invoice is a customer advance/, /under Advances as a customer advance/i],
   [/Operation key is required/, /form|open it again|reload/i],
   [/Refund exceeds the deposit balance/, /deposit/i],
+  [/Refund exceeds the amount paid/, /exceeds the remaining value/i],
   [/Not enough stock/, /not enough|only .* (available|in stock)|negative stock|insufficient/i],
   [/needs 5 % WHT/, /needs 5 % WHT/],
 ];

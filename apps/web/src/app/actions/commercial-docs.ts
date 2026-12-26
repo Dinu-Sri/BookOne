@@ -19,6 +19,7 @@ import {
   isLiquidTenderCode,
   exemptGoods,
   exemptOnTaxInvoiceMessage,
+  returnsWithoutVat,
   taxableNetOf,
   TAX_INVOICE_SERIAL_RESETS,
   formatTaxInvoiceNumber,
@@ -54,6 +55,7 @@ import {
   BILL_REMAINING_MESSAGE,
   GRN_BILL_REMAINING_MESSAGE,
   SALES_RETURN_QTY_MESSAGE,
+  returnLineDescription,
   SALES_RETURN_VALUE_MESSAGE,
   PURCHASE_RETURN_QTY_MESSAGE,
   PURCHASE_RETURN_VALUE_MESSAGE,
@@ -1181,7 +1183,8 @@ export async function createCommercialDocument(
 export async function createCommercialDocumentWithUser(
   user: Awaited<ReturnType<typeof requireTenantContext>>,
   input: z.input<typeof createSchema>,
-  opts?: { alreadyAuthorized?: boolean; forceBlockNegative?: boolean },
+  /** mixedVat: a shop order with taxed and exempt goods posts VAT on the taxed goods without a tax invoice number, like a mixed till bill. */
+  opts?: { alreadyAuthorized?: boolean; forceBlockNegative?: boolean; mixedVat?: boolean; /** The VAT inside money given back without goods (moneyRefundParts). */ refundVat?: number },
 ): Promise<{ ok: boolean; error?: string; id?: string }> {
   const started = Date.now();
   let parsedType = 'document';
@@ -1858,6 +1861,8 @@ export async function createCommercialDocumentWithUser(
         );
         // An amount line of a credit note (a settlement discount on its own account) is not goods of the invoice: it keeps its price.
         const goodsLines = enriched.filter((line) => !(parsed.documentType === 'sales_return' && !line.productId && line.accountCode));
+        const sold = linkedSourceLines.map((s) => ({ productId: s.productId, description: s.description, quantity: Number(s.quantity) }));
+        for (const line of goodsLines) line.description = returnLineDescription({ productId: line.productId ?? null, description: line.description, quantity: line.quantity }, sold);
         linkedProrated = prorateLinkedReturn(
           linkedSourceLines.map((s) => ({
             productId: s.productId,
@@ -2019,7 +2024,7 @@ export async function createCommercialDocumentWithUser(
       const taxableNet = taxableNetOf(enriched, headerDiscount);
       // Gazette 2481/22, rule 4.2: a tax invoice is refused with exempt goods on it. A mixed POS bill goes on as a receipt, without a tax invoice number.
       const exempt = exemptGoods(enriched);
-      if (isSalesInvoiceType && invoiceKind === 'tax_invoice' && parsed.intent !== 'draft') {
+      if (isSalesInvoiceType && invoiceKind === 'tax_invoice' && parsed.intent !== 'draft' && !opts?.mixedVat) {
         const refusal = exemptOnTaxInvoiceMessage(exempt);
         if (refusal) throw new Error(`${refusal} No document was posted.`);
       }
@@ -2039,10 +2044,14 @@ export async function createCommercialDocumentWithUser(
       }
 
       // A supplier's delivery and other charges on a local tax invoice carry VAT like the goods (golden GC-001 E10). Import duty does not.
+      // Exempt goods returned from a sale that charged less than full VAT were sold without it, so none is given back on them.
+      const mixedSource =
+        parsed.documentType === 'sales_return' && exempt !== '' && linkedSource !== null &&
+        returnsWithoutVat({ vatRate: effectiveVatRate, subtotal: Number(linkedSource.subtotal), taxTotal: Number(linkedSource.taxTotal) });
       const chargesWithVat =
         appliesPurchaseVat && !linkedSource && ['purchase', 'cash_purchase', 'vendor_bill'].includes(parsed.documentType) ? freightAmount + otherCharges : 0;
       const vatBase =
-        appliesSalesVat && !linkedSource ? taxableNet : Math.round((supplyExVat + chargesWithVat) * 100) / 100;
+        appliesSalesVat && (!linkedSource || mixedSource) ? taxableNet : Math.round((supplyExVat + chargesWithVat) * 100) / 100;
       let vatTotal = effectiveVatRate > 0 ? vatOn(vatBase, effectiveVatRate) : 0;
       let returnVatRate = effectiveVatRate;
       if (linkedSource && vatTotal > 0) {
@@ -2054,6 +2063,12 @@ export async function createCommercialDocumentWithUser(
           vatTotal = left;
           returnVatRate = (vatTotal / supplyExVat) * 100;
         }
+      }
+      // The entry spreads the VAT over the whole return, as a mixed sale does.
+      if (mixedSource && supplyExVat > 0) returnVatRate = (vatTotal / supplyExVat) * 100;
+      if (opts?.refundVat !== undefined && linkedSource && supplyExVat > 0) {
+        vatTotal = opts.refundVat;
+        returnVatRate = (vatTotal / supplyExVat) * 100;
       }
       // Document total includes landed extras + VAT (landed not VAT'd for simplicity)
       const total = Math.round((supplyExVat + landedExtra + vatTotal) * 100) / 100;

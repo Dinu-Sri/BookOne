@@ -96,6 +96,8 @@ Over a limit, the answer is `429` with `Retry-After`.
 - **VAT on delivery** (Tax → VAT settings, default on): the quote charges VAT on goods and delivery fee together (`vatOnDelivery: true`), and the invoice carries the fee as a taxable "Delivery" line on 4050 Delivery charges. Off: the fee is freight, outside VAT. An order keeps the choice of its quote.
 - The invoice carries the website's brand and location (**CG-C02**).
 - Cash on delivery and bank transfer stay open in receivables. Staff record the money in Sales → Receive Payments.
+- **Card (`payhere`)**: `site.payments` lists it only while the website has card payments on, and the customer's email is required. The checkout answer then carries `pay: { url, fields }`: the browser posts exactly these fields to `url`. The order posts when PayHere's signed notice reaches BookOne (`/api/shops/payhere/notify`), never from anything the shop says. `POST track` returns `paid`. Unpaid orders give their stock back after 2 hours.
+- **Own web addresses**: send the address the shopper used, as for a BookOne address. `site.primaryHost` is the main one; the shop sends shoppers there.
 
 ## Errors
 
@@ -110,8 +112,3 @@ The same body as the Commerce API: `{ ok: false, code, error, requestId, details
 | `VALIDATION` | 422 |
 | `RATE_LIMITED` | 429 |
 | Off (`UNSUPPORTED`) | 503 |
-
-## Not yet
-
-- Own domains: R3.
-- Card payments: R4.

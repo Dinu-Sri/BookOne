@@ -15,6 +15,8 @@ import {
 import { authenticateCommerceRequest, operatorFromSession, withCommerceService } from '@/lib/commerce-runtime';
 import { createGatewayClearingAccount, listCommercePaymentAccounts } from '@/lib/commerce-payment-accounts';
 import { writeDeniedMessage } from '@/lib/access';
+import { withTenantContext } from '@bookone/db';
+import { sriLankaToday } from '@/lib/sri-lanka-day';
 
 export type CommerceActionResult =
   | { ok: true; saved?: boolean }
@@ -397,12 +399,29 @@ export async function createCommerceClearingAccountFromForm(formData: FormData) 
 const WEB_ORDER_OPS = ['confirm', 'paid', 'dispatch', 'delivered', 'returned', 'cancel', 'refund', 'refund_restock'] as const;
 type WebOrderOp = (typeof WEB_ORDER_OPS)[number];
 
+/**
+ * A delivered cash-on-delivery order whose courier is in E-commerce → Payouts: the invoice is paid, and the courier owes the cash (EC-03).
+ * Needs the Receive Payments permission. Returns what to tell the person when the order is delivered but the cash is not recorded.
+ */
+async function recordCourierCash(tenantId: string, orderId: string): Promise<string | null> {
+  const { courierCashOf } = await import('@/lib/settlements');
+  const cash = await withTenantContext(tenantId, () => courierCashOf(tenantId, orderId));
+  if (!cash) return null;
+  const { receiveCustomerPayments } = await import('@/app/actions/documents');
+  const r = await receiveCustomerPayments({
+    paymentDate: sriLankaToday(), paymentAccountCode: cash.accountCode, idempotencyKey: `cod-delivered-${orderId}`,
+    allocations: [{ documentId: cash.documentId, amount: cash.amount }],
+  });
+  return r.ok ? null : `The order is delivered, but the cash ${cash.courier} collected is not recorded: ${r.error ?? 'unknown reason'} Record it in Sales → Receive Payments, into account ${cash.accountCode}.`;
+}
+
 /** Staff actions on a web order (WP0): confirm, mark paid, dispatch, delivered, cancel, refund. */
 export async function webOrderActionFromForm(formData: FormData) {
   const operator = await operatorFromSession();
   const connectionId = String(formData.get('connectionId') ?? '');
   const orderId = String(formData.get('orderId') ?? '');
   const op = String(formData.get('op') ?? '') as WebOrderOp;
+  let cashProblem: string | null = null;
   try {
     if (!WEB_ORDER_OPS.includes(op)) throw new Error('Unknown order action.');
     await withCommerceService(operator.tenantId, async (service) => {
@@ -423,11 +442,12 @@ export async function webOrderActionFromForm(formData: FormData) {
         trackingUrlTemplate: couriers.find((c) => c.name === carrier)?.trackingUrlTemplate ?? null,
       });
     });
+    if (op === 'delivered') cashProblem = await recordCourierCash(operator.tenantId, orderId);
   } catch (e) {
     rethrowNav(e);
     finish(formData, { err: e instanceof Error ? e.message : 'Could not update the order.', tab: 'orders' });
   }
-  finish(formData, { saved: '1', tab: 'orders' });
+  finish(formData, cashProblem ? { err: cashProblem, tab: 'orders' } : { saved: '1', tab: 'orders' });
 }
 
 /** Which payment methods hold stock while unpaid, and the courier list for Dispatch. */

@@ -12986,7 +12986,7 @@ a.party-back-btn[href='/company/details'], a.party-back-btn[href='/journal'] { d
 .screen-tab-panel { padding: 4px 4px 12px; }
 /* Each tab holds one section: its card frame goes, so there is no card inside the shell's card. */
 .screen-tab-panel > .ux-card, .screen-tab-panel > form.ux-card, .screen-tab-panel > section.ux-card { border: 0; border-radius: 0; background: transparent; overflow: visible; }
-.screen-tab-panel > .ux-card > .ux-card-foot, .screen-tab-panel > form.ux-card > .ux-card-foot { position: sticky; bottom: 0; background: var(--surface); z-index: 1; }
+.screen-tab-panel > .ux-card > .ux-card-foot, .screen-tab-panel > form.ux-card > .ux-card-foot { position: sticky; bottom: 0; background: var(--surface); z-index: 1; box-shadow: 0 12px 0 var(--surface); }
 .asset-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 14px 14px 4px; align-items: start; }
 .asset-overview-card { border: 1px solid var(--line); border-radius: var(--radius-md, 10px); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
 .asset-overview-card h2 { margin: 0; font-size: 15px; font-weight: 750; color: var(--ink); }
@@ -14961,3 +14961,33 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
   .srv-facts { margin-left: 0; }
   .srv-tiles { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* E-commerce → Payouts */
+.stl-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 14px 16px; }
+.stl-filters > * { flex: 0 1 240px; min-width: 0; }
+.stl-items { max-height: 460px; overflow-y: auto; }
+.stl-problems { margin: 8px 0 12px; padding-left: 18px; font-size: 13px; color: var(--ink-muted); line-height: 1.6; }
+.stl-head h1 { margin: 0 0 2px; font-size: 16px; }
+.stl-head > div { min-width: 0; font-size: 13px; color: var(--ink-muted); }
+.stl-head h1 { color: var(--ink); overflow-wrap: anywhere; }
+.stl-sum { display: grid; gap: 14px; }
+.stl-sum h2 { margin: 0; }
+.stl-sum dl { display: grid; gap: 8px; margin: 0; font-size: 13px; }
+.stl-sum dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.stl-sum dt { color: var(--ink-muted); }
+.stl-sum dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stl-sum .is-total { padding-top: 8px; border-top: 1px solid var(--line); }
+.stl-row-actions { text-align: right; white-space: nowrap; }
+.stl-row-actions > * + * { margin-left: 8px; }
+
+/* Websites: own addresses and card payments */
+.site-row-actions { text-align: right; white-space: nowrap; }
+.site-copy { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.site-copy code { overflow-wrap: anywhere; font-size: 12.5px; }
+.site-domain-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.site-domain-form .field { flex: 0 1 360px; min-width: 0; margin: 0; }
+.stl-table .num, .site-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .table.stl-table { min-width: 0; } }
+/* Several sections in one form of a tab: flat, with a line between them, like .screen-tab-panel > .stack. */
+.screen-tab-panel > .site-sections > .ux-card { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.screen-tab-panel > .site-sections > .ux-card + .ux-card, .screen-tab-panel > .site-sections + .ux-card, .screen-tab-panel > .site-sections ~ .ux-card { border-top: 1px solid var(--line); }

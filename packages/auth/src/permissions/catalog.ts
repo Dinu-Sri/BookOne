@@ -305,6 +305,7 @@ export function screenKeyFromHref(href: string): string | null {
   if (path.startsWith('/tax/vat')) return 'company.sales_settings';
   if (path === '/tax' || path.startsWith('/tax/registrations') || path === '/company/tax') return 'company.tax';
   // Every E-commerce screen is CommerceBridge and keeps its one permission.
+  if (path.startsWith('/ecommerce/payouts')) return 'sales.payments';
   if (path === '/ecommerce' || path.startsWith('/ecommerce/')) return 'company.commerce';
   // Loyalty points are a promotion like discounts; saving settings, adjusting and expiring points also need Sales settings.
   if (path.startsWith('/sales/loyalty')) return 'sales.discounts';

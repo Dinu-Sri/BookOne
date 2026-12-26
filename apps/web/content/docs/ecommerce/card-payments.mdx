@@ -1,0 +1,46 @@
+---
+title: Card payments
+description: Take card payments on your BookOne shop through your own PayHere account, and what BookOne does with the money.
+---
+
+# Card payments
+
+Your shop can take cards through **your own PayHere merchant account**. The shopper pays on PayHere's page and the money goes to you. BookOne never sees a card number.
+
+## Turn it on
+
+1. In PayHere, open **Integrations** and add your shop's address (the main address in the **Domains** tab). PayHere gives you a **merchant secret** for it. The **merchant ID** is on the same page.
+2. In BookOne, open **E-commerce → Websites**, the website, then **Delivery and payment → Card payments**.
+3. Choose **On**, enter the merchant ID and the secret, and choose **Test** or **Live**.
+4. Leave **Card money waits in** as it is. BookOne makes a clearing account for PayHere the first time.
+5. **Save card payments**. "Card (PayHere)" now shows at the checkout.
+
+The secret is kept encrypted. Nobody can read it back, so keep your own copy in PayHere.
+
+**Test first.** With **Test (PayHere sandbox)** you can place an order and pay with PayHere's test cards. Test payments never reach your books. Cancel the test orders afterwards.
+
+## What happens to an order
+
+- The shopper places the order and is taken to PayHere. The items are held for **2 hours**.
+- When PayHere confirms the money, BookOne posts the invoice as paid and emails the shopper. You don't press Confirm. This happens even if the shopper closes the page.
+- If the money doesn't come, the order stays unposted and its stock is released after 2 hours. You can't post it by hand as paid.
+
+The money sits in the PayHere clearing account until PayHere pays it to your bank. Enter that in [Payouts](/docs/ecommerce/payouts).
+
+## Card payments to look at
+
+Sometimes money arrives that fits no order. BookOne doesn't put it in the books. It lists it under **Delivery and payment**, with what to do:
+
+| What happened | What to do |
+|---------------|------------|
+| The amount is not the order's | Give it back in PayHere. |
+| The order was paid twice | Give the second payment back in PayHere. |
+| Paid after the order was cancelled | Give it back in PayHere. |
+| Paid, but the order is not posted | Open the order, fix what it says (for example stock), and press **Confirm**. |
+| The customer's bank took the money back | Record it in **Payouts → Awaiting → Record chargeback**. |
+
+Choose **Mark done** when it is dealt with, and write what you did.
+
+## Refunds
+
+**Refund** in Online orders books the refund in BookOne. It doesn't send money. Give the money back in PayHere as well; BookOne then expects PayHere to take it off the next payout.

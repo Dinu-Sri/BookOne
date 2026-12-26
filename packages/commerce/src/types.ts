@@ -105,7 +105,7 @@ export type OrderInput = {
   discountAmount?: string;
   taxAmount?: string;
   total: string;
-  payment?: { status: PaymentStatus; method?: string; amount?: string; externalRef?: string; gatewayFee?: string };
+  payment?: { status: PaymentStatus; method?: string; amount?: string; externalRef?: string; gatewayFee?: string; /** Set by BookOne when a website's own gateway confirms the money. */ paidAt?: string };
   status?: 'pending' | 'paid' | 'cancelled';
   // ---- WP5 (all optional) ----
   displayNumber?: string;

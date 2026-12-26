@@ -12,7 +12,7 @@ export type OperationKind =
   | 'cash_purchase' | 'grn' | 'receipt' | 'payment' | 'opening_balance' | 'advance' | 'advance_settlement' | 'rental'
   | 'stock_adjustment' | 'stock_transfer' | 'bank_recon' | 'incorporation' | 'cheque_dishonour' | 'customer_debit_note'
   | 'asset_opening' | 'asset_depreciation' | 'asset_disposal' | 'asset_brand_transfer' | 'loyalty_points' | 'input_vat_true_up'
-  | 'general_journal' | 'department_move';
+  | 'general_journal' | 'department_move' | 'settlement';
 
 export interface PostOperationInput {
   tenantId: string;

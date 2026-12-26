@@ -265,6 +265,63 @@ describe.skipIf(!runPostgres)('G25 brand websites', () => {
     });
   });
 
+  describe('card payments (migration 124)', () => {
+    const channelId = id();
+    const gateway = (s: string, more: { tenant?: string; channel?: string } = {}) =>
+      `INSERT INTO storefront_gateways(tenant_id,site_id,merchant_id,secret_enc,secret_tail,channel_id) VALUES ('${more.tenant ?? T}','${s}','1210000','x','tail','${more.channel ?? channelId}')`;
+    const payment = (s: string, order: string, ref: string, amount = '100.00') =>
+      `INSERT INTO storefront_payments(tenant_id,site_id,order_id,payment_ref,amount,currency,sandbox) VALUES ('${T}','${s}','${order}','${ref}',${amount},'LKR',false)`;
+    const orderOf = async (conn: string) => {
+      const order = id();
+      await must(h, 'app', inTenant(T, `INSERT INTO commerce_orders(id,tenant_id,connection_id,external_id) VALUES ('${order}','${T}','${conn}','PAY-${order.slice(-4)}')`));
+      return order;
+    };
+    beforeAll(async () => {
+      const clearing = id();
+      await must(
+        h,
+        'admin',
+        `INSERT INTO accounts(id,tenant_id,code,name,type,normal_side) VALUES ('${clearing}','${T}','1210','PayHere clearing','asset','debit');
+         INSERT INTO settlement_channels(id,tenant_id,kind,name,clearing_account_id,fee_account_id,starts_on) VALUES ('${channelId}','${T}','gateway','PayHere','${clearing}','${clearing}','2026-01-01');`,
+      );
+    });
+    it('a gateway stays with its website and company, and is never deleted', async () => {
+      const { site: s } = await newSite();
+      const { site: other } = await newSite();
+      expect(await h.exec('app', inTenant(OTHER, gateway(s, { tenant: OTHER })))).toMatch(G25);
+      expect(await h.exec('app', inTenant(T, gateway(s, { channel: id() })))).toMatch(G25);
+      await must(h, 'app', inTenant(T, gateway(s)));
+      expect(await h.exec('app', inTenant(T, `UPDATE storefront_gateways SET site_id = '${other}' WHERE site_id = '${s}'`))).toMatch(G25);
+      expect(await h.exec('app', inTenant(T, `DELETE FROM storefront_gateways WHERE site_id = '${s}'`))).toMatch(G25);
+      expect(await h.exec('app', inTenant(T, `UPDATE storefront_gateways SET enabled = false WHERE site_id = '${s}'`))).toBeNull();
+      expect(await asTenant(OTHER, `SELECT count(*) FROM storefront_gateways`)).toBe('0');
+    });
+    it('a payment names an order of its website, keeps what was signed and is recorded once', async () => {
+      const a = await newSite({ status: 'live' });
+      const orderA = await orderOf(a.conn);
+      const b = await newSite({ status: 'live' });
+      expect(await h.exec('app', inTenant(T, payment(b.site, orderA, 'PH-9')))).toMatch(G25);
+      await must(h, 'app', inTenant(T, payment(a.site, orderA, 'PH-1')));
+      expect(await h.exec('app', inTenant(T, payment(a.site, orderA, 'PH-1')))).toMatch(/storefront_payments_ref_uq/);
+      expect(await h.exec('app', inTenant(T, payment(a.site, orderA, 'PH-0', '0')))).toMatch(/storefront_payments_amount_ck/);
+      for (const change of [`amount = 1`, `sandbox = true`, `payment_ref = 'X'`]) {
+        expect(await h.exec('app', inTenant(T, `UPDATE storefront_payments SET ${change} WHERE payment_ref = 'PH-1'`)), change).toMatch(G25);
+      }
+      expect(await h.exec('app', inTenant(T, `DELETE FROM storefront_payments WHERE payment_ref = 'PH-1'`))).toMatch(G25);
+      expect(await h.exec('app', inTenant(T, `UPDATE storefront_payments SET outcome = 'booked' WHERE payment_ref = 'PH-1'`))).toBeNull();
+      expect(await h.scalar('app', `SELECT tenant_id || ',' || site_id FROM storefront_payment_order('${orderA}')`)).toBe(`${T},${a.site}`);
+      expect(await h.scalar('app', `SELECT count(*) FROM storefront_payment_order('${id()}')`)).toBe('0');
+    });
+    it('lists only own addresses whose turn it is', async () => {
+      const { site: s } = await newSite({ status: 'live' });
+      const [due, fresh] = [id(), id()];
+      const own = (x: string, name: string, cf: string, checked: string) =>
+        `INSERT INTO storefront_site_hosts(id,tenant_id,site_id,host,kind,status,cloudflare_hostname_id,last_check_at) VALUES ('${x}','${T}','${s}','${name}','custom','pending','${cf}',${checked})`;
+      await must(h, 'app', inTenant(T, `${own(due, 'www.due.lk', 'cf1', 'NULL')}; ${own(fresh, 'www.fresh.lk', 'cf2', 'now()')}`));
+      expect(await h.scalar('app', `SELECT string_agg(host_id::text, ',') FROM storefront_hosts_due()`)).toBe(due);
+    });
+  });
+
   describe("an order's price quote", () => {
     it('is written once and never changed', async () => {
       const conn = id();

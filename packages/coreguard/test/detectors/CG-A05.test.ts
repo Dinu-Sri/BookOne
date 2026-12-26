@@ -36,6 +36,17 @@ detector('CG-A05', [
     expect: () => [{ subject: { kind: 'amount_differs', documentId: returned, number: 'CHQ-RTN-0002' }, difference: '-10000' }],
   },
   {
+    name: 'reads a chargeback from its receivable line only: the other line is the clearing account of the gateway (revision 4)',
+    plant: async (h, c) => {
+      const clearing = randomUUID();
+      await must(h, 'admin', `INSERT INTO accounts(id,tenant_id,code,name,type,normal_side,control_role) VALUES ('${clearing}','${c.tenant}','1210','Gateway clearing','asset','debit','card_clearing')`);
+      const p = postingSql({ ...c, accounts: { ...c.accounts, 1210: clearing } }, '2026-02-13', [['1300', 'debit', '400'], ['1210', 'credit', '400']]);
+      await corrupt(h, `${p.sql} INSERT INTO business_documents(id,tenant_id,party_id,transaction_id,document_type,document_number,status,posted_at,subtotal,total,balance_due)
+         VALUES ('${randomUUID()}','${c.tenant}','${c.customer}','${p.posting.tx}','customer_debit_note','DN-C-0001','open',now(),400,400,400);`);
+    },
+    expect: () => [],
+  },
+  {
     name: 'reads loyalty points paying part of a POS sale as a tender (revision 3)',
     plant: async (h, c) => {
       await must(h, 'admin', `INSERT INTO accounts(id,tenant_id,code,name,type,normal_side) VALUES ('${points}','${c.tenant}','2430','Loyalty points liability','liability','credit')`);

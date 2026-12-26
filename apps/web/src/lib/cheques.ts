@@ -385,7 +385,7 @@ async function postCustomerItem(args: {
 
 export async function recordCustomerDebitNoteFor(
   ctx: { tenantId: string; userId: string },
-  input: { partyId: string; date: string; amount: number; incomeAccountCode: string; reason: string; operationKey: string; sourceDocumentId?: string | null },
+  input: { partyId: string; date: string; amount: number; incomeAccountCode: string; reason: string; operationKey: string; sourceDocumentId?: string | null; /** A payment gateway took the payment back: the account is its clearing account. */ clearing?: boolean },
 ): Promise<{ documentId: string; documentNumber: string }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Enter the date of the debit note.');
   const reason = input.reason.trim();
@@ -393,7 +393,7 @@ export async function recordCustomerDebitNoteFor(
   const party = await customer(ctx.tenantId, input.partyId);
   const income = await resolveAccountByCode(ctx.tenantId, input.incomeAccountCode);
   if (!income) throw new Error(`Account ${input.incomeAccountCode} was not found.`);
-  const built = customerDebitNotePosting({ amount: input.amount, incomeAccountCode: income.code, memo: reason.slice(0, 200) });
+  const built = customerDebitNotePosting({ amount: input.amount, incomeAccountCode: income.code, memo: reason.slice(0, 200), clearing: input.clearing });
   const item = await postCustomerItem({
     tenantId: ctx.tenantId,
     userId: ctx.userId,

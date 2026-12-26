@@ -25,6 +25,8 @@ export function middleware(req: NextRequest) {
   const csp = buildCsp(nonce, { dev: !production });
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-nonce', nonce);
+  // Where the shopper is, for the step to the shop's main address (lib/shop.ts).
+  requestHeaders.set('x-shop-path', `${req.nextUrl.pathname}${req.nextUrl.search}`);
   requestHeaders.set('Content-Security-Policy', csp);
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set('Content-Security-Policy', csp);

@@ -30,6 +30,7 @@ export const COREGUARD_USER_MESSAGES: Readonly<Record<string, string>> = {
   G19: "A verification round stays as it was approved or cancelled. Results are entered while it is counted, decisions in review, and it closes when every difference is decided and its write-offs and moves are done.",
   G20: "A VAT claim on a shared or exempt cost stays as it was posted, at the share its ratio gives. Undo the purchase and enter it again to change it.",
   G22: "Loyalty points stay as they were recorded. Points are used once, only from the customer's own points, and expire on or after their date. Correct them with an adjustment.",
+  G23: "This payout stays as it was posted. Undo it and enter it again, or reload the page to see where it stands.",
   G24: "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions.",
   G26: "This company is read-only or suspended, so nothing can be posted in it. Pay BookOne's open invoice or contact BookOne support to make it active again.",
   G27: "This is not allowed for a partner or a support ticket now. If your access to this company has ended, ask the company to give it again.",

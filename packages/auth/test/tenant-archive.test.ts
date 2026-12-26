@@ -962,7 +962,7 @@ describe('cases the reconciliation agent suggested restore as plain history (mig
 
 describe('brand websites stay with the original company (migration 089)', () => {
   it('a site name and an address are unique across BookOne, so a restored copy carries neither', () => {
-    for (const t of ['storefront_sites', 'storefront_site_hosts']) {
+    for (const t of ['storefront_sites', 'storefront_site_hosts', 'storefront_gateways', 'storefront_payments']) {
       expect(ARCHIVE_EXCLUDED_TABLES as readonly string[]).toContain(t);
       expect(ARCHIVE_RESTORE_INSERT_ORDER as readonly string[]).not.toContain(t);
     }

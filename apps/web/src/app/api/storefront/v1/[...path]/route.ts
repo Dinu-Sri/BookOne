@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tenantAccessState, withTenantContext } from '@bookone/db';
-import { ALL_INCLUDES, PAGE_KEYS, PAGE_LABELS, CommerceError, commerceErrorBody, readCart, readCheckout, type CommerceActor, type CommerceService } from '@bookone/commerce';
+import { ALL_INCLUDES, PAGE_KEYS, PAGE_LABELS, CommerceError, SITE_CARD_METHOD, commerceErrorBody, readCart, readCheckout, type CommerceActor, type CommerceService } from '@bookone/commerce';
 import { makeCommerceService } from '@/lib/commerce-runtime';
 import { publicOrigin } from '@/lib/public-origin';
+import { cardCheckout } from '@/lib/shop-cards';
 import { getWebsite, sitePageBySlug, type WebsiteDetail } from '@/lib/storefront-sites';
 import {
   limitOrThrow,
@@ -12,6 +13,7 @@ import {
   publicSite,
   resolveStorefrontHost,
   sendOrderEmail,
+  shopOrigin,
   siteForService,
   STOREFRONT_LIMITS,
   storefrontApiEnabled,
@@ -70,7 +72,7 @@ async function body(req: NextRequest): Promise<Record<string, unknown>> {
   }
 }
 
-type Ctx = { req: NextRequest; route: string; ip: string; site: WebsiteDetail; service: CommerceService; actor: CommerceActor; tenantId: string; preview: boolean };
+type Ctx = { req: NextRequest; route: string; ip: string; host: string; site: WebsiteDetail; service: CommerceService; actor: CommerceActor; tenantId: string; preview: boolean };
 
 async function handle(req: NextRequest, params: Promise<{ path: string[] }>, method: 'GET' | 'POST') {
   try {
@@ -105,7 +107,7 @@ async function handle(req: NextRequest, params: Promise<{ path: string[] }>, met
       }
       const service = await makeCommerceService();
       const actor = await service.siteActor(resolved.tenantId, site.connection.id);
-      const ctx: Ctx = { req, route, ip, site, service, actor, tenantId: resolved.tenantId, preview: Boolean(preview) };
+      const ctx: Ctx = { req, route, ip, host, site, service, actor, tenantId: resolved.tenantId, preview: Boolean(preview) };
       return method === 'GET' ? await get(ctx) : await post(ctx);
     });
   } catch (err) {
@@ -165,7 +167,7 @@ async function get({ req, route, site, service, actor, tenantId, preview }: Ctx)
   throw storefrontError('NOT_FOUND', 'Unknown storefront route.', 404);
 }
 
-async function post({ req, route, ip, site, service, actor }: Ctx) {
+async function post({ req, route, ip, host, site, service, actor, tenantId }: Ctx) {
   if (route === 'quote') {
     limitOrThrow(`sf:quote:${site.id}:${ip}`, STOREFRONT_LIMITS.quote);
     const b = await body(req);
@@ -187,14 +189,23 @@ async function post({ req, route, ip, site, service, actor }: Ctx) {
     const b = await body(req);
     const read = readCheckout(b, { delivery: site.delivery });
     if (!read.ok) return json({ ok: false, code: 'VALIDATION', error: read.message ?? 'Check the marked fields.', fields: read.errors }, 422);
+    // A card order goes on to PayHere's page; the browser posts what BookOne signed (design 5.6).
+    const withPay = async (receipt: Record<string, unknown>) => {
+      const out = withBank(receipt, site);
+      if (read.checkout.payment !== SITE_CARD_METHOD) return out;
+      const order = await service.siteOrder(actor, String(receipt.orderNumber));
+      const bookOne = (await publicOrigin().catch(() => process.env.AUTH_URL ?? '')).replace(/\/$/, '');
+      return { ...out, pay: order ? await cardCheckout(site.id, order, read.checkout, { shop: shopOrigin(host), bookOne }) : null };
+    };
     if (!(await turnstileOk(b.turnstileToken, ip === 'unknown' ? null : ip))) {
       // A repeated tap reuses a one-time robot check: give back the order it already made.
       const again = await service.siteReceiptFor(actor, site.id, read.checkout.checkoutId);
-      if (again) return json(withBank(again, site));
+      if (again) return json(await withPay(again));
       throw storefrontError('FORBIDDEN', 'Please confirm you are not a robot, then place the order again.', 403);
     }
     const receipt = (await service.placeSiteOrder(actor, { site: siteForService(site), checkout: read.checkout })) as Record<string, unknown>;
-    if (!receipt.replayed) {
+    // A card order's email goes out once its money is confirmed (api/shops/payhere/notify).
+    if (!receipt.replayed && read.checkout.payment !== SITE_CARD_METHOD) {
       const primary = site.hosts.find((h) => h.primary && h.status === 'active');
       await sendOrderEmail({
         to: read.checkout.customer.email,
@@ -207,7 +218,7 @@ async function post({ req, route, ip, site, service, actor }: Ctx) {
         trackUrl: primary ? `https://${primary.host}/track` : null,
       });
     }
-    return json(withBank(receipt, site), receipt.replayed ? 200 : 201);
+    return json(await withPay(receipt), receipt.replayed ? 200 : 201);
   }
 
   if (route === 'track') {

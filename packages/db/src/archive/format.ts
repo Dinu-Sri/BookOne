@@ -100,6 +100,8 @@ export const ARCHIVE_EXCLUDED_TABLES = [
   // and a live address are unique across BookOne, so a restored copy could not take them; the restored company sets up its own.
   'storefront_sites',
   'storefront_site_hosts',
+  'storefront_gateways',
+  'storefront_payments',
 ] as const;
 
 export const ARCHIVE_DATA_TABLE_NAMES = [
@@ -184,6 +186,9 @@ export const ARCHIVE_DATA_TABLE_NAMES = [
   'print_designs',
   'print_design_assets',
   'cheques',
+  'settlement_channels',
+  'settlement_batches',
+  'settlement_batch_lines',
   'withholding_deductions',
   'stocktake_schedules',
   'stocktake_campaigns',
@@ -322,6 +327,9 @@ export const ARCHIVE_RESTORE_INSERT_ORDER = [
   'print_designs',
   'print_design_assets',
   'cheques',
+  'settlement_channels',
+  'settlement_batches',
+  'settlement_batch_lines',
   'withholding_deductions',
   'stocktake_schedules',
   'stocktake_campaigns',

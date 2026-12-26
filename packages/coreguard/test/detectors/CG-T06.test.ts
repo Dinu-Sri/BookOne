@@ -4,7 +4,7 @@ import { detector } from '../detector';
 import type { Harness } from '../pg-harness';
 
 /** CG-T06: a tax invoice has a number in the gazette's form, used once, and a date of supply (migration 110). */
-type Doc = { doc: string; number: string | null; date?: string; supplied?: string | null; at?: string; type?: string; kind?: string; goods?: 'exempt' | 'standard'; tax?: number };
+type Doc = { doc: string; number: string | null; date?: string; supplied?: string | null; at?: string; type?: string; kind?: string; goods?: 'exempt' | 'standard'; tax?: number; shop?: boolean };
 const plant = (h: Harness, c: Company, docs: Doc[]) =>
   corrupt(
     h,
@@ -15,9 +15,13 @@ const plant = (h: Harness, c: Company, docs: Doc[]) =>
           ? `INSERT INTO inventory_products(id,tenant_id,sku,tax_status) VALUES ('${product}','${c.tenant}','${d.doc}','${d.goods}');
              INSERT INTO business_document_lines(tenant_id,document_id,product_id,line_total) VALUES ('${c.tenant}','${doc}','${product}',100);`
           : '';
+        const order = d.shop
+          ? `WITH shop AS (INSERT INTO commerce_connections(tenant_id,name,kind) VALUES ('${c.tenant}','Shop','custom_api') RETURNING id)
+             INSERT INTO commerce_orders(tenant_id,connection_id,external_id,status,total,document_id) SELECT '${c.tenant}',id,'${d.doc}','posted','100.00','${doc}' FROM shop;`
+          : '';
         return `INSERT INTO business_documents(id,tenant_id,party_id,transaction_id,document_type,document_number,status,invoice_kind,issue_date,delivery_date,tax_invoice_number,created_at,subtotal,vat_rate,tax_total)
       VALUES ('${doc}','${c.tenant}','${c.customer}','${c.invoice.tx}','${d.type ?? 'sales_invoice'}','${d.doc}','open','${d.kind ?? 'tax_invoice'}','${d.date ?? '2026-07-05'}',
-        ${d.supplied === null ? 'NULL' : `'${d.supplied ?? '2026-07-05'}'`},${d.number === null ? 'NULL' : `'${d.number}'`},'${d.at ?? '2026-07-05'}',${d.goods ? 100 : 0},${d.goods ? 18 : 0},${d.tax ?? 0}); ${goods}`;
+        ${d.supplied === null ? 'NULL' : `'${d.supplied ?? '2026-07-05'}'`},${d.number === null ? 'NULL' : `'${d.number}'`},'${d.at ?? '2026-07-05'}',${d.goods ? 100 : 0},${d.goods ? 18 : 0},${d.tax ?? 0}); ${goods}${order}`;
       })
       .join('\n'),
   );
@@ -62,6 +66,12 @@ detector('CG-T06', [
         { doc: 'H3', number: '26JUL_01_2', goods: 'exempt', tax: 18, at: '2026-07-02' },
       ]),
     expect: () => [],
+  },
+  { name: 'accepts a shop order with taxed and exempt goods and no number', plant: (h, c) => plant(h, c, [{ doc: 'J1', number: null, goods: 'exempt', tax: 9, shop: true }]), expect: () => [] },
+  {
+    name: 'finds a mixed invoice without a number that no shop order made, and a shop order without one when all its goods carry VAT',
+    plant: (h, c) => plant(h, c, [{ doc: 'K1', number: null, goods: 'exempt', tax: 9 }, { doc: 'K2', number: null, goods: 'standard', tax: 18, shop: true }]),
+    expect: () => [at('K1', 'no_number'), at('K2', 'no_number')],
   },
   { name: 'finds a POS tax invoice without a number when all its goods carry VAT', plant: (h, c) => plant(h, c, [{ doc: 'I1', number: null, type: 'pos_sale', goods: 'standard', tax: 18 }]), expect: () => [at('I1', 'no_number')] },
 ]);

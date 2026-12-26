@@ -7,7 +7,7 @@
  * Basis, the same as a sales invoice (`createCommercialDocumentWithUser`): prices are before VAT; VAT is the rate on the goods
  * after discounts, half a cent up (`vatOn`). The delivery fee follows the company setting (v2.70.0): with VAT on delivery it is
  * a taxable invoice line and VAT is on goods − discount + fee; without, it is the invoice's freight, outside VAT. Total = goods
- * − discount + delivery + VAT. A company not registered for VAT charges no VAT.
+ * − discount + delivery + VAT. A company not registered for VAT charges no VAT, and exempt goods carry none (v2.105.0).
  */
 import { channelPrice, unitPriceFor, type PriceListRaw } from './pricing';
 
@@ -22,7 +22,7 @@ export type DeliveryRule =
   | { id: string; kind: 'by_district'; label: string; fees: Record<string, string>; otherFee: string | null }
   | { id: string; kind: 'pickup'; label: string; locationId: string };
 
-export type QuoteProduct = { id: string; sku: string; name: string; sellPrice: string; updatedAt: string };
+export type QuoteProduct = { id: string; sku: string; name: string; sellPrice: string; updatedAt: string; /** Exempt from VAT: outside the VAT of the quote (roadmap 17). */ vatExempt?: boolean };
 
 export type QuoteInput = {
   currency: string;
@@ -47,6 +47,8 @@ export type QuoteLine = {
   discount: string;
   lineTotal: string;
   source: 'price_list' | 'sell_price';
+  /** Sold without VAT because the product is exempt. Absent on taxed lines and on quotes from before v2.105.0. */
+  vatExempt?: true;
 };
 
 export type Quote = {
@@ -129,6 +131,8 @@ export function quoteOrder(input: QuoteInput): QuoteResult {
   const now = input.now ?? Date.now();
   const lines: QuoteLine[] = [];
   let goods = 0;
+  let taxedGoods = 0;
+  let hasTaxed = false;
   for (const [productId, quantity] of wanted) {
     if (quantity > MAX_QUOTE_QTY) return refuse('BAD_QUANTITY', `Up to ${MAX_QUOTE_QTY} of one product per order.`);
     const product = input.products.get(productId);
@@ -138,6 +142,10 @@ export function quoteOrder(input: QuoteInput): QuoteResult {
     if (unit === null) return refuse('BAD_PRICE', `${product.name} has no price.`);
     const lineTotal = unit * quantity;
     goods += lineTotal;
+    if (!product.vatExempt) {
+      taxedGoods += lineTotal;
+      hasTaxed = true;
+    }
     lines.push({
       productId,
       sku: product.sku,
@@ -147,6 +155,7 @@ export function quoteOrder(input: QuoteInput): QuoteResult {
       discount: '0.00',
       lineTotal: centsText(lineTotal),
       source: input.priceList?.entries.has(productId) ? 'price_list' : 'sell_price',
+      ...(input.vat.registered && product.vatExempt ? { vatExempt: true as const } : {}),
     });
   }
 
@@ -159,8 +168,9 @@ export function quoteOrder(input: QuoteInput): QuoteResult {
 
   const discount = 0;
   const rate = input.vat.registered ? input.vat.ratePercent : 0;
-  const onDelivery = rate > 0 && input.vat.onDelivery === true;
-  const vat = rate > 0 ? vatCents(goods - discount + (onDelivery ? fee : 0), rate) : 0;
+  // Delivery follows the goods: with only exempt goods in the basket there is no VAT on it.
+  const onDelivery = rate > 0 && hasTaxed && input.vat.onDelivery === true;
+  const vat = rate > 0 ? vatCents(taxedGoods - discount + (onDelivery ? fee : 0), rate) : 0;
   return {
     ok: true,
     quote: {
@@ -188,7 +198,7 @@ export function sameTotal(clientTotal: string | null | undefined, quote: Pick<Qu
 }
 
 /** What the shop shows as a line's price "VAT included": the price plus its own VAT. The checkout total is the quote's. */
-export function priceWithVat(unitPrice: string, vat: QuoteInput['vat']): string {
+export function priceWithVat(unitPrice: string, vat: QuoteInput['vat'], vatExempt = false): string {
   const cents = moneyCents(unitPrice) ?? 0;
-  return centsText(vat.registered ? cents + vatCents(cents, vat.ratePercent) : cents);
+  return centsText(vat.registered && !vatExempt ? cents + vatCents(cents, vat.ratePercent) : cents);
 }

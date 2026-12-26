@@ -38,6 +38,7 @@ describe('CoreGuard error messages', () => {
       G33: 'Moving between departments keeps the same account, location and brand. Take out and put back the same amount on one income or expense account.',
       G31: 'A journal entry cannot use this account, because BookOne keeps it from your documents, stock or registers. Choose another account.',
       G25: "A website stays on its brand, its channel and its addresses, and an order keeps the price quote it was placed at. A channel of a brand sells from that brand's locations; choose its brand before its first order.",
+      G23: "This payout stays as it was posted. Undo it and enter it again, or reload the page to see where it stands.",
       G24: "The AI's record stays as it happened: messages and steps are kept as written, a finished run as it finished, and each AI role uses only models approved for it. The AI only suggests: a person confirms each of its suggestions.",
     });
     expect(COREGUARD_GENERIC_MESSAGE).toBe(

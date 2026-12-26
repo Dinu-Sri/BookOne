@@ -85,9 +85,13 @@ export function customerDebitNotePosting(input: {
   incomeAccountCode: string;
   memo?: string;
   receivableAccountCode?: string;
+  /** A chargeback: the payment gateway took the payment back, so its clearing account (1201 to 1299) is credited, not income. */
+  clearing?: boolean;
 }): { amount: number; lines: PostingLine[] } {
   const amount = money(input.amount, 'amount');
-  if (!/^4\d{3}/.test(input.incomeAccountCode)) throw new Error('Choose an income account (4xxx) for the charge.');
+  if (input.clearing) {
+    if (!/^12(0[1-9]|[1-9]\d)$/.test(input.incomeAccountCode)) throw new Error('A chargeback comes off a clearing account, from 1201 to 1299.');
+  } else if (!/^4\d{3}/.test(input.incomeAccountCode)) throw new Error('Choose an income account (4xxx) for the charge.');
   const memo = input.memo ?? 'Customer debit note';
   return {
     amount,

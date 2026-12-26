@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { CSSProperties, ReactNode } from 'react';
-import { loadShop } from '@/lib/shop';
+import { redirect } from 'next/navigation';
+import { leadToMainAddress, loadShop } from '@/lib/shop';
 import { Notice, Shell } from '@/templates/mobile-shop/shell';
 import { strings } from '@/templates/mobile-shop/strings';
 import { str, themeVars } from '@/templates/mobile-shop/theme';
@@ -35,6 +36,8 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const state = await loadShop();
+  const main = await leadToMainAddress(state);
+  if (main) redirect(main);
   const t = strings();
   const style = (state.kind === 'open' || state.kind === 'closed' ? themeVars(state.shop.settings) : themeVars({})) as CSSProperties;
   return (

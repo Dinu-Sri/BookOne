@@ -35,6 +35,8 @@ export const NAV_ACCESS_ALIASES: Record<string, string> = {
   'Online catalogue': 'Commerce API',
   'Online prices': 'Commerce API',
   'Payments and delivery': 'Commerce API',
+  // What gateways and couriers pay out is money received from customers.
+  Payouts: 'Receive Payments',
   Channels: 'Commerce API',
   'Developer API': 'Commerce API',
 };

@@ -22,6 +22,14 @@ export function taxableNetOf(lines: readonly { lineTotal: number; taxStatus?: st
   return Math.round(net * 100) / 100;
 }
 
+/**
+ * True when a sale charged less than full VAT, so its exempt goods were sold without VAT and come back without it. A sale from before its
+ * goods were exempt charged full VAT, and gives it back.
+ */
+export function returnsWithoutVat(sale: { vatRate: number; subtotal: number; taxTotal: number }): boolean {
+  return sale.vatRate > 0 && sale.taxTotal < vatOn(sale.subtotal, sale.vatRate) - 0.02;
+}
+
 /** The names of the exempt goods, each once, at most three and how many more: "Rice, Carrots and 2 more". Empty when there are none. */
 export function exemptGoods(lines: readonly { description: string; taxStatus?: string | null }[]): string {
   const names = [...new Set(lines.filter((l) => !lineIsOutputTaxable(l.taxStatus)).map((l) => l.description))];
@@ -205,4 +213,28 @@ export function salesDocumentPresentation(args: {
     taxNumberValue: args.taxInvoiceNumber || null,
     postsOutputVat,
   };
+}
+
+/**
+ * Money given back without goods (a web order's money-only refund) holds VAT in the share of its sale; the amount stays exactly what
+ * the customer gets. The refund that gives back all that is left takes the VAT that is left, so the parts add up to the sale.
+ */
+export function moneyRefundParts(input: { amount: number; saleTotal: number; saleTax: number; returnedTotal: number; returnedTax: number }): { net: number; vat: number } {
+  const [amount, total, tax, backTotal, backTax] = [input.amount, input.saleTotal, input.saleTax, input.returnedTotal, input.returnedTax].map((v) => Math.round(v * 100)) as [number, number, number, number, number];
+  const left = Math.max(0, tax - backTax);
+  const vat = total <= 0 ? 0 : amount >= total - backTotal ? left : Math.min(left, Math.round((amount * tax) / total));
+  return { net: (amount - vat) / 100, vat: vat / 100 };
+}
+
+/** Shares an amount out by weight to the cent (money given back over the departments of its sale): the parts always add up to it. */
+export function shareAmount(amount: number, weights: readonly number[]): number[] {
+  const cents = Math.round(amount * 100);
+  const total = weights.reduce((sum, w) => sum + Math.max(0, w), 0);
+  if (total <= 0) return weights.map((_, i) => (i === 0 ? cents / 100 : 0));
+  const exact = weights.map((w) => (cents * Math.max(0, w)) / total);
+  const parts = exact.map(Math.floor);
+  const left = cents - parts.reduce((a, b) => a + b, 0);
+  const order = exact.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; k < left; k += 1) parts[order[k % order.length]![1]]! += 1;
+  return parts.map((p) => p / 100);
 }

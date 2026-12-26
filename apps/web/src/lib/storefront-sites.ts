@@ -175,7 +175,7 @@ export async function insertWebsite(tenantId: string, userId: string, input: Cre
   return { id: siteId, host };
 }
 
-export type WebsiteHost = { id: string; host: string; kind: 'subdomain' | 'custom'; primary: boolean; status: string };
+export type WebsiteHost = { id: string; host: string; kind: 'subdomain' | 'custom'; primary: boolean; status: string; note: string | null; verify: { name: string; value: string } | null; checkedAt: string | null };
 
 export type WebsiteDetail = {
   id: string;
@@ -208,7 +208,8 @@ export function deliveryFrom(raw: unknown): SiteDelivery {
 export async function getWebsite(tenantId: string, id: string): Promise<WebsiteDetail | null> {
   const [r] = await rows(sql`
     SELECT s.*, b.name AS brand_name, b.bank_details, c.location_id, c.posting_mode, l.name AS location_name,
-           (SELECT count(*)::int FROM commerce_channel_products p WHERE p.connection_id = s.connection_id) AS products
+           (SELECT count(*)::int FROM commerce_channel_products p WHERE p.connection_id = s.connection_id) AS products,
+           EXISTS (SELECT 1 FROM storefront_gateways g WHERE g.site_id = s.id AND g.enabled) AS card
       FROM storefront_sites s
       JOIN brands b ON b.id = s.brand_id
       JOIN commerce_connections c ON c.id = s.connection_id
@@ -216,7 +217,7 @@ export async function getWebsite(tenantId: string, id: string): Promise<WebsiteD
      WHERE s.tenant_id = ${tenantId}::uuid AND s.id = ${id}::uuid AND s.voided_at IS NULL`);
   if (!r) return null;
   const [hosts, locs, ownPages] = await Promise.all([
-    rows(sql`SELECT id, host, kind, is_primary, status FROM storefront_site_hosts WHERE site_id = ${id}::uuid ORDER BY is_primary DESC, created_at`),
+    rows(sql`SELECT id, host, kind, is_primary, status, last_error, verify_name, verify_value, last_check_at FROM storefront_site_hosts WHERE site_id = ${id}::uuid ORDER BY is_primary DESC, created_at`),
     rows(sql`SELECT id, name FROM locations WHERE tenant_id = ${tenantId}::uuid AND brand_id = ${String(r.brand_id)}::uuid AND status = 'active' AND location_type <> 'quarantine' ORDER BY name`),
     listSitePages(tenantId, id),
   ]);
@@ -230,7 +231,7 @@ export async function getWebsite(tenantId: string, id: string): Promise<WebsiteD
     templateId: String(r.template_id),
     settings: { ...(template ? defaultSettings(template) : {}), ...((r.settings ?? {}) as SiteSettings) },
     pages,
-    delivery: deliveryFrom(r.delivery_rules),
+    delivery: { ...deliveryFrom(r.delivery_rules), card: Boolean(r.card) },
     createdAt: iso(r.created_at) ?? '',
     publishedAt: iso(r.published_at),
     brand: { id: String(r.brand_id), name: String(r.brand_name), bankDetails: r.bank_details ? String(r.bank_details) : null },
@@ -241,7 +242,9 @@ export async function getWebsite(tenantId: string, id: string): Promise<WebsiteD
       postingMode: String(r.posting_mode),
     },
     brandLocations: locs.map((l) => ({ id: String(l.id), name: String(l.name) })),
-    hosts: hosts.map((h) => ({ id: String(h.id), host: String(h.host), kind: String(h.kind) as WebsiteHost['kind'], primary: Boolean(h.is_primary), status: String(h.status) })),
+    hosts: hosts.map((h) => ({ id: String(h.id), host: String(h.host), kind: String(h.kind) as WebsiteHost['kind'], primary: Boolean(h.is_primary), status: String(h.status),
+      note: h.last_error ? String(h.last_error) : null, verify: h.verify_name && h.verify_value ? { name: String(h.verify_name), value: String(h.verify_value) } : null, checkedAt: iso(h.last_check_at),
+    })),
     products: Number(r.products ?? 0),
     ownPages,
   };

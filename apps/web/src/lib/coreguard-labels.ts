@@ -76,6 +76,7 @@ export const GUARD_WORDS: Readonly<Record<string, string>> = {
   G19: 'Asset verification round changed out of order or after it closed',
   G20: 'Input VAT claim changed or not at its ratio',
   G22: 'Loyalty points changed, used twice or expired early',
+  G23: 'Payout of a payment gateway or courier changed, deleted or settled twice',
   G24: 'AI record changed, an AI role given an unapproved model, or an AI suggestion confirmed without a person',
   G26: 'Posting in a read-only or suspended company, its access or subscription history changed, or a BookOne invoice or payment changed',
   G27: "A partner in a company's books without live access, or an access grant, support link, ticket or emergency access changed outside its rules",

@@ -317,6 +317,8 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           // Newer commerce tables (WP0-WP7); some may not exist on older databases.
           for (const table of [
             // Brand websites (migration 089) before the channels they stand on; G25 lets the maintenance login delete them.
+            'storefront_payments',
+            'storefront_gateways',
             'storefront_site_hosts',
             'storefront_sites',
             'commerce_api_calls',
@@ -369,7 +371,7 @@ export async function cleanupPilotSeed(databaseUrl: string, seed: PilotSeed): Pr
           // AI runs and chats go after the reconciliation cases that name a run (migration 088), below.
           'ai_recon_shadow', 'bank_reconciliation_rules', 'ai_feedback', 'ai_steps', 'ai_messages', 'ai_usage_month', 'ai_settings',
           'input_vat_true_ups', 'input_vat_apportionments', 'input_vat_settings',
-          'loyalty_consumptions', 'loyalty_entries', 'loyalty_settings', 'withholding_deductions', 'asset_verification_items', 'asset_events', 'asset_files', 'asset_verification_rounds', 'asset_codes', 'asset_disposals', 'asset_depreciation_lines', 'asset_depreciation_runs', 'assets',
+          'settlement_batch_lines', 'settlement_batches', 'settlement_channels', 'loyalty_consumptions', 'loyalty_entries', 'loyalty_settings', 'withholding_deductions', 'asset_verification_items', 'asset_events', 'asset_files', 'asset_verification_rounds', 'asset_codes', 'asset_disposals', 'asset_depreciation_lines', 'asset_depreciation_runs', 'assets',
           'asset_acceptances', 'asset_areas', 'asset_departments', 'asset_categories', 'asset_settings',
         ]) {
           // Present once migrations 077/078/079/082/083 have run; before the documents, transactions, locations and accounts they link to.

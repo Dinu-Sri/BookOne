@@ -96,6 +96,10 @@ services:
       - STOREFRONT_SERVICE_KEY=${STOREFRONT_SERVICE_KEY:-}
       - STOREFRONT_PUBLIC=${STOREFRONT_PUBLIC:-}
       - STOREFRONT_TURNSTILE_SECRET=${STOREFRONT_TURNSTILE_SECRET:-}
+      # Own web addresses of shops (docs/PRODUCTION_SETUP.md section 8). Both unset: the Domains tab says it is not switched on.
+      - CLOUDFLARE_SAAS_API_TOKEN=${CLOUDFLARE_SAAS_API_TOKEN:-}
+      - CLOUDFLARE_SAAS_ZONE_ID=${CLOUDFLARE_SAAS_ZONE_ID:-}
+      - CLOUDFLARE_SAAS_TARGET=${CLOUDFLARE_SAAS_TARGET:-}
       - NODE_ENV=production
       # AgentBridge BookOne-as-AS. Usual Portainer Re-pull is enough: the web process
       # generates a PKCS8 RSA key once into the named volume and reuses it.
@@ -145,6 +149,7 @@ services:
   # Brand websites: the shop app (docs/TAX_ECOMMERCE_WEBSITES_DESIGN.md 5.3, release R2d). Off until COMPOSE_PROFILES
   # includes "shops". No database login: it calls web's Storefront API over this network with STOREFRONT_SERVICE_KEY.
   # Traefik sends it every shop address ({site}.STOREFRONT_BASE_DOMAIN) except the ERP's and the docs' own hosts.
+  # With CLOUDFLARE_SAAS_ZONE_ID set it also gets every address no other router claims: the brands' own domains.
   storefront:
     profiles: ["shops", "full"]
     image: ghcr.io/dinu-sri/bookone-storefront:latest
@@ -158,7 +163,7 @@ services:
       - NODE_ENV=production
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bookone-shops.rule=HostRegexp(`^[a-z0-9-]+\\.${STOREFRONT_BASE_DOMAIN:-clossyan.com}$$`) && !Host(`${WEB_HOST:-bookone.clossyan.com}`) && !Host(`${WEB_HOST_TEST:-staging.clossyan.com}`) && !Host(`${DOCS_HOST:-bookone-docs.clossyan.com}`)"
+      - "traefik.http.routers.bookone-shops.rule=(HostRegexp(`^[a-z0-9-]+\\.${STOREFRONT_BASE_DOMAIN:-clossyan.com}$$`)${CLOUDFLARE_SAAS_ZONE_ID:+ || HostRegexp(`.+`)}) && !Host(`${WEB_HOST:-bookone.clossyan.com}`) && !Host(`${WEB_HOST_TEST:-staging.clossyan.com}`) && !Host(`${DOCS_HOST:-bookone-docs.clossyan.com}`)"
       - "traefik.http.routers.bookone-shops.entrypoints=web"
       - "traefik.http.routers.bookone-shops.priority=1"
       - "traefik.http.services.bookone-shops.loadbalancer.server.port=3200"

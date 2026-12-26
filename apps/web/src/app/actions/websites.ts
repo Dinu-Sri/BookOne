@@ -27,6 +27,8 @@ import { jobCanWrite } from '@/lib/access';
 import { userMessageForError } from '@/lib/coreguard-errors';
 import { probeModuleWriteDetail } from '@/lib/module-access';
 import { companyPackage } from '@/lib/reseller-work';
+import { resolveCardIssue, saveCardSettings, type CardInput } from '@/lib/shop-cards';
+import { addOwnDomain, checkOwnDomainNow, makeMainAddress, releaseOwnDomains, removeOwnDomain } from '@/lib/shop-domains';
 import { previewLink, shopOrigin, storefrontApiEnabled } from '@/lib/storefront-api';
 import {
   auditWebsite,
@@ -305,6 +307,68 @@ export async function uploadWebsiteImage(formData: FormData): Promise<Result<{ i
   });
 }
 
+/** One change of an open website outside one long transaction: Cloudflare or a new account is waited for in between. */
+async function withSite<T extends object>(id: string, failed: string, fn: (ctx: { tenantId: string; userId: string; site: NonNullable<Awaited<ReturnType<typeof getWebsite>>> }) => Promise<{ note: string; values: unknown; out: T }>): Promise<Result<T>> {
+  try {
+    if (!UUID.test(id)) return { ok: false, error: 'That website was not found.' };
+    const user = await websiteUser('write');
+    const out = await withTenantContext(user.tenantId, async () => {
+      const site = await getWebsite(user.tenantId, id);
+      if (!site) throw new Error('That website was not found.');
+      if (site.status === 'closed') throw new Error('This website is closed. Make a new one to sell online again.');
+      const r = await fn({ tenantId: user.tenantId, userId: user.id, site });
+      await auditWebsite(user.tenantId, user.id, id, 'UPDATE', r.values, r.note);
+      return r.out;
+    });
+    refresh(id);
+    return { ok: true, ...out };
+  } catch (e) {
+    return { ok: false, error: userMessageForError(e, failed) };
+  }
+}
+
+/** The brand's own web address (design 5.2, release R3). */
+export async function addWebsiteDomain(id: string, typed: string): Promise<Result<{ host: string }>> {
+  return withSite(id, 'Could not add the address.', async ({ tenantId }) => {
+    const out = await addOwnDomain(tenantId, id, String(typed).slice(0, 300));
+    return { note: `Own address ${out.host} added`, values: out, out };
+  });
+}
+
+export async function websiteDomainAction(id: string, hostId: string, action: 'check' | 'main' | 'remove'): Promise<Result<{ message: string }>> {
+  if (!UUID.test(hostId)) return { ok: false, error: 'This address was not found.' };
+  return withSite(id, 'Could not change the address.', async () => {
+    if (action === 'check') {
+      const s = await checkOwnDomainNow(id, hostId);
+      return { note: 'Own address checked', values: { hostId, state: s.state }, out: { message: s.state === 'active' ? 'The address works.' : (s.reason ?? 'Still waiting.') } };
+    }
+    if (action === 'main') {
+      const host = await makeMainAddress(id, hostId);
+      return { note: `${host} made the main address`, values: { hostId }, out: { message: `${host} is the main address now. The other addresses lead to it.` } };
+    }
+    const host = await removeOwnDomain(id, hostId);
+    return { note: `Own address ${host} removed`, values: { hostId }, out: { message: `${host} removed.` } };
+  });
+}
+
+/** Card payments on the website through the brand's own PayHere account (design 5.6, release R4). The secret is stored encrypted and never sent back. */
+export async function saveWebsiteCards(id: string, input: CardInput): Promise<Result<{ channelId: string }>> {
+  return withSite(id, 'Could not save card payments.', async ({ tenantId, userId, site }) => {
+    const clean: CardInput = { enabled: input.enabled === true, merchantId: String(input.merchantId ?? ''), secret: String(input.secret ?? ''), sandbox: input.sandbox !== false, channelId: String(input.channelId ?? '') };
+    const channelId = await saveCardSettings({ tenantId, userId }, { id, connectionId: site.connection.id }, clean);
+    return { note: `Card payments ${clean.enabled ? 'on' : 'off'}${clean.sandbox ? ' (test mode)' : ''}`, values: { enabled: clean.enabled, sandbox: clean.sandbox, merchantId: clean.merchantId, secretChanged: Boolean(clean.secret) }, out: { channelId } };
+  });
+}
+
+/** Staff gave the money back in PayHere, or recorded the chargeback. */
+export async function resolveWebsitePayment(id: string, paymentId: string, note: string): Promise<Result> {
+  if (!UUID.test(paymentId)) return { ok: false, error: 'This payment was not found.' };
+  return withSite(id, 'Could not mark the payment.', async ({ userId }) => {
+    await resolveCardIssue(userId, id, paymentId, String(note ?? ''));
+    return { note: 'Card payment marked done', values: { paymentId, note: String(note ?? '').slice(0, 200) }, out: {} };
+  });
+}
+
 const ACTION_WORDS: Record<SiteAction, string> = { publish: 'published', pause: 'paused', resume: 'opened again', close: 'closed' };
 
 export async function changeWebsiteStatus(id: string, action: SiteAction): Promise<Result<{ status: string }>> {
@@ -327,6 +391,7 @@ export async function changeWebsiteStatus(id: string, action: SiteAction): Promi
         return { ok: false, error: `Not ready yet: ${missing.map((i) => i.label.toLowerCase()).join('; ')}.`, problems: missing.map((i) => i.fix) };
       }
     }
+    if (to === 'closed') await releaseOwnDomains(id);
     await updateWebsiteStatus(id, site.connectionId, to);
     await auditWebsite(tenantId, userId, id, 'UPDATE', { from: site.status, to }, `Website ${ACTION_WORDS[action]}`);
     return { ok: true, status: to };

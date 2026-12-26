@@ -198,9 +198,10 @@ export function withShopPrices<T>(data: T, vat: { registered: boolean; ratePerce
     const o = node as Record<string, unknown>;
     const price = o.price as { price?: string; compareAtPrice?: string | null } | undefined;
     if (price && typeof price === 'object' && typeof price.price === 'string') {
+      const exempt = (o.tax as { taxCategory?: string } | undefined)?.taxCategory === 'exempt';
       Object.assign(price, {
-        priceWithVat: priceWithVat(price.price, vat),
-        compareAtPriceWithVat: price.compareAtPrice ? priceWithVat(price.compareAtPrice, vat) : null,
+        priceWithVat: priceWithVat(price.price, vat, exempt),
+        compareAtPriceWithVat: price.compareAtPrice ? priceWithVat(price.compareAtPrice, vat, exempt) : null,
       });
     }
     for (const v of Object.values(o)) if (v && typeof v === 'object') visit(v);

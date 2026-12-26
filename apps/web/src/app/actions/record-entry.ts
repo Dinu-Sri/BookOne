@@ -306,7 +306,9 @@ export async function createReversingEntry(formData: FormData): Promise<Reversal
       const { assetReversalProblem } = await import('@/lib/assets-db');
       const { loyaltyReversalProblem } = await import('@/lib/loyalty-db');
       const { inputVatReversalProblem, markInputVatReversed } = await import('@/lib/input-vat-db');
+      const { settlementReversalProblem } = await import('@/lib/settlements');
       const problem =
+        (await settlementReversalProblem(user.tenantId, transactionId)) ??
         (await withholdingReversalProblem(user.tenantId, transactionId)) ??
         (await assetReversalProblem(user.tenantId, transactionId)) ??
         (await loyaltyReversalProblem(user.tenantId, transactionId)) ??

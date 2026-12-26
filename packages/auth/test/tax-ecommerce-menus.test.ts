@@ -80,11 +80,14 @@ describe('E-commerce module', () => {
     expect(MODULE_KEYS).toContain('ecommerce');
     expect(suiteModuleKey('ecommerce')).toBe('ecommerce');
     expect(labels('company')).not.toContain('Commerce API');
-    // Every CommerceBridge screen, plus Websites (R2b, its own screens) after Online orders.
+    // Every CommerceBridge screen, plus Websites (R2b, its own screens) after Online orders and Payouts (v2.105.0) before the payment settings.
     const paths = Object.values(ECOMMERCE_SCREENS).map((s) => s.path);
     paths.splice(paths.indexOf('/ecommerce/orders') + 1, 0, '/ecommerce/websites');
+    paths.splice(paths.indexOf('/ecommerce/payments'), 0, '/ecommerce/payouts');
     expect(suite('ecommerce').items.map((i) => i.href)).toEqual(paths);
-    for (const item of suite('ecommerce').items) {
+    expect(NAV_ACCESS_ALIASES.Payouts).toBe('Receive Payments');
+    expect(screenKeyFromHref('/ecommerce/payouts/new')).toBe('sales.payments');
+    for (const item of suite('ecommerce').items.filter((i) => i.label !== 'Payouts')) {
       expect(NAV_ACCESS_ALIASES[item.label], item.label).toBe('Commerce API');
       expect(screenKeyFromHref(item.href!), item.href).toBe('company.commerce');
     }

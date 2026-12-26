@@ -3,6 +3,9 @@
   "pages": [
     "index",
     "websites",
-    "online-orders"
+    "online-orders",
+    "card-payments",
+    "payouts",
+    "own-domain"
   ]
 }

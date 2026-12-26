@@ -9,10 +9,11 @@ import { POSTED_DOC } from './shared';
  * Revision 2: a returned cheque is read from its receivable line only; its bank line is the cheque going back out of the bank.
  * Revision 3: loyalty points are a tender at the POS (docs/LOYALTY_POINTS_DESIGN.md): a POS sale's or return's lines on the points
  * liability and deferral accounts (2430 and 4070 unless the company set others) count with the money lines.
+ * Revision 4: a customer debit note is read from its receivable line only; for a chargeback the other line is the payment gateway's clearing account.
  */
 export const CG_A05 = defineCheck({
   id: 'CG-A05',
-  revision: 3,
+  revision: 4,
   title: 'Posted document without its journal, or with another amount',
   explain: 'A posted invoice, bill or return has no live entry in the books, or the entry is for another amount.',
   remediation: 'Open the document and its entry. Reverse the entry, correct the document and post again.',
@@ -26,7 +27,7 @@ points_accounts AS (
   UNION SELECT COALESCE((SELECT deferral_account_code FROM loyalty_settings WHERE tenant_id = $1), '4070')
 ),
 docs AS (
-  SELECT bd.id, bd.document_number, bd.total, bd.transaction_id, bd.document_type <> 'returned_cheque' AS money_counts,
+  SELECT bd.id, bd.document_number, bd.total, bd.transaction_id, bd.document_type NOT IN ('returned_cheque', 'customer_debit_note') AS money_counts,
          bd.document_type IN ('pos_sale', 'sales_return') AS points_count,
          bd.document_type = ANY(${sqlTextArray([...AR_INVOICE_TYPES, ...AP_CREDIT_TYPES])}) AS debit_expected
     FROM business_documents bd

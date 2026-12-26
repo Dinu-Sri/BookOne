@@ -128,6 +128,9 @@ export {
   expectedInvoiceVat,
   salesDocumentPresentation,
   INELIGIBLE_TAX_INVOICE_MESSAGE,
+  returnsWithoutVat,
+  moneyRefundParts,
+  shareAmount,
 } from './engine/sales-vat';
 export type { SalesTaxProfile, SalesDocumentPresentation } from './engine/sales-vat';
 export * from './engine/tax-invoice-number';
@@ -313,6 +316,7 @@ export {
   BILL_REMAINING_MESSAGE,
   GRN_BILL_REMAINING_MESSAGE,
   SALES_RETURN_QTY_MESSAGE,
+  returnLineDescription,
   SALES_RETURN_VALUE_MESSAGE,
   PURCHASE_RETURN_QTY_MESSAGE,
   PURCHASE_RETURN_VALUE_MESSAGE,
@@ -399,3 +403,5 @@ export {
   loyaltyPosting,
 } from './loyalty';
 export type { LoyaltySettings, LoyaltyEarnBase, LoyaltyAllocation, LoyaltyVatOnPoints, SaleForPoints, RedeemCheck, PointsLot, Consumption, LoyaltyPostingLine } from './loyalty';
+export * from './engine/settlement';
+export * from './engine/settlement-report';

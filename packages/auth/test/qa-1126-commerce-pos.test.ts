@@ -110,7 +110,7 @@ describe('QA-1126-19 POS refunds', () => {
 });
 
 describe('QA-1126-20 commerce VAT', () => {
-  const base = { ratePercent: 18, linesNet: 1000, headerDiscount: 0, lineCount: 1 };
+  const base = { ratePercent: 18, taxableNet: 1000, hasTaxed: true, hasExempt: false, lineCount: 1 };
 
   it('VAT-registered company: matching shop tax posts a tax invoice', () => {
     expect(commerceTaxDecision({ ...base, vatRegistered: true, storeTax: 180 })).toEqual({ kind: 'tax_invoice' });
@@ -125,6 +125,19 @@ describe('QA-1126-20 commerce VAT', () => {
     const out = commerceTaxDecision({ ...base, vatRegistered: true, storeTax: 152.54 });
     expect(out).toMatchObject({ kind: 'review' });
     expect(out.kind === 'review' && out.reason).toMatch(/does not match BookOne VAT 180\.00/);
+  });
+
+  it('taxed and exempt goods together: VAT on the taxed goods only, without a tax invoice number (roadmap 17)', () => {
+    const mixed = { ...base, vatRegistered: true, hasExempt: true, lineCount: 2 };
+    expect(commerceTaxDecision({ ...mixed, storeTax: 180 })).toEqual({ kind: 'mixed' });
+    // A shop that charged VAT on the exempt goods too (500 more).
+    expect(commerceTaxDecision({ ...mixed, storeTax: 270 })).toMatchObject({ kind: 'review', reason: expect.stringMatching(/BookOne VAT 180\.00 \(18% of 1000\.00\)/) });
+  });
+
+  it('only exempt goods: a commercial invoice, and held when the shop charged tax', () => {
+    const exempt = { ...base, vatRegistered: true, taxableNet: 0, hasTaxed: false, hasExempt: true };
+    expect(commerceTaxDecision({ ...exempt, storeTax: 0 })).toEqual({ kind: 'commercial' });
+    expect(commerceTaxDecision({ ...exempt, storeTax: 180 })).toMatchObject({ kind: 'review', reason: expect.stringMatching(/exempt from VAT/) });
   });
 
   it('not VAT registered: untaxed posts commercial, taxed is held', () => {

@@ -3,6 +3,7 @@ import { must, postingSql, type Company } from '../clean-company';
 import { detector } from '../detector';
 import type { Harness } from '../pg-harness';
 import { commonBill, vatAccounts } from './input-vat-plant';
+import { paidSale, payout, payoutChannel } from './settlement-plant';
 
 async function bill(h: Harness, c: Company, tax: number) {
   const vat = randomUUID();
@@ -18,4 +19,22 @@ detector('CG-T02', [
   { name: 'revision 2: accepts a shared-cost bill that claims only its share', plant: async (h, c) => void (await commonBill(h, await vatAccounts(h, c))), expect: () => [] },
   { name: 'revision 2: finds a shared-cost bill that claims all its VAT', plant: async (h, c) => void (await commonBill(h, await vatAccounts(h, c), { claimInEntry: '18.00' })), expect: () => [{ subject: { month: '2026-03' }, difference: '1080' }] },
   { name: 'finds a bill tax that is not in the ledger', plant: (h, c) => bill(h, c, 20), expect: () => [{ subject: { month: '2026-03' }, difference: '-200' }] },
+  {
+    name: "revision 3: accepts the VAT on a gateway's fee, which the payout names",
+    plant: async (h, base) => {
+      const c = await payoutChannel(h, base);
+      const sale = await paidSale(h, c, '1000.00');
+      await payout(h, c, { source: sale.tx, charge: '1000.00', fee: '30.00', vat: '5.40', net: '964.60' });
+    },
+    expect: () => [],
+  },
+  {
+    name: 'revision 3: finds a payout whose entry claims other VAT',
+    plant: async (h, base) => {
+      const c = await payoutChannel(h, base);
+      const sale = await paidSale(h, c, '1000.00');
+      await payout(h, c, { source: sale.tx, charge: '1000.00', fee: '30.00', vat: '5.40', net: '964.60' }, { fee: '27.00', vat: '8.40' });
+    },
+    expect: () => [{ subject: { month: '2026-03' }, difference: '300' }],
+  },
 ]);

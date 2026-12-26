@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryCommerceStore } from '../src/memory-store';
 import { CommerceService } from '../src/service';
 import { emptyDelivery, type SiteDelivery } from '../src/site-builder';
-import type { SiteCheckout } from '../src/storefront-checkout';
+import { readCheckout, sitePaymentMethods, type SiteCheckout } from '../src/storefront-checkout';
 import type { Quote } from '../src/storefront-quote';
 import type { PostingPort } from '../src/types';
 
@@ -278,5 +278,80 @@ describe('R2c: website orders', () => {
       expect(posts[0]).toMatchObject({ freightAmount: 0, order: { taxAmount: '275.40', total: WITH_VAT } });
       expect(posts[0]!.lines).toHaveLength(2);
     });
+  });
+});
+
+describe('R4: card payments on a website', () => {
+  const CARD = { payment: 'payhere' as const, customer: { name: 'Nimal Perera', phone: '0771234567', email: 'nimal@example.com' } };
+  const paid = (over: Partial<{ ref: string; amount: string; currency: string; test: boolean }> = {}) => ({ ref: 'PH-1', amount: TOTAL, currency: 'LKR', at: '2026-12-16T04:30:00.000Z', test: false, ...over });
+  async function card(opts: Parameters<typeof make>[0] = {}) {
+    const m = await make(opts);
+    const site = { ...m.site, delivery: { ...m.site.delivery, card: true } };
+    const row = (await m.store.getConnection(tenantId, m.connectionId))!;
+    await m.store.updateConnection({ ...row, paymentSettings: { defaultAccountCode: null, methods: { payhere: '1210' }, seenMethods: [] } } as typeof row);
+    await m.service.placeSiteOrder(m.actor, { site, checkout: checkout(TOTAL, CARD), now: NOW });
+    return { ...m, site, order: () => m.store.orders[0]! };
+  }
+
+  it('is offered only while the website has a gateway, and needs an email', () => {
+    const body = { checkoutId: 'chk_00000001', customer: CARD.customer, address: { line1: '1 Main St', city: 'Kandy', district: 'Kandy' }, deliveryRuleId: 'courier', payment: 'payhere', lines: [{ productId: TEA, quantity: 1 }], total: '940.00' };
+    const read = (card: boolean, email: string | null) => readCheckout({ ...body, customer: { ...body.customer, email } }, { delivery: { ...delivery, card } });
+    expect(read(false, 'a@b.lk')).toMatchObject({ ok: false, errors: { payment: 'Choose how to pay.' } });
+    expect(read(true, null)).toMatchObject({ ok: false, errors: { email: expect.stringMatching(/card payment page/) } });
+    expect(sitePaymentMethods({ ...delivery, card: true })).toContain('payhere');
+    expect(sitePaymentMethods(delivery)).not.toContain('payhere');
+  });
+  it('waits for the money, even on a website that posts at once or when staff press Confirm', async () => {
+    const m = await card({ postOn: 'placement' });
+    expect(m.posts).toHaveLength(0);
+    expect(m.order()).toMatchObject({ status: 'needs_review', reviewReason: expect.stringMatching(/Waiting for the card payment/), fulfilment: { stock: 'committed' } });
+    await m.service.confirmWebOrder(operator, m.connectionId, m.order().id).catch(() => undefined);
+    expect(m.posts).toHaveLength(0);
+    expect(m.order().documentId ?? null).toBeNull();
+  });
+  it('posts once, into the clearing account and on the day of payment, when PayHere confirms', async () => {
+    const m = await card();
+    expect((await m.service.siteCardPaid(m.actor, m.order().id, paid())).outcome).toBe('booked');
+    expect(m.posts).toHaveLength(1);
+    expect(m.posts[0]).toMatchObject({ paymentAccountCode: '1210', issueDate: '2026-12-16' });
+    expect(m.order()).toMatchObject({ settlementAccountCode: '1210', snapshot: { payment: { status: 'paid', externalRef: 'PH-1' } } });
+    expect((await m.service.siteCardPaid(m.actor, m.order().id, paid())).outcome).toBe('booked');
+    expect((await m.service.siteCardPaid(m.actor, m.order().id, paid({ ref: 'PH-2' }))).outcome).toBe('extra');
+    expect(m.posts).toHaveLength(1);
+  });
+  it('never books a wrong amount, another currency or a test payment', async () => {
+    for (const [over, outcome] of [[{ amount: '1742.39' }, 'wrong_amount'], [{ currency: 'USD' }, 'wrong_amount'], [{ test: true }, 'test']] as const) {
+      const m = await card();
+      expect((await m.service.siteCardPaid(m.actor, m.order().id, paid(over))).outcome).toBe(outcome);
+      expect(m.posts).toHaveLength(0);
+      expect(m.order().snapshot.payment?.status).toBe('pending');
+    }
+  });
+  it('money for a cash order or a cancelled order is not booked', async () => {
+    const { service, store, actor, site, posts } = await make();
+    await service.placeSiteOrder(actor, { site, checkout: checkout(TOTAL), now: NOW });
+    expect((await service.siteCardPaid(actor, store.orders[0]!.id, paid())).outcome).toBe('wrong_amount');
+    const m = await card();
+    await m.service.cancelWebOrder(operator, m.connectionId, m.order().id);
+    expect((await m.service.siteCardPaid(m.actor, m.order().id, paid())).outcome).toBe('late');
+    expect(posts.length + m.posts.length).toBe(0);
+  });
+  it('a paid order that cannot post waits with the reason, and staff can post it later', async () => {
+    const opts = { fail: 'The period is locked.' as string | undefined };
+    const m = await card(opts as { fail: string });
+    expect((await m.service.siteCardPaid(m.actor, m.order().id, paid())).outcome).toBe('held');
+    expect(m.order().reviewReason).toMatch(/Paid by card, but not posted\. .*period is locked/);
+    opts.fail = undefined;
+    await m.service.confirmWebOrder(operator, m.connectionId, m.order().id);
+    expect(m.posts).toHaveLength(1);
+    expect(m.posts[0]).toMatchObject({ paymentAccountCode: '1210' });
+  });
+  it('gives the stock of an unpaid order back after two hours, and keeps the stock of a cash order', async () => {
+    const m = await card();
+    await m.service.releaseStaleSiteHolds(m.actor, 48, NOW.getTime() + 119 * 60_000);
+    expect(m.order().fulfilment?.stock).toBe('committed');
+    await m.service.releaseStaleSiteHolds(m.actor, 48, NOW.getTime() + 121 * 60_000);
+    expect(m.order().fulfilment?.stock).not.toBe('committed');
+    expect(m.order().reviewReason).toMatch(/No card payment arrived within 2 hours/);
   });
 });

@@ -184,6 +184,7 @@ export const NAV_SUITES: NavSuite[] = [
       { label: 'Websites', icon: Globe, href: '/ecommerce/websites' },
       { label: 'Online catalogue', icon: Package, href: '/ecommerce/catalogue' },
       { label: 'Online prices', icon: Tags, href: '/ecommerce/prices' },
+      { label: 'Payouts', icon: Landmark, href: '/ecommerce/payouts' },
       { label: 'Payments and delivery', icon: Truck, href: '/ecommerce/payments' },
       { label: 'Channels', icon: Plug, href: '/ecommerce/channels' },
       { label: 'Developer API', icon: Code2, href: '/ecommerce/developer' },

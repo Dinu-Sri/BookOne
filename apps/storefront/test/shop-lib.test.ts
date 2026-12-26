@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCsp } from '@/lib/csp';
-import { clientIp, shopHost } from '@/lib/host';
+import { clientIp, mainAddress, shopHost } from '@/lib/host';
+import { isPayUrl } from '@/lib/pay';
 import { cents, formatMoney, fromCents } from '@/lib/money';
 import { addLine, apiLines, cartCount, cartEstimate, readCart, setQuantity, type CartLine } from '@/lib/cart';
 import { internationalNumber, mapsLink, telLink, whatsappLink } from '@/lib/links';
@@ -38,7 +39,7 @@ describe('content security policy (design 5.1 safeguard 4)', () => {
     expect(csp).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic' https://challenges.cloudflare.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain("form-action 'self' https://www.payhere.lk https://sandbox.payhere.lk;");
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).toContain('upgrade-insecure-requests');
     expect(buildCsp('x', { dev: true })).toContain("'unsafe-eval'");
@@ -55,6 +56,22 @@ describe('the address names the shop', () => {
     expect(shopHost('localhost', { NODE_ENV: 'development' })).toBeNull();
     expect(shopHost('<script>', { NODE_ENV: 'production' })).toBeNull();
     expect(shopHost(null, {})).toBeNull();
+  });
+
+  it('leads another address of the shop to its main one, and nowhere else', () => {
+    const live = { production: true, preview: false };
+    expect(mainAddress('tea.bookone.lk', 'www.tea.lk', '/products?x=1', live)).toBe('https://www.tea.lk/products?x=1');
+    expect(mainAddress('www.tea.lk', 'www.tea.lk', '/', live)).toBeNull();
+    expect(mainAddress('tea.bookone.lk', null, '/', live)).toBeNull();
+    expect(mainAddress('tea.bookone.lk', 'www.tea.lk', '/', { ...live, preview: true })).toBeNull();
+    expect(mainAddress('tea.bookone.lk', 'www.tea.lk', '/', { ...live, production: false })).toBeNull();
+    for (const path of ['//evil.example', '/\\\\evil.example', 'https://evil.example', null]) expect(mainAddress('tea.bookone.lk', 'www.tea.lk', path, live)).toBe('https://www.tea.lk/');
+  });
+
+  it('sends a payment form only to PayHere', () => {
+    expect(isPayUrl('https://www.payhere.lk/pay/checkout')).toBe(true);
+    expect(isPayUrl('https://sandbox.payhere.lk/pay/checkout')).toBe(true);
+    for (const url of ['https://www.payhere.lk.evil.example/pay', 'http://www.payhere.lk/pay', 'javascript:alert(1)', undefined]) expect(isPayUrl(url)).toBe(false);
   });
 
   it('takes the shopper IP from Cloudflare first', () => {

@@ -15,6 +15,8 @@ import {
   websitePreviewLink,
 } from '@/app/actions/websites';
 import { pushStatusToast } from '@/components/layout/status-toast';
+import { CardPayments } from '@/components/commerce/website-cards';
+import { DomainsPanel } from '@/components/commerce/website-domains';
 import { SITE_STATUS } from '@/components/commerce/websites-list';
 import { TemplatePreview } from '@/components/commerce/website-preview';
 import { askConfirm } from '@/components/ui/ask';
@@ -60,7 +62,12 @@ export type EditorSite = {
   brand: { name: string; bankDetails: string | null };
   connection: { id: string; locationId: string | null; locationName: string | null };
   brandLocations: { id: string; name: string }[];
-  hosts: { id: string; host: string; kind: 'subdomain' | 'custom'; primary: boolean; status: string }[];
+  hosts: { id: string; host: string; kind: 'subdomain' | 'custom'; primary: boolean; status: string; note: string | null; verify: { name: string; value: string } | null; checkedAt: string | null }[];
+  card: {
+    saved: { merchantId: string; secretTail: string; sandbox: boolean; enabled: boolean; channelId: string } | null;
+    channels: { id: string; name: string; clearing: string }[];
+    issues: { id: string; order: string; ref: string; amount: string; currency: string; kind: string; what: string; fix: string }[];
+  };
   products: number;
   ownPages: { id: string; title: string; slug: string; status: 'draft' | 'published'; placement: 'menu' | 'footer' | 'both' | 'none' }[];
 };
@@ -594,7 +601,8 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
     );
   };
   return (
-    <form onSubmit={save} aria-label="Delivery and payment">
+    <>
+    <form onSubmit={save} aria-label="Delivery and payment" className="site-sections">
       <Problems error={s.error} problems={s.problems} />
       <section className="ux-card">
         <div className="ux-card-head">
@@ -648,7 +656,7 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
             <strong>When an order arrives</strong>
             <span>
               Its stock is held at once, so it cannot sell twice. The invoice is left open in receivables; record the money in Sales →
-              Receive Payments when the courier or the bank pays.
+              Receive Payments when the courier or the bank pays. An order paid by card posts as soon as the money is confirmed.
             </span>
           </div>
         </div>
@@ -685,7 +693,7 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
       <section className="ux-card">
         <div className="ux-card-head">
           <h2>Payment</h2>
-          <span>Card payments come in a later release</span>
+          <span>Cash and bank transfer; cards are set below</span>
         </div>
         <div className="ux-card-body site-grid">
           <SelectField id="site-cod" label="Cash on delivery" value={cod ? '1' : '0'} onChange={(v) => setCod(v === '1')} options={onOff} disabled={locked} />
@@ -714,6 +722,8 @@ function DeliveryPanel({ site, districts, canWrite }: { site: EditorSite; distri
         </SaveBar>
       )}
     </form>
+    <CardPayments site={site} canWrite={canWrite} />
+    </>
   );
 }
 
@@ -747,53 +757,6 @@ function ProductsPanel({ site }: { site: EditorSite }) {
   );
 }
 
-function DomainsPanel({ site }: { site: EditorSite }) {
-  const shown = site.hosts.filter((h) => h.status !== 'removed');
-  return (
-    <section className="ux-card" aria-label="Domains">
-      <div className="ux-card-head">
-        <h2>Addresses</h2>
-        <span>Your own domain (for example shop.yourbrand.lk) comes in the next release</span>
-      </div>
-      <div className="ux-card-body">
-        {shown.length === 0 ? (
-          <p className="ux-empty">This website is closed, so its address was released.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table site-table">
-              <thead>
-                <tr>
-                  <th>Address</th>
-                  <th>Kind</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((h) => (
-                  <tr key={h.id}>
-                    <td className="site-host">
-                      <strong>{h.host}</strong>
-                      {h.primary ? <span className="site-sub">Main address</span> : null}
-                    </td>
-                    <td>{h.kind === 'subdomain' ? 'BookOne address' : 'Own domain'}</td>
-                    <td>
-                      {site.status === 'live' ? <Badge tone="success">Open</Badge> : <Badge tone="neutral">Opens when published</Badge>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/**
- * Moves to another tab through history.replaceState, as the tab buttons do, so the router keeps the tab when the page refreshes
- * after a save (a plain #link changes the hash behind the router, which then puts its own back).
- */
 function openTab(e: React.MouseEvent, tab: string) {
   e.preventDefault();
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${tab}`);
@@ -935,6 +898,7 @@ export function WebsiteEditor({
   districts,
   canWrite,
   previewAvailable = false,
+  ownDomains,
   mediaBase,
 }: {
   site: EditorSite;
@@ -943,6 +907,8 @@ export function WebsiteEditor({
   districts: readonly string[];
   canWrite: boolean;
   previewAvailable?: boolean;
+  /** Own web addresses: whether this server has them, and where a brand's CNAME points. */
+  ownDomains: { on: boolean; target: string };
   mediaBase: string;
 }) {
   const host = site.hosts.find((h) => h.primary && h.status !== 'removed')?.host ?? null;
@@ -950,17 +916,18 @@ export function WebsiteEditor({
   const missingPages = PAGES.filter((p) => p.required && !site.pages[p.key]?.trim()).length;
   const closed = site.status === 'closed';
   const draft = site.status === 'draft';
+  const issues = site.card.issues.length;
   // Built once per change of the counts: ScreenTabs re-reads the address whenever its tabs change.
   const tabs = useMemo(
     () => [
       { id: 'design', label: 'Design' },
       { id: 'pages', label: 'Pages', count: !closed && missingPages ? missingPages : undefined, tone: 'warning' as const },
-      { id: 'delivery', label: 'Delivery and payment' },
+      { id: 'delivery', label: 'Delivery and payment', count: issues || undefined, tone: 'warning' as const },
       { id: 'products', label: 'Products', count: site.products || undefined },
       { id: 'domains', label: 'Domains' },
       { id: 'publish', label: 'Publish', count: draft && todo ? todo : undefined, tone: 'warning' as const },
     ],
-    [closed, draft, missingPages, site.products, todo],
+    [closed, draft, issues, missingPages, site.products, todo],
   );
   return (
     <ScreenTabs
@@ -989,7 +956,7 @@ export function WebsiteEditor({
         pages: <PagesPanel site={site} canWrite={canWrite} />,
         delivery: <DeliveryPanel site={site} districts={districts} canWrite={canWrite} />,
         products: <ProductsPanel site={site} />,
-        domains: <DomainsPanel site={site} />,
+        domains: <DomainsPanel site={site} on={ownDomains.on} target={ownDomains.target} canWrite={canWrite} />,
         publish: <PublishPanel site={site} checklist={checklist} canWrite={canWrite} previewAvailable={previewAvailable} />,
       }}
     />

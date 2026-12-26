@@ -55,6 +55,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<({ ok: true } 
   });
 }
 
+/** For the page PayHere sends the shopper back to: has the money arrived? */
+export async function cardPaymentState(orderNumber: string, phone: string): Promise<'paid' | 'cancelled' | 'waiting'> {
+  const open = await openShop();
+  if (!open) return 'waiting';
+  const r = await apiPost<{ order: TrackedOrder }>(open.ctx, 'track', { orderNumber: String(orderNumber).slice(0, 40), phone: String(phone).slice(0, 20) });
+  if (!r.ok) return 'waiting';
+  return r.order.stage === 'cancelled' ? 'cancelled' : r.order.paid ? 'paid' : 'waiting';
+}
+
 export type TrackState = { order: TrackedOrder | null; error: string | null; orderNumber: string; phone: string };
 
 export async function trackOrder(_prev: TrackState, form: FormData): Promise<TrackState> {

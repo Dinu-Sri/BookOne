@@ -659,7 +659,7 @@ export function CommerceWebOrders({
             ? `Cancel order ${confirm.order.displayNumber}?`
             : `Refund order ${confirm?.order.displayNumber ?? ''}?`
         }
-        message={
+        message={`${
           confirm?.op === 'cancel'
             ? confirm.order.documentNumber
               ? 'BookOne posts a sales return against the invoice and puts the items back into stock. The website is told the order was cancelled.'
@@ -667,7 +667,7 @@ export function CommerceWebOrders({
             : confirm?.op === 'refund_restock'
               ? 'BookOne posts a sales return for the remaining amount and puts the items back into stock.'
               : 'BookOne posts a money-only return for the remaining amount. Stock does not change.'
-        }
+        }${website && confirm?.order.paymentMethod === 'payhere' && confirm.order.paymentStatus === 'paid' ? ' BookOne does not send money: give it back to the customer in PayHere too.' : ''}`}
         confirmLabel={confirm?.op === 'cancel' ? 'Cancel order' : 'Refund'}
         tone="danger"
         onCancel={() => setConfirm(null)}

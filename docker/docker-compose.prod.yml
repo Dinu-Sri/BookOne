@@ -148,6 +148,10 @@ services:
       - STOREFRONT_SERVICE_KEY=${STOREFRONT_SERVICE_KEY:-}
       - STOREFRONT_PUBLIC=${STOREFRONT_PUBLIC:-}
       - STOREFRONT_TURNSTILE_SECRET=${STOREFRONT_TURNSTILE_SECRET:-}
+      # Own web addresses of shops (docs/PRODUCTION_SETUP.md section 8). Both unset: the Domains tab says it is not switched on.
+      - CLOUDFLARE_SAAS_API_TOKEN=${CLOUDFLARE_SAAS_API_TOKEN:-}
+      - CLOUDFLARE_SAAS_ZONE_ID=${CLOUDFLARE_SAAS_ZONE_ID:-}
+      - CLOUDFLARE_SAAS_TARGET=${CLOUDFLARE_SAAS_TARGET:-}
       # AgentBridge makes its signing key once, in the volume below. Leave AGENT_BRIDGE_ALLOW_HMAC unset.
       - AGENT_BRIDGE_PUBLIC_URL=https://${WEB_HOST:?for example app.bookone.lk}
       - AGENT_BRIDGE_OAUTH_ISSUER=https://${WEB_HOST:?for example app.bookone.lk}

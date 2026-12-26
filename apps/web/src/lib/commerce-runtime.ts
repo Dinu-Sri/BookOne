@@ -14,6 +14,7 @@ import {
 import { requireTenantContext, type SessionUser } from '@bookone/auth';
 import { jobCanWrite } from '@/lib/access';
 import { getTenantInfo } from '@/app/actions/workspace';
+import { moneyRefundParts, shareAmount, taxableNetOf } from '@bookone/accounting';
 import { commerceTaxDecision, type CommerceTaxDecision } from '@/lib/commerce-tax';
 
 function pepper(): string {
@@ -42,7 +43,7 @@ async function postingPort(): Promise<PostingPort> {
           // The channel's brand (migration 089). Its location is that brand's (G25), so CG-C02 holds.
           brandId: input.actor.brandId ?? null,
           saleChannel: 'local',
-          invoiceKind: decision.kind,
+          invoiceKind: decision.kind === 'commercial' ? 'commercial' : 'tax_invoice',
           headerDiscount: input.headerDiscount ?? 0,
           freightAmount: input.freightAmount ?? 0,
           paymentAccountCode: input.paymentAccountCode,
@@ -61,7 +62,7 @@ async function postingPort(): Promise<PostingPort> {
           })),
         },
         // Commerce never sells below zero, whatever the company policy (QA-1126-16).
-        { alreadyAuthorized: true, forceBlockNegative: true },
+        { alreadyAuthorized: true, forceBlockNegative: true, mixedVat: decision.kind === 'mixed' },
       );
       if (!result.ok || !result.id) {
         throw new CommerceError({
@@ -83,10 +84,18 @@ async function postingPort(): Promise<PostingPort> {
       if (!source) {
         throw new CommerceError({ code: 'VALIDATION', message: 'The original invoice was not found.', httpStatus: 422 });
       }
+      const { gatewayRefundAccount } = await import('@/lib/settlements');
+      const refundFrom = await withTenantContext(input.actor.tenantId, () => gatewayRefundAccount(input.actor.tenantId, input.sourceDocumentId));
+      // Money without goods is an amount, not a quantity of the invoice: it goes to sales returns at exactly what the customer gets.
+      const money = input.restock ? null : moneyRefundParts({ amount: input.amount, ...source });
+      // It comes off each department of the sale by its share.
+      const parts = money ? shareAmount(money.net, source.departments.map((d) => d.amount)) : [];
       const result = await createCommercialDocumentWithUser(
         user,
         {
           documentType: 'sales_return',
+          // The gateway pays the customer back and keeps it from the next payout. Without a payout channel the credit stays with the customer.
+          ...(refundFrom ? { paymentAccountCode: refundFrom } : {}),
           partyName: source.partyName,
           partyId: source.partyId,
           issueDate: input.issueDate,
@@ -97,14 +106,18 @@ async function postingPort(): Promise<PostingPort> {
           notes: input.restock ? 'Commerce restock refund' : 'Commerce money-only refund',
           intent: 'post',
           idempotencyKey: input.idempotencyKey.slice(0, 80),
-          lines: input.lines.map((line) => ({
-            productId: line.productId,
-            description: line.description,
-            quantity: line.quantity,
-            unitPrice: line.unitPrice,
-          })),
+          lines: money
+            ? source.departments
+                .map((d, i) => ({ description: input.lines[0]?.description ?? 'Money-only refund', quantity: 1, unitPrice: parts[i]!, accountCode: '4100', departmentId: d.id }))
+                .filter((line) => line.unitPrice > 0)
+            : input.lines.map((line) => ({
+                productId: line.productId,
+                description: line.description,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+              })),
         },
-        { alreadyAuthorized: true },
+        { alreadyAuthorized: true, ...(money ? { refundVat: money.vat } : {}) },
       );
       if (!result.ok || !result.id) {
         throw new CommerceError({
@@ -242,37 +255,54 @@ async function postingPort(): Promise<PostingPort> {
 async function sourceInvoiceParty(
   tenantId: string,
   documentId: string,
-): Promise<{ partyId: string; partyName: string; locationId: string | null; brandId: string | null } | null> {
-  const { and, businessDocuments, db, eq, parties } = await import('@bookone/db');
+): Promise<{ partyId: string; partyName: string; locationId: string | null; brandId: string | null; saleTotal: number; saleTax: number; returnedTotal: number; returnedTax: number; departments: { id: string | null; amount: number }[] } | null> {
+  const { and, businessDocumentLines, businessDocuments, db, eq, isNull, parties, sql } = await import('@bookone/db');
   return withTenantContext(tenantId, async () => {
     const [row] = await db()
-      .select({ partyId: parties.id, partyName: parties.name, locationId: businessDocuments.locationId, brandId: businessDocuments.brandId })
+      .select({ partyId: parties.id, partyName: parties.name, locationId: businessDocuments.locationId, brandId: businessDocuments.brandId, total: businessDocuments.total, tax: businessDocuments.taxTotal })
       .from(businessDocuments)
       .innerJoin(parties, eq(parties.id, businessDocuments.partyId))
       .where(and(eq(businessDocuments.tenantId, tenantId), eq(businessDocuments.id, documentId)))
       .limit(1);
-    return row ?? null;
+    if (!row) return null;
+    const [back] = await db()
+      .select({ total: sql<string>`coalesce(sum(${businessDocuments.total}), 0)`, tax: sql<string>`coalesce(sum(${businessDocuments.taxTotal}), 0)` })
+      .from(businessDocuments)
+      .where(and(eq(businessDocuments.tenantId, tenantId), eq(businessDocuments.sourceDocumentId, documentId), eq(businessDocuments.documentType, 'sales_return'), isNull(businessDocuments.voidedAt)));
+    const { total, tax, ...party } = row;
+    const sold = await db()
+      .select({ id: businessDocumentLines.departmentId, amount: sql<string>`sum(${businessDocumentLines.lineTotal})` })
+      .from(businessDocumentLines)
+      .where(and(eq(businessDocumentLines.tenantId, tenantId), eq(businessDocumentLines.documentId, documentId), isNull(businessDocumentLines.voidedAt)))
+      .groupBy(businessDocumentLines.departmentId);
+    return { ...party, saleTotal: Number(total), saleTax: Number(tax), returnedTotal: Number(back?.total ?? 0), returnedTax: Number(back?.tax ?? 0), departments: sold.length ? sold.map((d) => ({ id: d.id, amount: Number(d.amount) })) : [{ id: null, amount: 1 }] };
   });
 }
 
 async function taxDecisionFor(input: Parameters<PostingPort['postSalesInvoice']>[0]): Promise<CommerceTaxDecision> {
-  const { db, eq, salesSettings } = await import('@bookone/db');
-  const settings = await withTenantContext(input.actor.tenantId, async () => {
+  const { and, db, eq, inArray, inventoryProducts, salesSettings } = await import('@bookone/db');
+  const productIds = [...new Set(input.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
+  const { settings, exempt } = await withTenantContext(input.actor.tenantId, async () => {
     const [row] = await db()
       .select({ vatRegistered: salesSettings.vatRegistered, vatRatePercent: salesSettings.vatRatePercent })
       .from(salesSettings)
       .where(eq(salesSettings.tenantId, input.actor.tenantId))
       .limit(1);
-    return row ?? null;
+    const products = productIds.length
+      ? await db().select({ id: inventoryProducts.id, taxStatus: inventoryProducts.taxStatus }).from(inventoryProducts).where(and(eq(inventoryProducts.tenantId, input.actor.tenantId), inArray(inventoryProducts.id, productIds)))
+      : [];
+    return { settings: row ?? null, exempt: new Set(products.filter((p) => p.taxStatus === 'exempt').map((p) => p.id)) };
   });
+  const lines = input.lines.map((l) => ({ lineTotal: l.quantity * l.unitPrice - (l.discountAmount ?? 0), taxStatus: l.productId && exempt.has(l.productId) ? 'exempt' : 'standard' }));
   const storeTax =
     Number(input.order.taxAmount ?? 0) +
     (input.order.lines ?? []).reduce((sum, line) => sum + Number(line.taxAmount ?? 0), 0);
   return commerceTaxDecision({
     vatRegistered: settings?.vatRegistered === '1',
     ratePercent: Number(settings?.vatRatePercent ?? 18),
-    linesNet: input.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice - (line.discountAmount ?? 0), 0),
-    headerDiscount: input.headerDiscount ?? 0,
+    taxableNet: taxableNetOf(lines, input.headerDiscount ?? 0),
+    hasTaxed: lines.some((l) => l.taxStatus !== 'exempt'),
+    hasExempt: lines.some((l) => l.taxStatus === 'exempt'),
     storeTax,
     lineCount: input.lines.length,
   });

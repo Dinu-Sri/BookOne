@@ -9,6 +9,17 @@ export function documentLineKey(productId: string | null | undefined, descriptio
   return `${productId ?? ''}|${description.trim().toLowerCase()}`;
 }
 
+/**
+ * A returned product is matched to its line of the sale by product and wording. Worded differently (a web order returns by SKU, a person
+ * adds "unopened"), it takes the wording of the sale, so the quantity, the price and later returns are held to that line.
+ */
+export function returnLineDescription(line: QtyLine, sold: readonly QtyLine[]): string {
+  if (!line.productId) return line.description;
+  const same = sold.filter((s) => s.productId === line.productId);
+  if (!same.length || same.some((s) => documentLineKey(s.productId, s.description) === documentLineKey(line.productId, line.description))) return line.description;
+  return (same.find((s) => s.quantity >= line.quantity) ?? same[0]!).description;
+}
+
 export const PURCHASE_BILL_TYPES = ['purchase', 'import_purchase', 'vendor_bill', 'cash_purchase'] as const;
 
 export type QtyLine = {

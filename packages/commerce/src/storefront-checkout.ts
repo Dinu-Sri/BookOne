@@ -12,16 +12,23 @@ import { MAX_QUOTE_LINES, MAX_QUOTE_QTY, type DeliveryRule, type Quote, type Quo
 import { isSriLankanMobile, normalisePhone, SRI_LANKA_DISTRICTS, type FieldErrors, type SiteDelivery } from './site-builder';
 import type { OrderInput } from './types';
 
-/** How a website order is paid in this phase (design D3). Cards come with item 8 (R4). */
-export const SITE_PAYMENT_METHODS = ['cod', 'bank_transfer'] as const;
+/** How a website order is paid: cash or bank transfer (design D3), or by card through the website's own gateway (R4, D4). */
+export const SITE_PAYMENT_METHODS = ['cod', 'bank_transfer', 'payhere'] as const;
 export type SitePaymentMethod = (typeof SITE_PAYMENT_METHODS)[number];
 export const SITE_PAYMENT_LABELS: Record<SitePaymentMethod, string> = {
   cod: 'Cash on delivery',
   bank_transfer: 'Bank transfer',
+  payhere: 'Card (PayHere)',
 };
+
+/** The method that is paid on the gateway's page before the order reaches the books. */
+export const SITE_CARD_METHOD: SitePaymentMethod = 'payhere';
+/** An order whose card payment does not arrive gives its stock back after this. */
+export const SITE_CARD_HOLD_HOURS = 2;
 
 /** The reason an order of a website shows while it waits for staff. */
 export const SITE_WAITING_REASON = 'Waiting for confirmation.';
+export const SITE_CARD_REASON = 'Waiting for the card payment. It posts by itself once PayHere confirms the money.';
 
 export type SiteCartLine = { productId: string; quantity: number };
 
@@ -106,6 +113,7 @@ export function readCheckout(
 
   const payment = body.payment as SitePaymentMethod;
   if (!SITE_PAYMENT_METHODS.includes(payment) || !paymentAllowed(site.delivery, payment)) errors.payment = 'Choose how to pay.';
+  if (payment === SITE_CARD_METHOD && !email && !errors.email) errors.email = 'Your email address: the card payment page needs it.';
 
   const noteRaw = text(body.note, 500);
   if (noteRaw.length > 500 || CONTROL.test(noteRaw)) errors.note = 'A note of up to 500 characters.';
@@ -129,12 +137,12 @@ export function readCheckout(
   };
 }
 
-export function paymentAllowed(delivery: Pick<SiteDelivery, 'cod' | 'bankTransfer'>, method: SitePaymentMethod): boolean {
-  return method === 'cod' ? delivery.cod : delivery.bankTransfer;
+export function paymentAllowed(delivery: Pick<SiteDelivery, 'cod' | 'bankTransfer' | 'card'>, method: SitePaymentMethod): boolean {
+  return method === 'cod' ? delivery.cod : method === 'bank_transfer' ? delivery.bankTransfer : delivery.card === true;
 }
 
 /** The ways to pay a website shows, in order. */
-export function sitePaymentMethods(delivery: Pick<SiteDelivery, 'cod' | 'bankTransfer'>): SitePaymentMethod[] {
+export function sitePaymentMethods(delivery: Pick<SiteDelivery, 'cod' | 'bankTransfer' | 'card'>): SitePaymentMethod[] {
   return SITE_PAYMENT_METHODS.filter((m) => paymentAllowed(delivery, m));
 }
 
@@ -146,7 +154,7 @@ export function siteOrderableProducts(b: CatalogBundle): Map<string, QuoteProduc
   const out = new Map<string, QuoteProduct>();
   const add = (p: CatalogBundle['products'][number]) => {
     if (!p.sellable || !p.isActive || p.archived) return;
-    out.set(p.id, { id: p.id, sku: p.sku, name: p.name, sellPrice: p.sellPrice, updatedAt: p.updatedAt });
+    out.set(p.id, { id: p.id, sku: p.sku, name: p.name, sellPrice: p.sellPrice, updatedAt: p.updatedAt, vatExempt: p.taxStatus === 'exempt' });
   };
   for (const { product, variants } of visibleTree(b, 'published')) {
     if (variants.length) variants.forEach(add);
@@ -260,6 +268,7 @@ export function trackingStage(order: {
   status: string;
   documentId: string | null;
   fulfilment?: { status?: string; shipments?: unknown[] } | null;
+  snapshot?: { payment?: { method?: string; status?: string } | null } | null;
 }): { stage: 'placed' | 'confirmed' | 'dispatched' | 'delivered' | 'cancelled'; label: string } {
   if (order.status === 'cancelled' || order.status === 'refunded') return { stage: 'cancelled', label: 'Cancelled' };
   const f = order.fulfilment?.status ?? 'unfulfilled';
@@ -267,5 +276,7 @@ export function trackingStage(order: {
   if (f === 'returned') return { stage: 'cancelled', label: 'Returned' };
   if (f === 'shipped' || f === 'out_for_delivery') return { stage: 'dispatched', label: 'On the way' };
   if (order.documentId || f === 'confirmed' || f === 'picking' || f === 'packed') return { stage: 'confirmed', label: 'Confirmed' };
+  const pay = order.snapshot?.payment;
+  if (pay?.method === SITE_CARD_METHOD && pay.status !== 'paid') return { stage: 'placed', label: 'Placed, waiting for the card payment' };
   return { stage: 'placed', label: 'Placed, waiting for the shop to confirm' };
 }

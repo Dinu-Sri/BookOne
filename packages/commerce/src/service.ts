@@ -52,6 +52,9 @@ import {
   holdExpired,
   nextSequence,
   phoneKey,
+  SITE_CARD_HOLD_HOURS,
+  SITE_CARD_METHOD,
+  SITE_CARD_REASON,
   SITE_PAYMENT_LABELS,
   SITE_WAITING_REASON,
   siteCode,
@@ -3110,7 +3113,7 @@ export class CommerceService {
         connectionId: actor.connectionId,
         externalId,
         status: 'needs_review',
-        reviewReason: SITE_WAITING_REASON,
+        reviewReason: checkout.payment === SITE_CARD_METHOD ? SITE_CARD_REASON : SITE_WAITING_REASON,
         currency: quote.currency,
         total: quote.total,
         payloadHash: stableHash(input),
@@ -3173,7 +3176,8 @@ export class CommerceService {
     await this.store.updateOrder(order);
     await this.emitOrder(actor.tenantId, actor.connectionId, order, 'received');
     await this.emitStock(actor, quote.lines.map((l) => l.productId));
-    if (delivery.postOn === 'placement') await this.postSiteOrder(actor, order);
+    // A card order posts when its money is confirmed (siteCardPaid), never on the shopper's word.
+    if (delivery.postOn === 'placement' && checkout.payment !== SITE_CARD_METHOD) await this.postSiteOrder(actor, order);
 
     const connection = await this.requireConnection(actor.tenantId, actor.connectionId);
     connection.lastOrderSyncAt = nowIso();
@@ -3181,6 +3185,50 @@ export class CommerceService {
     const receipt = this.siteOrderReceipt(order, quote);
     await this.store.putIdempotency(actor.tenantId, actor.connectionId, key, { payloadHash, orderId: order.id, receipt });
     return receipt;
+  }
+
+  /** One order of this website by its number. */
+  async siteOrder(actor: CommerceActor, orderNumber: string): Promise<OrderRow | null> {
+    return this.store.getOrderByExternalId(actor.tenantId, actor.connectionId, orderNumber);
+  }
+
+  /**
+   * The website's gateway confirmed a card payment (R4, design 5.6); the caller has checked its signature and stored it. The order
+   * is paid and posts at once, its money in the gateway's clearing account. Money that does not fit the order is never booked:
+   * the outcome says why, and staff give it back at the gateway.
+   */
+  async siteCardPaid(
+    actor: CommerceActor,
+    orderId: string,
+    paid: { ref: string; amount: string; currency: string; at: string; test: boolean },
+  ): Promise<{ outcome: 'booked' | 'held' | 'wrong_amount' | 'extra' | 'late' | 'test'; order: OrderRow }> {
+    const order = await this.store.getOrderById!(actor.tenantId, orderId);
+    if (!order || order.connectionId !== actor.connectionId) fail('NOT_FOUND', 'Order was not found.');
+    const payment = order.snapshot.payment;
+    const say = async (reason: string) => {
+      if (order.documentId || order.status === 'cancelled') return;
+      order.reviewReason = reason;
+      order.updatedAt = nowIso();
+      await this.store.updateOrder(order);
+    };
+    if (paid.test) {
+      await say('Test card payment only: no money moved, so nothing is posted. Cancel this order.');
+      return { outcome: 'test', order };
+    }
+    if (payment?.status === 'paid' && payment.externalRef !== paid.ref) return { outcome: 'extra', order };
+    if (payment?.method !== SITE_CARD_METHOD || paid.currency !== order.currency || Math.round(Number(paid.amount) * 100) !== Math.round(Number(order.total) * 100)) {
+      await say(`PayHere took ${paid.currency} ${paid.amount}, but the order is ${order.currency} ${order.total}. Nothing is posted. Give the money back in PayHere.`);
+      return { outcome: 'wrong_amount', order };
+    }
+    if (order.documentId) return { outcome: 'booked', order };
+    if (order.status === 'cancelled' || order.status === 'refunded') return { outcome: 'late', order };
+    order.snapshot = { ...order.snapshot, payment: { ...payment, status: 'paid', externalRef: paid.ref, paidAt: paid.at } };
+    order.updatedAt = nowIso();
+    await this.store.updateOrder(order);
+    await this.emitOrder(actor.tenantId, actor.connectionId, order, 'paid');
+    const posted = await this.postSiteOrder(actor, order);
+    if (!posted) await say(`Paid by card, but not posted. ${order.reviewReason ?? ''} Fix this and press Confirm, or cancel the order and give the money back in PayHere.`);
+    return { outcome: posted ? 'booked' : 'held', order };
   }
 
   /** The receipt of a checkout already placed on this website, or null: lets a repeated tap through after its one-time robot check. */
@@ -3191,7 +3239,8 @@ export class CommerceService {
 
   /**
    * Posts a website order's invoice from its quote: lines at the quote's prices; the delivery fee as a taxable delivery line
-   * on 4050 when the quote charged VAT on it, otherwise as freight outside VAT; the site's brand and location. Payment stays open in receivables (cash on delivery, bank transfer). False, with the reason on the
+   * on 4050 when the quote charged VAT on it, otherwise as freight outside VAT; the site's brand and location. Payment stays open in receivables (cash on delivery, bank transfer); a card
+   * payment goes to the gateway's clearing account, and an unpaid card order does not post. False, with the reason on the
    * order, when it could not post; nothing is half done.
    */
   private async postSiteOrder(actor: CommerceActor, order: OrderRow): Promise<boolean> {
@@ -3199,6 +3248,14 @@ export class CommerceService {
     const quote = order.quote as unknown as Quote | null;
     if (!quote?.lines?.length) {
       order.reviewReason = 'This website order has no price quote, so it cannot post. Cancel it.';
+      await this.store.updateOrder(order);
+      return false;
+    }
+    const card = order.snapshot.payment?.method === SITE_CARD_METHOD;
+    const settled = card ? resolvePaymentAccount((await this.store.getConnection(actor.tenantId, actor.connectionId))?.paymentSettings, order.snapshot).accountCode : null;
+    if (card && !settled) {
+      order.reviewReason = order.snapshot.payment?.status === 'paid' ? 'No clearing account is set for card payments. Save Card payments on the website again.' : SITE_CARD_REASON;
+      order.updatedAt = nowIso();
       await this.store.updateOrder(order);
       return false;
     }
@@ -3252,14 +3309,14 @@ export class CommerceService {
         headerDiscount: Number(quote.discount),
         freightAmount: deliveryLine ? 0 : Number(quote.deliveryFee),
         invoiceKind: 'commercial',
-        paymentAccountCode: undefined,
+        paymentAccountCode: settled ?? undefined,
         idempotencyKey: `commerce:${actor.connectionId}:${order.externalId}`,
         locationId: actor.locationId,
-        issueDate: colomboDate(new Date(order.placedAt)),
+        issueDate: colomboDate(new Date(order.snapshot.payment?.paidAt ?? order.placedAt)),
       });
       order.documentId = posted.documentId;
       order.documentNumber = posted.documentNumber;
-      order.settlementAccountCode = null;
+      order.settlementAccountCode = settled;
       const f = order.fulfilment ?? { ...EMPTY_FULFILMENT, shipments: [] };
       if (f.status === 'unfulfilled') f.status = 'confirmed';
       f.confirmedAt = f.confirmedAt ?? nowIso();
@@ -3290,12 +3347,16 @@ export class CommerceService {
   async releaseStaleSiteHolds(actor: CommerceActor, holdHours: number, now: number = Date.now()) {
     const waiting = await this.store.listOrders(actor.tenantId, actor.connectionId, 'needs_review');
     const products: string[] = [];
+    const card = (o: OrderRow) => o.snapshot.payment?.method === SITE_CARD_METHOD && o.snapshot.payment.status !== 'paid';
+    const hours = (o: OrderRow) => (card(o) ? SITE_CARD_HOLD_HOURS : holdHours);
     let released = 0;
     for (const order of waiting) {
-      if (order.documentId || order.fulfilment?.stock !== 'committed' || !holdExpired(order.placedAt, holdHours, now)) continue;
+      if (order.documentId || order.fulfilment?.stock !== 'committed' || !holdExpired(order.placedAt, hours(order), now)) continue;
       const n = (await this.store.settleCommitments?.(actor.tenantId, order.id, 'released')) ?? 0;
       order.fulfilment = { ...(order.fulfilment ?? EMPTY_FULFILMENT), stock: 'released' };
-      order.reviewReason = `Not confirmed within ${holdHours} hours, so its stock was released. Confirming checks the stock again.`;
+      order.reviewReason = card(order)
+        ? `No card payment arrived within ${SITE_CARD_HOLD_HOURS} hours, so its stock was released. If the money still arrives, the stock is checked again.`
+        : `Not confirmed within ${holdHours} hours, so its stock was released. Confirming checks the stock again.`;
       order.updatedAt = nowIso();
       await this.store.updateOrder(order);
       await this.emitOrder(actor.tenantId, actor.connectionId, order, 'stock_released');
@@ -3325,6 +3386,7 @@ export class CommerceService {
       total: order.total,
       currency: order.currency,
       payment: method && SITE_PAYMENT_LABELS[method] ? SITE_PAYMENT_LABELS[method] : null,
+      paid: order.snapshot.payment?.status === 'paid',
       delivery: order.snapshot.delivery?.method ?? null,
       shipments: (f.shipments ?? []).map((s) => ({ carrier: s.carrier, trackingNumber: s.trackingNumber, trackingUrl: s.trackingUrl, shippedAt: s.shippedAt, deliveredAt: s.deliveredAt })),
     };

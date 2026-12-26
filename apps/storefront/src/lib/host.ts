@@ -23,6 +23,16 @@ export function shopHost(raw: string | null | undefined, env: { NODE_ENV?: strin
   return host;
 }
 
+/**
+ * The shop's main address, when this request came to another of its addresses (design 5.2 step 4). Null in a preview and outside
+ * production, where addresses are stand-ins.
+ */
+export function mainAddress(host: string, primaryHost: string | null, path: string | null, opts: { production: boolean; preview: boolean }): string | null {
+  if (!opts.production || opts.preview || !primaryHost || primaryHost === host || normaliseHost(primaryHost) !== primaryHost) return null;
+  const clean = path && /^\/(?![/\\])/.test(path) ? path : '/';
+  return `https://${primaryHost}${clean}`;
+}
+
 /** The shopper's IP as Cloudflare and Traefik pass it, for the ERP's limits and the robot check. Never trusted for anything else. */
 export function clientIp(get: (name: string) => string | null): string {
   const cf = get('cf-connecting-ip')?.trim();

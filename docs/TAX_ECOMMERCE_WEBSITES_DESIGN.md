@@ -221,7 +221,9 @@ A **website** is one brand's shop. It is built from four things:
    - "Track my order" shows confirmed, dispatched (with courier and tracking from `fulfilment`) and delivered
    - SMS comes later (Q7)
 
-### 5.6 Card gateways (later, with item 8; owner decision D4)
+### 5.6 Card gateways (with item 8; owner decision D4)
+
+**Built in v2.105.0** (R4, migration 124): PayHere, set in the website's Delivery and payment tab with the brand's own merchant account. The signed notice posts the order into the clearing account; guard G25 parts 6 and 7, check CG-C04. R3 (5.2) is built in the same release; a count of own addresses in Control Room is not. `docs/changes/CHG-20261226-shop-cards-and-domains.md`.
 
 A site can connect a gateway (PayHere first) in E-commerce → Payments. A paid order is settled into the gateway's **clearing account**, and the payout, fee and its VAT are booked by item 8's settlement (`ECOMMERCE_SETTLEMENT_DESIGN.md`, migration 086, G23). This design only keeps room for it:
 - the payment method list is data, not code

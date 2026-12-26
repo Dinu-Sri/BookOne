@@ -22,6 +22,7 @@ export default async function NewPurchasePage() {
         partyLabel="Vendor"
         partyPlaceholder="Vendor name"
         products={form.products}
+        fx={form.fx}
         partyOptions={form.partyOptions}
         showExpenseAccount
         showPurchaseExtras

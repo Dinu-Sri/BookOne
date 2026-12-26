@@ -345,6 +345,16 @@ export const TOOL_INPUT_SCHEMAS: Record<string, JsonSchema> = {
     additionalProperties: false,
     properties: { month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' } },
   },
+  list_deferred_revenue: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { status: { type: 'string', enum: ['earning', 'earned', 'cancelled', 'reversed'] } },
+  },
+  list_foreign_currency: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' } },
+  },
   record_received_cheque: {
     type: 'object',
     additionalProperties: false,

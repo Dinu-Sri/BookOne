@@ -41,6 +41,7 @@ import { childKey, postOperation, type THIRD_PARTY_REASONS } from '@bookone/ledg
 import { ensureParty } from '@/app/actions/parties';
 import { assertPermission } from '@/lib/access';
 import { assertDimensionScope } from '@/lib/dimension-scope';
+import { foreignPaymentLines, openForeign, planForeignPayment, recordForeignPayment, type FxPayment } from '@/lib/foreign-currency';
 import { oncePerForm } from '@/lib/operation';
 import { paymentOperationFingerprint } from '@/lib/payment-idempotency';
 import { withholdingPaymentLines } from '@/lib/withholding';
@@ -86,7 +87,10 @@ const allocationInputSchema = z.object({
 const batchAllocationSchema = z.object({
   documentId: z.string().uuid(),
   amount: allocationAmountSchema,
+  /** For an invoice or bill in another currency: the amount in it, and the rate or the LKR the bank moved. */
+  fx: z.object({ amount: allocationAmountSchema, rate: z.string().trim().max(20), cash: allocationAmountSchema.optional() }).optional(),
 });
+type PaymentRow = z.infer<typeof batchAllocationSchema>;
 
 /** Who paid, when it was not the customer on the invoice (BR-2). */
 const paidBySchema = z.object({
@@ -380,6 +384,8 @@ async function allocateDocumentPaymentBody(
     paidBy?: PaidBy;
     /** Withholding tax kept from this bill's payment (docs/WITHHOLDING_TAX_DESIGN.md); the bill is settled by `amount` in full. */
     withheld?: { amount: number; rateBp: number; kind: string | null };
+    /** A document in another currency is paid in its own currency; `amount` is then worked out here. */
+    fx?: FxPayment;
   },
   /** BookOne's own billing (platform-invoices.ts) posts a receipt in the platform billing company without a session there. */
   opts?: { alreadyAuthorized?: boolean },
@@ -431,6 +437,10 @@ async function allocateDocumentPaymentBody(
     await assertPermission(isInvoice ? 'sales.payments.write' : 'purchase.payments.write', 'write');
     await assertDimensionScope({ locationId: document.locationId, brandId: document.brandId });
   }
+  const foreign = await openForeign(user.tenantId, document.id);
+  if (!foreign && parsed.fx) throw new Error(`${document.documentNumber} is in LKR.`);
+  const fx = foreign ? planForeignPayment(foreign, parsed.fx) : null;
+  if (fx) parsed = { ...parsed, amount: fx.cleared / 100 };
   const balanceDue = Number(document.balanceDue);
   if (!isTwoDecimalCurrencyAmount(parsed.amount)) {
     throw new Error(PAYMENT_INVALID_AMOUNT_MESSAGE);
@@ -447,8 +457,11 @@ async function allocateDocumentPaymentBody(
   const description = `Payment for ${document.documentNumber}${payer ? ` by ${payer.name}` : ''}`;
   const line = { amount: parsed.amount.toFixed(2), memo: description };
   const kept = parsed.withheld && parsed.withheld.amount > 0 && isApBill ? parsed.withheld : null;
+  if (kept && foreign) throw new Error(`BookOne cannot keep withholding tax from a bill in ${foreign.currency} yet.`);
   const whtAccount = kept ? await withholdingAccount(user.tenantId) : null;
-  const lines = kept
+  const lines = fx
+    ? await foreignPaymentLines(user.tenantId, fx, { bank: paymentAccount.id, control: controlAccount.id }, description)
+    : kept
     ? withholdingPaymentLines({ gross: parsed.amount, kept: kept.amount }).map((l) => ({
         amount: l.amount,
         memo: description,
@@ -490,6 +503,7 @@ async function allocateDocumentPaymentBody(
       notes: kept ? `Allocated payment to AP document; withholding tax kept ${kept.amount.toFixed(2)}.` : 'Allocated payment to AR/AP document.',
     },
   });
+  if (fx) await recordForeignPayment({ tenantId: user.tenantId, userId: user.id }, fx, { transactionId: payment.transactionId, date: parsed.paymentDate });
   if (kept && whtAccount && document.partyId) {
     const month = parsed.paymentDate.slice(0, 7);
     // A replayed operation returns the same entry: its deduction is already there.
@@ -692,6 +706,15 @@ async function withholdingForBatch(
   return out;
 }
 
+/** Withholding tax on a bill in another currency is not built: the payment stops instead of leaving the tax out silently. */
+async function refuseForeignWithholding(tenantId: string, paymentDate: string, rows: PaymentRow[]): Promise<void> {
+  for (const row of rows) {
+    const [doc] = await db().select({ partyId: businessDocuments.partyId, number: businessDocuments.documentNumber }).from(businessDocuments).where(and(eq(businessDocuments.tenantId, tenantId), eq(businessDocuments.id, row.documentId)));
+    const plan = doc?.partyId ? await planWithholding({ tenantId, partyId: doc.partyId, date: paymentDate, bills: [{ documentId: row.documentId, gross: row.amount }] }) : null;
+    if (plan && plan.due > 0) throw new Error(`This supplier has withholding tax, and BookOne cannot keep it from ${doc!.number} in another currency yet. Ask your accountant how to handle the tax. To pay the full amount, set the supplier's withholding tax to none first.`);
+  }
+}
+
 /** The whole batch is one DB transaction and happens once per form. */
 async function allocatePaymentBatch(args: {
   user: { id: string; tenantId: string };
@@ -699,7 +722,7 @@ async function allocatePaymentBatch(args: {
   operationKey: string;
   paymentDate: string;
   paymentAccountCode: string;
-  allocations: { documentId: string; amount: number }[];
+  allocations: PaymentRow[];
   paidBy?: PaidBy;
   /** Supplier payments: withholding tax the person kept, per bill (zero or left out = none). */
   withholding?: { documentId: string; amount: number }[];
@@ -717,7 +740,8 @@ async function allocatePaymentBatch(args: {
   return withTenantContext(user.tenantId, () =>
     oncePerForm({ tenantId: user.tenantId, operationKey, kind, request }, async () => {
       await lockDocumentsForUpdate(user.tenantId, allocations.map((row) => row.documentId));
-      const withheld = kind === 'payment_batch' ? await withholdingForBatch(user.tenantId, paymentDate, allocations, keptByBill) : new Map();
+      const withheld = kind === 'payment_batch' ? await withholdingForBatch(user.tenantId, paymentDate, allocations.filter((a) => !a.fx), keptByBill) : new Map();
+      if (kind === 'payment_batch') await refuseForeignWithholding(user.tenantId, paymentDate, allocations.filter((a) => a.fx));
       if (kind !== 'payment_batch' && keptByBill.size) throw new Error('Withholding tax is kept only from payments to suppliers.');
       const paymentIds: string[] = [];
       for (const [index, row] of allocations.entries()) {
@@ -745,7 +769,7 @@ async function allocatePaymentBatch(args: {
  */
 export async function payPartnerCommissionBills(
   user: { id: string; tenantId: string },
-  input: { paymentDate: string; paymentAccountCode: string; allocations: { documentId: string; amount: number }[]; withholding: { documentId: string; amount: number }[]; operationKey: string },
+  input: { paymentDate: string; paymentAccountCode: string; allocations: PaymentRow[]; withholding: { documentId: string; amount: number }[]; operationKey: string },
 ): Promise<string[]> {
   // A server action can be called from a browser: only a signed-in BookOne operator pays a partner.
   const session = await requireTenantContext();
@@ -771,7 +795,7 @@ export async function payPartnerCommissionBills(
 export async function payVendorBills(input: {
   paymentDate: string;
   paymentAccountCode: string;
-  allocations: { documentId: string; amount: number }[];
+  allocations: PaymentRow[];
   /** Withholding tax kept per bill; the amount paid out is the bill amount less this. */
   withholding?: { documentId: string; amount: number }[];
   operationKey: string;
@@ -808,7 +832,7 @@ export async function payVendorBills(input: {
 export async function receiveCustomerPayments(input: {
   paymentDate: string;
   paymentAccountCode: string;
-  allocations: { documentId: string; amount: number }[];
+  allocations: PaymentRow[];
   /** Someone other than the customer paid: the whole payment is from them. */
   paidBy?: PaidBy;
   idempotencyKey: string;

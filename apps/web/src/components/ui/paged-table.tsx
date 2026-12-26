@@ -9,7 +9,7 @@ const PAGE_SIZE = 10;
  * A server-built table shown 10 rows a page (LIST_TABLE_UX_GUIDE §F) so long schedules do not scroll the screen.
  * `startAt` opens the page holding that row (for example the next month to come).
  */
-export function PagedTable({ head, rows, startAt = 0, className = 'table asset-table', extra }: { head: ReactNode; rows: ReactNode[]; startAt?: number; className?: string; extra?: ReactNode }) {
+export function PagedTable({ head, rows, startAt = 0, className = 'table asset-table', extra, empty }: { head: ReactNode; rows: ReactNode[]; startAt?: number; className?: string; extra?: ReactNode; /** Said in the table when a filter finds nothing. */ empty?: string }) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const [page, setPage] = useState(Math.min(pages, Math.floor(Math.max(0, startAt) / PAGE_SIZE) + 1));
   const safe = Math.min(page, pages);
@@ -18,7 +18,15 @@ export function PagedTable({ head, rows, startAt = 0, className = 'table asset-t
       <div className="table-wrap">
         <table className={className}>
           <thead>{head}</thead>
-          <tbody>{rows.slice((safe - 1) * PAGE_SIZE, safe * PAGE_SIZE)}</tbody>
+          <tbody>
+            {rows.length || !empty ? (
+              rows.slice((safe - 1) * PAGE_SIZE, safe * PAGE_SIZE)
+            ) : (
+              <tr>
+                <td colSpan={99}>{empty}</td>
+              </tr>
+            )}
+          </tbody>
         </table>
       </div>
       <Pager total={rows.length} page={safe} setPage={setPage} extra={extra} />

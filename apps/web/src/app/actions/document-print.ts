@@ -18,6 +18,7 @@ import {
   withTenantContext,
 } from '@bookone/db';
 import { resolveActiveStyleSnapshot } from '@/app/actions/document-styles';
+import { documentFx, foreignLine, foreignSubtotal } from '@/lib/document-currency';
 import { publicOrigin } from '@/lib/public-origin';
 import {
   kindFromDocument,
@@ -79,6 +80,8 @@ export type DocumentPrintModel = {
     total: number;
     words: string | null;
   };
+  /** Set when the document is not in LKR: the amounts above are in `currency`, these are the LKR in the books. */
+  book?: { currency: string; rate: string; vat: number; total: number } | null;
   notes: string | null;
   /** Set when an approved print design prints this document (otherwise the standard print is used). */
   design?: { versionId: string; name: string; version: number; layout: PrintDesign; data: PrintData } | null;
@@ -255,6 +258,7 @@ export async function getDocumentPrintModel(
       }
     }
 
+    const fx = documentFx(doc);
     const base: DocumentPrintModel = {
       kind,
       title: creditTitle ?? titleFor(kind),
@@ -301,21 +305,19 @@ export async function getDocumentPrintModel(
         paymentMode: doc.paymentMode,
         channel: doc.saleChannel,
       },
-      lines: lines.map((l) => ({
-        id: l.id,
-        sku: l.lineRef,
-        description: l.description,
-        quantity: Number(l.quantity),
-        unitPrice: Number(l.unitPrice),
-        discount: Number(l.discountAmount ?? 0),
-        amount: Number(l.lineTotal),
-      })),
+      lines: lines.map((l) => {
+        const quantity = Number(l.quantity);
+        const inLkr = { unitPrice: Number(l.unitPrice), discount: Number(l.discountAmount ?? 0), amount: Number(l.lineTotal) };
+        const shown = fx ? foreignLine(fx.rate, { quantity, unitPrice: inLkr.unitPrice, discountAmount: inLkr.discount, fxUnitPrice: l.fxUnitPrice != null ? Number(l.fxUnitPrice) : null, fxDiscount: l.fxDiscount != null ? Number(l.fxDiscount) : null }) : inLkr;
+        return { id: l.id, sku: l.lineRef, description: l.description, quantity, ...shown };
+      }),
+      book: fx ? { currency: doc.currency, rate: fx.rate, vat: Number(doc.taxTotal), total: Number(doc.total) } : null,
       totals: {
-        subtotal: displayedLineNetSubtotal(Number(doc.subtotal), Number(doc.discountTotal ?? 0)),
-        discount: Number(doc.discountTotal ?? 0),
-        vat: Number(doc.taxTotal),
+        subtotal: fx ? foreignSubtotal(fx) : displayedLineNetSubtotal(Number(doc.subtotal), Number(doc.discountTotal ?? 0)),
+        discount: fx ? fx.discount : Number(doc.discountTotal ?? 0),
+        vat: fx ? fx.tax : Number(doc.taxTotal),
         vatRate: Number(doc.vatRate),
-        total: Number(doc.total),
+        total: fx ? fx.total : Number(doc.total),
         words: doc.amountInWords,
       },
       notes: doc.additionalInfo || doc.notes,

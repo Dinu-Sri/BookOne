@@ -7,6 +7,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { createQuickProduct } from '@/app/actions/inventory';
+import type { DocumentCurrency } from '@/components/module/currency-fields';
 import { DepartmentField, useDepartments } from '@/components/module/department-field';
 import { ProductAddSearch, type ProductPick } from '@/components/module/product-add-search';
 import { QtyStepper } from '@/components/module/qty-stepper';
@@ -40,6 +41,8 @@ export type DocLineState = {
   productClass?: string;
   /** Set when the line belongs to another department than the document. */
   departmentId?: string;
+  /** How a service line is earned, once the person touched it (EarnOverSection). */
+  earn?: { on: boolean; first: string; months: string; method: 'by_month' | 'by_day' };
   /** Pending save-as-product type before linking */
   saveAsType?: 'physical' | 'digital' | 'service' | 'rental';
 };
@@ -213,6 +216,7 @@ export function DocumentLinesEditor({
   /** purchase/GRN: line amount is this lot's buy cost, not sell price */
   linePriceMode = 'sell',
   sourcePricedLines = [],
+  currency,
 }: {
   products: ProductPick[];
   lines: DocLineState[];
@@ -224,6 +228,8 @@ export function DocumentLinesEditor({
   linePriceMode?: 'sell' | 'cost';
   /** Linked return source rows — added catalog matches lock source price/discount. */
   sourcePricedLines?: ProrateSourceLine[];
+  /** An invoice or bill in another currency: catalog prices are LKR and are converted. */
+  currency?: DocumentCurrency;
 }) {
   const tracksDepartments = useDepartments() !== null;
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -250,6 +256,14 @@ export function DocumentLinesEditor({
     onChange(lines.filter((l) => l.key !== key));
   }
 
+  const inCurrency = (lkr: number) => (currency ? currency.price(lkr) : String(lkr));
+  const isForeign = Boolean(currency && currency.code !== 'LKR');
+  /** Back to LKR, for the product list. */
+  const inLkr = (v: string | number) => {
+    const n = Number(String(v).replace(/[^0-9.-]/g, '')) || 0;
+    return isForeign ? Math.round(n * (Number(currency!.rate) || 0) * 100) / 100 : n;
+  };
+
   function pickProduct(p: ProductPick) {
     if (p.kitComponents && p.kitComponents.length > 0) {
       onChange([
@@ -267,7 +281,7 @@ export function DocumentLinesEditor({
             productId: c.productId,
             description: c.name,
             quantity: String(c.qty),
-            unitPrice: String(fromSource.unitPrice),
+            unitPrice: inCurrency(fromSource.unitPrice),
             discountType: fromSource.discountType,
             discountValue: fromSource.discountValue,
             sourceQuantity: fromSource.sourceQuantity,
@@ -297,7 +311,7 @@ export function DocumentLinesEditor({
         productId: p.id,
         description: p.name,
         quantity: '1',
-        unitPrice: String(fromSource.unitPrice),
+        unitPrice: inCurrency(fromSource.unitPrice),
         discountType: fromSource.discountType,
         discountValue: fromSource.discountValue,
         sourceQuantity: fromSource.sourceQuantity,
@@ -334,9 +348,9 @@ export function DocumentLinesEditor({
         name: line.description.trim() || 'Item',
         productType: line.saveAsType ?? 'service',
         sellPrice:
-          linePriceMode === 'cost' ? 0 : Number(String(line.unitPrice).replace(/[^0-9.-]/g, '')) || 0,
+          linePriceMode === 'cost' ? 0 : inLkr(line.unitPrice),
         unitCost:
-          linePriceMode === 'cost' ? Number(String(line.unitPrice).replace(/[^0-9.-]/g, '')) || 0 : 0,
+          linePriceMode === 'cost' ? inLkr(line.unitPrice) : 0,
       });
       if (!res.ok || !res.product) {
         pushStatusToast({ kind: 'error', message: res.error ?? 'Could not save product' });
@@ -438,7 +452,7 @@ export function DocumentLinesEditor({
                         if (!p) return null;
                         return (
                           <div style={{ fontSize: 10, color: 'var(--ink-soft)', marginTop: 4, fontWeight: 600 }}>
-                            Last cost {money(p.unitCost)}
+                            Last cost {isForeign ? 'LKR ' : ''}{money(p.unitCost)}
                             {p.sellPrice ? ` · sell ${money(p.sellPrice)}` : ''}
                           </div>
                         );
@@ -459,7 +473,7 @@ export function DocumentLinesEditor({
                         style={{ minWidth: 64 }}
                       >
                         <option value="percent">%</option>
-                        <option value="fixed">LKR</option>
+                        <option value="fixed">{currency?.code ?? 'LKR'}</option>
                       </select>
                       <input
                         className="input"

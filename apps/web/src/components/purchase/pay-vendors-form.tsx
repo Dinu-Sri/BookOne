@@ -9,6 +9,7 @@ import type { OpenApBill } from '@/app/actions/commercial-docs';
 import { validatePaymentAllocationBatch } from '@bookone/accounting';
 import { formatLKR, todayString } from '@/components/module/list-page';
 import { AllocationAmountField } from '@/components/payments/allocation-amount-field';
+import { ForeignBalance, useForeignPayments } from '@/components/payments/foreign-payment';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button, Card } from '@/components/ui/bookone-ui';
 import { DateField } from '@/components/ui/date-field';
@@ -36,7 +37,7 @@ export function PayVendorsForm({
     const init: Record<string, string> = {};
     for (const b of bills) {
       if (preselectId && b.id === preselectId) {
-        init[b.id] = String(b.balanceDue);
+        init[b.id] = String(b.fx?.open ?? b.balanceDue);
       } else if (!preselectId) {
         init[b.id] = '';
       }
@@ -58,17 +59,19 @@ export function PayVendorsForm({
           documentId: b.id,
           selected: Boolean(selected[b.id]),
           amountRaw: amounts[b.id] ?? '',
-          balanceDue: b.balanceDue,
+          balanceDue: b.fx?.open ?? b.balanceDue,
         })),
       ),
     [bills, selected, amounts],
   );
-  const totalPay = batch.total;
+  const foreign = useForeignPayments(bills, 'payable');
+  const built = foreign.build(batch.validAllocations);
+  const totalPay = batch.hasFieldError ? 0 : built.total;
   const fieldError = batch.hasFieldError;
 
   // Withholding tax (docs/WITHHOLDING_TAX_DESIGN.md): worked out on the server for the chosen bills and date.
   const [withholding, setWithholding] = useState<WithholdingPreview[]>([]);
-  const allocationKey = JSON.stringify(batch.validAllocations);
+  const allocationKey = JSON.stringify(built.allocations.filter((a) => !a.fx));
   useEffect(() => {
     const allocations = JSON.parse(allocationKey) as { documentId: string; amount: number }[];
     if (!allocations.length || !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
@@ -109,7 +112,11 @@ export function PayVendorsForm({
       });
       return;
     }
-    const allocations = batch.validAllocations;
+    if (built.problem) {
+      pushStatusToast({ kind: 'error', message: built.problem });
+      return;
+    }
+    const allocations = built.allocations;
 
     startTransition(() => {
       void withFormPending(async () => {
@@ -201,7 +208,7 @@ export function PayVendorsForm({
                         <input
                           type="checkbox"
                           checked={Boolean(selected[b.id])}
-                          onChange={() => toggle(b.id, b.balanceDue)}
+                          onChange={() => toggle(b.id, b.fx?.open ?? b.balanceDue)}
                           aria-label={`Select ${b.documentNumber}`}
                         />
                       </td>
@@ -214,16 +221,18 @@ export function PayVendorsForm({
                       <td>{b.partyName}</td>
                       <td>{b.issueDate}</td>
                       <td>{b.dueDate || '—'}</td>
-                      <td>{formatLKR(b.balanceDue)}</td>
+                      <td>{b.fx ? <ForeignBalance row={b} /> : formatLKR(b.balanceDue)}</td>
                       <td>
-                        <AllocationAmountField
-                          id={`pay-${b.id}`}
-                          label={`Pay amount for ${b.documentNumber}`}
-                          value={amounts[b.id] ?? ''}
-                          balanceDue={b.balanceDue}
-                          selected={Boolean(selected[b.id])}
-                          onChange={(next) => setAmounts((prev) => ({ ...prev, [b.id]: next }))}
-                        />
+                        {(() => {
+                          const field = {
+                            id: `pay-${b.id}`,
+                            label: `Pay amount for ${b.documentNumber}`,
+                            value: amounts[b.id] ?? '',
+                            selected: Boolean(selected[b.id]),
+                            onChange: (next: string) => setAmounts((prev) => ({ ...prev, [b.id]: next })),
+                          };
+                          return b.fx ? foreign.cell({ ...b, fx: b.fx }, field) : <AllocationAmountField {...field} balanceDue={b.balanceDue} />;
+                        })()}
                       </td>
                     </tr>
                   ))}

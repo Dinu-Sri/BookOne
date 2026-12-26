@@ -10,7 +10,7 @@ import {
   type TaxInvoiceSerialReset,
 } from '@bookone/accounting';
 import { requireTenantContext } from '@bookone/auth';
-import { db, eq, salesSettings, withTenantContext } from '@bookone/db';
+import { accounts, and, db, eq, isNull, salesSettings, withTenantContext } from '@bookone/db';
 import { assertPermission, requireWriteOrRedirect } from '@/lib/access';
 import { AttachmentRuleError, changeAttachmentRule, loadThirdPartyRules } from '@/lib/third-party';
 
@@ -42,6 +42,11 @@ const schema = z.object({
   quotePostfix: z.string().max(20).optional(),
   quotePad: z.number().int().min(2).max(8).optional(),
   quoteReset: z.enum(['monthly', 'yearly', 'never']).optional(),
+  /** Income earned over time (docs/DEFERRED_REVENUE_DESIGN.md section 12). */
+  deferredRelease: z.enum(['button', 'auto']),
+  deferredMethod: z.enum(['by_month', 'by_day']),
+  deferredCredit: z.enum(['unearned_first', 'pro_rata']),
+  deferredAccountCode: z.string().trim().max(20),
 });
 
 export interface SalesSettingsRow {
@@ -65,6 +70,10 @@ export interface SalesSettingsRow {
   quotePostfix: string;
   quotePad: number;
   quoteReset: string;
+  deferredRelease: 'button' | 'auto';
+  deferredMethod: 'by_month' | 'by_day';
+  deferredCredit: 'unearned_first' | 'pro_rata';
+  deferredAccountCode: string;
 }
 
 const DEFAULTS: SalesSettingsRow = {
@@ -88,6 +97,10 @@ const DEFAULTS: SalesSettingsRow = {
   quotePostfix: '',
   quotePad: 4,
   quoteReset: 'monthly',
+  deferredRelease: 'button',
+  deferredMethod: 'by_month',
+  deferredCredit: 'unearned_first',
+  deferredAccountCode: '',
 };
 
 export async function getSalesSettings(): Promise<SalesSettingsRow> {
@@ -121,8 +134,20 @@ export async function getSalesSettings(): Promise<SalesSettingsRow> {
       quotePostfix: row.quotePostfix || '',
       quotePad: Number(row.quotePad ?? 4) || 4,
       quoteReset: row.quoteReset || 'monthly',
+      deferredRelease: row.deferredRelease === 'auto' ? 'auto' : 'button',
+      deferredMethod: row.deferredMethod === 'by_day' ? 'by_day' : 'by_month',
+      deferredCredit: row.deferredCredit === 'pro_rata' ? 'pro_rata' : 'unearned_first',
+      deferredAccountCode: row.deferredAccountCode ?? '',
     };
   });
+}
+
+class AccountChoiceError extends Error {}
+
+async function assertLiabilityAccount(tenantId: string, code: string): Promise<void> {
+  const [account] = await db().select({ type: accounts.type, isActive: accounts.isActive, isGroup: accounts.isGroup }).from(accounts)
+    .where(and(eq(accounts.tenantId, tenantId), eq(accounts.code, code), isNull(accounts.voidedAt))).limit(1);
+  if (account?.type !== 'liability' || account.isActive !== '1' || account.isGroup === '1') throw new AccountChoiceError(`Deferred revenue account: ${code} is not an active liability account in your chart.`);
 }
 
 export async function saveSalesSettingsFromForm(formData: FormData): Promise<void> {
@@ -142,6 +167,10 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
     quotePostfix: String(formData.get('quotePostfix') ?? ''),
     quotePad: Math.min(8, Math.max(2, parseInt(String(formData.get('quotePad') ?? '4'), 10) || 4)),
     quoteReset: String(formData.get('quoteReset') ?? 'monthly'),
+    deferredRelease: String(formData.get('deferredRelease') ?? 'button'),
+    deferredMethod: String(formData.get('deferredMethod') ?? 'by_month'),
+    deferredCredit: String(formData.get('deferredCredit') ?? 'unearned_first'),
+    deferredAccountCode: String(formData.get('deferredAccountCode') ?? ''),
   });
 
   const user = await requireTenantContext();
@@ -152,10 +181,12 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
     const { sector } = await loadThirdPartyRules(user.tenantId);
     await changeAttachmentRule({ tenantId: user.tenantId, userId: user.id, next: { setting, sector }, confirmed: formData.get('confirmNoAttachment') === 'on' });
     const [existing] = await db()
-      .select({ id: salesSettings.id })
+      .select({ id: salesSettings.id, release: salesSettings.deferredRelease, autoBy: salesSettings.deferredAutoBy, account: salesSettings.deferredAccountCode })
       .from(salesSettings)
       .where(eq(salesSettings.tenantId, user.tenantId))
       .limit(1);
+    const deferredAccount = parsed.deferredAccountCode || null;
+    if (deferredAccount && deferredAccount !== existing?.account) await assertLiabilityAccount(user.tenantId, deferredAccount);
 
     const values = {
       tenantId: user.tenantId,
@@ -173,6 +204,12 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
       quotePostfix: (parsed.quotePostfix ?? '').trim(),
       quotePad: parsed.quotePad ?? 4,
       quoteReset: parsed.quoteReset ?? 'monthly',
+      deferredRelease: parsed.deferredRelease,
+      deferredMethod: parsed.deferredMethod,
+      deferredCredit: parsed.deferredCredit,
+      deferredAccountCode: deferredAccount,
+      // Automatic releases are posted in the name of the person who switched them on.
+      deferredAutoBy: parsed.deferredRelease !== 'auto' ? null : existing?.release === 'auto' && existing.autoBy ? existing.autoBy : user.id,
       updatedAt: new Date(),
     };
 
@@ -183,7 +220,7 @@ export async function saveSalesSettingsFromForm(formData: FormData): Promise<voi
     }
     return null;
   })).catch((error) => {
-    if (error instanceof AttachmentRuleError) return error.message;
+    if (error instanceof AttachmentRuleError || error instanceof AccountChoiceError) return error.message;
     throw error;
   });
   if (refused) redirect(`/company/sales?err=${encodeURIComponent(refused)}`);

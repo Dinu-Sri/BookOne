@@ -82,6 +82,10 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
     'Input VAT on shared costs (apportionment): per month the VAT on exempt and shared-use purchases, the part claimed and the part added to cost (cents), and each document with its use (exempt or common), ratio (num, den, basis) and amounts; plus the settings and year-end adjustments. Optional month YYYY-MM. Read only: the claim is made when a person posts the purchase, and a person posts the year-end adjustment in BookOne.',
   list_withholding:
     'Withholding tax kept from supplier payments: per month the tax kept, paid to the IRD and still to pay (due the 15th of the next month), and each deduction (certificate, supplier, bill, amount, rate, tax kept, status). Optional month YYYY-MM. Read only: a person keeps tax and pays the IRD in BookOne.',
+  list_deferred_revenue:
+    'Services billed up front and earned month by month: each schedule with customer, invoice, months, billed, still to earn (cents) and status, and the next month to release with its total. Optional status earning, earned, cancelled (credited) or reversed. Read only: a person releases revenue in BookOne.',
+  list_foreign_currency:
+    'Invoices and bills in another currency: what is open (foreign amount, rate, LKR in the books, cents), the last rate of each currency, and for one month its month-end valuation and whether it is still to do. Optional month YYYY-MM (default the last month that ended). Read only: a person saves rates, takes payments and values a month in BookOne.',
   list_cheques:
     'List cheques in the register: number, bank, customer, cheque date, amount and status (pending, deposited, dishonoured, cancelled). status "due" lists pending cheques dated today or earlier; dueWithinDays lists pending cheques dated within that many days. Requires cheque_read.',
   get_cheque_summary:
@@ -316,6 +320,10 @@ export async function dispatchTool(
       return service.loyaltyLiability(actor);
     case 'list_withholding':
       return service.listWithholding(actor, { month: args.month ? String(args.month) : undefined });
+    case 'list_deferred_revenue':
+      return service.listDeferredRevenue(actor, { status: args.status ? String(args.status) : undefined });
+    case 'list_foreign_currency':
+      return service.listForeignCurrency(actor, { month: args.month ? String(args.month) : undefined });
     case 'list_input_vat':
       return service.listInputVat(actor, { month: args.month ? String(args.month) : undefined });
     case 'list_cheques':

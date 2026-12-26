@@ -74,6 +74,7 @@ export default async function NewSalesInvoicePage({
           key={q.after ?? 'first'}
           next={next}
           products={form.products}
+          fx={form.fx}
           partyOptions={form.partyOptions}
           settings={settings}
           openOrders={orders}

@@ -13,8 +13,8 @@ export interface GoldenDriver {
 }
 
 export interface Probe {
-  /** What was posted and what moved in stock since the last call. */
-  take(): Promise<{ journal: Line[]; stock: StockLine[] }>;
+  /** What was posted and what moved in stock since the last call; `day` holds back entries dated later than it. */
+  take(day?: string): Promise<{ journal: Line[]; stock: StockLine[] }>;
   /** Differences at a month end. `skipped`: events BookOne did not do. */
   snapshot(date: string, skipped: ReadonlySet<string>): Promise<string[]>;
 }
@@ -75,11 +75,11 @@ export async function replay(input: {
     } catch (error) {
       // The replay itself broke: never a refusal, so never a pass.
       fail(event.id, `the replay could not enter it: ${(error as Error).message}`);
-      await probe.take();
+      await probe.take(event.performedOn);
       skipped.add(event.id);
       continue;
     }
-    const { journal, stock } = await probe.take();
+    const { journal, stock } = await probe.take(event.performedOn);
     const problems: string[] = [];
     if (event.expect.outcome === 'rejected') {
       if (result.status !== 'refused') problems.push('it should have been refused, but it was accepted');

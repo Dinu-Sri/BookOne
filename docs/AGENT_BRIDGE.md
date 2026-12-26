@@ -36,6 +36,8 @@ Read only, with the base `read` capability: `list_withholding` (optional `month`
 
 Read only, with the base `read` capability: `list_assets` (optional `status` active, disposed or all) returns the fixed asset register: tag, name, category, acquired date, units, cost, accumulated depreciation and book value (`*Minor`, cents), status, the last month depreciated, and brand, location, area and custodian (v2.56.2). No tool adds, moves, assigns, depreciates or disposes of assets (docs/ASSETS_MODULE_DESIGN.md). Wired by `webAssetPort()` in `apps/web/src/lib/assets-db.ts`.
 
+Read only, with the base `read` capability (v2.106.0): `list_deferred_revenue` (optional `status`) and `list_foreign_currency` (optional `month` YYYY-MM). No tool releases revenue, saves a rate, takes a payment or values a month. Wired by `webAccountsPort()` in `apps/web/src/lib/accounts-assistant.ts`.
+
 ## Cheque register (v2.48.0)
 
 - New optional ability **Cheque register** (`cheque_read`, `cheque_write`; job keys `agent_bridge.cheque_read` / `agent_bridge.cheque_write`, granted to Owner/Admin). Turned on per connection under **Change abilities**; `cheque_write` implies `cheque_read`.

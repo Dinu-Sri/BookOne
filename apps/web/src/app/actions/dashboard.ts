@@ -593,6 +593,37 @@ export async function getBusinessOverview(input?: {
     }
 
     try {
+      // Revenue of a month that ended and was not released yet (docs/DEFERRED_REVENUE_DESIGN.md section 6).
+      if (can('accounting.accounts.read')) {
+        queryCount += 1;
+        const { monthName, nextRelease, schedules } = await import('@/lib/deferred-revenue');
+        const next = nextRelease(await schedules(user.tenantId));
+        if (next.month && next.ready) {
+          attentionItems.push({ id: 'deferred-revenue', label: 'Revenue to release', count: next.lines.length, href: '/sales/deferred-revenue', freshness: 'current', note: `For ${monthName(next.month)}. A month closes after its revenue is released.` });
+        }
+      }
+    } catch {
+      /* optional */
+    }
+
+    try {
+      // Foreign invoices and bills open at the last month end and not valued yet (docs/FOREIGN_CURRENCY_DESIGN.md section 6).
+      if (can('accounting.accounts.read')) {
+        queryCount += 1;
+        const { monthName, monthView, revaluationDue } = await import('@/lib/foreign-currency');
+        const { sriLankaMonth } = await import('@/lib/sri-lanka-day');
+        const { addMonths } = await import('@bookone/accounting');
+        const month = addMonths(sriLankaMonth(), -1);
+        if (await revaluationDue(user.tenantId, month)) {
+          const count = (await monthView(user.tenantId, month)).lines.filter((l) => !l.current).length;
+          attentionItems.push({ id: 'foreign-currency', label: 'Foreign currency to value', count, href: `/foreign-currency?month=${month}#month`, freshness: 'current', note: `For ${monthName(month)}. A month closes after this.` });
+        }
+      }
+    } catch {
+      /* optional */
+    }
+
+    try {
       // Asset verification reminders (docs/ASSETS_MODULE_DESIGN.md section 13.4): assets due, rounds past their deadline.
       if (can('assets.register.read')) {
         queryCount += 1;

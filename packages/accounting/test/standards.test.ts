@@ -14,6 +14,9 @@ describe('the standard each part of BookOne follows', () => {
     expect(standardNote('inventory', 'slfrs').short).toBe('LKAS 2');
     expect(standardNote('inventory', 'slfrs_sme').short).toBe('SLFRS for SMEs, section 13');
     expect(standardNote('assets', 'slfrs_smaller').short).toBe('SLFRS for Smaller Entities');
+    expect(standardNote('deferred', 'slfrs').short).toBe('SLFRS 15');
+    expect(standardNote('currency', 'slfrs').short).toBe('LKAS 21');
+    expect(standardNote('currency', 'slfrs_sme').short).toBe('SLFRS for SMEs, section 30');
     expect(standardNote('statements', 'slfrs').short).toBe('LKAS 1');
     expect(standardNote('statements', 'slfrs', 'slfrs18').short).toBe('SLFRS 18');
   });

@@ -145,6 +145,38 @@ export default async function CompanySalesSettingsPage() {
                 />
               </SettingsSection>
 
+              <SettingsSection title="Income earned over time" help={<>For services billed up front, such as a year of support. See <Link href="/sales/deferred-revenue">Deferred revenue</Link>.</>}>
+                <SelectRow
+                  name="deferredRelease"
+                  label="Move earned income each month"
+                  help="By itself: on the day after the month ends, in the name of the person who chose it."
+                  defaultValue={settings.deferredRelease}
+                  options={[
+                    { value: 'button', label: 'When a person releases it' },
+                    { value: 'auto', label: 'By itself' },
+                  ]}
+                />
+                <SelectRow
+                  name="deferredMethod"
+                  label="Spread new lines"
+                  defaultValue={settings.deferredMethod}
+                  options={[
+                    { value: 'by_month', label: 'Equal months' },
+                    { value: 'by_day', label: 'By the days in each month' },
+                  ]}
+                />
+                <SelectRow
+                  name="deferredCredit"
+                  label="A credit note takes back"
+                  defaultValue={settings.deferredCredit}
+                  options={[
+                    { value: 'unearned_first', label: 'What is not earned yet first' },
+                    { value: 'pro_rata', label: 'A share of both parts' },
+                  ]}
+                />
+                <TextRow name="deferredAccountCode" label="Account code" help="A liability account. Leave it empty for 2420 Deferred revenue, made on first use." defaultValue={settings.deferredAccountCode} placeholder="2420" />
+              </SettingsSection>
+
               <SettingsSection
                 title="Invoice numbers"
                 help={

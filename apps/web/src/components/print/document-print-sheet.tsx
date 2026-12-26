@@ -231,12 +231,24 @@ export function DocumentPrintSheet({
               ) : null}
               <tr className="doc-print-grand">
                 <td>
-                  <strong>{kind === 'receipt' ? 'Received' : taxLocked ? 'Total (LKR)' : 'Total'}</strong>
+                  <strong>{kind === 'receipt' ? 'Received' : model.book ? `Total (${model.book.currency})` : taxLocked ? 'Total (LKR)' : 'Total'}</strong>
                 </td>
                 <td className="num">
                   <strong>{money(totals.total)}</strong>
                 </td>
               </tr>
+              {model.book && model.book.vat > 0 ? (
+                <tr>
+                  <td>VAT in LKR</td>
+                  <td className="num">{money(model.book.vat)}</td>
+                </tr>
+              ) : null}
+              {model.book ? (
+                <tr>
+                  <td>Total in LKR at {model.book.rate}</td>
+                  <td className="num">{money(model.book.total)}</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>

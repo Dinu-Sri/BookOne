@@ -1,6 +1,6 @@
 # Deferred revenue (roadmap item 6)
 
-> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: design, decisions taken 2026-12-11 (section 12), not built.
+> Owner instruction 2026-12-11: write design docs for roadmap items 5–8 first. Status: **built in v2.106.0** (migration 125, not 084). Section 13 says where the build differs.
 > Golden: GC-006 E09, E17a, E24a (rule IT-02, `requiresModule: "deferred revenue schedules"`); E03 already posts and must not change.
 
 ## 1. What it is
@@ -103,3 +103,12 @@ Owner: "I will move with your recommendations based on standards of accounting a
 | 5 | Income account: the product's revenue account, or 4000 if none | Fixed | — |
 | 6 | An invoice with releases cannot be undone; undo the releases (newest first) or issue a credit note | Fixed | — |
 | 7 | Check IDs CG-A14 / CG-A15 | Settled in review | — |
+
+## 13. As built (v2.106.0)
+
+- Migration 125. Pure rules: `packages/accounting/src/engine/deferred-revenue.ts`. Library `apps/web/src/lib/deferred-revenue.ts`, actions `app/actions/deferred-revenue.ts`, automatic release `lib/deferred-auto.ts` (every 6 hours, for companies that chose it).
+- The spread by days and the pro rata credit note, both settings of section 12, are built.
+- The income account is the line's own. The invoice form has one section, *Income earned over time*, under the lines, instead of a switch inside each line.
+- The deferral account is kept on the schedule as an account, so renaming or renumbering it later changes nothing.
+- A credit note of an invoice with an ended month still to release is refused: release that month first. A credit note that took back unearned revenue cannot be undone.
+- The assistant tool takes `status` only; it always returns the next month to release.

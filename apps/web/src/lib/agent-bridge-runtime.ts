@@ -2,6 +2,7 @@ import { webPrintDesignPort } from '@/lib/print-designs';
 import { webChequePort } from '@/lib/cheques';
 import { webStocktakePort } from '@/lib/stocktake-assistant';
 import { webWithholdingPort } from '@/lib/withholding-db';
+import { webAccountsPort } from '@/lib/accounts-assistant';
 import { webAssetPort } from '@/lib/assets-db';
 import { webLoyaltyPort } from '@/lib/loyalty-db';
 import { webInputVatPort } from '@/lib/input-vat-db';
@@ -1292,6 +1293,7 @@ export function makeAgentBridgeService(): AgentBridgeService {
     printDesigns: webPrintDesignPort(),
     cheques: webChequePort(),
     withholding: webWithholdingPort(),
+    accounts: webAccountsPort(),
     assets: webAssetPort(),
     loyalty: webLoyaltyPort(),
     inputVat: webInputVatPort(),

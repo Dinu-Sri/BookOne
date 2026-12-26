@@ -14,6 +14,8 @@ const rupees = (cents: number) => cents / 100;
 const done: DriverResult = { status: 'done' };
 const refused = (reason: string): DriverResult => ({ status: 'refused', reason });
 const LOYALTY_LIABILITY = '2430';
+const DEFERRED = '2420';
+const SUBSCRIPTIONS = '4010';
 
 /** What the person who counts types in. The key gives these only in the summary text. */
 const COUNTS: Record<string, { location: string; lines: Record<string, number> }> = {
@@ -77,6 +79,17 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     return found;
   };
 
+  const foreignCompany = golden.scenario.events.some((e) => e.requiresModule?.startsWith('foreign currency'));
+  /** An event in another currency (IT-04, GA-01): its currency and rate as typed. GC-008 E02 has them only in the line's text. */
+  const foreign = (e: GoldenEvent): { currency: string; rate: string } | null => {
+    if (e.inputs.currency && e.inputs.currency !== 'LKR') return { currency: e.inputs.currency, rate: e.inputs.rate };
+    if (!e.requiresModule?.startsWith('foreign currency')) return null;
+    const said = /([A-Z]{3}) [\d.,]+ at ([\d.]+)/.exec(String((e.inputs.lines as Inputs[] | undefined)?.[0]?.description ?? ''));
+    return said ? { currency: said[1]!, rate: said[2]! } : null;
+  };
+  /** The key gives LKR; the person types the price in the document's currency. */
+  const typed = (cents: number, fx: { rate: string } | null) => (fx ? Math.round((cents / Number(fx.rate)) * 100) / 10_000 : rupees(cents));
+
   const newProduct = async (sku: string, opening?: { location: string; qty: string; unitCost: number }, openingDate = '') => {
     const p = product(sku);
     // The key names the account, or only what kind of goods it is (the chart then has an account of that name).
@@ -112,26 +125,29 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
 
   const sale = (e: GoldenEvent, documentType: 'sales_invoice' | 'pos_sale', paymentAccountCode?: string, otherPayments?: Inputs[], extra: Inputs = {}) => {
     const lines: Inputs[] = [];
+    const fx = foreign(e);
     for (const l of e.inputs.lines as Inputs[]) {
       // A negative line in the key is a discount on the line before it: BookOne has a discount field instead.
       if (l.unitPrice < 0) lines[lines.length - 1]!.discountAmount = -rupees(l.unitPrice);
       else {
         lines.push({
-          productId: l.product ? products.get(l.product) : null, description: l.description ?? l.product, quantity: Number(l.qty), unitPrice: rupees(l.unitPrice),
-          ...(l.product ? {} : { accountCode: l.revenueAccount }),
+          productId: l.product ? products.get(l.product) : null, description: l.description ?? l.product, quantity: Number(l.qty), unitPrice: typed(l.unitPrice, fx),
+          // Billed in advance: the key posts it to deferred revenue; the person says over which months it is earned (IT-02).
+          ...(l.product ? {} : l.revenueAccount === DEFERRED ? { accountCode: SUBSCRIPTIONS, earnOver: { firstMonth: e.date.slice(0, 7), months: Number(l.qty), method: 'by_month' } } : { accountCode: l.revenueAccount }),
         });
       }
     }
     // Exempt goods cannot be on a tax invoice (guard G30): a sale of only those goes on a commercial invoice.
     const onlyExempt = documentType === 'sales_invoice' && (e.inputs.lines as Inputs[]).every((l) => l.product && /exempt/i.test(product(l.product).vat));
     return commercial(e.inputs.document ?? e.id, {
-      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered && !onlyExempt ? 'tax_invoice' : 'commercial', ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), ...extra, lines,
+      ...header(e, documentType), partyName: e.inputs.party ?? 'Walk-in', invoiceKind: company.vatRegistered && !onlyExempt ? 'tax_invoice' : 'commercial', ...(fx ? { currency: fx.currency, fxRate: fx.rate, saleChannel: 'export' } : {}), ...(paymentAccountCode ? { paymentAccountCode } : {}), ...(otherPayments?.length ? { otherPayments } : {}), ...extra, lines,
     });
   };
 
   const purchase = (e: GoldenEvent, documentType: 'purchase' | 'cash_purchase' | 'goods_receipt') => {
     const i = e.inputs;
     const goods = (i.lines as Inputs[]).filter((l) => !l.charge);
+    const fx = foreign(e);
     // Input VAT apportionment (design section 8): full → taxable, none → exempt (VAT added to cost), a fraction → common. The fraction
     // itself is never passed: BookOne reaches it from the month's sales or the provisional ratio.
     const apportioned = apportionment !== null && (i.inputVatClaim === 'none' || /^\d+\/\d+$/.test(String(i.inputVatClaim ?? '')));
@@ -143,13 +159,14 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       ...header(e, documentType),
       supplierInvoiceNumber: i.supplierInvoice ?? i.document,
       invoiceKind: taxed ? 'tax_invoice' : 'commercial',
+      ...(fx ? { currency: fx.currency, fxRate: fx.rate } : {}),
       ...(taxed && apportioned ? { inputVatUse } : {}),
       ...(i.paidFrom ? { paymentAccountCode: i.paidFrom } : {}),
       ...(i.grn ? { sourceDocumentId: doc(i.grn).id } : {}),
       ...(charges ? { freightAmount: rupees(charges) } : {}),
       lines: goods.map((l) => ({
         productId: l.product ? products.get(l.product) : null, description: l.description ?? l.service ?? l.product, quantity: Number(l.qty ?? 1),
-        unitPrice: rupees(l.unitPrice ?? l.unitCost ?? l.amount), ...(l.product ? {} : { accountCode: l.account ?? l.expenseAccount }),
+        unitPrice: typed(l.unitPrice ?? l.unitCost ?? l.amount, fx), ...(l.product ? {} : { accountCode: l.account ?? l.expenseAccount }),
       })),
     });
   };
@@ -225,6 +242,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     docs.set(documentNumber, { id: String(row!.id), transactionId: String(row!.transaction_id) });
   };
 
+  const foreignPaid = (i: Inputs) => (i.currency && i.currency !== 'LKR' ? { fx: { amount: rupees(i.foreignAmount), rate: i.rate } } : {});
   const receipt = async (e: GoldenEvent): Promise<DriverResult> => {
     const i = e.inputs;
     const banked = await depositDueCheque(e);
@@ -232,7 +250,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
     const rows = i.allocations as Inputs[];
     const onAccount = () => entry(e, i.account, { direction: 'money_in', moneyInType: 'customer_payment', amount: rupees(i.amount), party: i.party });
     if (!rows.length) return onAccount();
-    if (rows.reduce((s, a) => s + a.amount, 0) < i.amount) {
+    if (!i.currency && rows.reduce((s, a) => s + a.amount, 0) < i.amount) {
       // The money first, then a part of it against the invoice.
       return all(onAccount, () => {
         docs.set(i.document, { id: '', transactionId: entries.get(e.id) });
@@ -243,7 +261,7 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       await (await actions('documents')).receiveCustomerPayments!({
         // The same key means the same form; the key of the scenario may be short.
         paymentDate: e.date, paymentAccountCode: i.account, idempotencyKey: i.operationKey === undefined ? randomUUID() : i.operationKey ? `golden-replay-${i.operationKey}` : '',
-        allocations: rows.map((a) => ({ documentId: doc(a.invoice ?? a.document).id, amount: rupees(a.amount) })),
+        allocations: rows.map((a) => ({ documentId: doc(a.invoice ?? a.document).id, amount: rupees(a.amount), ...foreignPaid(i) })),
         ...(i.payer ? { paidBy: { partyId: people.get(i.payer), reason: i.thirdParty?.reason, reference: i.thirdParty?.reference, note: i.thirdParty?.note } } : {}),
       } as never),
     );
@@ -455,9 +473,10 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       const allocations = ((i.allocations as Inputs[] | undefined) ?? [{ bill: i.bill, amount: i.amount }]).map((a) => ({
         documentId: doc(a.bill ?? a.document).id,
         amount: rupees(a.amount),
+        ...foreignPaid(i),
       }));
       // Paid less than the bills it settles: the difference is the withholding tax kept (rule IT-06).
-      const kept = i.allocations ? Math.round((allocations.reduce((s, a) => s + a.amount, 0) - rupees(i.amount)) * 100) / 100 : 0;
+      const kept = i.allocations && !i.currency ? Math.round((allocations.reduce((s, a) => s + a.amount, 0) - rupees(i.amount)) * 100) / 100 : 0;
       return result(
         await (await actions('documents')).payVendorBills!({
           paymentDate: e.date, paymentAccountCode: i.account ?? '1100', operationKey: randomUUID(), allocations,
@@ -569,8 +588,20 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
       const [feeNet, feeVat] = [kept.reduce((s, d) => s + d.net, 0), kept.reduce((s, d) => s + d.vat, 0)];
       return payout(e, 'courier', '1220', { bank: '1100', net: e.inputs.codCollected - feeNet - feeVat, feeAccount: '6450', feeNet, feeVat, invoice: e.inputs.document });
     },
+    // Income earned over time (GC-006 rule IT-02): the month-end release of Sales → Deferred revenue.
+    revenue_release: async (e) => result(await (await actions('deferred-revenue')).releaseRevenue!({ month: e.date.slice(0, 7), operationKey: randomUUID() } as never)),
+    // Month end in another currency (IT-04, GA-01): the closing rate is in the key's text. BookOne takes it back itself on the next day.
+    fx_revaluation: async (e) =>
+      result(await (await actions('foreign-currency')).revalueMonth!({ month: e.date.slice(0, 7), rates: { USD: / at (\d+\.\d+)/.exec(e.summary)![1]! }, operationKey: randomUUID() } as never)),
+    fx_revaluation_reversal: async () => done,
     depreciation: async (e) => result(await (await actions('assets')).runDepreciation!({ month: e.date.slice(0, 7), operationKey: randomUUID() } as never)),
-    close_period: async (e) => result(await (await actions('period-close')).closeMonth!(e.inputs.period as never)),
+    close_period: async (e) => {
+      // BookOne asks for the closing rate of what is open before a month closes. The key has no difference in this month, so the rate is
+      // still the one of the invoice: nothing may post, which the replay then checks.
+      const view = foreignCompany ? await (await actions('foreign-currency')).revalueMonth!({ month: e.inputs.period, rates: { USD: '300.00' }, operationKey: randomUUID() } as never) : null;
+      if (view && !view.ok && !/nothing was open|already valued/i.test(view.error ?? '')) return result(view);
+      return result(await (await actions('period-close')).closeMonth!(e.inputs.period as never));
+    },
     reopen_period: async (e) => result(await (await actions('period-close')).reopenMonth!(e.inputs.period as never, e.inputs.reason as never)),
   };
   // Goods thrown away and goods missing at a count are stock adjustments in BookOne.
@@ -647,6 +678,10 @@ export function goldenDriver(input: { golden: Golden; sql: postgres.Sql; tenantI
           blockedTo: 'cost', blockedAccountCode: null, adjustmentAccountCode: '6970',
         } as never);
         if (!r.ok) throw new Error(`Input VAT settings: ${r.error}`);
+      }
+      if (foreignCompany) {
+        const r = await (await actions('foreign-currency')).saveForeignCurrencySettings!({ on: true, revalue: 'monthly' } as never);
+        if (!r.ok) throw new Error(`Foreign currency settings: ${r.error}`);
       }
       const opened = new Set(golden.scenario.events.filter((e) => e.type === 'opening_stock').map((e) => e.inputs.product));
       for (const p of company.products) {

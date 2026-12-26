@@ -25,6 +25,8 @@ export const inventoryProducts = pgTable('inventory_products', {
   unit: varchar('unit', { length: 40 }).notNull().default('each'),
   unitCost: numeric('unit_cost', { precision: 18, scale: 2 }).notNull().default('0'),
   sellPrice: numeric('sell_price', { precision: 18, scale: 2 }).notNull().default('0'),
+  /** A service billed up front and earned over this many months (migration 125). */
+  earnOverMonths: integer('earn_over_months'),
   revenueAccountCode: varchar('revenue_account_code', { length: 20 }).notNull().default('4000'),
   cogsAccountCode: varchar('cogs_account_code', { length: 20 }).notNull().default('5000'),
   inventoryAccountCode: varchar('inventory_account_code', { length: 20 }).notNull().default('5100'),

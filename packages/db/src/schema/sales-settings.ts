@@ -1,5 +1,6 @@
 import { pgTable, uuid, varchar, timestamp, numeric, integer, uniqueIndex } from 'drizzle-orm/pg-core';
 import { tenants } from './tenants';
+import { users } from './users';
 import { businessDocuments } from './business-documents';
 
 export const salesSettings = pgTable('sales_settings', {
@@ -32,6 +33,13 @@ export const salesSettings = pgTable('sales_settings', {
   quotePostfix: varchar('quote_postfix', { length: 20 }).notNull().default(''),
   quotePad: integer('quote_pad').notNull().default(4),
   quoteReset: varchar('quote_reset', { length: 20 }).notNull().default('monthly'),
+  /** Income earned over time (migration 125). Empty account: 2420 on first use. release: button | auto. */
+  deferredAccountCode: varchar('deferred_account_code', { length: 20 }),
+  deferredRelease: varchar('deferred_release', { length: 10 }).notNull().default('button'),
+  deferredMethod: varchar('deferred_method', { length: 10 }).notNull().default('by_month'),
+  /** unearned_first | pro_rata */
+  deferredCredit: varchar('deferred_credit', { length: 20 }).notNull().default('unearned_first'),
+  deferredAutoBy: uuid('deferred_auto_by').references(() => users.id),
 
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

@@ -37,6 +37,9 @@ export const NAV_ACCESS_ALIASES: Record<string, string> = {
   'Payments and delivery': 'Commerce API',
   // What gateways and couriers pay out is money received from customers.
   Payouts: 'Receive Payments',
+  // Month-end work, like closing a month.
+  'Deferred revenue': 'Accounts',
+  'Foreign currency': 'Accounts',
   Channels: 'Commerce API',
   'Developer API': 'Commerce API',
 };

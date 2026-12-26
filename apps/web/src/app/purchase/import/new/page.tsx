@@ -22,6 +22,7 @@ export default async function NewImportPurchasePage() {
         partyLabel="Supplier / agent"
         partyPlaceholder="Overseas supplier"
         products={form.products}
+        fx={form.fx}
         partyOptions={form.partyOptions}
         showExpenseAccount
         showPurchaseExtras

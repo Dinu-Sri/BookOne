@@ -4,7 +4,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 ## 1. Where things stand
 
-- **Product version 2.105.0** (online shops: Payouts, card payments through the brand's own PayHere, own web addresses, orders with exempt goods; Services as its own section, dropdowns that close, the standards shown, and Control Room → Server; the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.43.0**; last migration **115_departments.sql**.
+- **Product version 2.106.0** (deferred revenue and foreign currency; online shops: Payouts, card payments through the brand's own PayHere, own web addresses, orders with exempt goods; Services as its own section, dropdowns that close, the standards shown, and Control Room → Server; the services marketplace, closed until an operator opens it; the sign-in page says "Confirm your email first", and CoreGuard can read every table after a first start; financial statements under SLFRS 18; move amounts between departments; reports by location, brand and department; missing database rules; "today" is the day in Sri Lanka; departments, first release; the reseller's daily work; general journal and the moving-in guide; paper numbers on past invoices; product import from Excel or CSV; opening stock with its own date; no exempt goods on tax invoices, full legal pages, security headers; production runs at https://app.bookone.lk; first version of the bookone.lk website, now in the private repository `Dinu-Sri/bookone-website` and **live at https://bookone.lk**); **CoreGuard 2.50.0**; last migration **126_foreign_currency.sql**.
 - **Testing:** https://bookone.clossyan.com ran v2.102.0 (`0f0b8da`), tested there with nothing left open, and production, https://app.bookone.lk, v2.91.2 (`76ac31e`), both read from the sign-in pages on 2026-12-25. Plan: `docs/PRODUCTION_LAUNCH_PLAN.md`. Payouts need the billing company chosen on live (section 3).
 - Work goes **straight to master** (no branches or PRs). Before each push: version bump, `pnpm lint`, `pnpm typecheck`, tests, the CoreGuard gate against the previous commit; and the full CoreGuard suite and lab when migrations, guards or checks change (section 5).
 
@@ -12,6 +12,7 @@ Read this first if you are picking up the work in a new Claude session or accoun
 
 | Version | What | Migration | CHG |
 |---|---|---|---|
+| 2.106.0 | Deferred revenue (income earned over months) and foreign currency (invoices, bills, payments, month end); G21, G34, CG-A14, CG-A15, CG-A20 to CG-A22 | 125, 126 | `CHG-20261226-deferred-revenue-and-foreign-currency.md` |
 | 2.105.0 | Online shops: E-commerce → Payouts (gateways, couriers, chargebacks), card payments through the brand's own PayHere, own web addresses through Cloudflare for SaaS, orders mixing taxed and exempt goods; G23, G25 extended, CG-A18, CG-A19, CG-C04 | 123, 124 | `CHG-20261226-shop-payouts-and-mixed-vat.md`, `CHG-20261226-shop-cards-and-domains.md` |
 | 2.104.0 | Services section with cards, logos, filters and sorting; dropdowns close on an outside press; the standard each screen follows; Control Room → Server (S1 to S3): measuring, 13 checks, warnings by email, `/healthz`; CG-P06 | 121, 122 | `CHG-20261226-services-section.md`, `CHG-20261226-server-monitoring.md` |
 | 2.103.0 | The services marketplace (P4, and quotes of P5): listings, orders, quotes, payment to the provider's own PayHere or bank account, delivery, disputes, refunds, reviews, books of both sides, BookOne's monthly fee statement; G28, CG-R07 | 120 | `CHG-20261225-marketplace.md` |
@@ -100,8 +101,8 @@ From `docs/ROADMAP_REMAINING.md` and `docs/PARTNER_PROGRAMME_DESIGN.md` section 
 2. **P3b** resellers, the daily work (client creation, admin access, packages, add-ons, tickets); P3a, the money, is v2.88.0.
 3. **P4** marketplace v1 (listings, orders, provider invoices, customer bill drafts, refunds, fee statements) — G28, CG-R07; **P5** marketplace v2 and community.
 4. Websites **R3, R4** (`TAX_ECOMMERCE_WEBSITES_DESIGN.md`).
-5. Item 6 **deferred revenue** (`DEFERRED_REVENUE_DESIGN.md`, migration number reserved 084 → use the next free one) and item 8 **e-commerce settlement** (`ECOMMERCE_SETTLEMENT_DESIGN.md`).
-6. Item 9 **foreign currency** (design to write); item 10 industry modules when a customer needs them.
+5. Items 6 and 9 (deferred revenue, foreign currency) are built in v2.106.0, item 8 in v2.105.0.
+6. Item 10 industry modules when a customer needs them.
 7. Later phases: stocktake C and D, fixed assets D–F, staging checks still pending for items 3, 5 and 7.
 
 ## 5. Working notes

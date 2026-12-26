@@ -5,6 +5,8 @@ import { PRINT_KIND_INFO, type PrintKind } from './kinds';
 export type PrintData = {
   kind: PrintKind;
   currency: string;
+  /** The LKR in the books of a document in another currency; printed under the total. */
+  book?: { rate: string; vat: number; total: number } | null;
   company: {
     name: string;
     tradingName: string;

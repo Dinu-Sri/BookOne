@@ -22,6 +22,8 @@ export type ProductPick = {
   barcode?: string | null;
   imageUrl?: string | null;
   productType?: string;
+  /** A service earned over this many months. */
+  earnOverMonths?: number | null;
   /** 'exempt' goods cannot be on a tax invoice. */
   taxStatus?: string;
   kitComponents?: {

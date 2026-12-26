@@ -54,6 +54,12 @@ export type PostingPort = {
   ): Promise<{ billId: string; documentNumber: string } | null>;
 };
 
+/** Income billed up front, and invoices and bills in another currency. Read only. */
+export type AccountsPort = {
+  deferredRevenue(tenantId: string, filter: { status?: string }): Promise<Record<string, unknown>>;
+  foreignCurrency(tenantId: string, filter: { month?: string }): Promise<Record<string, unknown>>;
+};
+
 /** Cheque register as seen by an assistant. Implemented by the web runtime; never deposits, returns, cancels or posts. */
 /** Withholding tax register (docs/WITHHOLDING_TAX_DESIGN.md): read only. */
 export type WithholdingPort = {
@@ -185,6 +191,7 @@ export type AgentBridgeDeps = {
   printDesigns?: PrintDesignPort;
   cheques?: ChequePort;
   withholding?: WithholdingPort;
+  accounts?: AccountsPort;
   assets?: AssetPort;
   loyalty?: LoyaltyPort;
   inputVat?: InputVatPort;
@@ -307,6 +314,24 @@ export class AgentBridgeService {
     if (!port) return fail('FEATURE_DISABLED', 'The withholding tax register is not wired on this runtime.');
     if (filter.month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month)) return fail('INVALID_ARGUMENT', 'month must be YYYY-MM.');
     return port.list(next.tenantId, filter);
+  }
+
+  async listDeferredRevenue(actor: Actor, filter: { status?: string }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.accounts;
+    if (!port) return fail('FEATURE_DISABLED', 'Deferred revenue is not wired on this runtime.');
+    if (filter.status !== undefined && !['earning', 'earned', 'cancelled', 'reversed'].includes(filter.status)) return fail('INVALID_ARGUMENT', 'status must be earning, earned, cancelled or reversed.');
+    return port.deferredRevenue(next.tenantId, filter);
+  }
+
+  async listForeignCurrency(actor: Actor, filter: { month?: string }) {
+    const next = await this.authorized(actor, 'read');
+    if (!(await this.assistantsOn(next.tenantId))) return fail('FEATURE_DISABLED', 'AI assistants are off for this company.');
+    const port = this.deps.accounts;
+    if (!port) return fail('FEATURE_DISABLED', 'Foreign currency is not wired on this runtime.');
+    if (filter.month !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month)) return fail('INVALID_ARGUMENT', 'month must be YYYY-MM.');
+    return port.foreignCurrency(next.tenantId, filter);
   }
 
   /** The asset register: cost, depreciation and book value. Read only: a person adds, depreciates and disposes in BookOne. */
@@ -1503,6 +1528,8 @@ export const TOOL_NAMES = [
   'get_operation_status',
   'get_receipt',
   'list_withholding',
+  'list_deferred_revenue',
+  'list_foreign_currency',
   'list_assets',
   'list_asset_verifications',
   'list_loyalty_points',

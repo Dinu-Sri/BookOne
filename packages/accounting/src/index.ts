@@ -404,4 +404,6 @@ export {
 } from './loyalty';
 export type { LoyaltySettings, LoyaltyEarnBase, LoyaltyAllocation, LoyaltyVatOnPoints, SaleForPoints, RedeemCheck, PointsLot, Consumption, LoyaltyPostingLine } from './loyalty';
 export * from './engine/settlement';
+export * from './engine/deferred-revenue';
+export * from './engine/foreign-currency';
 export * from './engine/settlement-report';

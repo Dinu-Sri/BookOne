@@ -1,3 +1,11 @@
+## 2026-12-26 — Deferred revenue and foreign currency (v2.106.0)
+
+- **Income earned over time**: a sales invoice line says over which months it is earned. **Sales → Deferred revenue** releases each month with a button or by itself; a month closes only after its release; a credit note takes back what is not earned yet.
+- **Foreign currency**: invoices, purchases and import purchases in USD and 15 other currencies at the rate of the day. Receive Payments and Pay Vendors take the foreign amount with a rate or the LKR the bank moved, and post the exchange gain or loss. **Accounting → Foreign currency** shows what is open, the rates, month end and the gains. Off until a company switches it on.
+- Documents and prints show the currency, the rate and the LKR total. Assistants can read both (`list_deferred_revenue`, `list_foreign_currency`).
+- Migrations 125 and 126, CoreGuard 2.50.0: G21, G34, CG-A14, CG-A15, CG-A20, CG-A21, CG-A22; 97 checks. Golden company GC-006 runs in full. Help: Deferred revenue, Foreign currency.
+- CHG: `docs/changes/CHG-20261226-deferred-revenue-and-foreign-currency.md`.
+
 ## 2026-12-26 — Online shops: payouts, card payments, own web addresses, mixed VAT (v2.105.0)
 
 - **E-commerce → Payouts**: what each payment gateway and courier still owes, the payout matched from their report, fee and VAT posted to the cent, undo, and chargebacks.

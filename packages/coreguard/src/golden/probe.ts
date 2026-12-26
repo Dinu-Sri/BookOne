@@ -19,13 +19,15 @@ export function sqlProbe(input: {
   let stock: Record<string, { qty: number; value: number }> = {};
 
   return {
-    async take() {
+    async take(day) {
       const journal: Line[] = [];
       for (const r of await sql`
         SELECT l.id, je.entry_date AS date, a.code AS account, p.name AS party, l.side, (l.amount * 100)::bigint::text AS cents
           FROM journal_lines l JOIN journal_entries je ON je.id = l.journal_entry_id JOIN accounts a ON a.id = l.account_id LEFT JOIN parties p ON p.id = l.party_id
          WHERE l.tenant_id = ${tenantId} AND je.voided_at IS NULL`) {
         if (seen.has(String(r.id))) continue;
+        // Dated later than this event (a revaluation is taken back on the next day): it belongs to the event of that day.
+        if (day && String(r.date) > day) continue;
         seen.add(String(r.id));
         const cents = Number(r.cents);
         journal.push({

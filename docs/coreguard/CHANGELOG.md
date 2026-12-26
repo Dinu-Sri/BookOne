@@ -2,6 +2,15 @@
 
 One entry per CoreGuard version (guide §6.6). The version is `packages/coreguard/package.json → version`.
 
+## 2.50.0
+
+- Guard **G21**, new (migration `125_deferred_revenue.sql`, docs/DEFERRED_REVENUE_DESIGN.md): a schedule keeps its invoice, line, months, accounts and amount; one release for each month, in order; releases and credits never exceed the amount; nothing is deleted.
+- Guard **G34**, new (migration `126_foreign_currency.sql`, docs/FOREIGN_CURRENCY_DESIGN.md): a posted document keeps its currency, rate and foreign total; a foreign document is cleared only together with its foreign amount and rate; settlements never exceed the document and never change; a month-end revaluation is saved with its reversal on the first of the next month.
+- New checks **CG-A14** (critical) and **CG-A15** (high): deferred revenue agrees with its schedules; a closed month has its release.
+- New checks **CG-A20** (critical), **CG-A21** (critical) and **CG-A22** (high): foreign payments agree with the books; the revaluation accounts hold only revaluations still standing; a closed month has its revaluation.
+- Golden: the modules "deferred revenue schedules" and "foreign currency" are built. GC-006 runs in full and GC-008 up to manufacturing. The replay holds back an entry dated after its event (a revaluation is taken back on the next day) and compares it on that day.
+- Tests: detector tests of the five checks, `deferred-revenue-g21.postgres.test.ts`, `foreign-currency-g34.postgres.test.ts`, `deferred-revenue-postgres.test.ts`, `foreign-currency-postgres.test.ts`. 97 checks.
+
 ## 2.49.0
 
 - Guard **G23**, new (migration `123_settlements.sql`, docs/ECOMMERCE_SETTLEMENT_DESIGN.md): payouts of gateways and couriers. A payout is orders less fee and VAT, to the cent; an order is paid out once; a posted payout never changes and is undone once; a clearing account belongs to one channel and stays with it.

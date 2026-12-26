@@ -14,6 +14,7 @@ import {
   purchaseLineCosts,
   buildGrnPosting,
   onInventoryAccounts,
+  takeFromPromise,
   isPhysicalProduct,
   isRentalProduct,
   isLiquidTenderCode,
@@ -133,6 +134,10 @@ import { resolveDimensions } from '@/lib/dimensions';
 import { departmentStillInUse, departmentsInUse } from '@/lib/departments';
 import { departmentFromForm } from '@/lib/department-words';
 import { payersOfInvoice } from '@/lib/third-party';
+import type { FxOpen } from '@/components/payments/foreign-payment';
+import { documentFx, type DocumentFx } from '@/lib/document-currency';
+import { foreignHeader, foreignPrice, lastRates, openForeign, openForeignMany, recordForeignCredit, saveRate, toBookCurrency, type FxLine } from '@/lib/foreign-currency';
+import { deferredSettings, earnedDocument, earnOverOf, ensureDeferralAccount, planCredit, recordCredit, recordSchedules, type CreditPart } from '@/lib/deferred-revenue';
 import { assertDimensionScope, columnInScope, currentDimensionScope, dimensionScopeForUser } from '@/lib/dimension-scope';
 import {
   consumeCostLayers,
@@ -179,6 +184,8 @@ const lineSchema = z.object({
   accountCode: z.string().max(20).optional(),
   /** When this line belongs to another department than the document. */
   departmentId: z.string().uuid().optional().nullable(),
+  /** Billed now and earned over these months (docs/DEFERRED_REVENUE_DESIGN.md). Null: at once. Left out: as the product says. */
+  earnOver: z.object({ firstMonth: z.string().max(7), months: z.number().int(), method: z.enum(['by_month', 'by_day']).optional() }).nullable().optional(),
 });
 
 const createSchema = z.object({
@@ -199,6 +206,9 @@ const createSchema = z.object({
   partyName: z.string().min(1).max(255),
   /** Picked party (QA-1126-04): resolves by id so a display name never creates a duplicate. */
   partyId: z.string().uuid().optional().nullable(),
+  /** Prices, discounts and charges are in this currency; fxRate is LKR for one unit (docs/FOREIGN_CURRENCY_DESIGN.md). */
+  currency: z.string().trim().max(3).optional(),
+  fxRate: z.string().trim().max(20).optional(),
   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).optional(),
   deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).optional(),
@@ -1283,6 +1293,8 @@ export async function createCommercialDocumentWithUser(
     const documentId = parsed.existingDraftId ?? randomUUID();
     const { id } = await withTenantContext(user.tenantId, async () => {
       return once(async () => {
+        // From here on everything is LKR.
+        const fx = await toBookCurrency(user.tenantId, parsed);
         const isLinkedReturnDoc =
           Boolean(parsed.sourceDocumentId) &&
           (parsed.documentType === 'sales_return' || parsed.documentType === 'purchase_return');
@@ -1573,7 +1585,7 @@ export async function createCommercialDocumentWithUser(
         }
       }
 
-      let sourceLines = [...parsed.lines];
+      let sourceLines: (z.infer<typeof lineSchema> & FxLine)[] = [...parsed.lines];
       if (['quotation', 'sales_order', 'sales_invoice', 'pos_sale'].includes(parsed.documentType)) {
         const exploded: typeof sourceLines = [];
         for (const line of sourceLines) {
@@ -1664,6 +1676,11 @@ export async function createCommercialDocumentWithUser(
         cogsAccountCode: string;
         inventoryAccountCode: string;
         departmentId?: string | null;
+        earnOver?: { firstMonth: string; months: number; method?: 'by_month' | 'by_day' } | null;
+        /** The product's own "Earned over … months". */
+        productMonths: number | null;
+        fxUnitPrice?: number;
+        fxDiscount?: number;
         /** From the practice catalog of a test web shop. */
         practice: boolean;
       }> = [];
@@ -1680,6 +1697,7 @@ export async function createCommercialDocumentWithUser(
         let taxStatus = 'unknown';
         let sku = line.sku?.trim() || '';
         let practice = false;
+        let productMonths: number | null = null;
         if (line.productId) {
           const [product] = await db()
             .select()
@@ -1706,6 +1724,7 @@ export async function createCommercialDocumentWithUser(
           if (!description) description = product.name;
           if (!sku) sku = product.sku || '';
           practice = Boolean(product.sku?.startsWith('SAMPLE-'));
+          productMonths = product.earnOverMonths;
           revenueAccountCode = String(product.revenueAccountCode ?? '4000') || '4000';
           cogsAccountCode = String(product.cogsAccountCode ?? '5000') || '5000';
           inventoryAccountCode = String(product.inventoryAccountCode ?? '5100') || '5100';
@@ -1734,6 +1753,7 @@ export async function createCommercialDocumentWithUser(
           cogsAccountCode,
           inventoryAccountCode,
           practice,
+          productMonths,
         });
       }
 
@@ -1782,12 +1802,14 @@ export async function createCommercialDocumentWithUser(
       }
 
       type LinkedSourceLine = {
+        id: string;
         productId: string | null;
         description: string;
         quantity: string | number;
         unitPrice: string | number;
         unitCost: string | number;
         discountAmount: string | number;
+        fxUnitPrice?: string | null;
       };
       let linkedSource: {
         id: string;
@@ -1840,12 +1862,14 @@ export async function createCommercialDocumentWithUser(
         linkedSource = src;
         linkedSourceLines = await db()
           .select({
+            id: businessDocumentLines.id,
             productId: businessDocumentLines.productId,
             description: businessDocumentLines.description,
             quantity: businessDocumentLines.quantity,
             unitPrice: businessDocumentLines.unitPrice,
             unitCost: businessDocumentLines.unitCost,
             discountAmount: businessDocumentLines.discountAmount,
+            fxUnitPrice: businessDocumentLines.fxUnitPrice,
           })
           .from(businessDocumentLines)
           .where(
@@ -1854,6 +1878,8 @@ export async function createCommercialDocumentWithUser(
               isNull(businessDocumentLines.voidedAt),
             ),
           );
+        // The saved LKR price is rounded; the price at the rate is what the line was worked out from.
+        if (fx) linkedSourceLines = linkedSourceLines.map((l) => (l.fxUnitPrice ? { ...l, unitPrice: Number(l.fxUnitPrice) * Number(fx.rate) } : l));
         linkedPrior = await loadPriorReturnsForSource(
           user.tenantId,
           src.id,
@@ -2187,6 +2213,13 @@ export async function createCommercialDocumentWithUser(
         status = 'pending_approval';
       }
 
+      const spread = earnedDocument(parsed.documentType) ? await deferredSettings(user.tenantId) : null;
+      const earned = enriched.map((l) =>
+        spread ? earnOverOf({ productType: l.productType, earnOver: l.earnOver, productMonths: l.productMonths, net: l.lineTotal, description: l.description }, { documentType: parsed.documentType, issueDate: parsed.issueDate, method: spread.method }) : null,
+      );
+      let deferralAccount: { id: string; code: string } | null = null;
+      let creditParts: CreditPart[] = [];
+      let entryLines: { accountCode: string; side: string; amount: number; departmentId?: string | null }[] = [];
       let transactionId: string | null = null;
       let loyaltyCfg: LoyaltySettings | undefined;
       let loyaltyRedeem: RedeemPlan | null = null;
@@ -2292,6 +2325,11 @@ export async function createCommercialDocumentWithUser(
           inventoryAccountCode: l.inventoryAccountCode,
           departmentId: l.departmentId,
         }));
+        // A line earned over time credits the promise to the customer, not income yet.
+        if (earned.some(Boolean)) {
+          deferralAccount = await ensureDeferralAccount(user.tenantId);
+          for (const [i, l] of saleLines.entries()) if (earned[i]) l.revenueAccountCode = deferralAccount.code;
+        }
         for (const l of saleLines) {
           if (!l.returnAccountCode) continue;
           const account =
@@ -2391,6 +2429,22 @@ export async function createCommercialDocumentWithUser(
             }
           }
           postingLines = built.lines;
+          // What was billed up front and never earned comes off the promise first (docs/DEFERRED_REVENUE_DESIGN.md section 4).
+          if (linkedSource?.documentType === 'sales_invoice') {
+            const before = (key: string) => linkedPrior.priorReturnLines.filter((l) => lineMatchKey(l.productId, l.description) === key).reduce((t, l) => t + l.quantity, 0);
+            const debits = new Map(postingLines.filter((l) => l.accountCode === '4100' && l.side === 'debit').map((l) => [l.departmentId ?? '', l.amount]));
+            creditParts = await planCredit(user.tenantId, {
+              sourceDocumentId: linkedSource.id,
+              issueDate: parsed.issueDate,
+              lines: enriched.filter((l) => l.productId || !l.accountCode || l.accountCode === '4100').map((l) => ({ key: lineMatchKey(l.productId, l.description), quantity: l.quantity, net: l.lineTotal, departmentId: l.departmentId })),
+              sold: linkedSourceLines.map((l) => {
+                const key = lineMatchKey(l.productId, l.description);
+                return { documentLineId: l.id, key, quantity: Number(l.quantity), returnedBefore: before(key) };
+              }),
+              debits,
+            });
+            postingLines = takeFromPromise(postingLines, creditParts);
+          }
           accountingType = 'sales_return';
           direction = 'money_out';
           paymentAccountCode = parsed.paymentAccountCode ?? '1300';
@@ -2650,6 +2704,7 @@ export async function createCommercialDocumentWithUser(
           });
           transactionId = posted.transactionId;
           postedAt = new Date();
+          entryLines = postingLines;
         }
       }
 
@@ -2682,7 +2737,8 @@ export async function createCommercialDocumentWithUser(
           parsed.documentType === 'goods_receipt'
             ? '0'
             : docTotal.toFixed(2),
-        currency: 'LKR',
+        currency: fx?.currency ?? 'LKR',
+        ...(fx ? foreignHeader(fx, { lines: enriched, headerDiscount, vat: docTaxTotal, total: docTotal }) : { fxRate: null, fxTotal: null, fxTax: null, fxDiscount: null, fxCharges: null }),
         notes: parsed.notes ?? null,
         saleChannel,
         invoiceKind,
@@ -2773,7 +2829,8 @@ export async function createCommercialDocumentWithUser(
         quantity: number;
       }[] = [];
 
-      for (const line of enriched) {
+      const scheduled: Parameters<typeof recordSchedules>[1]['lines'] = [];
+      for (const [lineIndex, line] of enriched.entries()) {
         let accountId: string | null = null;
         const code = line.accountCode || (isSales ? '4000' : '6800');
         try {
@@ -2802,8 +2859,17 @@ export async function createCommercialDocumentWithUser(
                 : '0',
             discountAmount: line.discountAmount.toFixed(2),
             lineTotal: line.lineTotal.toFixed(2),
+            fxUnitPrice: fx ? foreignPrice(fx, line).toFixed(4) : null,
+            fxDiscount: fx ? (line.fxDiscount ?? line.discountAmount / Number(fx.rate)).toFixed(2) : null,
+            earnFirstMonth: earned[lineIndex]?.firstMonth ?? null,
+            earnMonths: earned[lineIndex]?.months ?? null,
+            earnMethod: earned[lineIndex]?.method ?? null,
           })
           .returning({ id: businessDocumentLines.id });
+        const earnOver = earned[lineIndex];
+        if (earnOver && deferralAccount) {
+          scheduled.push({ documentLineId: docLine.id, earnOver, incomeCode: line.revenueAccountCode, departmentId: line.departmentId ?? parsed.departmentId ?? null, entryDepartmentId: line.departmentId ?? null, net: line.lineTotal });
+        }
         insertedRentalLines.push({
           documentLineId: docLine.id,
           productId: line.productId ?? null,
@@ -2985,6 +3051,14 @@ export async function createCommercialDocumentWithUser(
           );
       }
 
+      // Income earned over time: its schedules, and what a credit note takes back, belong to this same transaction (guard G21, CG-A14).
+      if (transactionId && deferralAccount && scheduled.length) {
+        await recordSchedules({ tenantId: user.tenantId, userId: user.id }, { documentId: document.id, partyId: party.id, account: deferralAccount, entry: entryLines, lines: scheduled });
+      }
+      if (transactionId && creditParts.length) {
+        await recordCredit({ tenantId: user.tenantId, userId: user.id }, { parts: creditParts, issueDate: parsed.issueDate, transactionId, creditDocumentId: document.id });
+      }
+
       // Loyalty points (docs/LOYALTY_POINTS_DESIGN.md): written in this transaction, after the document they name.
       if (!asDraft && transactionId && (loyaltyRedeem || parsed.documentType === 'pos_sale' || loyaltyReturn)) {
         const loyaltyCtx = {
@@ -3077,6 +3151,7 @@ export async function createCommercialDocumentWithUser(
               })
               .where(eq(businessDocuments.id, document.id));
 
+            const owed = fx ? await openForeign(user.tenantId, src.id) : null;
             // Settles the source document too.
             await allocate({
               tenantId: user.tenantId,
@@ -3085,9 +3160,11 @@ export async function createCommercialDocumentWithUser(
               invoiceTransactionId: src.transactionId,
               amount: applyAmt.toFixed(2),
             });
+            if (owed) await recordForeignCredit({ tenantId: user.tenantId, userId: user.id }, owed, { transactionId, amount: applyAmt });
           }
         }
       }
+      if (fx && !fx.source && transactionId) await saveRate({ tenantId: user.tenantId, userId: user.id }, { currency: fx.currency, date: parsed.issueDate, rate: fx.rate }, { keep: true });
 
       // A posted entry already wrote this row.
       if (!transactionId) {
@@ -3192,6 +3269,13 @@ export async function createCommercialDocumentFromForm(
       discountValue,
       sku: String(formData.get(`line_${i}_sku`) ?? '').trim() || undefined,
       accountCode: String(formData.get(`line_${i}_accountCode`) ?? '') || undefined,
+      // The form says how the line is earned only when it shows the switch; otherwise the product decides.
+      earnOver:
+        formData.get(`line_${i}_earnAsked`) !== '1'
+          ? undefined
+          : formData.get(`line_${i}_earnOver`) === '1'
+            ? { firstMonth: String(formData.get(`line_${i}_earnFirst`) ?? ''), months: Number(formData.get(`line_${i}_earnMonths`)) || 0, method: formData.get(`line_${i}_earnMethod`) === 'by_day' ? ('by_day' as const) : ('by_month' as const) }
+            : null,
       departmentId: String(formData.get(`line_${i}_departmentId`) ?? '') || null,
     });
   }
@@ -3278,6 +3362,8 @@ export async function createCommercialDocumentFromForm(
     documentType,
     partyName,
     partyId: selectedPartyId,
+    currency: String(formData.get('currency') ?? '') || undefined,
+    fxRate: String(formData.get('fxRate') ?? '') || undefined,
     issueDate: String(formData.get('issueDate') ?? sriLankaToday()),
     dueDate: String(formData.get('dueDate') ?? ''),
     deliveryDate: String(formData.get('deliveryDate') ?? ''),
@@ -3641,10 +3727,14 @@ export async function convertDocument(
         }
       }
 
-      const departmentOf = new Map(sourceLines.map((l) => [lineKey(l.productId, l.description), l.departmentId]));
+      const sourceOf = new Map(sourceLines.map((l) => [lineKey(l.productId, l.description), l]));
       convertLines = convertLines
         .filter((l) => l.quantity > 0)
-        .map((l) => ({ ...l, departmentId: departmentOf.get(lineKey(l.productId ?? null, l.description)) }));
+        .map((l) => {
+          const from = sourceOf.get(lineKey(l.productId ?? null, l.description));
+          const earnOver = from?.earnMonths && from.earnFirstMonth ? { firstMonth: from.earnFirstMonth, months: from.earnMonths, method: from.earnMethod === 'by_day' ? ('by_day' as const) : ('by_month' as const) } : undefined;
+          return { ...l, departmentId: from?.departmentId, earnOver };
+        });
       if (convertLines.length === 0) throw new Error('No remaining quantity to convert.');
 
       if (source.documentType === 'purchase_order') {
@@ -4125,6 +4215,8 @@ export interface CommercialDocDetail {
   paidAmount: number;
   balanceDue: number;
   currency: string;
+  /** What was entered in the document's own currency; null for LKR. */
+  fx: DocumentFx | null;
   notes: string | null;
   paymentMode: string | null;
   supplierInvoiceNumber: string | null;
@@ -4154,6 +4246,10 @@ export interface CommercialDocDetail {
     sku: string | null;
     productClass: string | null;
     departmentId: string | null;
+    /** Billed now and earned over these months. */
+    fxUnitPrice: number | null;
+    fxDiscount: number | null;
+    earn: { on: true; first: string; months: string; method: 'by_month' | 'by_day' } | null;
   }[];
 }
 
@@ -4240,6 +4336,7 @@ export async function getCommercialDocument(id: string): Promise<CommercialDocDe
       paidAmount: Number(doc.paidAmount ?? 0),
       balanceDue: Number(doc.balanceDue),
       currency: doc.currency,
+      fx: documentFx(doc),
       notes: doc.notes,
       paymentMode: doc.paymentMode,
       supplierInvoiceNumber: doc.supplierInvoiceNumber ?? null,
@@ -4271,6 +4368,9 @@ export async function getCommercialDocument(id: string): Promise<CommercialDocDe
           sku: l.lineRef || product?.sku || null,
           productClass: product?.productType ?? null,
           departmentId: l.departmentId,
+          fxUnitPrice: l.fxUnitPrice != null ? Number(l.fxUnitPrice) : null,
+          fxDiscount: l.fxDiscount != null ? Number(l.fxDiscount) : null,
+          earn: l.earnFirstMonth && l.earnMonths ? { on: true as const, first: l.earnFirstMonth, months: String(l.earnMonths), method: l.earnMethod === 'by_day' ? ('by_day' as const) : ('by_month' as const) } : null,
         };
       }),
     };
@@ -4291,7 +4391,20 @@ export type OpenApBill = {
   total: number;
   balanceDue: number;
   status: string;
+  /** What it still owes in its own currency. */
+  fx?: FxOpen;
 };
+
+/** Open invoices or bills with what a foreign one still owes in its own currency. */
+async function withForeignBalances<T extends OpenApBill>(tenantId: string, rows: T[]): Promise<T[]> {
+  const open = await openForeignMany(tenantId, rows.map((r) => r.id));
+  if (!open.length) return rows;
+  const rates = await lastRates(tenantId);
+  return rows.map((r) => {
+    const o = open.find((x) => x.id === r.id);
+    return o ? { ...r, fx: { currency: o.currency, open: o.open.foreign / 100, rate: o.rate, last: rates[o.currency]?.rate ?? null } } : r;
+  });
+}
 
 /** `partyId` is the customer after merging duplicates; only the open invoice list fills it. */
 export type OpenArInvoice = OpenApBill & { partyId?: string | null };
@@ -4325,7 +4438,7 @@ export async function listOpenApBills(): Promise<OpenApBill[]> {
       )
       .orderBy(desc(businessDocuments.issueDate));
 
-    return rows.map((r) => ({
+    return withForeignBalances(user.tenantId, rows.map((r) => ({
       id: r.id,
       documentType: r.documentType,
       documentNumber: r.documentNumber,
@@ -4335,7 +4448,7 @@ export async function listOpenApBills(): Promise<OpenApBill[]> {
       total: Number(r.total),
       balanceDue: Number(r.balanceDue),
       status: r.status,
-    }));
+    })));
   });
 }
 
@@ -4430,7 +4543,7 @@ export async function listOpenArInvoices(): Promise<OpenArInvoice[]> {
       )
       .orderBy(desc(businessDocuments.issueDate));
 
-    return rows.map((r) => ({
+    return withForeignBalances(user.tenantId, rows.map((r) => ({
       id: r.id,
       documentType: r.documentType,
       documentNumber: r.documentNumber,
@@ -4441,7 +4554,7 @@ export async function listOpenArInvoices(): Promise<OpenArInvoice[]> {
       total: Number(r.total),
       balanceDue: Number(r.balanceDue),
       status: r.status,
-    }));
+    })));
   });
 }
 

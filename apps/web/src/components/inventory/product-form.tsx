@@ -9,6 +9,7 @@ import { createProductFromForm, updateProductFromForm, type ProductRow } from '@
 import { submitRetainingFields } from '@/components/module/document-lines-editor';
 import { createProductCategory, type ProductCategoryRow } from '@/app/actions/product-categories';
 import { Button } from '@/components/ui/bookone-ui';
+import { TextField } from '@/components/ui/text-field';
 import { DateField } from '@/components/ui/date-field';
 import { RichTextEditor, RichTextPopup } from '@/components/ui/rich-text-editor';
 import { categoryOptionLabel } from '@/lib/product-category-display';
@@ -412,6 +413,9 @@ export function ProductForm({
               <label>{isRental ? 'Hire rate *' : 'Sell price *'}</label>
               <input className="input" name="sellPrice" inputMode="decimal" defaultValue={product?.sellPrice ?? 0} />
             </div>
+            {!isPhysical && !isRental ? (
+              <TextField id="product-earn-over" name="earnOverMonths" label="Earned over (months)" inputMode="numeric" defaultValue={product?.earnOverMonths ?? ''} placeholder="At once" help="For a service billed up front, such as 12 for a year of support." />
+            ) : null}
             {isRental ? (
               <>
                 <div className="field">

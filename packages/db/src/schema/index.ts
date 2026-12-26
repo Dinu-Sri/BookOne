@@ -128,3 +128,5 @@ export {
   goldenKeySignoffs,
 } from './review';
 export { settlementChannels, settlementBatches, settlementBatchLines } from './settlements';
+export { deferredRevenueSchedules, deferredRevenueReleases } from './deferred-revenue';
+export { fxSettings, fxRates, fxSettlements, fxRevaluations, fxRevaluationLines } from './foreign-currency';

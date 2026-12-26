@@ -100,6 +100,8 @@ const productInputSchema = z.object({
   depositAmount: z.number().min(0).optional().nullable(),
   replacementPrice: z.number().min(0).optional().nullable(),
   tracksSerials: z.boolean().optional().default(false),
+  /** A service billed up front and earned over these months. Left out: unchanged. */
+  earnOverMonths: z.number().int().min(2, 'Enter 2 to 120 months, or leave it empty.').max(120, 'Enter 2 to 120 months, or leave it empty.').nullable().optional(),
 });
 
 export type ProductInput = z.infer<typeof productInputSchema>;
@@ -126,6 +128,7 @@ export interface ProductRow {
   sellable: boolean;
   purchasable: boolean;
   taxStatus: string;
+  earnOverMonths: number | null;
   reorderLevel: number | null;
   reorderQty: number | null;
   revenueAccountCode: string;
@@ -340,6 +343,7 @@ function mapProduct(
     turnaroundHours: row.turnaroundHours != null && row.turnaroundHours !== '' ? Number(row.turnaroundHours) : null,
     depositAmount: row.depositAmount != null ? Number(row.depositAmount) : null,
     replacementPrice: row.replacementPrice != null ? Number(row.replacementPrice) : null,
+    earnOverMonths: row.earnOverMonths != null ? Number(row.earnOverMonths) : null,
   };
 }
 
@@ -858,6 +862,7 @@ function formToProductInput(formData: FormData): ProductInput {
       ? Number(String(formData.get('replacementPrice')).replace(/[^0-9.-]/g, ''))
       : null,
     tracksSerials: formData.get('tracksSerials') === 'on' || formData.get('tracksSerials') === '1',
+    earnOverMonths: formData.has('earnOverMonths') ? Math.round(Number(String(formData.get('earnOverMonths')).replace(/[^0-9.]/g, ''))) || null : undefined,
   };
 }
 
@@ -898,6 +903,7 @@ function toProductValues(tenantId: string, parsed: ProductInput) {
     replacementPrice:
       type === 'rental' && parsed.replacementPrice != null ? parsed.replacementPrice.toFixed(2) : null,
     tracksSerials: type === 'rental' && parsed.tracksSerials ? '1' : '0',
+    earnOverMonths: type === 'physical' ? null : parsed.earnOverMonths,
     updatedAt: new Date(),
   };
 }

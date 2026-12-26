@@ -5,6 +5,7 @@ import { listActiveDiscounts } from '@/app/actions/commercial-docs';
 import { getDocumentFormOptions } from '@/app/actions/documents';
 import { listPartyOptions } from '@/app/actions/parties';
 import { getSalesSettings } from '@/app/actions/sales-settings';
+import { foreignCurrencyFormInfo } from '@/app/actions/foreign-currency';
 import { getPurchaseSettings } from '@/app/actions/purchase-settings';
 import { getCompanySettingsData } from '@/app/actions/company-settings';
 import { getInputVatFormInfo, type InputVatFormInfo } from '@/app/actions/input-vat';
@@ -20,7 +21,7 @@ export async function requireTenant() {
 }
 
 export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'customer') {
-  const [products, discounts, options, partyOptions, salesSettings, purchaseSettings, company, inputVat] =
+  const [products, discounts, options, partyOptions, salesSettings, purchaseSettings, company, fx, inputVat] =
     await Promise.all([
       listProducts().catch(() => []),
       listActiveDiscounts().catch(() => []),
@@ -49,6 +50,7 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
         defaultExpenseAccount: '6800',
       })),
       getCompanySettingsData().catch(() => null),
+      foreignCurrencyFormInfo().catch(() => null),
       partyRole === 'vendor'
         ? getInputVatFormInfo().catch((): InputVatFormInfo => ({ enabled: false, ratio: null, ratioProblem: null }))
         : Promise.resolve<InputVatFormInfo>({ enabled: false, ratio: null, ratioProblem: null }),
@@ -65,9 +67,11 @@ export async function loadSalesFormData(partyRole: 'customer' | 'vendor' = 'cust
       imageUrl: p.imageUrl ?? null,
       taxStatus: p.taxStatus,
       productType: p.productType,
+      earnOverMonths: p.earnOverMonths,
       kitComponents: p.kitComponents,
     })),
     discounts,
+    fx,
     paymentAccounts: options.paymentAccounts,
     expenseAccounts: options.expenseAccounts,
     revenueAccounts: options.revenueAccounts,

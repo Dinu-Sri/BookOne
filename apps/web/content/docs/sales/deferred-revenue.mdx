@@ -1,0 +1,54 @@
+---
+title: Deferred revenue
+description: Bill a service for many months now and earn the income month by month.
+---
+
+# Deferred revenue
+
+Some invoices are for work you do later: a year of support, a subscription, a year of hosting. The customer owes the whole invoice now and VAT is due now, but the income is earned month by month (SLFRS 15). BookOne keeps the part you have not earned in **2420 Deferred revenue** and moves one month to income at each month end.
+
+## On the invoice
+
+1. Add the service as a line.
+2. Open **Income earned over time** and switch it on for that line.
+3. Choose the **first month** and the number of **months**.
+4. Post the invoice.
+
+If you sell the same service often, set **Earned over (months)** on the product. New invoice lines then start with it, and you can still change them. Goods from stock cannot be earned over time.
+
+## At month end
+
+Open **Sales → Deferred revenue**. The **Release** tab shows the next month and each invoice in it. Choose **Release** when the month has ended. Months go in order, and a month cannot be closed before its revenue is released.
+
+To have BookOne do it, open **Company → Sales settings → Income earned over time** and choose **By itself**. It runs on the first day of the next month.
+
+## What it posts
+
+A year of support for LKR 360,000 + 18 % VAT:
+
+| When | Debit | Credit |
+|---|---|---|
+| Invoice | 1300 Accounts receivable 424,800 | 2420 Deferred revenue 360,000; 2200 VAT payable 64,800 |
+| Each month end | 2420 Deferred revenue 30,000 | Your income account 30,000 |
+| Credit note after 3 months, for the other 9 | 2420 Deferred revenue 270,000; 2200 VAT payable 48,600 | 1300 Accounts receivable 318,600 |
+
+The last month takes the cents, so the total always adds up to the invoice.
+
+## If something changes
+
+- **The customer stops early:** make a credit note from the invoice. It takes back the months not earned yet first. Release the months that have ended before you do.
+- **A release was wrong:** choose **Undo** beside the newest release. BookOne posts the opposite entry and you can release the month again.
+- **The months were wrong:** while nothing is released, undo the invoice and enter it again. After a release, make a credit note and a new invoice.
+
+## Settings
+
+Under **Company → Sales settings → Income earned over time**:
+
+| Setting | Choices |
+|---|---|
+| Move earned income each month | When a person releases it (the usual way), or by itself |
+| Spread new lines | Equal months, or by the days in each month |
+| A credit note takes back | What is not earned yet first, or a share of both parts |
+| Account code | The liability account; empty means 2420 |
+
+Ask your accountant which spread your company uses.

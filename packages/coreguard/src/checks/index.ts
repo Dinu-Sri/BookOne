@@ -34,6 +34,11 @@ import { CG_A16 } from './subledgers/CG-A16';
 import { CG_A17 } from './subledgers/CG-A17';
 import { CG_A18 } from './subledgers/CG-A18';
 import { CG_A19 } from './subledgers/CG-A19';
+import { CG_A14 } from './subledgers/CG-A14';
+import { CG_A15 } from './subledgers/CG-A15';
+import { CG_A20 } from './subledgers/CG-A20';
+import { CG_A21 } from './subledgers/CG-A21';
+import { CG_A22 } from './subledgers/CG-A22';
 import { CG_I01 } from './inventory/CG-I01';
 import { CG_I02 } from './inventory/CG-I02';
 import { CG_I06 } from './inventory/CG-I06';
@@ -121,6 +126,11 @@ export const ALL_CHECKS: readonly CheckDefinition[] = [
   CG_A17,
   CG_A18,
   CG_A19,
+  CG_A14,
+  CG_A15,
+  CG_A20,
+  CG_A21,
+  CG_A22,
   CG_I01,
   CG_I02,
   CG_I06,

@@ -77,6 +77,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
         <div className="workspace party-workspace">
           <InvoiceDocumentForm
             products={form.products}
+            fx={form.fx}
             partyOptions={form.partyOptions}
             settings={settings}
             openOrders={orders}
@@ -97,8 +98,9 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
               notes: doc.notes,
               brandId: doc.brandId,
               locationId: doc.locationId,
-              headerDiscount: doc.discountTotal,
-              lines: doc.lines,
+              headerDiscount: doc.fx ? doc.fx.discount : doc.discountTotal,
+              fx: doc.fx ? { currency: doc.currency, rate: doc.fx.rate } : null,
+              lines: doc.fx ? doc.lines.map((l) => ({ ...l, unitPrice: l.fxUnitPrice ?? l.unitPrice, discountAmount: l.fxDiscount ?? l.discountAmount })) : doc.lines,
             }}
           />
         </div>

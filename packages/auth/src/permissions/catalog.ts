@@ -297,6 +297,8 @@ export function screenKeyFromHref(href: string): string | null {
   if (path.startsWith('/cashbook/recon')) return 'accounting.reconciliation';
   // Cheques and customer debit notes are part of receiving payments.
   if (path.startsWith('/sales/cheques') || path.startsWith('/sales/debit-notes')) return 'sales.payments';
+  // Releasing revenue and valuing foreign money are month-end work, like closing a month.
+  if (path.startsWith('/sales/deferred-revenue') || path.startsWith('/foreign-currency')) return 'accounting.accounts';
   // Withholding tax is kept when suppliers are paid and paid to the IRD from the same job (Tax menu from v2.66.0).
   if (path.startsWith('/tax/withholding') || path.startsWith('/purchase/withholding')) return 'purchase.payments';
   // Input VAT on shared costs is read with Purchases; the year-end adjustment also needs Sales settings.

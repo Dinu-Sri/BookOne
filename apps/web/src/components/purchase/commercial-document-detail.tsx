@@ -21,6 +21,7 @@ import {
 } from '@bookone/accounting';
 import { formatLKR } from '@/components/module/list-page';
 import { StatusBadge } from '@/components/ui/status-help';
+import { foreignLine, foreignMoney, foreignSubtotal } from '@/lib/document-currency';
 import { statusFamilyFromDocType } from '@/lib/status-guide';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button, Card } from '@/components/ui/bookone-ui';
@@ -44,6 +45,12 @@ const TYPE_LABEL: Record<string, string> = {
   sales_return: 'Sales return',
   pos_sale: 'POS sale',
 };
+
+/** Income earned over time (Sales → Deferred revenue). */
+function EarnedOver({ earn, posted }: { earn: { first: string; months: string }; posted: boolean }) {
+  const text = `Earned over ${earn.months} months from ${new Date(`${earn.first}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+  return <div className="pay-sub">{posted ? <Link href="/sales/deferred-revenue#schedules">{text}</Link> : text}</div>;
+}
 
 export function CommercialDocumentDetail({
   doc,
@@ -116,6 +123,9 @@ export function CommercialDocumentDetail({
     doc.status !== 'fully_invoiced' &&
     doc.status !== 'paid';
   const isReturn = doc.documentType === 'sales_return' || doc.documentType === 'purchase_return';
+  // A credit note is worked out in LKR from its invoice, so its lines stay in LKR and only its worth is shown in the other currency.
+  const fx = isReturn ? null : doc.fx;
+  const own = (v: number) => foreignMoney(doc.currency, v);
   const breakdown = isReturn
     ? persistedDocumentBreakdown(doc.lines, doc.subtotal, doc.discountTotal, doc.taxTotal, doc.total)
     : null;
@@ -323,12 +333,18 @@ export function CommercialDocumentDetail({
             <div className="doc-totals" style={{ minWidth: 200 }}>
               <div className="doc-totals-row">
                 <span>Subtotal</span>
-                <strong>{formatLKR(displayedLineNetSubtotal(doc.subtotal, doc.discountTotal))}</strong>
+                <strong>{fx ? own(foreignSubtotal(fx)) : formatLKR(displayedLineNetSubtotal(doc.subtotal, doc.discountTotal))}</strong>
               </div>
               <div className="doc-totals-row">
                 <span>Discount</span>
-                <strong>{formatLKR(doc.discountTotal)}</strong>
+                <strong>{fx ? own(fx.discount) : formatLKR(doc.discountTotal)}</strong>
               </div>
+              {fx && fx.charges > 0 ? (
+                <div className="doc-totals-row">
+                  <span>Freight and other charges</span>
+                  <strong>{own(fx.charges)}</strong>
+                </div>
+              ) : null}
               {breakdown && breakdown.allocationAdjustment !== 0 ? (
                 <div className="doc-totals-row">
                   <span>Allocation adjustment</span>
@@ -338,13 +354,19 @@ export function CommercialDocumentDetail({
               {doc.taxTotal > 0 ? (
                 <div className="doc-totals-row">
                   <span>{isPurchaseDoc ? 'Input VAT' : 'VAT'}</span>
-                  <strong>{formatLKR(doc.taxTotal)}</strong>
+                  <strong>{fx ? own(fx.tax) : formatLKR(doc.taxTotal)}</strong>
                 </div>
               ) : null}
               <div className="doc-totals-row is-total">
                 <span>Total</span>
-                <strong>{formatLKR(doc.total)}</strong>
+                <strong>{fx ? own(fx.total) : formatLKR(doc.total)}</strong>
               </div>
+              {doc.fx ? (
+                <div className="doc-totals-row">
+                  <span>{isReturn ? `In ${doc.currency} at ${doc.fx.rate}` : `In LKR at ${doc.fx.rate}`}</span>
+                  <strong>{isReturn ? own(doc.fx.total) : formatLKR(doc.total)}</strong>
+                </div>
+              ) : null}
               <div className="doc-totals-row">
                 <span>Paid</span>
                 <strong>{formatLKR(doc.paidAmount)}</strong>
@@ -513,10 +535,13 @@ export function CommercialDocumentDetail({
                     ))
                   : doc.lines.map((l) => (
                       <tr key={l.id}>
-                        <td>{l.description}</td>
+                        <td>
+                          {l.description}
+                          {l.earn ? <EarnedOver earn={l.earn} posted={Boolean(doc.transactionId)} /> : null}
+                        </td>
                         <td>{l.quantity}</td>
-                        <td>{formatLKR(l.unitPrice)}</td>
-                        <td>{formatLKR(l.lineTotal)}</td>
+                        <td>{fx ? own(foreignLine(fx.rate, l).unitPrice) : formatLKR(l.unitPrice)}</td>
+                        <td>{fx ? own(foreignLine(fx.rate, l).amount) : formatLKR(l.lineTotal)}</td>
                       </tr>
                     ))}
                 {doc.lines.length === 0 ? (

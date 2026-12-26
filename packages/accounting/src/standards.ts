@@ -4,7 +4,7 @@ import { standardWords, type AccountingStandard, type StatementLayout } from './
  * Which standard or law each part of BookOne follows, in the words shown on the screens. One list, so the header of a screen, the
  * reports and Company → Accounting standard say the same. "text" says what BookOne does, not what the standard says.
  */
-export type StandardArea = 'statements' | 'cashflow' | 'inventory' | 'import' | 'assets' | 'loyalty' | 'vat' | 'withholding';
+export type StandardArea = 'statements' | 'cashflow' | 'inventory' | 'import' | 'assets' | 'loyalty' | 'deferred' | 'currency' | 'vat' | 'withholding';
 export type StandardNote = { area: string; short: string; full: string; text: string };
 
 const SMALLER = { short: 'SLFRS for Smaller Entities', full: 'Sri Lanka Financial Reporting Standard for Smaller Entities' };
@@ -37,6 +37,16 @@ const AREAS: Record<Exclude<StandardArea, 'statements'>, { area: string; text: s
     area: 'Loyalty points',
     text: 'Part of the sale is held back when points are earned, and becomes income when they are used or expire.',
     words: { slfrs: own('SLFRS 15', 'Revenue from Contracts with Customers'), slfrs_sme: sme(23, 'Revenue'), slfrs_smaller: SMALLER },
+  },
+  deferred: {
+    area: 'Income earned over time',
+    text: 'A service billed up front is a liability until it is given. Each month end moves that month to income.',
+    words: { slfrs: own('SLFRS 15', 'Revenue from Contracts with Customers'), slfrs_sme: sme(23, 'Revenue'), slfrs_smaller: SMALLER },
+  },
+  currency: {
+    area: 'Foreign currency',
+    text: 'An invoice or bill is entered at the rate of its day. What is unpaid is valued at the closing rate, and differences go to profit or loss.',
+    words: { slfrs: own('LKAS 21', 'The Effects of Changes in Foreign Exchange Rates'), slfrs_sme: sme(30, 'Foreign Currency Translation'), slfrs_smaller: SMALLER },
   },
   vat: {
     area: 'VAT',
@@ -80,6 +90,8 @@ export const SCREEN_STANDARD: Readonly<Record<string, StandardArea>> = {
   'Asset categories': 'assets',
   'Asset Settings': 'assets',
   'Loyalty points': 'loyalty',
+  'Deferred revenue': 'deferred',
+  'Foreign currency': 'currency',
   'Tax overview': 'vat',
   'VAT settings': 'vat',
   'Input VAT': 'vat',

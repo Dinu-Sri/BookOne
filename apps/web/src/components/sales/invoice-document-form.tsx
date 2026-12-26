@@ -25,7 +25,10 @@ import { Button } from '@/components/ui/bookone-ui';
 import { TextField } from '@/components/ui/text-field';
 import { IdempotencyField } from '@/components/ui/form-busy';
 import { DiscountPicker, type DiscountPick } from '@/components/sales/discount-picker';
+import type { FxFormInfo } from '@/app/actions/foreign-currency';
+import { BookTotalRow, useDocumentCurrency } from '@/components/module/currency-fields';
 import { ExemptGoodsNote } from '@/components/sales/exempt-goods-note';
+import { EarnOverSection } from '@/components/sales/earn-over-section';
 import { hydrateDraftLineState, vatOn } from '@bookone/accounting';
 
 type PartyOpt = { id: string; name: string; code: string | null };
@@ -52,6 +55,8 @@ type DraftInvoice = {
   locationId: string | null;
   departmentId?: string | null;
   headerDiscount: number;
+  /** Then the prices and the discount are in this currency. */
+  fx?: { currency: string; rate: string } | null;
   lines: {
     id: string;
     productId: string | null;
@@ -63,6 +68,7 @@ type DraftInvoice = {
     sku?: string | null;
     productClass?: string | null;
     departmentId?: string | null;
+    earn?: DocLineState['earn'] | null;
   }[];
 };
 
@@ -76,6 +82,7 @@ export function InvoiceDocumentForm({
   discounts = [],
   draft,
   next,
+  fx = null,
 }: {
   products: ProductPick[];
   partyOptions: PartyOpt[];
@@ -84,18 +91,22 @@ export function InvoiceDocumentForm({
     defaultInvoiceKind: string;
     vatRegistered: boolean;
     vatRatePercent: number;
+    deferredMethod: 'by_month' | 'by_day';
   };
   openOrders: OrderOpt[];
   brands?: BrandOption[];
   locations?: LocationOption[];
   discounts?: DiscountPick[];
   draft?: DraftInvoice;
+  /** Null while the company has not switched on foreign currency. */
+  fx?: FxFormInfo;
   /** Carried over from the past invoice that was just posted with “Post and add next”. */
   next?: { date: string; brandId: string; locationId: string; invoiceKind: string; paymentMode: string; posted: string };
 }) {
   const [lines, setLines] = useState<DocLineState[]>(() =>
-    draft ? draft.lines.map((l) => ({ ...hydrateDraftLineState(l), departmentId: l.departmentId ?? undefined })) : [],
+    draft ? draft.lines.map((l) => ({ ...hydrateDraftLineState(l), departmentId: l.departmentId ?? undefined, earn: l.earn ?? undefined })) : [],
   );
+  const { currency, field: currencyField } = useDocumentCurrency(fx, lines, setLines, draft?.fx);
   const [catalog, setCatalog] = useState(initialProducts);
   const [detailsCollapsed, setDetailsCollapsed] = useState(false);
   const [pinDetailsExpanded, setPinDetailsExpanded] = useState(false);
@@ -403,6 +414,7 @@ export function InvoiceDocumentForm({
             defaultDepartmentId={loadedDepartmentId}
           />
           <EventHireFields visible={showHireFields} />
+          {currencyField}
           <div className="field">
             <label>Mode of payment</label>
             <select className="input" name="paymentMode" defaultValue={draft?.paymentMode || next?.paymentMode || 'Credit'}>
@@ -451,12 +463,14 @@ export function InvoiceDocumentForm({
           products={catalog}
           lines={lines}
           onChange={setLines}
+          currency={currency}
           onSearchActive={handleSearchActive}
           onCatalogProduct={(p) =>
             setCatalog((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev]))
           }
         />
         <ExemptGoodsNote invoiceKind={invoiceKind} lines={lines} products={catalog} />
+        <EarnOverSection lines={lines} products={catalog} issueDate={issueDate} method={settings.deferredMethod} onChange={setLines} />
 
         <div className="doc-form-bottom">
           <div className="field" style={{ margin: 0 }}>
@@ -473,29 +487,30 @@ export function InvoiceDocumentForm({
               onHeaderDiscount={setHeaderDiscount}
               onHeaderDiscountType={setHeaderDiscountType}
               amountLabel="Invoice discount"
+              currency={currency.code}
             />
           </div>
           <div className="doc-totals">
             <div className="doc-totals-row">
               <span>Subtotal</span>
-              <strong>LKR {money(computed.subtotal)}</strong>
+              <strong>{currency.code} {money(computed.subtotal)}</strong>
             </div>
             {computed.discountAmt > 0 ? (
               <div className="doc-totals-row">
                 <span>Discount</span>
-                <strong>− LKR {money(computed.discountAmt)}</strong>
+                <strong>− {currency.code} {money(computed.discountAmt)}</strong>
               </div>
             ) : null}
             <div className="doc-totals-row is-total">
               <span>Total (ex-VAT)</span>
-              <strong>LKR {money(computed.total)}</strong>
+              <strong>{currency.code} {money(computed.total)}</strong>
             </div>
             {showTaxFields && settings.vatRegistered ? (
               <>
                 <div className="doc-totals-row">
                   <span>VAT ({settings.vatRatePercent}%)</span>
                   <strong>
-                    LKR{' '}
+                    {currency.code}{' '}
                     {money(
                       vatOn(computed.total, settings.vatRatePercent),
                     )}
@@ -504,7 +519,7 @@ export function InvoiceDocumentForm({
                 <div className="doc-totals-row is-total">
                   <span>Total</span>
                   <strong>
-                    LKR{' '}
+                    {currency.code}{' '}
                     {money(
                       Math.round(
                         (computed.total +
@@ -516,6 +531,7 @@ export function InvoiceDocumentForm({
                 </div>
               </>
             ) : null}
+            <BookTotalRow currency={currency} total={computed.total + (showTaxFields && settings.vatRegistered ? vatOn(computed.total, settings.vatRatePercent) : 0)} />
           </div>
         </div>
       </div>

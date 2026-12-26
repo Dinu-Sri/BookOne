@@ -4,7 +4,7 @@ const baseURL = process.env.AUTH_URL ?? 'http://127.0.0.1:3000';
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: [/coreguard-(custom-bank|bank-recon|commerce)\.spec\.ts/, /coreguard-(health|third-party|partner-payouts|partner-slice-3b|access-grants|support|resellers|reseller-daily|marketplace|server|shop-money|departments|department-moves|accounting-standard|reports-by-part|sri-lanka-day)\.spec\.ts/],
+  testMatch: [/coreguard-(custom-bank|bank-recon|commerce)\.spec\.ts/, /coreguard-(health|third-party|partner-payouts|partner-slice-3b|access-grants|support|resellers|reseller-daily|marketplace|server|shop-money|deferred-and-currency|departments|department-moves|accounting-standard|reports-by-part|sri-lanka-day)\.spec\.ts/],
   timeout: 180_000,
   fullyParallel: false,
   workers: 1,

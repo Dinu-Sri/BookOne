@@ -39,6 +39,8 @@ import {
   type BrandOption,
   type LocationOption,
 } from '@/components/module/brand-location-fields';
+import type { FxFormInfo } from '@/app/actions/foreign-currency';
+import { BookTotalRow, useDocumentCurrency } from '@/components/module/currency-fields';
 import { PartyNameFields } from '@/components/module/party-name-fields';
 import { PurchaseReturnBillPicker } from '@/components/purchase/purchase-return-bill-picker';
 import { Button, Card } from '@/components/ui/bookone-ui';
@@ -215,6 +217,7 @@ export function CommercialDocNewForm({
   brands,
   locations,
   inputVat,
+  fx = null,
 }: {
   backHref: string;
   backLabel: string;
@@ -268,8 +271,11 @@ export function CommercialDocNewForm({
   locations?: LocationOption[];
   /** Input VAT apportionment: when on, the bill must say what its VAT is for. */
   inputVat?: InputVatFormInfo;
+  /** The currency field of a supplier bill; null while foreign currency is off. */
+  fx?: FxFormInfo;
 }) {
   const [lines, setLines] = useState<DocLineState[]>(initialLines ?? []);
+  const { currency, field: currencyField } = useDocumentCurrency(fx, lines, setLines);
   const [inputVatUse, setInputVatUse] = useState<InputVatUse>('');
   const [catalog, setCatalog] = useState<ProductPick[]>(initialProducts);
   const [detailsCollapsed, setDetailsCollapsed] = useState(false);
@@ -544,6 +550,7 @@ export function CommercialDocNewForm({
               <input className="input" name="dueDate" type="date" />
             </div>
             <BrandLocationFields brands={brands} locations={locations} />
+            {currencyField}
             {showPurchaseExtras ? (
               <>
                 <div className="field">
@@ -596,10 +603,12 @@ export function CommercialDocNewForm({
                     <span className="field-help">On a tax invoice, VAT is added to freight and other charges as to the goods.</span>
                   ) : null}
                 </div>
-                <div className="field">
-                  <label>Customs duty</label>
-                  <input className="input" name="dutyAmount" inputMode="decimal" placeholder="0" />
-                </div>
+                {currency.code === 'LKR' ? (
+                  <div className="field">
+                    <label>Customs duty</label>
+                    <input className="input" name="dutyAmount" inputMode="decimal" placeholder="0" />
+                  </div>
+                ) : null}
                 <div className="field">
                   <label>Other charges</label>
                   <input className="input" name="otherCharges" inputMode="decimal" placeholder="0" />
@@ -657,7 +666,7 @@ export function CommercialDocNewForm({
                   style={{ maxWidth: 90 }}
                 >
                   <option value="percent">%</option>
-                  <option value="fixed">LKR</option>
+                  <option value="fixed">{currency.code}</option>
                 </select>
                 <input
                   className="input"
@@ -733,6 +742,7 @@ export function CommercialDocNewForm({
             lines={lines}
             onChange={setLines}
             sourcePricedLines={sourcePricedLines}
+            currency={currency}
             onSearchActive={handleSearchActive}
             onCatalogProduct={(p) =>
               setCatalog((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev]))
@@ -778,34 +788,35 @@ export function CommercialDocNewForm({
                 <>
                   <div className="doc-totals-row">
                     <span>Subtotal</span>
-                    <strong>LKR {money(computed.subtotal)}</strong>
+                    <strong>{currency.code} {money(computed.subtotal)}</strong>
                   </div>
                   <div className="doc-totals-row">
                     <span>Discount</span>
-                    <strong>LKR {money(computed.discountAmt)}</strong>
+                    <strong>{currency.code} {money(computed.discountAmt)}</strong>
                   </div>
                   {computed.postsVat && computed.vatAmount > 0 ? (
                     <div className="doc-totals-row">
                       <span>Input VAT ({formatVatPercent(computed.vatRate)}%)</span>
-                      <strong>LKR {money(computed.vatAmount)}</strong>
+                      <strong>{currency.code} {money(computed.vatAmount)}</strong>
                     </div>
                   ) : null}
                   {computed.informationalVat ? (
                     <>
                       <div className="doc-totals-row">
                         <span>Input VAT on bill ({formatVatPercent(computed.vatRate)}%)</span>
-                        <strong>LKR {money(computed.vatAmount)}</strong>
+                        <strong>{currency.code} {money(computed.vatAmount)}</strong>
                       </div>
                       <div className="doc-totals-row">
                         <span>Bill total after convert</span>
-                        <strong>LKR {money(Math.round((computed.subtotal - computed.discountAmt + computed.vatAmount) * 100) / 100)}</strong>
+                        <strong>{currency.code} {money(Math.round((computed.subtotal - computed.discountAmt + computed.vatAmount) * 100) / 100)}</strong>
                       </div>
                     </>
                   ) : null}
                   <div className="doc-totals-row is-total">
                     <span>{computed.postsVat ? 'Payable gross' : 'Total'}</span>
-                    <strong>LKR {money(computed.total)}</strong>
+                    <strong>{currency.code} {money(computed.total)}</strong>
                   </div>
+                  <BookTotalRow currency={currency} total={computed.total} />
                 </>
               )}
             </div>

@@ -102,4 +102,10 @@ export const FINANCIAL_SURFACE: readonly string[] = [
   'packages/db/src/schema/settlements.ts',
   'apps/web/src/lib/settlements.ts',
   'apps/web/src/app/actions/settlements.ts',
+  'packages/db/src/schema/deferred-revenue.ts',
+  'apps/web/src/lib/deferred-revenue.ts',
+  'apps/web/src/app/actions/deferred-revenue.ts',
+  'packages/db/src/schema/foreign-currency.ts',
+  'apps/web/src/lib/foreign-currency.ts',
+  'apps/web/src/app/actions/foreign-currency.ts',
 ];

@@ -3169,7 +3169,7 @@ textarea.input {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px 12px;
-  align-items: end;
+  align-items: start;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
@@ -14991,3 +14991,18 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
 /* Several sections in one form of a tab: flat, with a line between them, like .screen-tab-panel > .stack. */
 .screen-tab-panel > .site-sections > .ux-card { border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .screen-tab-panel > .site-sections > .ux-card + .ux-card, .screen-tab-panel > .site-sections + .ux-card, .screen-tab-panel > .site-sections ~ .ux-card { border-top: 1px solid var(--line); }
+
+/* Income earned over time on the invoice form (EarnOverSection). */
+.earn-over { margin: 12px 0; padding: 10px 14px; }
+.earn-over > p { margin: 6px 0 4px; }
+.earn-over-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.earn-over-line > .set-switch-label { flex: 1 1 240px; min-width: 0; min-height: 38px; overflow-wrap: anywhere; }
+.earn-over-line > .field { flex: 0 1 150px; margin: 0; }
+.earn-over-end { flex: 0 0 90px; min-height: 38px; display: flex; align-items: center; color: var(--ink-muted); font-size: 13px; }
+.fx-pay { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
+.fx-pay > label { display: grid; gap: 3px; font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+.fx-pay > label > .input { width: 110px; }
+.fx-pay > p { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--ink-muted); }
+.fx-loss, .fx-pay > p.fx-loss { color: var(--danger); }
+.fx-settings { display: grid; gap: 16px; justify-items: start; }
+.fx-settings > .field { width: min(320px, 100%); }

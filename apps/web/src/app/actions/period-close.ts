@@ -72,6 +72,13 @@ export async function closeMonth(period: string): Promise<{ ok: boolean; error?:
         const first = plan.earlier?.month ?? parsedPeriod;
         throw new Error(`Run depreciation for ${first} in Fixed assets first; then close ${parsedPeriod}.`);
       }
+      // And with the revenue it earned released (CG-A15).
+      const { monthName, releaseDue } = await import('@/lib/deferred-revenue');
+      const due = await releaseDue(user.tenantId, parsedPeriod);
+      if (due) throw new Error(`Release deferred revenue for ${monthName(due)} first (Sales → Deferred revenue); then close ${monthName(parsedPeriod)}.`);
+      // And with what is open in other currencies at its closing rate (CG-A22).
+      const { revaluationDue } = await import('@/lib/foreign-currency');
+      if (await revaluationDue(user.tenantId, parsedPeriod)) throw new Error(`Value what is open in other currencies at the end of ${monthName(parsedPeriod)} first (Accounting → Foreign currency); then close it.`);
       await db().transaction(async () => {
         const rows = (await db().execute(
           sql`SELECT coreguard.lock_period(${user.tenantId}::uuid, ${parsedPeriod}, ${user.id}::uuid, ${'Closed from Accounts → Closed months.'}) AS id`,

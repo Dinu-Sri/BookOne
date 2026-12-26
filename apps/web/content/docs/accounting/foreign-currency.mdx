@@ -1,0 +1,60 @@
+---
+title: Foreign currency
+description: Invoice and buy in USD or another currency, take payments, and value what is open at month end.
+---
+
+# Foreign currency
+
+Your books stay in LKR. An invoice or a bill can be in another currency, with the rate of its day. BookOne works out the exchange gain or loss when it is paid (LKAS 21).
+
+## Switch it on
+
+Open **Accounting → Foreign currency → Settings** and switch it on. Sales invoices, purchases and import purchases then have a **Currency** field.
+
+Choose how often what is unpaid is valued: **every month end** (the usual way), or **only at the financial year end**. Ask your accountant which one your company needs.
+
+## Invoice or bill in another currency
+
+1. Choose the **Currency**.
+2. Enter **LKR for 1 USD**. The last rate you used is filled in; change it to the rate of the day.
+3. Enter the prices in that currency. Prices from your product list are converted.
+
+The total in LKR is shown under the total, and both are printed. VAT is worked out on the LKR amounts.
+
+BookOne does not fetch rates. Use the source your company has chosen, such as your bank or the Central Bank.
+
+## Payments
+
+On **Receive Payments** and **Pay Vendors**, tick the invoice or bill, then enter the amount in its own currency and either:
+
+- the **rate** of the day, or
+- the **LKR in the bank**, when you know what the bank paid in or took out.
+
+The exchange gain or loss is shown before you save. You can pay a part; the last payment clears both currencies to the cent.
+
+## Month end
+
+Open the **Month end** tab, enter the closing rate of each currency and choose **Value**. BookOne posts the difference on the last day of the month and takes it back on the next day. A month cannot be closed before this is done. If you enter another invoice or payment for that month later, value it again; only the change is posted.
+
+## What it posts
+
+An invoice of USD 1,500 at 303.00, valued at 305.00 at month end, and paid at 301.00:
+
+| When | Debit | Credit |
+|---|---|---|
+| Invoice | 1300 Accounts receivable 454,500 | Income 454,500 |
+| Month end | 1305 Receivables - exchange revaluation 3,000 | 4600 Exchange gains and losses 3,000 |
+| First of the next month | 4600 Exchange gains and losses 3,000 | 1305 Receivables - exchange revaluation 3,000 |
+| Payment | Bank 451,500; 4600 Exchange gains and losses 3,000 | 1300 Accounts receivable 454,500 |
+
+Bills use **2105 Payables - exchange revaluation** at month end. The difference on a stock purchase goes to 4600 and never changes the cost of the goods.
+
+## Credit notes
+
+A credit note for a foreign invoice uses the invoice's own rate, so there is no gain or loss.
+
+## Not available yet
+
+Bank accounts kept in a foreign currency, advances and cheques in a foreign currency, the till, quotations and orders, and withholding tax on a bill in a foreign currency.
+
+An invoice or bill in another currency from before you started with BookOne is entered as an opening balance, in LKR.

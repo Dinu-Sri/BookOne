@@ -2,7 +2,7 @@
 export function paymentOperationFingerprint(input: {
   paymentDate: string;
   paymentAccountCode: string;
-  allocations: { documentId: string; amount: number }[];
+  allocations: { documentId: string; amount: number; fx?: unknown }[];
   /** Left out of the text when the customer paid, so that older keys still match. */
   paidBy?: unknown;
 }): string {
@@ -11,6 +11,8 @@ export function paymentOperationFingerprint(input: {
     .map((a) => ({
       documentId: String(a.documentId),
       amount: Number(a.amount).toFixed(2),
+      // Left out for LKR, so that older keys still match.
+      ...(a.fx ? { fx: a.fx } : {}),
     }))
     .sort((a, b) => a.documentId.localeCompare(b.documentId) || a.amount.localeCompare(b.amount));
   return JSON.stringify({

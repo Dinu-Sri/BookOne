@@ -72,6 +72,8 @@ export const STEP2_MIGRATIONS = [
   '122_server_measurements.sql',
   '123_settlements.sql',
   '124_shop_domains_and_cards.sql',
+  '125_deferred_revenue.sql',
+  '126_foreign_currency.sql',
 ];
 
 const TEST_PASSWORD = 'cg-test-only-not-a-secret';
@@ -153,6 +155,7 @@ export async function createHarness(suite: string, extraFixtures: readonly strin
     for (const file of extraFixtures) {
       await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures', file), 'utf8'));
     }
+    await admin.unsafe(readFileSync(path.join(__dirname, 'fixtures/documents_base.sql'), 'utf8'));
     for (let pass = 0; pass < 2; pass += 1) {
       for (const file of STEP2_MIGRATIONS) {
         await admin.unsafe(readFileSync(path.join(ROOT, 'packages/db/migrations', file), 'utf8'));

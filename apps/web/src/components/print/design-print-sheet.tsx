@@ -221,6 +221,18 @@ function renderBlock(block: Block, data: PrintData, design: PrintDesign, preview
                 </td>
               </tr>
             ))}
+            {data.book && data.book.vat > 0.004 ? (
+              <tr>
+                <td>VAT in LKR</td>
+                <td className="num">{money(data.book.vat)}</td>
+              </tr>
+            ) : null}
+            {data.book ? (
+              <tr>
+                <td>Total in LKR at {data.book.rate}</td>
+                <td className="num">{money(data.book.total)}</td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       );

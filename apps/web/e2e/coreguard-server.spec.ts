@@ -63,6 +63,8 @@ test('Server: measures itself, says what to do, and is for operators only', asyn
   expect(new URL(other.url()).pathname).toBe('/');
 
   await sql`UPDATE users SET role = 'super_admin' WHERE email = ${owner.email}`;
+  // The app has measured itself through the other specs: on a busy computer those minutes are bad for their own reasons, and the page says so.
+  await sql`DELETE FROM server_minutes`;
   await plantDay();
   await sql`INSERT INTO server_route_hours (hour, route, kind, requests, failed, total_ms, max_ms, steps)
             VALUES (date_trunc('hour', now()), '/reports', 'page', 400, 2, 9000000, 4000, array_fill(10, ARRAY[40])), (date_trunc('hour', now()), '/sales/invoices/[id]', 'page', 900, 0, 200000, 700, array_fill(22, ARRAY[40]))`;

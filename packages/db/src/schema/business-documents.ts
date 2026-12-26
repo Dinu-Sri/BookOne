@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, timestamp, numeric, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, timestamp, numeric, integer, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { tenants } from './tenants';
 import { users } from './users';
 import { parties } from './parties';
@@ -42,6 +42,12 @@ export const businessDocuments = pgTable('business_documents', {
   paidAmount: numeric('paid_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   balanceDue: numeric('balance_due', { precision: 18, scale: 2 }).notNull(),
   currency: varchar('currency', { length: 5 }).notNull().default('LKR'),
+  /** A document in another currency (migration 126, guard G34): LKR for one unit, and its figures in that currency. All other amounts are LKR. */
+  fxRate: numeric('fx_rate', { precision: 18, scale: 6 }),
+  fxTotal: numeric('fx_total', { precision: 18, scale: 2 }),
+  fxTax: numeric('fx_tax', { precision: 18, scale: 2 }),
+  fxDiscount: numeric('fx_discount', { precision: 18, scale: 2 }),
+  fxCharges: numeric('fx_charges', { precision: 18, scale: 2 }),
   notes: text('notes'),
   saleChannel: varchar('sale_channel', { length: 20 }).notNull().default('local'),
   invoiceKind: varchar('invoice_kind', { length: 20 }).notNull().default('commercial'),
@@ -96,6 +102,12 @@ export const businessDocumentLines = pgTable('business_document_lines', {
   discountPercent: numeric('discount_percent', { precision: 8, scale: 2 }).notNull().default('0'),
   discountAmount: numeric('discount_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   lineTotal: numeric('line_total', { precision: 18, scale: 2 }).notNull(),
+  fxUnitPrice: numeric('fx_unit_price', { precision: 18, scale: 4 }),
+  fxDiscount: numeric('fx_discount', { precision: 18, scale: 2 }),
+  /** Income earned over time (migration 125): first month YYYY-MM, how many, by_month | by_day. */
+  earnFirstMonth: varchar('earn_first_month', { length: 7 }),
+  earnMonths: integer('earn_months'),
+  earnMethod: varchar('earn_method', { length: 10 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   voidedAt: timestamp('voided_at', { withTimezone: true }),

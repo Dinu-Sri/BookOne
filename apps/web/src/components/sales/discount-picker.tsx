@@ -23,6 +23,7 @@ export function DiscountPicker({
   onHeaderDiscount,
   onHeaderDiscountType,
   amountLabel = 'Document discount',
+  currency = 'LKR',
 }: {
   discounts: DiscountPick[];
   discountId: string;
@@ -32,6 +33,7 @@ export function DiscountPicker({
   onHeaderDiscount: (v: string) => void;
   onHeaderDiscountType: (v: 'percent' | 'fixed') => void;
   amountLabel?: string;
+  currency?: string;
 }) {
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
@@ -118,7 +120,7 @@ export function DiscountPicker({
             style={{ maxWidth: 90 }}
           >
             <option value="percent">%</option>
-            <option value="fixed">LKR</option>
+            <option value="fixed">{currency}</option>
           </select>
           <input
             id="header-discount-amt"

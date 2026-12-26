@@ -34,7 +34,8 @@ export function printDataFromModel(
   const number = receipt ? '' : model.meta.number;
   return {
     kind,
-    currency: 'LKR',
+    currency: model.book?.currency ?? 'LKR',
+    book: model.book ? { rate: model.book.rate, vat: model.book.vat, total: model.book.total } : null,
     company: {
       name: model.company.name,
       tradingName: extra.tradingName ?? '',

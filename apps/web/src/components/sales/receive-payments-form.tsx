@@ -9,6 +9,7 @@ import type { ThirdPartyFormOptions } from '@/app/actions/third-party-payments';
 import { validatePaymentAllocationBatch } from '@bookone/accounting';
 import { formatLKR2, todayString } from '@/components/module/list-page';
 import { AllocationAmountField } from '@/components/payments/allocation-amount-field';
+import { ForeignBalance, useForeignPayments } from '@/components/payments/foreign-payment';
 import { ProofUploadField, type Proof } from '@/components/payments/proof-upload-field';
 import { pushStatusToast } from '@/components/layout/status-toast';
 import { Button } from '@/components/ui/bookone-ui';
@@ -49,7 +50,7 @@ export function ReceivePaymentsForm({
   const [amounts, setAmounts] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const inv of invoices) {
-      if (preselectId && inv.id === preselectId) init[inv.id] = String(inv.balanceDue);
+      if (preselectId && inv.id === preselectId) init[inv.id] = String(inv.fx?.open ?? inv.balanceDue);
       else if (!preselectId) init[inv.id] = '';
     }
     return init;
@@ -69,12 +70,14 @@ export function ReceivePaymentsForm({
           documentId: inv.id,
           selected: Boolean(selected[inv.id]),
           amountRaw: amounts[inv.id] ?? '',
-          balanceDue: inv.balanceDue,
+          balanceDue: inv.fx?.open ?? inv.balanceDue,
         })),
       ),
     [invoices, selected, amounts],
   );
-  const totalReceive = batch.total;
+  const foreign = useForeignPayments(invoices, 'receivable');
+  const built = foreign.build(batch.validAllocations);
+  const totalReceive = batch.hasFieldError ? 0 : built.total;
 
   const payer = thirdParty.people.find((p) => p.id === payerId);
   const onBehalfOf = payer
@@ -97,6 +100,8 @@ export function ReceivePaymentsForm({
       ? batch.hasFieldError
         ? 'Correct the highlighted amounts before recording the payment.'
         : 'Select at least one invoice and enter an amount.'
+      : built.problem
+        ? built.problem
       : onBehalfOf.length && paidBy
         ? paidByProblem(paidBy, thirdParty.rules)
         : null;
@@ -104,7 +109,7 @@ export function ReceivePaymentsForm({
       pushStatusToast({ kind: 'error', message: problem });
       return;
     }
-    const allocations = batch.validAllocations;
+    const allocations = built.allocations;
 
     startTransition(() => {
       void withFormPending(async () => {
@@ -255,7 +260,7 @@ export function ReceivePaymentsForm({
                             <input
                               type="checkbox"
                               checked={Boolean(selected[inv.id])}
-                              onChange={() => toggle(inv.id, inv.balanceDue)}
+                              onChange={() => toggle(inv.id, inv.fx?.open ?? inv.balanceDue)}
                               aria-label={`Select ${inv.documentNumber}`}
                             />
                           </td>
@@ -268,16 +273,20 @@ export function ReceivePaymentsForm({
                               {inv.dueDate ? ` · due ${inv.dueDate}` : ''}
                             </div>
                           </td>
-                          <td>{formatLKR2(inv.balanceDue)}</td>
                           <td>
-                            <AllocationAmountField
-                              id={`receive-${inv.id}`}
-                              label={`Amount received for ${inv.documentNumber}`}
-                              value={amounts[inv.id] ?? ''}
-                              balanceDue={inv.balanceDue}
-                              selected={Boolean(selected[inv.id])}
-                              onChange={(next) => setAmounts((prev) => ({ ...prev, [inv.id]: next }))}
-                            />
+                            <ForeignBalance row={inv} />
+                          </td>
+                          <td>
+                            {(() => {
+                              const field = {
+                                id: `receive-${inv.id}`,
+                                label: `Amount received for ${inv.documentNumber}`,
+                                value: amounts[inv.id] ?? '',
+                                selected: Boolean(selected[inv.id]),
+                                onChange: (next: string) => setAmounts((prev) => ({ ...prev, [inv.id]: next })),
+                              };
+                              return inv.fx ? foreign.cell({ ...inv, fx: inv.fx }, field) : <AllocationAmountField {...field} balanceDue={inv.balanceDue} />;
+                            })()}
                           </td>
                         </tr>
                       ))}

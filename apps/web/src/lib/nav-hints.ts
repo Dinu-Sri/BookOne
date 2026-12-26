@@ -87,6 +87,8 @@ export const NAV_HINTS: Record<string, string> = {
   Websites: 'Shops for your brands, made from a BookOne template.',
   'Online catalogue': 'Which products each online store sells.',
   'Online prices': 'The prices each online store sells at.',
+  'Deferred revenue': 'Services billed up front, earned month by month.',
+  'Foreign currency': 'Exchange rates, open foreign invoices and month-end values.',
   Payouts: 'What payment gateways and couriers owe you and paid you.',
   'Payments and delivery': 'Where online payments settle, and delivery.',
   Channels: 'The stores BookOne is connected to.',

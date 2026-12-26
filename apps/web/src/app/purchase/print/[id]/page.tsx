@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getPurchasePrintData } from '@/app/actions/commercial-docs';
 import { creditPrintTitle, displayedLineNetSubtotal } from '@bookone/accounting';
 import { formatLKR } from '@/components/module/list-page';
+import { foreignLine, foreignSubtotal, foreignMoney as money } from '@/lib/document-currency';
 import { requireTenantContext } from '@bookone/auth';
 import { withTenantContext } from '@bookone/db';
 import { DesignPrintSheet } from '@/components/print/design-print-sheet';
@@ -29,6 +30,7 @@ export default async function PurchasePrintPage({ params }: { params: Promise<{ 
   if (!data) redirect('/purchase/purchases');
 
   const { doc, company } = data;
+  const { fx } = doc;
   const title = creditPrintTitle(doc.documentType) ?? TITLE[doc.documentType] ?? 'PURCHASE DOCUMENT';
   const companyName = company?.legalName ?? company?.tradingName ?? 'Company';
   const companyAddress = [company?.addressLine1, company?.addressLine2, company?.city, company?.postalCode]
@@ -138,22 +140,31 @@ export default async function PurchasePrintPage({ params }: { params: Promise<{ 
             </tr>
           </thead>
           <tbody>
-            {doc.lines.map((l) => (
-              <tr key={l.id}>
-                <td>{l.description}</td>
-                <td style={{ textAlign: 'right' }}>{l.quantity}</td>
-                <td style={{ textAlign: 'right' }}>{formatLKR(l.unitPrice)}</td>
-                <td style={{ textAlign: 'right' }}>{formatLKR(l.lineTotal)}</td>
-              </tr>
-            ))}
+            {doc.lines.map((l) => {
+              const own = fx ? foreignLine(fx.rate, l) : null;
+              return (
+                <tr key={l.id}>
+                  <td>{l.description}</td>
+                  <td style={{ textAlign: 'right' }}>{l.quantity}</td>
+                  <td style={{ textAlign: 'right' }}>{own ? money(doc.currency, own.unitPrice) : formatLKR(l.unitPrice)}</td>
+                  <td style={{ textAlign: 'right' }}>{own ? money(doc.currency, own.amount) : formatLKR(l.lineTotal)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
 
         <div style={{ marginTop: 16, textAlign: 'right' }}>
-          <div>Subtotal: {formatLKR(displayedLineNetSubtotal(doc.subtotal, doc.discountTotal))}</div>
-          {doc.discountTotal > 0 ? <div>Discount: {formatLKR(doc.discountTotal)}</div> : null}
-          {doc.taxTotal > 0.004 ? <div>VAT: {formatLKR(doc.taxTotal)}</div> : null}
-          <div style={{ fontWeight: 800, fontSize: 16, marginTop: 6 }}>Total: {formatLKR(doc.total)}</div>
+          <div>Subtotal: {fx ? money(doc.currency, foreignSubtotal(fx)) : formatLKR(displayedLineNetSubtotal(doc.subtotal, doc.discountTotal))}</div>
+          {doc.discountTotal > 0 ? <div>Discount: {fx ? money(doc.currency, fx.discount) : formatLKR(doc.discountTotal)}</div> : null}
+          {fx && fx.charges > 0 ? <div>Freight and other charges: {money(doc.currency, fx.charges)}</div> : null}
+          {doc.taxTotal > 0.004 ? <div>VAT: {fx ? money(doc.currency, fx.tax) : formatLKR(doc.taxTotal)}</div> : null}
+          <div style={{ fontWeight: 800, fontSize: 16, marginTop: 6 }}>Total: {fx ? money(doc.currency, fx.total) : formatLKR(doc.total)}</div>
+          {fx ? (
+            <div style={{ marginTop: 4 }}>
+              In LKR at {fx.rate}: {formatLKR(doc.total)}
+            </div>
+          ) : null}
           {doc.balanceDue > 0.005 ? (
             <div style={{ marginTop: 4 }}>Balance due: {formatLKR(doc.balanceDue)}</div>
           ) : null}
